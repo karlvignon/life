@@ -161,7 +161,7 @@ describe("Plants simulation step across frames", () => {
     expect(
       runtime.world.resources
         .get(CellModifierStoreResource)
-        .get(2 * WIDTH + 3)
+        .getAt(3, 2)
         .map(({ key }) => key),
     ).toEqual(["tombstone"]);
     runtime.destroy();

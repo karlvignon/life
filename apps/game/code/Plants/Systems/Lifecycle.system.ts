@@ -260,10 +260,10 @@ class LifecycleResolution {
         if (!this.grid.contains(effect.x, effect.y)) return;
         if (effect.whileSourceAlive && this.dead.has(effect.source.entityId))
           return;
-        const index = effect.y * this.grid.width + effect.x;
         this.commands.defer(() =>
-          this.modifiers.add(
-            index,
+          this.modifiers.addAt(
+            effect.x,
+            effect.y,
             {
               key: effect.key,
               property: effect.property,
@@ -287,9 +287,13 @@ class LifecycleResolution {
       }
       case "remove-environment-modifier": {
         if (!this.grid.contains(effect.x, effect.y)) return;
-        const index = effect.y * this.grid.width + effect.x;
         this.commands.defer(() =>
-          this.modifiers.remove(index, effect.key, effect.sourceLifeId),
+          this.modifiers.removeAt(
+            effect.x,
+            effect.y,
+            effect.key,
+            effect.sourceLifeId,
+          ),
         );
         this.stateChanged = true;
         return;

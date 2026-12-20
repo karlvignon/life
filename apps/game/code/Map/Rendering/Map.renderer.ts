@@ -111,15 +111,20 @@ export class MapRenderer extends Container {
     this.backgroundLayer.clear();
 
     const cellSize = this.cellSize;
+    const width = this.gridWidth * cellSize;
+    const height = this.gridHeight * cellSize;
+    if (width === 0 || height === 0) return;
 
-    for (let y = 0; y < this.gridHeight; y++) {
-      for (let x = 0; x < this.gridWidth; x++) {
-        this.backgroundLayer
-          .rect(x * cellSize, y * cellSize, cellSize, cellSize)
-          .fill(DEAD_CELL_COLOR)
-          .stroke({ width: 1, color: DEAD_CELL_BORDER_COLOR });
-      }
+    // Un aplat et un quadrillage : le coût suit le nombre de lignes et de
+    // colonnes, pas le nombre de cases.
+    this.backgroundLayer.rect(0, 0, width, height).fill(DEAD_CELL_COLOR);
+    for (let x = 0; x <= this.gridWidth; x++) {
+      this.backgroundLayer.moveTo(x * cellSize, 0).lineTo(x * cellSize, height);
     }
+    for (let y = 0; y <= this.gridHeight; y++) {
+      this.backgroundLayer.moveTo(0, y * cellSize).lineTo(width, y * cellSize);
+    }
+    this.backgroundLayer.stroke({ width: 1, color: DEAD_CELL_BORDER_COLOR });
   }
 
   private redrawAllChunks(): ReadonlyArray<ChunkCoord> {

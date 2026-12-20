@@ -97,7 +97,6 @@ export interface LivingCellSnapshot extends Required<
 
 export interface CellGridAccess extends GridBounds {
   contains(x: number, y: number): boolean;
-  resize(width: number, height: number): void;
 }
 
 export interface CellSpatialAccess {
@@ -108,10 +107,6 @@ export interface CellSpatialAccess {
   getIndex(entity: EntityId): CellIndex | undefined;
   bind(index: CellIndex, entity: EntityId): void;
   unbindEntity(entity: EntityId): CellIndex | undefined;
-  rebuild(
-    cells: ReadonlyArray<readonly [EntityId, GridPositionComponent]>,
-    width: number,
-  ): void;
 }
 
 export interface CellCommandGateway {
@@ -140,17 +135,22 @@ export interface EnvironmentalModifierRecord {
   readonly sourceY: number;
 }
 
+/**
+ * Modificateurs environnementaux adressés par coordonnées de case :
+ * l'encodage interne reste un détail du module Map.
+ */
 export interface CellModifierStore {
-  get(index: CellIndex): ReadonlyArray<EnvironmentalModifierRecord>;
-  add(
-    index: CellIndex,
+  getAt(x: number, y: number): ReadonlyArray<EnvironmentalModifierRecord>;
+  addAt(
+    x: number,
+    y: number,
     modifier: EnvironmentalModifierRecord,
     options?: Readonly<{
       expiresAfterCycle?: number | null;
       sourceLifeId?: string;
     }>,
   ): void;
-  remove(index: CellIndex, key: string, sourceLifeId?: string): void;
+  removeAt(x: number, y: number, key: string, sourceLifeId?: string): void;
   removeSource(sourceLifeId: string): void;
   expireBeforeCycle(currentCycle: number): void;
   clear(): void;

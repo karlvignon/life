@@ -9,7 +9,6 @@ import { EssenceRefComponentType } from "../Components/EssenceRef.component";
 import { GridPositionComponentType } from "../Components/GridPosition.component";
 import { LivingCellComponentType } from "../Components/LivingCell.component";
 import { OwnershipComponentType } from "../Components/Ownership.component";
-import { GridResource } from "../Resources/Grid.resource";
 import { MapChangeBufferResource } from "../Resources/MapChangeBuffer.resource";
 import { MapCommandQueueResource } from "../Resources/MapCommandQueue.resource";
 import { MapRevisionResource } from "../Resources/MapRevision.resource";
@@ -25,7 +24,6 @@ import type { MapRenderUpdate } from "../Types/Render.type";
 import { ClearMapSystem } from "./ClearMap.system";
 import { DespawnCellSystem } from "./DespawnCell.system";
 import { PlacementSystem } from "./Placement.system";
-import { ResizeGridSystem } from "./ResizeGrid.system";
 import { SpawnCellSystem } from "./SpawnCell.system";
 import { MapExtractionSystem } from "./MapExtraction.system";
 import {
@@ -56,7 +54,6 @@ function setup(width = 4, height = 4) {
     .addSystem(new DespawnCellSystem())
     .addSystem(new PlacementSystem())
     .addSystem(new ClearMapSystem())
-    .addSystem(new ResizeGridSystem())
     .addSystem(new MapExtractionSystem());
   return {
     world,
@@ -188,27 +185,6 @@ describe("Map sparse structural systems", () => {
     expect([...world.query(LivingCellComponentType)]).toHaveLength(0);
   });
 
-  it("keeps entity identity while reindexing resize survivors", () => {
-    const { world, scheduler, queue } = setup(5, 4);
-    queue.enqueue({ kind: "spawn-cell", cell: CELL });
-    queue.enqueue({ kind: "spawn-cell", cell: { ...CELL, x: 4, y: 3 } });
-    scheduler.run(world);
-    const survivor = world.resources.get(SpatialIndexResource).getAt(1, 1, 5)!;
-    queue.enqueue({ kind: "resize-grid", width: 3, height: 3 });
-
-    scheduler.run(world);
-
-    expect(world.resources.get(GridResource)).toMatchObject({
-      width: 3,
-      height: 3,
-    });
-    expect(world.resources.get(SpatialIndexResource).getAt(1, 1, 3)).toBe(
-      survivor,
-    );
-    expect(world.resources.get(SpatialIndexResource).size).toBe(1);
-    expect(world.entities.exists(survivor)).toBe(true);
-  });
-
   it("queries living entities by essence, team, and area", () => {
     const { world, scheduler, queue } = setup();
     queue.enqueue({ kind: "spawn-cell", cell: CELL });
@@ -277,21 +253,5 @@ describe("Map sparse structural systems", () => {
       expect.objectContaining({ x: 1, y: 1, alive: false }),
     );
     expect(world.resources.get(MapChangeBufferResource).size).toBe(0);
-  });
-
-  it("re-extracts the full grid after a resize", () => {
-    const { world, scheduler, queue } = setup();
-    const extraction = world.resources.get(MapExtractionResource);
-    queue.enqueue({ kind: "spawn-cell", cell: CELL });
-    scheduler.run(world);
-    extraction.pendingUpdate = null;
-
-    queue.enqueue({ kind: "resize-grid", width: 6, height: 5 });
-    scheduler.run(world);
-
-    expect(extraction.pendingUpdate).toMatchObject({
-      kind: "full",
-      snapshot: { gridWidth: 6, gridHeight: 5 },
-    });
   });
 });

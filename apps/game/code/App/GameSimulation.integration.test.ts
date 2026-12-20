@@ -30,8 +30,10 @@ import { OwnershipComponentType } from "../Map/Components/Ownership.component";
 import {
   GridResource,
   HoveredGridCellResource,
+  MapCameraResource,
   MapDebugOverlaysResource,
   MapExtractionResource,
+  MapViewportResource,
   ModifierIndexResource,
   SpatialIndexResource,
   TileInfoExtractionResource,
@@ -46,7 +48,8 @@ import type { GameConfig } from "./GameConfig";
 import { registerGameSimulation } from "./registerGameFeatures";
 
 const CELL_SIZE = 16;
-/** 320 × 240 px avec des cases de 16 px : grille de 20 × 15. */
+const GRID = { gridWidth: 20, gridHeight: 15 };
+/** 320 × 240 px : la carte de 20 × 15 cases de 16 px remplit l'écran. */
 const SCREEN = { width: 320, height: 240 };
 
 type UiEventMap = {
@@ -63,6 +66,7 @@ function createGame(config: GameConfig = {}) {
     // Horloge arrêtée et stamina figée : chaque test avance le temps lui-même.
     simulation: { initialSpeed: 0, minSpeed: 0, maxSpeed: 10 },
     gameData: { staminaRecoveryPerSecond: 0 },
+    map: GRID,
     ...config,
   });
   const world = runtime.world;
@@ -317,38 +321,93 @@ describe("game simulation without a renderer", () => {
     game.selectCard("tree:cell");
     game.clickCell(7, 5);
     game.advanceCycles(1);
-    const width = game.world.resources.get(GridResource).width;
     const modifiers = game.world.resources.get(ModifierIndexResource);
-    expect(modifiers.get(5 * width + 8)).toHaveLength(1);
+    expect(modifiers.getAt(8, 5)).toHaveLength(1);
 
     game.events.emit("map:clear", undefined);
     game.frame();
 
     expect(game.cellCount()).toBe(0);
-    expect(modifiers.get(5 * width + 8)).toHaveLength(0);
+    expect(modifiers.getAt(8, 5)).toHaveLength(0);
     expect(
       game.world.resources.get(CardSelectionResource).getSelectedCardId(),
     ).toBeNull();
   });
 
-  it("follows the screen size and keeps clicks aligned with the grid", () => {
+  it("keeps the map intact whatever the screen size and keeps clicks aligned", () => {
     const game = createGame();
     game.selectCard("mushroom:start");
-    game.clickCell(18, 13);
 
-    // 250 × 170 px : grille de 15 × 10, centrée avec 5 px de marge.
+    // 250 × 170 px : la carte reste centrée et déborde de 35 px par côté.
     game.platform.resize(250, 170);
     game.frame();
-    const grid = game.world.resources.get(GridResource);
-    expect([grid.width, grid.height]).toEqual([15, 10]);
-    expect(game.cellCount()).toBe(0);
-
-    game.platform.press(5 + 3 * CELL_SIZE + 1, 5 + 2 * CELL_SIZE + 1);
+    game.platform.press(-35 + 5 * CELL_SIZE + 1, -35 + 4 * CELL_SIZE + 1);
     game.frame();
-    expect(game.cellAt(3, 2)).not.toBeNull();
+    expect(game.cellAt(5, 4)).not.toBeNull();
+    const cellCount = game.cellCount();
+
+    // 100 × 60 px : la case (5, 4) sort de l'écran mais reste dans le modèle.
+    game.platform.resize(100, 60);
+    game.frame();
+    const grid = game.world.resources.get(GridResource);
+    expect([grid.width, grid.height]).toEqual([20, 15]);
+    expect(game.cellCount()).toBe(cellCount);
+    expect(game.cellAt(5, 4)).not.toBeNull();
 
     const extraction = game.world.resources.get(MapExtractionResource);
-    expect([extraction.gridWidth, extraction.gridHeight]).toEqual([15, 10]);
+    expect([extraction.gridWidth, extraction.gridHeight]).toEqual([20, 15]);
+  });
+
+  it("pans and zooms the camera without touching the map", () => {
+    const game = createGame();
+    const viewport = game.world.resources.get(MapViewportResource);
+    const camera = game.world.resources.get(MapCameraResource);
+    const hovered = game.world.resources.get(HoveredGridCellResource);
+    const center = { x: SCREEN.width / 2, y: SCREEN.height / 2 };
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 4);
+    const cellCount = game.cellCount();
+    expect(camera).toEqual({ centerX: 10, centerY: 7.5, zoom: 1 });
+
+    // 600 px/s pendant 100 ms : 60 px, soit 3,75 cases de 16 px.
+    game.platform.holdKeys("ArrowRight");
+    game.frame(100);
+    game.platform.releaseKeys();
+    expect(camera).toEqual({ centerX: 13.75, centerY: 7.5, zoom: 1 });
+    expect(viewport).toMatchObject({ scale: 1, originX: -60, originY: 0 });
+    game.platform.pointer = center;
+    game.frame();
+    expect(hovered.position).toEqual({ x: 13, y: 7 });
+
+    // Maj + flèche zoome autour du centre de l'écran, sans déplacer la vue.
+    game.platform.holdKeys("ShiftLeft", "ArrowUp");
+    game.frame(1_000);
+    expect(camera).toEqual({ centerX: 13.75, centerY: 7.5, zoom: 2 });
+    expect(viewport).toMatchObject({ scale: 2, originX: -280, originY: -120 });
+    expect(hovered.position).toEqual({ x: 13, y: 7 });
+    game.platform.pointer = { x: 0, y: 0 };
+    game.frame();
+    expect(hovered.position).toEqual({ x: 8, y: 3 });
+
+    game.frame(10_000);
+    expect(camera.zoom).toBe(4);
+    game.platform.releaseKeys("ArrowUp");
+    game.platform.holdKeys("ArrowDown");
+    game.frame(10_000);
+    expect(camera.zoom).toBe(0.25);
+
+    // Le point visé ne sort jamais de la carte.
+    game.platform.releaseKeys();
+    game.platform.holdKeys("ArrowLeft", "ArrowUp");
+    game.frame(10_000);
+    expect(camera).toMatchObject({ centerX: 0, centerY: 0 });
+    game.platform.releaseKeys();
+    game.platform.holdKeys("ArrowRight", "ArrowDown");
+    game.frame(10_000);
+    expect(camera).toMatchObject({ centerX: 20, centerY: 15 });
+
+    expect(game.cellCount()).toBe(cellCount);
+    expect(game.cellAt(5, 4)).not.toBeNull();
   });
 
   it("describes the hovered cell and the modifiers applied to it", () => {

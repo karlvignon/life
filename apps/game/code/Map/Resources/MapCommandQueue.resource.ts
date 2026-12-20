@@ -18,12 +18,7 @@ export type MapCommand =
       /** Stamina débitée au joueur du template si la pose est acceptée. */
       readonly staminaCost?: number;
     }
-  | { readonly kind: "clear-map" }
-  | {
-      readonly kind: "resize-grid";
-      readonly width: number;
-      readonly height: number;
-    };
+  | { readonly kind: "clear-map" };
 
 export interface QueuedMapCommand {
   readonly id: number;

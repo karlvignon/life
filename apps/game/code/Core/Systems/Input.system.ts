@@ -23,8 +23,11 @@ export class InputSystem implements System {
 
   execute({ world }: Parameters<System["execute"]>[0]): void {
     const platform = world.resources.get(PlatformResource);
+    const input = world.resources.get(InputStateResource);
+    input.keysHeld.clear();
+    for (const code of platform.getHeldKeys()) input.keysHeld.add(code);
     const position = platform.getPointerPosition();
-    world.resources.get(InputStateResource).pointer = position && {
+    input.pointer = position && {
       ...position,
       overUi: isInsideUiLayer(
         platform.hitTest(position.x, position.y),

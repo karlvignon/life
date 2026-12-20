@@ -2,7 +2,6 @@ import type { WeatherSnapshot } from "@/shared/contracts/Weather";
 import {
   LivingCellComponentType,
   CellChangeLogResource,
-  CellGridResource,
   CellModifierStoreResource,
   CellRevisionResource,
   GridPositionComponentType,
@@ -35,7 +34,6 @@ export class WeatherEffectSystem implements System {
     SimulationCycleResource,
     EssenceCatalogResource,
     BehaviorCatalogResource,
-    CellGridResource,
     CellModifierStoreResource,
     LivingCellComponentType,
     GridPositionComponentType,
@@ -56,7 +54,6 @@ export class WeatherEffectSystem implements System {
     const cycle = world.resources.get(SimulationCycleResource).current;
     const essences = world.resources.get(EssenceCatalogResource);
     const behaviors = world.resources.get(BehaviorCatalogResource);
-    const grid = world.resources.get(CellGridResource);
     const modifierStore = world.resources.get(CellModifierStoreResource);
     const changeLog = world.resources.get(CellChangeLogResource);
     let stateChanged = false;
@@ -74,7 +71,7 @@ export class WeatherEffectSystem implements System {
       if (weatherBehaviorIds.length === 0) continue;
       const localWeather = applyModifiers(
         weather,
-        modifierStore.get(position.y * grid.width + position.x),
+        modifierStore.getAt(position.x, position.y),
       );
       let lifeDelta = 0;
       for (const id of weatherBehaviorIds) {

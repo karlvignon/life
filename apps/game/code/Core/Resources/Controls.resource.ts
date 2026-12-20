@@ -1,8 +1,11 @@
 import {
   resolveGameControls,
+  shiftMatches,
   type GameCommand,
   type GameControls,
   type GameControlsConfig,
+  type KeyboardGameCommand,
+  type KeyboardInput,
 } from "../Types/Controls.type";
 
 /**
@@ -30,6 +33,19 @@ export class Controls {
 
   getSnapshot(): GameControls {
     return this.controls;
+  }
+
+  /** La commande clavier est maintenue enfoncée pendant cette frame. */
+  isHeld(command: KeyboardGameCommand, input: KeyboardInput): boolean {
+    const binding = this.controls[command];
+    return input.keysHeld.has(binding.code) && shiftMatches(binding, input);
+  }
+
+  /** Nombre d'appuis de la commande clavier depuis la frame précédente. */
+  countPresses(command: KeyboardGameCommand, input: KeyboardInput): number {
+    const binding = this.controls[command];
+    if (!shiftMatches(binding, input)) return 0;
+    return input.keysPressed.filter((code) => code === binding.code).length;
   }
 
   setBinding<Command extends GameCommand>(
@@ -60,7 +76,10 @@ function bindingsAreEqual(
   }
 
   if (left.kind === "keyboard" && right.kind === "keyboard") {
-    return left.code === right.code;
+    return (
+      left.code === right.code &&
+      (left.shift ?? false) === (right.shift ?? false)
+    );
   }
 
   return (

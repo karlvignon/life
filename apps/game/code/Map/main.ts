@@ -1,8 +1,5 @@
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
-import {
-  ScreenSizeResource,
-  StageResource,
-} from "../Core/Runtime/RuntimeResources";
+import { StageResource } from "../Core/Runtime/RuntimeResources";
 import { createUiLayer } from "../Core/Rendering/UiLayer";
 import { ChunkRenderDebugRenderer } from "./Rendering/ChunkRenderDebug.renderer";
 import { ChunkRenderFlashes } from "./Rendering/ChunkRenderFlashes";
@@ -16,6 +13,7 @@ import {
   MapViewResource,
 } from "./Resources/MapView.resource";
 import { MapViewportResource } from "./Resources/MapViewport.resource";
+import { CameraInputSystem } from "./Systems/CameraInput.system";
 import { ClearMapSystem } from "./Systems/ClearMap.system";
 import { DebugOverlayExtractionSystem } from "./Systems/DebugOverlayExtraction.system";
 import { DebugOverlayRenderSystem } from "./Systems/DebugOverlayRender.system";
@@ -26,34 +24,34 @@ import { MapExtractionSystem } from "./Systems/MapExtraction.system";
 import { MapRenderSystem } from "./Systems/MapRender.system";
 import { ModifierExpirationSystem } from "./Systems/ModifierExpiration.system";
 import { PlacementSystem } from "./Systems/Placement.system";
-import { ResizeGridSystem } from "./Systems/ResizeGrid.system";
 import { SpawnCellSystem } from "./Systems/SpawnCell.system";
 import { TileInfoExtractionSystem } from "./Systems/TileInfoExtraction.system";
 import { TileInfoRenderSystem } from "./Systems/TileInfoRender.system";
 import {
-  computeGridSize,
   DEFAULT_CELL_SIZE,
+  DEFAULT_GRID_HEIGHT,
+  DEFAULT_GRID_WIDTH,
   type MapConfig,
   type MapViewConfig,
 } from "./Types/Map.type";
 
 /**
- * Grille, index et systèmes de la carte. Indépendant de l'affichage : les
- * extractions sont produites même sans renderer.
+ * Grille, index et systèmes de la carte. Indépendant de l'affichage : la
+ * carte a une taille fixe quelle que soit la fenêtre, et les extractions sont
+ * produites même sans renderer.
  */
 export function registerMapFeature(
   runtime: GameRuntime,
   config: MapConfig = {},
 ): void {
-  const cellSize = config.cellSize ?? DEFAULT_CELL_SIZE;
-  const screen = runtime.world.resources.get(ScreenSizeResource);
-  const { gridWidth, gridHeight } = computeGridSize(
-    screen.width,
-    screen.height,
-    cellSize,
+  installMapResources(
+    runtime.world,
+    config.gridWidth ?? DEFAULT_GRID_WIDTH,
+    config.gridHeight ?? DEFAULT_GRID_HEIGHT,
+    config.cellSize ?? DEFAULT_CELL_SIZE,
   );
-  installMapResources(runtime.world, gridWidth, gridHeight, cellSize);
   runtime
+    .addSystem(new CameraInputSystem())
     .addSystem(new GridLayoutSystem())
     .addSystem(new HoverInputSystem())
     .addSystem(new ModifierExpirationSystem())
@@ -61,7 +59,6 @@ export function registerMapFeature(
     .addSystem(new DespawnCellSystem())
     .addSystem(new PlacementSystem())
     .addSystem(new ClearMapSystem())
-    .addSystem(new ResizeGridSystem())
     .addSystem(new MapExtractionSystem())
     .addSystem(new TileInfoExtractionSystem())
     .addSystem(new DebugOverlayExtractionSystem());
@@ -121,8 +118,8 @@ export { SpawnCellSystem } from "./Systems/SpawnCell.system";
 export { DespawnCellSystem } from "./Systems/DespawnCell.system";
 export { PlacementSystem } from "./Systems/Placement.system";
 export { ClearMapSystem } from "./Systems/ClearMap.system";
-export { ResizeGridSystem } from "./Systems/ResizeGrid.system";
 export { GridLayoutSystem } from "./Systems/GridLayout.system";
+export { CameraInputSystem } from "./Systems/CameraInput.system";
 export { HoverInputSystem } from "./Systems/HoverInput.system";
 export { MapExtractionSystem } from "./Systems/MapExtraction.system";
 export { TileInfoExtractionSystem } from "./Systems/TileInfoExtraction.system";
@@ -158,6 +155,10 @@ export {
   type MapViewport,
 } from "./Resources/MapViewport.resource";
 export {
+  MapCameraResource,
+  type MapCamera,
+} from "./Resources/MapCamera.resource";
+export {
   MapOverlayLayerResource,
   MapViewResource,
 } from "./Resources/MapView.resource";
@@ -182,6 +183,8 @@ export {
 export { extractLivingCellSnapshot } from "./Storage/LivingCellStorage";
 export {
   DEFAULT_CELL_SIZE,
+  DEFAULT_GRID_HEIGHT,
+  DEFAULT_GRID_WIDTH,
   DEFAULT_TILE_INFO_UI_LAYOUT,
 } from "./Types/Map.type";
 export type {

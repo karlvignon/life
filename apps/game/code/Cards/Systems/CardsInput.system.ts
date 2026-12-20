@@ -60,12 +60,9 @@ export class CardsInputSystem implements System {
       if (card) selection.toggleSelectedCard(card);
     }
 
-    const rotateKey = controls.getBinding(
-      GAME_COMMANDS.rotatePlacementClockwise,
-    ).code;
     const rotations =
       events.read(GAME_COMMANDS.rotatePlacementClockwise).length +
-      input.keysPressed.filter((code) => code === rotateKey).length;
+      controls.countPresses(GAME_COMMANDS.rotatePlacementClockwise, input);
     for (let turn = 0; turn < rotations; turn++) {
       selection.rotatePlacementClockwise();
     }

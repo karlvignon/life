@@ -47,6 +47,8 @@ export interface InputState {
   readonly pointerPresses: PointerPress[];
   /** Codes clavier (KeyboardEvent.code) enfoncés depuis la frame précédente. */
   readonly keysPressed: string[];
+  /** Codes clavier maintenus enfoncés au début de la frame. */
+  readonly keysHeld: Set<string>;
 }
 
 /** Réglages de débogage lus par les features, pilotés ou non par le DevUI. */

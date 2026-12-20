@@ -10,11 +10,33 @@ export class PixiPlatform implements GamePlatform {
   private readonly onPointerLeave = (): void => {
     this.pointerInside = false;
   };
+  private readonly heldKeys = new Set<string>();
+  private readonly onHeldKeyDown = (event: KeyboardEvent): void => {
+    // Cmd avale les keyup sous macOS : on repart d'un état vide.
+    if (event.metaKey) {
+      this.heldKeys.clear();
+      return;
+    }
+    if (event.ctrlKey || event.altKey || isKeyboardInputTarget(event.target)) {
+      return;
+    }
+    this.heldKeys.add(event.code);
+  };
+  private readonly onHeldKeyUp = (event: KeyboardEvent): void => {
+    this.heldKeys.delete(event.code);
+  };
+  /** Une fenêtre sans focus ne reçoit plus les keyup. */
+  private readonly onWindowBlur = (): void => {
+    this.heldKeys.clear();
+  };
 
   constructor(private readonly app: Application) {
     this.app.canvas.addEventListener("pointerenter", this.onPointerEnter);
     this.app.canvas.addEventListener("pointermove", this.onPointerEnter);
     this.app.canvas.addEventListener("pointerleave", this.onPointerLeave);
+    window.addEventListener("keydown", this.onHeldKeyDown);
+    window.addEventListener("keyup", this.onHeldKeyUp);
+    window.addEventListener("blur", this.onWindowBlur);
   }
 
   get stage(): Container {
@@ -73,10 +95,17 @@ export class PixiPlatform implements GamePlatform {
     return () => window.removeEventListener("keydown", listener);
   }
 
+  getHeldKeys(): ReadonlySet<string> {
+    return this.heldKeys;
+  }
+
   destroy(): void {
     this.app.canvas.removeEventListener("pointerenter", this.onPointerEnter);
     this.app.canvas.removeEventListener("pointermove", this.onPointerEnter);
     this.app.canvas.removeEventListener("pointerleave", this.onPointerLeave);
+    window.removeEventListener("keydown", this.onHeldKeyDown);
+    window.removeEventListener("keyup", this.onHeldKeyUp);
+    window.removeEventListener("blur", this.onWindowBlur);
   }
 }
 

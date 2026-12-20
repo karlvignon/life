@@ -45,6 +45,23 @@ describe("registerCoreFeature", () => {
     expect(screen).toEqual({ width: 400, height: 300, revision: 2 });
   });
 
+  it("samples the keys held at the start of each frame", () => {
+    const { platform, runtime, world } = setup();
+    const input = world.resources.get(InputStateResource);
+
+    platform.holdKeys("ArrowLeft", "ShiftLeft");
+    runtime.tick(16);
+    expect([...input.keysHeld]).toEqual(["ArrowLeft", "ShiftLeft"]);
+
+    platform.releaseKeys("ShiftLeft");
+    runtime.tick(16);
+    expect([...input.keysHeld]).toEqual(["ArrowLeft"]);
+
+    platform.releaseKeys();
+    runtime.tick(16);
+    expect(input.keysHeld.size).toBe(0);
+  });
+
   it("flags the pointer as over the UI when it hits a UI layer descendant", () => {
     const { platform, runtime, world } = setup();
     const layer = createUiLayer(runtime, "panel");

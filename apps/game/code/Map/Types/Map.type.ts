@@ -26,7 +26,11 @@ export const DEFAULT_TILE_INFO_UI_LAYOUT: TileInfoUiLayoutConfig = {
 };
 
 export interface MapConfig {
+  /** Taille d'une case à l'écran, en pixels. */
   cellSize?: number;
+  /** Dimensions de la carte en cases : fixes, indépendantes de la fenêtre. */
+  gridWidth?: number;
+  gridHeight?: number;
 }
 
 export interface MapViewConfig {
@@ -34,14 +38,12 @@ export interface MapViewConfig {
 }
 
 export const DEFAULT_CELL_SIZE = 16;
+export const DEFAULT_GRID_WIDTH = 100;
+export const DEFAULT_GRID_HEIGHT = 100;
 
-export function computeGridSize(
-  viewWidth: number,
-  viewHeight: number,
-  cellSize: number,
-): { gridWidth: number; gridHeight: number } {
-  return {
-    gridWidth: Math.max(0, Math.floor(viewWidth / cellSize)),
-    gridHeight: Math.max(0, Math.floor(viewHeight / cellSize)),
-  };
-}
+/** Vitesse de déplacement de la caméra, en pixels écran par seconde. */
+export const CAMERA_PAN_SPEED = 600;
+/** Facteur de zoom appliqué par seconde de touche maintenue. */
+export const CAMERA_ZOOM_RATE = 2;
+export const CAMERA_MIN_ZOOM = 0.25;
+export const CAMERA_MAX_ZOOM = 4;

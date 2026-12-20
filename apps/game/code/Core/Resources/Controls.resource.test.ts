@@ -56,4 +56,51 @@ describe("Controls", () => {
     ).toThrow(RangeError);
     expect(controls.revision).toBe(0);
   });
+
+  it("tells held commands apart by their shift requirement", () => {
+    const controls = new Controls();
+    const input = (...held: string[]) => ({
+      keysHeld: new Set(held),
+      keysPressed: [],
+    });
+
+    const arrow = input("ArrowUp");
+    expect(controls.isHeld(GAME_COMMANDS.panCameraUp, arrow)).toBe(true);
+    expect(controls.isHeld(GAME_COMMANDS.zoomCameraIn, arrow)).toBe(false);
+
+    const shifted = input("ArrowUp", "ShiftRight");
+    expect(controls.isHeld(GAME_COMMANDS.panCameraUp, shifted)).toBe(false);
+    expect(controls.isHeld(GAME_COMMANDS.zoomCameraIn, shifted)).toBe(true);
+    expect(controls.isHeld(GAME_COMMANDS.zoomCameraOut, shifted)).toBe(false);
+  });
+
+  it("counts the presses of a command through its current binding", () => {
+    const controls = new Controls();
+    const input = {
+      keysHeld: new Set<string>(),
+      keysPressed: ["KeyR", "KeyT"],
+    };
+    const rotate = GAME_COMMANDS.rotatePlacementClockwise;
+    expect(controls.countPresses(rotate, input)).toBe(1);
+
+    controls.setBinding(rotate, { kind: "keyboard", code: "KeyT", label: "T" });
+    expect(controls.countPresses(rotate, input)).toBe(1);
+    expect(
+      controls.countPresses(rotate, { ...input, keysPressed: ["KeyR"] }),
+    ).toBe(0);
+  });
+
+  it("treats a changed shift requirement as a new binding", () => {
+    const controls = new Controls();
+    const rotate = GAME_COMMANDS.rotatePlacementClockwise;
+
+    controls.setBinding(rotate, {
+      kind: "keyboard",
+      code: "KeyR",
+      shift: true,
+      label: "R",
+    });
+
+    expect(controls.revision).toBe(1);
+  });
 });

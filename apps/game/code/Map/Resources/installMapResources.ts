@@ -11,6 +11,7 @@ import {
   LifeIdSequence,
   LifeIdSequenceResource,
 } from "./LifeIdSequence.resource";
+import { MapCameraResource } from "./MapCamera.resource";
 import {
   MapChangeBuffer,
   MapChangeBufferResource,
@@ -44,8 +45,15 @@ export function installMapResources(
   world.resources.add(MapChangeBufferResource, new MapChangeBuffer());
   world.resources.add(MapCommandQueueResource, new MapCommandQueue());
   world.resources.add(LifeIdSequenceResource, new LifeIdSequence());
+  // La caméra démarre centrée sur la carte.
+  world.resources.add(MapCameraResource, {
+    centerX: width / 2,
+    centerY: height / 2,
+    zoom: 1,
+  });
   world.resources.add(MapViewportResource, {
     cellSize,
+    scale: 1,
     originX: 0,
     originY: 0,
   });

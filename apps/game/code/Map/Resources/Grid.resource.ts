@@ -1,34 +1,20 @@
 import { CellGridResource } from "../../Core/Contracts/Cell.contract";
 import type { GridBounds } from "../Types/Grid.type";
 
+/** Dimensions de la carte en cases, fixées à la création. */
 export class GridState implements GridBounds {
-  private _width: number;
-  private _height: number;
+  readonly width: number;
+  readonly height: number;
 
   constructor(width: number, height: number) {
     assertGridDimension(width, "width");
     assertGridDimension(height, "height");
-    this._width = width;
-    this._height = height;
-  }
-
-  get width(): number {
-    return this._width;
-  }
-
-  get height(): number {
-    return this._height;
+    this.width = width;
+    this.height = height;
   }
 
   contains(x: number, y: number): boolean {
-    return x >= 0 && x < this._width && y >= 0 && y < this._height;
-  }
-
-  resize(width: number, height: number): void {
-    assertGridDimension(width, "width");
-    assertGridDimension(height, "height");
-    this._width = width;
-    this._height = height;
+    return x >= 0 && x < this.width && y >= 0 && y < this.height;
   }
 }
 

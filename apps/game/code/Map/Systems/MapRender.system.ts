@@ -20,6 +20,9 @@ export class MapRenderSystem implements System {
     if (view.grid.x !== viewport.originX || view.grid.y !== viewport.originY) {
       view.grid.position.set(viewport.originX, viewport.originY);
     }
+    if (view.grid.scale.x !== viewport.scale) {
+      view.grid.scale.set(viewport.scale);
+    }
 
     const update = extraction.pendingUpdate;
     if (!update) return;

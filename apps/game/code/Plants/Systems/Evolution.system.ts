@@ -1,3 +1,4 @@
+import { packIndex } from "@/shared/contracts/Grid";
 import {
   CellGridResource,
   GridPositionComponentType,
@@ -64,7 +65,7 @@ export class EvolutionSystem implements System {
         behaviorSet,
       ]) => ({
         entityId,
-        index: position.y * grid.width + position.x,
+        index: packIndex(position.x, position.y, grid.width),
         essenceId: essence.essenceId,
         reproductionPoints: reproduction.points,
         playerId: ownership.playerId,

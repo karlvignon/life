@@ -108,7 +108,7 @@ describe("Plants ECS systems", () => {
     runtime.world.resources.get(SimulationCycleResource).current = 1;
     runtime.scheduler.run(runtime.world);
     const modifiers = runtime.world.resources.get(CellModifierStoreResource);
-    expect(modifiers.get(1 * 5 + 2)).toEqual([
+    expect(modifiers.getAt(2, 1)).toEqual([
       expect.objectContaining({
         key: "tree-neighbor-temperature",
         property: "degrees",

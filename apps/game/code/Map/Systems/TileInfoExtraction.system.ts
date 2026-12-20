@@ -75,7 +75,7 @@ function extractTileInfo(world: World, x: number, y: number): TileInfoView {
 
   const modifiers = world.resources
     .get(ModifierIndexResource)
-    .get(index)
+    .getAt(x, y)
     .map((modifier) =>
       Object.freeze({
         property: modifier.property,

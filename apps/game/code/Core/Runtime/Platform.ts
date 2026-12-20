@@ -23,4 +23,6 @@ export interface GamePlatform {
   onPointerDown(handler: (press: PlatformPointerPress) => void): () => void;
   /** Touches enfoncées, déjà filtrées (répétitions, champs de saisie). */
   onKeyDown(handler: (code: string) => void): () => void;
+  /** Touches actuellement maintenues (KeyboardEvent.code). */
+  getHeldKeys(): ReadonlySet<string>;
 }

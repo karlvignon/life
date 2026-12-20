@@ -8,8 +8,9 @@ export function screenToGrid(
   screenX: number,
   screenY: number,
 ): { x: number; y: number } | null {
-  const x = Math.floor((screenX - viewport.originX) / viewport.cellSize);
-  const y = Math.floor((screenY - viewport.originY) / viewport.cellSize);
+  const size = viewport.cellSize * viewport.scale;
+  const x = Math.floor((screenX - viewport.originX) / size);
+  const y = Math.floor((screenY - viewport.originY) / size);
   return x >= 0 && y >= 0 && x < grid.width && y < grid.height
     ? { x, y }
     : null;

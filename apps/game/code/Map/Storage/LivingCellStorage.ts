@@ -7,10 +7,7 @@ import {
   createBehaviorSetFromIds,
 } from "../Components/BehaviorSet.component";
 import { EssenceRefComponentType } from "../Components/EssenceRef.component";
-import {
-  GridPositionComponentType,
-  type GridPositionComponent,
-} from "../Components/GridPosition.component";
+import { GridPositionComponentType } from "../Components/GridPosition.component";
 import { LifeIdentityComponentType } from "../Components/LifeIdentity.component";
 import { LivingCellComponentType } from "../Components/LivingCell.component";
 import { OwnershipComponentType } from "../Components/Ownership.component";
@@ -192,14 +189,6 @@ export function extractLivingCellSnapshot(
     behaviors: behaviors.behaviors,
     lifeId: identity.lifeId,
   });
-}
-
-export function collectLivingPositions(
-  world: World,
-): ReadonlyArray<readonly [EntityId, GridPositionComponent]> {
-  return [
-    ...world.query(LivingCellComponentType, GridPositionComponentType),
-  ].map(([entity, , position]) => [entity, position] as const);
 }
 
 export function validateLivingCellData(input: LivingCellData): void {

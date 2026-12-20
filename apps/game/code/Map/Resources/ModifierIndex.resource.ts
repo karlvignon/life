@@ -2,38 +2,49 @@ import {
   CellModifierStoreResource,
   type EnvironmentalModifierRecord,
 } from "../../Core/Contracts/Cell.contract";
-import type { CellIndex } from "../Types/Grid.type";
 
-/** Stockage Map générique ; la définition métier d'un modificateur reste hors du composant. */
+interface ModifierEntry<TModifier> {
+  readonly modifier: TModifier;
+  readonly expiresAfterCycle: number | null;
+  readonly sourceLifeId?: string;
+}
+
+/**
+ * Stockage Map générique ; la définition métier d'un modificateur reste hors du composant.
+ * Adressé par coordonnées (ligne, puis colonne) : l'appelant n'a pas à
+ * connaître les dimensions de la grille.
+ */
 export class ModifierIndex<TModifier = EnvironmentalModifierRecord> {
-  private readonly byTarget = new Map<
-    CellIndex,
-    Array<{
-      readonly modifier: TModifier;
-      readonly expiresAfterCycle: number | null;
-      readonly sourceLifeId?: string;
-    }>
+  private readonly rows = new Map<
+    number,
+    Map<number, Array<ModifierEntry<TModifier>>>
   >();
 
-  get(index: CellIndex): ReadonlyArray<TModifier> {
-    return (this.byTarget.get(index) ?? []).map(({ modifier }) => modifier);
+  getAt(x: number, y: number): ReadonlyArray<TModifier> {
+    return (this.rows.get(y)?.get(x) ?? []).map(({ modifier }) => modifier);
   }
 
-  add(
-    index: CellIndex,
+  addAt(
+    x: number,
+    y: number,
     modifier: TModifier,
     options: Readonly<{
       expiresAfterCycle?: number | null;
       sourceLifeId?: string;
     }> = {},
   ): void {
-    const modifiers = this.byTarget.get(index) ?? [];
-    modifiers.push({
+    let row = this.rows.get(y);
+    if (!row) {
+      row = new Map();
+      this.rows.set(y, row);
+    }
+    const entries = row.get(x) ?? [];
+    entries.push({
       modifier,
       expiresAfterCycle: options.expiresAfterCycle ?? null,
       sourceLifeId: options.sourceLifeId,
     });
-    this.byTarget.set(index, modifiers);
+    row.set(x, entries);
   }
 
   expireBeforeCycle(currentCycle: number): void {
@@ -50,9 +61,10 @@ export class ModifierIndex<TModifier = EnvironmentalModifierRecord> {
     this.removeWhere((entry) => entry.sourceLifeId === sourceLifeId);
   }
 
-  remove(index: CellIndex, key: string, sourceLifeId?: string): void {
-    const entries = this.byTarget.get(index);
-    if (!entries) return;
+  removeAt(x: number, y: number, key: string, sourceLifeId?: string): void {
+    const row = this.rows.get(y);
+    const entries = row?.get(x);
+    if (!row || !entries) return;
     const retained = entries.filter(
       ({ modifier, sourceLifeId: entrySource }) => {
         const record = modifier as EnvironmentalModifierRecord;
@@ -62,29 +74,28 @@ export class ModifierIndex<TModifier = EnvironmentalModifierRecord> {
         );
       },
     );
-    if (retained.length === 0) this.byTarget.delete(index);
-    else this.byTarget.set(index, retained);
-  }
-
-  delete(index: CellIndex): boolean {
-    return this.byTarget.delete(index);
+    if (retained.length > 0) {
+      row.set(x, retained);
+      return;
+    }
+    row.delete(x);
+    if (row.size === 0) this.rows.delete(y);
   }
 
   clear(): void {
-    this.byTarget.clear();
+    this.rows.clear();
   }
 
   private removeWhere(
-    predicate: (entry: {
-      readonly modifier: TModifier;
-      readonly expiresAfterCycle: number | null;
-      readonly sourceLifeId?: string;
-    }) => boolean,
+    predicate: (entry: ModifierEntry<TModifier>) => boolean,
   ): void {
-    for (const [index, entries] of this.byTarget) {
-      const retained = entries.filter((entry) => !predicate(entry));
-      if (retained.length === 0) this.byTarget.delete(index);
-      else this.byTarget.set(index, retained);
+    for (const [y, row] of this.rows) {
+      for (const [x, entries] of row) {
+        const retained = entries.filter((entry) => !predicate(entry));
+        if (retained.length === 0) row.delete(x);
+        else row.set(x, retained);
+      }
+      if (row.size === 0) this.rows.delete(y);
     }
   }
 }

@@ -8,6 +8,7 @@ export class FakePlatform implements GamePlatform {
   /** Cible renvoyée par `hitTest` : simule un panneau sous le pointeur. */
   pointerTarget: Container | null = null;
   fps = 60;
+  private readonly heldKeys = new Set<string>();
   private readonly pointerHandlers = new Set<
     (press: PlatformPointerPress) => void
   >();
@@ -63,5 +64,20 @@ export class FakePlatform implements GamePlatform {
 
   pressKey(code: string): void {
     for (const handler of this.keyHandlers) handler(code);
+  }
+
+  getHeldKeys(): ReadonlySet<string> {
+    return this.heldKeys;
+  }
+
+  /** Maintient des touches enfoncées jusqu'à `releaseKeys`. */
+  holdKeys(...codes: string[]): void {
+    for (const code of codes) this.heldKeys.add(code);
+  }
+
+  /** Relâche les touches données, ou toutes sans argument. */
+  releaseKeys(...codes: string[]): void {
+    if (codes.length === 0) this.heldKeys.clear();
+    for (const code of codes) this.heldKeys.delete(code);
   }
 }

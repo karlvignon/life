@@ -64,6 +64,7 @@ export function registerCoreFeature(
     pointer: null,
     pointerPresses: [],
     keysPressed: [],
+    keysHeld: new Set(),
   };
   const uiLayers = new Set<Container>();
 

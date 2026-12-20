@@ -4,6 +4,8 @@ import {
   ESSENCE_DEFINITIONS,
 } from "@/shared/cards/Card.catalog";
 import type { CardDefinition } from "@/shared/cards/Card.type";
+import { CARD_COST, countCardPowers } from "@/shared/cards/CardCost";
+import { cardPattern } from "@/shared/cards/CardPattern";
 import {
   BIRTH_SHAPES,
   DEFAULT_FAMILY_BIRTH_SHAPE,
@@ -21,6 +23,10 @@ const CONTENT_BEHAVIORS = CARD_DEFINITIONS.flatMap(
 function createCatalogs() {
   const behaviors = createBehaviorCatalog(CONTENT_BEHAVIORS);
   return { behaviors, essences: createEssenceCatalog(behaviors) };
+}
+
+function positions(cells: ReadonlyArray<{ x: number; y: number }>) {
+  return cells.map(({ x, y }) => ({ x, y }));
 }
 
 describe("CardCatalog", () => {
@@ -65,18 +71,22 @@ describe("CardCatalog", () => {
         familyId === "flora" ? floraShape : defaultBirthShapeOf(familyId),
     });
     const card = catalog.getCard("flora:flora-birth")!;
-    expect(card.pattern.getCells()).toEqual(layoutBirthShape("ring").parents);
+    expect(positions(card.pattern.getCells())).toEqual(
+      layoutBirthShape("ring").parents,
+    );
     expect(card.rulesText).toContain(BIRTH_SHAPES.ring.parentsText);
 
     floraShape = "cross";
-    expect(card.pattern.getCells()).toEqual(layoutBirthShape("cross").parents);
+    expect(positions(card.pattern.getCells())).toEqual(
+      layoutBirthShape("cross").parents,
+    );
     expect(card.rulesText).toContain(BIRTH_SHAPES.cross.parentsText);
     expect(card.id).toBe("flora:flora-birth");
 
     // Les autres familles ne sont pas touchées.
-    expect(catalog.getCard("tree:tree-birth")!.pattern.getCells()).toEqual(
-      layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.tree).parents,
-    );
+    expect(
+      positions(catalog.getCard("tree:tree-birth")!.pattern.getCells()),
+    ).toEqual(layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.tree).parents);
   });
 
   it("rejects a birth card for a family that follows no birth shape", () => {
@@ -85,10 +95,9 @@ describe("CardCatalog", () => {
         new CardCatalog(createCatalogs().essences, {
           definitions: [
             {
+              id: "static:static-birth",
               familyId: "static",
-              patternId: "static-birth",
               label: "Birth pattern",
-              staminaCost: 1,
               followsBirthShape: true,
             },
           ],
@@ -104,7 +113,6 @@ describe("CardCatalog", () => {
       id: "tree:start",
       familyId: "tree",
       label: "START",
-      staminaCost: 1,
     });
     expect(start?.essence.id).toBe("tree");
     expect(start?.behaviors.map(({ behaviorId }) => behaviorId)).toEqual([
@@ -120,28 +128,105 @@ describe("CardCatalog", () => {
     expect(catalog.getFamily("tree")?.essence.id).toBe("tree");
   });
 
-  it("uses the card's own essence variant when it declares one", () => {
+  it("gives each pattern cell its assigned essence, the family one by default", () => {
     const catalog = new CardCatalog(createCatalogs().essences);
-    const variants = catalog.cards.filter(
-      (card) => card.essence.id !== card.familyId,
-    );
+    const essencesOf = (cardId: string) =>
+      catalog
+        .getCard(cardId)!
+        .pattern.getCells()
+        .map(({ essence }) => essence.id);
 
-    expect(variants.length).toBeGreaterThan(0);
-    for (const card of variants) {
-      const definition = CARD_DEFINITIONS.find(
-        ({ familyId, patternId }) => `${familyId}:${patternId}` === card.id,
-      ) as CardDefinition;
-      expect(card.essence.id).toBe(definition.essenceId);
+    expect(essencesOf("mushroom:horizontal-line")).toEqual([
+      "mushroom",
+      "mushroom",
+      "mushroom",
+    ]);
+    expect(essencesOf("mushroom:mushroom-sprout")).toEqual([
+      "mushroom-sprout",
+      "mushroom-sprout",
+    ]);
+    expect(
+      catalog
+        .getCard("mushroom:mushroom-sprout")!
+        .assignedEssences.map(({ id }) => id),
+    ).toEqual(["mushroom-sprout"]);
+    expect(catalog.getCard("mushroom:start")!.assignedEssences).toEqual([]);
+
+    const mixed = new CardCatalog(createCatalogs().essences, {
+      definitions: [
+        {
+          id: "mushroom:mixed",
+          familyId: "mushroom",
+          label: "Mixed",
+          pattern: {
+            width: 3,
+            height: 1,
+            cells: [
+              { x: 0, y: 0 },
+              { x: 1, y: 0, essenceId: "mushroom-sprout" },
+              { x: 2, y: 0, essenceId: "turning-mushroom" },
+            ],
+          },
+        },
+      ],
+    }).getCard("mushroom:mixed")!;
+    expect(mixed.pattern.getCells().map(({ essence }) => essence.id)).toEqual([
+      "mushroom",
+      "mushroom-sprout",
+      "turning-mushroom",
+    ]);
+    expect(mixed.essence.id).toBe("mushroom");
+    expect(mixed.staminaCost).toBe(
+      3 * CARD_COST.cell + 2 * CARD_COST.assignedEssence,
+    );
+  });
+
+  it("computes every card cost from its content, never above the maximum", () => {
+    const catalog = new CardCatalog(createCatalogs().essences, {
+      selectableFamilyIds: ESSENCE_DEFINITIONS.map(({ id }) => id),
+    });
+
+    for (const definition of CARD_DEFINITIONS) {
+      const card = catalog.getCard(definition.id)!;
+      expect(card.staminaCost, card.id).toBe(
+        card.pattern.getCells().length * CARD_COST.cell +
+          card.assignedEssences.length * CARD_COST.assignedEssence +
+          countCardPowers(definition.behaviors) * CARD_COST.power,
+      );
+      expect(card.staminaCost, card.id).toBeGreaterThan(0);
+      expect(card.staminaCost, card.id).toBeLessThanOrEqual(CARD_COST.maximum);
+    }
+    // Une essence assignée et un pouvoir se paient en plus des cellules.
+    expect(catalog.getCard("mushroom:mushroom-sprout")!.staminaCost).toBe(
+      2 * CARD_COST.cell + CARD_COST.assignedEssence,
+    );
+    expect(catalog.getCard("flora:poison-flora")!.staminaCost).toBe(
+      CARD_COST.cell + CARD_COST.power,
+    );
+  });
+
+  it("makes a birth card cost the cells of its current shape", () => {
+    let floraShape: BirthShapeId = "ring";
+    const card = new CardCatalog(createCatalogs().essences, {
+      birthShapeOf: (familyId) =>
+        familyId === "flora" ? floraShape : defaultBirthShapeOf(familyId),
+    }).getCard("flora:flora-birth")!;
+
+    for (const shapeId of ["ring", "cross", "diagonal"] as const) {
+      floraShape = shapeId;
+      expect(card.staminaCost).toBe(
+        layoutBirthShape(shapeId).parents.length * CARD_COST.cell,
+      );
     }
   });
 
   it("rejects an inconsistent catalog at startup", () => {
     const { essences } = createCatalogs();
     const card: CardDefinition = {
+      id: "tree:start",
       familyId: "tree",
-      patternId: "start",
       label: "START",
-      staminaCost: 1,
+      pattern: cardPattern("x=1;y=1;cells=1"),
     };
 
     expect(
@@ -150,17 +235,89 @@ describe("CardCatalog", () => {
     expect(
       () =>
         new CardCatalog(essences, {
-          definitions: [{ ...card, staminaCost: 0 }],
-        }),
-    ).toThrow("Invalid stamina cost for card: tree:start");
-    expect(
-      () =>
-        new CardCatalog(essences, {
           definitions: [{ ...card, familyId: "unknown" }],
         }),
     ).toThrow("Unknown essence family: unknown");
     expect(
+      () =>
+        new CardCatalog(essences, {
+          definitions: [
+            { ...card, pattern: cardPattern("x=1;y=1;cells=1", "ghost") },
+          ],
+        }),
+    ).toThrow("Unknown essence: ghost");
+    expect(
+      () =>
+        new CardCatalog(essences, {
+          definitions: [
+            { ...card, pattern: cardPattern("x=1;y=1;cells=1", "flora") },
+          ],
+        }),
+    ).toThrow("essence flora does not belong to family tree");
+    expect(
       () => new CardCatalog(essences, { selectableFamilyIds: [] }),
     ).toThrow("card catalog needs at least one selectable family");
+  });
+
+  it("lists for each family the essences a created card may assign", () => {
+    const catalog = new CardCatalog(createCatalogs().essences);
+    const assignable = (familyId: string) =>
+      catalog.getFamily(familyId)!.assignableEssences.map(({ id }) => id);
+
+    expect(assignable("mushroom")).toEqual(["mushroom-sprout"]);
+    expect(assignable("flora")).toEqual([]);
+    expect(assignable("tree")).toEqual([]);
+  });
+
+  it("adds a card created during the game, with the startup checks", () => {
+    const catalog = new CardCatalog(createCatalogs().essences);
+    const count = catalog.cards.length;
+    const definition: CardDefinition = {
+      id: "custom:1",
+      familyId: "mushroom",
+      label: "Custom 1",
+      pattern: cardPattern("x=2;y=1;cells=11", "mushroom-sprout"),
+    };
+
+    const card = catalog.addCard(definition);
+    expect(catalog.getCard("custom:1")).toBe(card);
+    expect(catalog.cards).toHaveLength(count + 1);
+    expect(catalog.getCardsForFamily("mushroom")).toContain(card);
+    expect(card.staminaCost).toBe(
+      2 * CARD_COST.cell + CARD_COST.assignedEssence,
+    );
+
+    expect(() => catalog.addCard(definition)).toThrow(
+      "Duplicate card id: custom:1",
+    );
+    expect(() =>
+      catalog.addCard({ ...definition, id: "custom:2", familyId: "static" }),
+    ).toThrow("Family static is not playable");
+    expect(() =>
+      catalog.addCard({
+        ...definition,
+        id: "custom:3",
+        pattern: cardPattern("x=1;y=1;cells=1", "flora"),
+      }),
+    ).toThrow("essence flora does not belong to family mushroom");
+    expect(catalog.cards).toHaveLength(count + 1);
+  });
+
+  it("rejects a card that costs more than the maximum", () => {
+    const { essences } = createCatalogs();
+    const side = Math.ceil(Math.sqrt(CARD_COST.maximum / CARD_COST.cell)) + 1;
+    const definition: CardDefinition = {
+      id: "tree:forest",
+      familyId: "tree",
+      label: "Forest",
+      pattern: cardPattern(
+        `x=${side};y=${side};cells=${"1".repeat(side ** 2)}`,
+      ),
+    };
+
+    expect(side ** 2 * CARD_COST.cell).toBeGreaterThan(CARD_COST.maximum);
+    expect(
+      () => new CardCatalog(essences, { definitions: [definition] }),
+    ).toThrow(`above the maximum of ${CARD_COST.maximum}`);
   });
 });

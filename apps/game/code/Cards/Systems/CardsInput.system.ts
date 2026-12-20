@@ -18,6 +18,11 @@ import {
   MapViewportResource,
   screenToGrid,
 } from "../../Map/main";
+import type { EssenceDefinition } from "../../Plants/main";
+import {
+  CardHandComponentType,
+  selectedPlayerHand,
+} from "../Components/CardHand.component";
 import type { Placeable } from "../Model/Placeable";
 import { CardCatalogResource } from "../Resources/CardCatalog.resource";
 import { CardSelectionResource } from "../Resources/CardSelection.resource";
@@ -38,6 +43,7 @@ export class CardsInputSystem implements System {
     ControlsResource,
     DevSettingsResource,
     CardCatalogResource,
+    CardHandComponentType,
     HoveredGridCellResource,
     MapViewportResource,
     GridResource,
@@ -66,9 +72,21 @@ export class CardsInputSystem implements System {
         balance.setBirthShape(familyId, shapeId);
       }
     }
+    // Seules les cartes en main du joueur actif se jouent. La famille
+    // sélectionnée suit la carte choisie.
+    const hand = selectedPlayerHand(world);
     for (const { cardId } of events.read("card:select")) {
-      const card = catalog.getCard(cardId);
-      if (card) selection.toggleSelectedCard(card);
+      const card = hand.get(cardId);
+      const family = card && catalog.getFamily(card.familyId);
+      if (!card || !family) continue;
+      selection.setSelectedFamily(family);
+      selection.toggleSelectedCard(card);
+    }
+    // Une carte retirée de la main, ou restée chez un autre joueur, ne peut
+    // plus être posée.
+    const selectedCardId = selection.getSelectedCardId();
+    if (selectedCardId !== null && !hand.has(selectedCardId)) {
+      selection.clearSelectedCard();
     }
 
     const rotations =
@@ -114,23 +132,34 @@ function createPlacementCommand(
   staminaCost: number,
 ) {
   const player = selectedPlayer(world);
-  const essence = placement.getEssence();
+  const cells = placement.getWorldCells();
+  // Le gabarit porte l'essence de la première case ; les cases d'une autre
+  // essence la remplacent pour elles seules.
+  const template = cells[0]!.essence;
   const free =
     world.resources.get(DevSettingsResource).cardStaminaCostsDisabled;
   return {
     kind: "place-cells",
     rules: "seeding",
     staminaCost: free ? 0 : staminaCost,
-    cells: placement.getWorldCells(),
+    cells: cells.map(({ x, y, essence }) =>
+      essence.id === template.id ? { x, y } : { x, y, ...cellState(essence) },
+    ),
     template: {
-      essenceId: essence.id,
-      life: essence.initialState.life,
-      maximumLife: essence.initialState.maximumLife,
-      reproductionPoints: essence.initialState.reproductionPoints,
+      ...cellState(template),
       playerId: player.playerId,
       teamId: player.teamId,
       rotationDegrees: placement.getRotation(),
       behaviors: placement.getBehaviors(),
     },
   } as const;
+}
+
+function cellState(essence: Readonly<EssenceDefinition>) {
+  return {
+    essenceId: essence.id,
+    life: essence.initialState.life,
+    maximumLife: essence.initialState.maximumLife,
+    reproductionPoints: essence.initialState.reproductionPoints,
+  };
 }

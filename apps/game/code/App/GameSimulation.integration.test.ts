@@ -6,11 +6,17 @@ import {
   layoutBirthShape,
   type BirthShapeId,
 } from "@/shared/contracts/BirthShape";
+import { CARD_DEFINITIONS } from "@/shared/cards/Card.catalog";
+import { CARD_COST } from "@/shared/cards/CardCost";
 import {
+  CardCatalogResource,
+  CardCreatorResource,
+  CardHandComponentType,
   CardSelectionResource,
   type CardId,
   type EssenceFamilyId,
 } from "../Cards/main";
+import { SELECTABLE_ESSENCE_FAMILY_IDS } from "../Cards/Resources/CardCatalog.resource";
 import {
   LivingCellComponentType,
   SimulationCycleResource,
@@ -64,6 +70,12 @@ type UiEventMap = {
   "essence:select": { essenceId: EssenceFamilyId };
   "birth-shape:select": { familyId: EssenceFamilyId; shapeId: BirthShapeId };
   "player:select": { playerId: string };
+  "card-creator:open": void;
+  "card-creator:close": void;
+  "card-creator:family": { familyId: EssenceFamilyId };
+  "card-creator:essence": { essenceId: string | null };
+  "card-creator:cell": { x: number; y: number };
+  "card-creator:validate": void;
   "map:clear": void;
 };
 
@@ -72,6 +84,11 @@ const NO_GROWTH = Object.fromEntries(
   Object.keys(DEFAULT_FAMILY_GROWTH_CYCLES).map((familyId) => [familyId, 0]),
 );
 
+/** Toutes les cartes jouables : chaque test joue celle dont il a besoin. */
+const FULL_HAND = CARD_DEFINITIONS.filter(({ familyId }) =>
+  SELECTABLE_ESSENCE_FAMILY_IDS.includes(familyId),
+).map(({ id }) => id);
+
 function createGame(config: GameConfig = {}) {
   const platform = new FakePlatform(SCREEN.width, SCREEN.height);
   const runtime = new GameRuntime();
@@ -79,6 +96,8 @@ function createGame(config: GameConfig = {}) {
     // Horloge arrêtée et stamina figée : chaque test avance le temps lui-même.
     simulation: { initialSpeed: 0, minSpeed: 0, maxSpeed: 10 },
     map: GRID,
+    // Main complète par défaut : un test sur la main fixe la sienne.
+    initialHand: FULL_HAND,
     ...config,
     // Sans durée de pousse par défaut : un test qui la vérifie la fixe.
     gameData: {
@@ -147,6 +166,18 @@ function createGame(config: GameConfig = {}) {
     cellCount(): number {
       return world.resources.get(SpatialIndexResource).size;
     },
+    hand(playerId: string = DEFAULT_PLAYER_ID) {
+      const entity = world.resources.get(PlayerIndexResource).get(playerId)!;
+      return world.requireComponent(entity, CardHandComponentType);
+    },
+    selectedCardId(): CardId | null {
+      return world.resources.get(CardSelectionResource).getSelectedCardId();
+    },
+    /** Coût calculé de la carte, tel que le catalogue de la partie le donne. */
+    costOf(cardId: CardId): number {
+      return world.resources.get(CardCatalogResource).getCard(cardId)!
+        .staminaCost;
+    },
     stamina(playerId: string = DEFAULT_PLAYER_ID): number {
       const entity = world.resources.get(PlayerIndexResource).get(playerId)!;
       return world.requireComponent(entity, StaminaComponentType).current;
@@ -189,7 +220,8 @@ describe("game simulation without a renderer", () => {
       teamId: "blue",
     });
     expect(game.cellCount()).toBe(1);
-    expect(game.stamina()).toBe(99);
+    expect(game.costOf("mushroom:start")).toBe(CARD_COST.cell);
+    expect(game.stamina()).toBe(100 - game.costOf("mushroom:start"));
   });
 
   it("ignores a click while no card is selected", () => {
@@ -215,7 +247,9 @@ describe("game simulation without a renderer", () => {
 
     expect(game.cellAt(9, 9)).not.toBeNull();
     expect(game.cellAt(10, 5)).toBeNull();
-    expect(game.stamina()).toBe(98);
+    expect(game.stamina()).toBe(
+      100 - game.costOf("mushroom:start") - game.costOf("mushroom:cell"),
+    );
   });
 
   it("keeps each team inside its own seed range", () => {
@@ -238,27 +272,34 @@ describe("game simulation without a renderer", () => {
       teamId: "red",
     });
     expect(game.cellAt(14, 10)).toMatchObject({ teamId: "red" });
-    expect(game.stamina(THIRD_LOCAL_PLAYER_ID)).toBe(98);
-    expect(game.stamina(DEFAULT_PLAYER_ID)).toBe(99);
+    expect(game.stamina(THIRD_LOCAL_PLAYER_ID)).toBe(
+      100 - game.costOf("mushroom:start") - game.costOf("mushroom:cell"),
+    );
+    expect(game.stamina(DEFAULT_PLAYER_ID)).toBe(
+      100 - game.costOf("mushroom:start"),
+    );
   });
 
   it("rejects a card the player cannot afford, unless costs are disabled", () => {
-    const game = createGame({ player: { initialStamina: 10 } });
+    // Juste assez pour la carte START, pas pour la croix qui suit.
+    const game = createGame({ player: { initialStamina: 2 * CARD_COST.cell } });
+    const afterStart = 2 * CARD_COST.cell - game.costOf("tree:start");
+    expect(game.costOf("tree:five-cell-cross")).toBeGreaterThan(afterStart);
     game.selectFamily("tree");
     game.selectCard("tree:start");
     game.clickCell(5, 5);
-    expect(game.stamina()).toBe(9);
+    expect(game.stamina()).toBe(afterStart);
 
     game.selectCard("tree:five-cell-cross");
     game.clickCell(6, 6);
     expect(game.cellCount()).toBe(1);
-    expect(game.stamina()).toBe(9);
+    expect(game.stamina()).toBe(afterStart);
 
     game.world.resources.get(DevSettingsResource).cardStaminaCostsDisabled =
       true;
     game.clickCell(6, 6);
     expect(game.cellCount()).toBe(6);
-    expect(game.stamina()).toBe(9);
+    expect(game.stamina()).toBe(afterStart);
   });
 
   it("recovers stamina with real time, up to the maximum", () => {
@@ -318,7 +359,7 @@ describe("game simulation without a renderer", () => {
     const preview = game.world.resources
       .get(CardSelectionResource)
       .getPreviewPlaceable();
-    expect(preview?.getWorldCells()).toEqual([
+    expect(preview?.getWorldCells().map(({ x, y }) => ({ x, y }))).toEqual([
       { x: 3, y: 2 },
       { x: 4, y: 2 },
       { x: 5, y: 2 },
@@ -587,7 +628,12 @@ describe("game simulation without a renderer", () => {
     game.clickCell(9, 5);
     expect(game.cellCount()).toBe(1 + parents.length);
     expect(game.cellAt(9 + birth.x, 5 + birth.y)).toBeNull();
-    expect(game.stamina()).toBe(100 - 1 - 80);
+    expect(game.costOf("flora:flora-birth")).toBe(
+      parents.length * CARD_COST.cell,
+    );
+    expect(game.stamina()).toBe(
+      100 - game.costOf("flora:start") - game.costOf("flora:flora-birth"),
+    );
 
     game.advanceCycles(1);
     expect(game.cellAt(9 + birth.x, 5 + birth.y)).toMatchObject({
@@ -654,6 +700,220 @@ describe("game simulation without a renderer", () => {
     game.frame();
     expect(balance.birthShapeRevision).toBe(0);
     expect(balance.getBirthShape("static")).toBeUndefined();
+  });
+
+  it("plays a card created by a player, with one essence per cell", () => {
+    const game = createGame({
+      initialHand: ["mushroom:start", "custom:sprout-line"],
+      customCards: [
+        {
+          id: "custom:sprout-line",
+          label: "Sprout line",
+          familyId: "mushroom",
+          // Dessinée au milieu de la grille de création : recadrée à la pose.
+          cells: [
+            { x: 1, y: 2 },
+            { x: 2, y: 2, essenceId: "mushroom-sprout" },
+            { x: 3, y: 2, essenceId: "mushroom-sprout" },
+          ],
+        },
+      ],
+    });
+    const cost = 3 * CARD_COST.cell + CARD_COST.assignedEssence;
+    expect(game.costOf("custom:sprout-line")).toBe(cost);
+
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    game.selectCard("custom:sprout-line");
+    game.clickCell(6, 6);
+
+    expect(game.cellAt(6, 6)).toMatchObject({ essenceId: "mushroom" });
+    expect(game.cellAt(7, 6)).toMatchObject({ essenceId: "mushroom-sprout" });
+    expect(game.cellAt(8, 6)).toMatchObject({ essenceId: "mushroom-sprout" });
+    expect(game.cellCount()).toBe(4);
+    expect(game.stamina()).toBe(100 - game.costOf("mushroom:start") - cost);
+
+    // Tournée d'un quart de tour, chaque case garde son essence.
+    game.platform.pressKey("KeyR");
+    game.clickCell(3, 2);
+    expect(game.cellAt(3, 2)).toMatchObject({ essenceId: "mushroom" });
+    expect(game.cellAt(3, 3)).toMatchObject({ essenceId: "mushroom-sprout" });
+    expect(game.cellAt(3, 4)).toMatchObject({ essenceId: "mushroom-sprout" });
+    expect(game.cellCount()).toBe(7);
+  });
+
+  it("refuses to start with a custom card that breaks the creation rules", () => {
+    const card = { id: "custom:bad", label: "Bad", familyId: "mushroom" };
+
+    expect(() => createGame({ customCards: [{ ...card, cells: [] }] })).toThrow(
+      "Custom card custom:bad is not valid: no-cell",
+    );
+    expect(() =>
+      createGame({
+        customCards: [{ ...card, familyId: null, cells: [{ x: 0, y: 0 }] }],
+      }),
+    ).toThrow("missing-family");
+    expect(() =>
+      createGame({
+        customCards: [{ ...card, cells: [{ x: 0, y: 0, essenceId: "flora" }] }],
+      }),
+    ).toThrow("essence flora does not belong to family mushroom");
+  });
+
+  it("deals each player the birth pattern card of every family", () => {
+    const game = createGame({ initialHand: undefined });
+    const birthCards = [
+      "mushroom:mushroom-birth",
+      "flora:flora-birth",
+      "tree:tree-birth",
+    ];
+
+    for (const playerId of [DEFAULT_PLAYER_ID, THIRD_LOCAL_PLAYER_ID]) {
+      expect(game.hand(playerId).cards.map(({ id }) => id)).toEqual(birthCards);
+    }
+    // Chaque joueur a sa propre main.
+    expect(game.hand(THIRD_LOCAL_PLAYER_ID)).not.toBe(game.hand());
+
+    // Sans sélecteur de famille, une carte en main se choisit directement.
+    game.selectCard("tree:tree-birth");
+    expect(game.selectedCardId()).toBe("tree:tree-birth");
+    game.selectCard("flora:flora-birth");
+    expect(game.selectedCardId()).toBe("flora:flora-birth");
+  });
+
+  it("only lets a player play the cards of their own hand", () => {
+    const game = createGame({ initialHand: ["mushroom:start"] });
+    const catalog = game.world.resources.get(CardCatalogResource);
+    const cell = catalog.getCard("mushroom:cell")!;
+
+    game.selectCard("mushroom:cell");
+    expect(game.selectedCardId()).toBeNull();
+
+    // La carte reçue devient jouable, pour ce joueur seulement.
+    expect(game.hand().add(cell)).toBe(true);
+    game.selectCard("mushroom:cell");
+    expect(game.selectedCardId()).toBe("mushroom:cell");
+
+    game.selectPlayer(THIRD_LOCAL_PLAYER_ID);
+    expect(game.selectedCardId()).toBeNull();
+    game.selectCard("mushroom:cell");
+    expect(game.selectedCardId()).toBeNull();
+  });
+
+  it("drops the selection when the selected card leaves the hand", () => {
+    const game = createGame({
+      initialHand: ["mushroom:start", "mushroom:cell"],
+    });
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    game.selectCard("mushroom:cell");
+
+    expect(game.hand().remove("mushroom:cell")).toBe(true);
+    game.clickCell(6, 5);
+
+    expect(game.selectedCardId()).toBeNull();
+    expect(game.cellCount()).toBe(1);
+    expect(game.hand().cards.map(({ id }) => id)).toEqual(["mushroom:start"]);
+  });
+
+  it("refuses to start with an unknown card in the initial hand", () => {
+    expect(() => createGame({ initialHand: ["mushroom:ghost"] })).toThrow(
+      "Unknown card in initial hand: mushroom:ghost",
+    );
+  });
+
+  it("creates a card in the hand of the player who designed it", () => {
+    const game = createGame({ initialHand: ["mushroom:start"] });
+    const creator = game.world.resources.get(CardCreatorResource);
+    const emit = game.events.emit.bind(game.events);
+
+    emit("card-creator:open", undefined);
+    emit("card-creator:family", { familyId: "mushroom" });
+    emit("card-creator:cell", { x: 1, y: 1 });
+    game.frame();
+    emit("card-creator:essence", { essenceId: "mushroom-sprout" });
+    emit("card-creator:cell", { x: 2, y: 1 });
+    emit("card-creator:cell", { x: 2, y: 2 });
+    // Posée puis retirée : la case ne compte pas.
+    emit("card-creator:cell", { x: 3, y: 3 });
+    emit("card-creator:cell", { x: 3, y: 3 });
+    game.frame();
+    const cost = 3 * CARD_COST.cell + CARD_COST.assignedEssence;
+    expect(creator.cost).toBe(cost);
+
+    emit("card-creator:validate", undefined);
+    game.frame();
+
+    expect(creator.isOpen).toBe(false);
+    expect(game.hand().cards.map(({ id }) => id)).toEqual([
+      "mushroom:start",
+      "custom:1",
+    ]);
+    expect(game.hand(THIRD_LOCAL_PLAYER_ID).has("custom:1")).toBe(false);
+    expect(game.hand().get("custom:1")).toMatchObject({
+      label: "Custom 1",
+      familyId: "mushroom",
+      staminaCost: cost,
+    });
+
+    // La carte créée se joue comme les autres, recadrée sur ses cases.
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    game.selectCard("custom:1");
+    game.clickCell(6, 6);
+    expect(game.cellAt(6, 6)).toMatchObject({ essenceId: "mushroom" });
+    expect(game.cellAt(7, 6)).toMatchObject({ essenceId: "mushroom-sprout" });
+    expect(game.cellAt(7, 7)).toMatchObject({ essenceId: "mushroom-sprout" });
+    expect(game.stamina()).toBe(100 - game.costOf("mushroom:start") - cost);
+
+    // Une seconde carte reçoit l'id suivant.
+    emit("card-creator:open", undefined);
+    emit("card-creator:family", { familyId: "tree" });
+    emit("card-creator:cell", { x: 0, y: 0 });
+    emit("card-creator:validate", undefined);
+    game.frame();
+    expect(game.hand().get("custom:2")).toMatchObject({
+      familyId: "tree",
+      staminaCost: CARD_COST.cell,
+    });
+  });
+
+  it("creates nothing while the card is incomplete, cancelled or never opened", () => {
+    const game = createGame({ initialHand: ["mushroom:start"] });
+    const creator = game.world.resources.get(CardCreatorResource);
+    const emit = game.events.emit.bind(game.events);
+    const handSize = () => game.hand().size;
+
+    // Créateur fermé : les gestes sont ignorés.
+    emit("card-creator:family", { familyId: "mushroom" });
+    emit("card-creator:cell", { x: 0, y: 0 });
+    emit("card-creator:validate", undefined);
+    game.frame();
+    expect(handSize()).toBe(1);
+
+    // Sans famille puis sans cellule : la validation ne fait rien.
+    emit("card-creator:open", undefined);
+    emit("card-creator:cell", { x: 0, y: 0 });
+    emit("card-creator:validate", undefined);
+    game.frame();
+    expect(creator.isOpen).toBe(true);
+    expect(handSize()).toBe(1);
+
+    // Une essence d'une autre famille, ou non assignable, est refusée.
+    emit("card-creator:family", { familyId: "mushroom" });
+    game.frame();
+    emit("card-creator:essence", { essenceId: "flora" });
+    emit("card-creator:essence", { essenceId: "turning-mushroom" });
+    game.frame();
+    expect(creator.selectedEssenceId).toBeNull();
+    emit("card-creator:family", { familyId: "static" });
+    game.frame();
+    expect(creator.selectedFamilyId).toBe("mushroom");
+
+    emit("card-creator:close", undefined);
+    game.frame();
+    expect(creator.isOpen).toBe(false);
+    expect(handSize()).toBe(1);
   });
 
   it("lets a family reproduce only once its cells are grown", () => {

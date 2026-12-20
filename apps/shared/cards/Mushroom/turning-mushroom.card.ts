@@ -1,11 +1,11 @@
 import { BehaviorInheritanceScore, type CardDefinition } from "../Card.type";
+import { cardPattern } from "../CardPattern";
 
 export const TURNING_MUSHROOM_CARD = Object.freeze({
+  id: "mushroom:turning-mushroom",
   familyId: "mushroom",
-  essenceId: "turning-mushroom",
-  patternId: "turning-mushroom",
+  pattern: cardPattern("x=1;y=1;cells=1", "turning-mushroom"),
   label: "TurningMushroom",
-  staminaCost: 20,
   rulesText:
     "Croissance — chaque naissance part de la précédente : ↓, ↓, →, →, puis recommence.",
   behaviors: Object.freeze([

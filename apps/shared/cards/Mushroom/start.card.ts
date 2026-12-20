@@ -1,10 +1,11 @@
 import type { CardDefinition } from "../Card.type";
+import { cardPattern } from "../CardPattern";
 
 export const MUSHROOM_START_CARD = Object.freeze({
+  id: "mushroom:start",
   familyId: "mushroom",
-  patternId: "start",
+  pattern: cardPattern("x=1;y=1;cells=1"),
   label: "START",
-  staminaCost: 1,
   rulesText:
     "Départ Mushroom. Pose sans portée préalable et crée une portée de semis de 4 cases.",
   behaviors: Object.freeze([

@@ -51,13 +51,7 @@ export class CardSelection {
     this.selectedCard = card;
     this.previewOrigin = null;
     this.placementRotation = 0;
-    this.selectedPlaceable = new Placeable(
-      card.pattern,
-      card.essence,
-      0,
-      0,
-      card.behaviors,
-    );
+    this.selectedPlaceable = new Placeable(card.pattern, 0, 0, card.behaviors);
     this.currentRevision++;
   }
 

@@ -1,11 +1,14 @@
 import type { CellOffset } from "../../../Map/Types/Grid.type";
-import type { PatternId } from "../../../../../shared/cards/Card.type";
+import type { EssenceDefinition } from "../../../Plants/main";
+
+/** Case d'un motif, avec l'essence de la cellule qui y sera posée. */
+export interface PatternCell extends CellOffset {
+  readonly essence: Readonly<EssenceDefinition>;
+}
 
 export abstract class Pattern {
-  abstract readonly id: PatternId;
-
-  /** Positions des cellules vivantes relatives à (0, 0) — coin haut-gauche. */
-  abstract getCells(): ReadonlyArray<CellOffset>;
+  /** Cellules du motif, relatives à (0, 0) — coin haut-gauche. */
+  abstract getCells(): ReadonlyArray<PatternCell>;
 
   getBounds(): { width: number; height: number } {
     const cells = this.getCells();

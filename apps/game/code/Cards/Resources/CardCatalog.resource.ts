@@ -6,6 +6,7 @@ import type {
   CardDefinition,
   EssenceCatalogEntry,
 } from "@/shared/cards/Card.type";
+import { CARD_COST } from "@/shared/cards/CardCost";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import type { EssenceCatalog } from "../../Plants/main";
 import { CardFactory, type BirthShapeResolver } from "../Factory/Card.factory";
@@ -28,11 +29,15 @@ export interface CardCatalogOptions {
   readonly birthShapeOf?: BirthShapeResolver;
 }
 
-/** Cartes et familles jouables, résolues une fois au démarrage. */
+/**
+ * Cartes et familles jouables. Les cartes déclarées sont résolues une fois au
+ * démarrage ; celles que les joueurs créent s'y ajoutent en cours de partie.
+ */
 export class CardCatalog {
   readonly families: ReadonlyArray<EssenceFamily>;
-  readonly cards: ReadonlyArray<Card>;
-  private readonly cardsById: ReadonlyMap<CardId, Card>;
+  private readonly factory: CardFactory;
+  private readonly playableCards: Card[];
+  private readonly cardsById: Map<CardId, Card>;
 
   constructor(essences: EssenceCatalog, options: CardCatalogOptions = {}) {
     const selectable = new Set(
@@ -40,13 +45,24 @@ export class CardCatalog {
     );
     const allFamilies: EssenceFamily[] = (
       options.families ?? ESSENCE_DEFINITIONS
-    ).map((entry) =>
-      Object.freeze({
+    ).map((entry) => {
+      const essence = essences.get(entry.defaultEssenceId);
+      return Object.freeze({
         id: entry.id,
         label: entry.label,
-        essence: essences.get(entry.defaultEssenceId),
-      }),
-    );
+        essence,
+        assignableEssences: Object.freeze(
+          essences
+            .values()
+            .filter(
+              (candidate) =>
+                candidate.assignable &&
+                candidate.familyId === essence.familyId &&
+                candidate.id !== essence.id,
+            ),
+        ),
+      });
+    });
     const factory = new CardFactory(
       allFamilies,
       essences,
@@ -63,11 +79,34 @@ export class CardCatalog {
     if (this.families.length === 0) {
       throw new RangeError("card catalog needs at least one selectable family");
     }
-    this.cards = Object.freeze(
-      allCards.filter((card) => selectable.has(card.familyId)),
+    this.factory = factory;
+    this.playableCards = allCards.filter((card) =>
+      selectable.has(card.familyId),
     );
-    this.cardsById = new Map(this.cards.map((card) => [card.id, card]));
+    this.cardsById = new Map(this.playableCards.map((card) => [card.id, card]));
     Object.freeze(this);
+  }
+
+  get cards(): ReadonlyArray<Card> {
+    return this.playableCards;
+  }
+
+  /**
+   * Ajoute une carte créée en cours de partie, avec les mêmes contrôles
+   * qu'au démarrage : famille jouable, id libre, coût sous le maximum.
+   */
+  addCard(definition: CardDefinition): Card {
+    if (!this.getFamily(definition.familyId)) {
+      throw new RangeError(`Family ${definition.familyId} is not playable`);
+    }
+    if (this.cardsById.has(definition.id)) {
+      throw new RangeError(`Duplicate card id: ${definition.id}`);
+    }
+    const card = this.factory.create(definition);
+    assertWithinMaximumCost(card);
+    this.playableCards.push(card);
+    this.cardsById.set(card.id, card);
+    return card;
   }
 
   getCard(cardId: CardId): Card | undefined {
@@ -89,10 +128,16 @@ function validateCards(cards: ReadonlyArray<Card>): void {
     if (ids.has(card.id)) {
       throw new RangeError(`Duplicate card id: ${card.id}`);
     }
-    if (!Number.isFinite(card.staminaCost) || card.staminaCost <= 0) {
-      throw new RangeError(`Invalid stamina cost for card: ${card.id}`);
-    }
+    assertWithinMaximumCost(card);
     ids.add(card.id);
+  }
+}
+
+function assertWithinMaximumCost(card: Card): void {
+  if (card.staminaCost > CARD_COST.maximum) {
+    throw new RangeError(
+      `Card ${card.id} costs ${card.staminaCost}, above the maximum of ${CARD_COST.maximum}`,
+    );
   }
 }
 

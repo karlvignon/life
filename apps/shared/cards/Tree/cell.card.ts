@@ -1,10 +1,11 @@
 import type { CardDefinition } from "../Card.type";
+import { cardPattern } from "../CardPattern";
 
 export const TREE_CELL_CARD = Object.freeze({
+  id: "tree:cell",
   familyId: "tree",
-  patternId: "cell",
+  pattern: cardPattern("x=1;y=1;cells=1"),
   label: "Cell",
-  staminaCost: 1,
   rulesText:
     "Pose 1 Tree. À sa naissance, refroidit de 2° ses 4 voisins tant qu’il reste en vie.",
   behaviors: Object.freeze([{ type: "seed-range" as const, value: 3 }]),

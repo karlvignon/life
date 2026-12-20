@@ -1,6 +1,6 @@
 import { birthCardRulesText } from "@/shared/cards/BirthCard";
 import type { CardDefinition } from "@/shared/cards/Card.type";
-import { createPattern } from "@/shared/cards/CardPattern.catalog";
+import { countCardPowers } from "@/shared/cards/CardCost";
 import {
   defaultBirthShapeOf,
   type BirthShapeId,
@@ -9,6 +9,7 @@ import { toBehaviorInstance, type EssenceCatalog } from "../../Plants/main";
 import { Card } from "../Model/Card";
 import type { EssenceFamily, EssenceFamilyId } from "../Types/CardUi.type";
 import { BirthShapePattern } from "./PatternFactory/BirthShapePattern.component";
+import { GridPattern } from "./PatternFactory/GridPattern.component";
 
 /** Forme de naissance courante d'une famille, ou undefined sans forme. */
 export type BirthShapeResolver = (
@@ -45,21 +46,41 @@ export class CardFactory {
       : null;
 
     return new Card({
+      id: definition.id,
       familyId: definition.familyId,
       label: definition.label,
-      staminaCost: definition.staminaCost,
       rulesText: currentBirthShape
         ? () => birthCardRulesText(currentBirthShape(), family.label)
         : (definition.rulesText ?? createDefaultRulesText(definition)),
       flavorText: definition.flavorText,
       patternAnnotations: definition.patternAnnotations,
       pattern: currentBirthShape
-        ? new BirthShapePattern(definition.patternId, currentBirthShape)
-        : createPattern(definition.patternId),
-      essence: definition.essenceId
-        ? this.essences.get(definition.essenceId)
-        : family.essence,
+        ? new BirthShapePattern(currentBirthShape, family.essence)
+        : this.createGridPattern(definition, family),
+      familyEssence: family.essence,
       behaviors: (definition.behaviors ?? []).map(toBehaviorInstance),
+      powerCount: countCardPowers(definition.behaviors),
+      followsBirthShape: currentBirthShape !== null,
+    });
+  }
+
+  /** Une case porte l'essence de la famille ou une essence de cette famille. */
+  private createGridPattern(
+    definition: CardDefinition,
+    family: EssenceFamily,
+  ): GridPattern {
+    if (!definition.pattern) {
+      throw new RangeError(`Card ${definition.id} has no pattern`);
+    }
+    return new GridPattern(definition.pattern, (essenceId) => {
+      if (essenceId === undefined) return family.essence;
+      const essence = this.essences.get(essenceId);
+      if (essence.familyId !== family.essence.familyId) {
+        throw new RangeError(
+          `Card ${definition.id}: essence ${essenceId} does not belong to family ${family.id}`,
+        );
+      }
+      return essence;
     });
   }
 

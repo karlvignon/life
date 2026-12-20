@@ -16,6 +16,7 @@ import {
   SpatialIndexResource,
 } from "../../../Map/main";
 import {
+  createEssenceCatalog,
   EssenceCatalogResource,
   EssenceRefComponentType,
   registerPlantsFeature,
@@ -52,10 +53,7 @@ describe("birth shape pattern integration", () => {
       const essence = world.resources.get(EssenceCatalogResource).get(familyId);
       const { birth, parents } = layoutBirthShape(shapeId);
       const placeable = new Placeable(
-        new BirthShapePattern(`${familyId}-birth`, () =>
-          balance.getBirthShape(familyId)!,
-        ),
-        essence,
+        new BirthShapePattern(() => balance.getBirthShape(familyId)!, essence),
         2,
         2,
       );
@@ -64,7 +62,7 @@ describe("birth shape pattern integration", () => {
 
       world.resources.get(MapCommandQueueResource).enqueue({
         kind: "place-cells",
-        cells: placeable.getWorldCells(),
+        cells: placeable.getWorldCells().map(({ x, y }) => ({ x, y })),
         template: {
           essenceId: essence.id,
           ...essence.initialState,
@@ -91,13 +89,21 @@ describe("birth shape pattern integration", () => {
 
   it("follows a shape changed after the pattern was created", () => {
     const balance = new GameBalance({ birthShapes: { flora: "ring" } });
-    const pattern = new BirthShapePattern("flora-birth", () =>
-      balance.getBirthShape("flora")!,
+    const flora = createEssenceCatalog().get("flora");
+    const pattern = new BirthShapePattern(
+      () => balance.getBirthShape("flora")!,
+      flora,
     );
     expect(pattern.getCells()).toHaveLength(8);
 
     balance.setBirthShape("flora", "cross");
-    expect(pattern.getCells()).toEqual(layoutBirthShape("cross").parents);
+    expect(pattern.getCells()).toEqual(
+      layoutBirthShape("cross").parents.map(({ x, y }) => ({
+        x,
+        y,
+        essence: flora,
+      })),
+    );
     expect(pattern.getBounds()).toEqual({ width: 3, height: 3 });
   });
 });

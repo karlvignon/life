@@ -18,6 +18,7 @@ import { GridResource } from "../Resources/Grid.resource";
 import { MapChangeBufferResource } from "../Resources/MapChangeBuffer.resource";
 import {
   MapCommandQueueResource,
+  resolvePlacementCell,
   type MapCommand,
 } from "../Resources/MapCommandQueue.resource";
 import { MapRevisionResource } from "../Resources/MapRevision.resource";
@@ -74,13 +75,15 @@ export class PlacementSystem implements System {
       }
 
       try {
-        for (const position of cells) {
-          validateLivingCellData({ ...template, ...position });
-        }
-        for (const position of cells) {
+        const placements = cells.map((cell) =>
+          resolvePlacementCell(template, cell),
+        );
+        for (const placement of placements) validateLivingCellData(placement);
+        for (const placement of placements) {
+          const position = { x: placement.x, y: placement.y };
           const occupant = spatial.getAt(position.x, position.y, grid.width);
           if (occupant === undefined) {
-            queueSpawnLivingCell(world, commands, { ...template, ...position });
+            queueSpawnLivingCell(world, commands, placement);
             continue;
           }
           const essence = world.requireComponent(

@@ -1,38 +1,49 @@
-import { createCardId } from "../../../../shared/cards/Card.catalog";
+import { assignedEssenceIds, computeCardCost } from "@/shared/cards/CardCost";
 import type { BehaviorInstance, EssenceDefinition } from "../../Plants/main";
 import type { Pattern } from "../Factory/PatternFactory/Pattern.component";
 import type { CardPatternAnnotation } from "../../../../shared/cards/Card.type";
 import type { CardId, EssenceFamilyId } from "../Types/CardUi.type";
 
+type Essence = Readonly<EssenceDefinition>;
+
 export interface CardConfig {
+  readonly id: CardId;
   readonly familyId: EssenceFamilyId;
   readonly label: string;
-  readonly staminaCost: number;
   /** Une fonction est relue à chaque accès, pour un texte qui suit la partie. */
   readonly rulesText: string | (() => string);
   readonly flavorText?: string;
   readonly patternAnnotations?: ReadonlyArray<CardPatternAnnotation>;
   readonly pattern: Pattern;
-  readonly essence: Readonly<EssenceDefinition>;
+  /** Essence de la famille : celle des cases sans essence assignée. */
+  readonly familyEssence: Essence;
   readonly behaviors?: ReadonlyArray<Readonly<BehaviorInstance>>;
+  /** Nombre de pouvoirs payants portés par la carte. */
+  readonly powerCount?: number;
+  /** Carte « Birth pattern » de sa famille. */
+  readonly followsBirthShape?: boolean;
 }
 
 /**
  * Carte résolue depuis une définition déclarative et les catalogues, sans
- * règle de simulation. Ses données sont immuables, sauf le motif et le texte
- * d'une carte « Birth pattern » qui suivent la forme de naissance courante.
+ * règle de simulation. Ses données sont immuables, sauf le motif, le texte et
+ * donc le coût d'une carte « Birth pattern », qui suivent la forme de
+ * naissance courante.
  */
 export class Card {
+  readonly id: CardId;
   readonly pattern: Pattern;
-  readonly essence: Readonly<EssenceDefinition>;
   readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
   readonly patternAnnotations: ReadonlyArray<CardPatternAnnotation>;
   private readonly config: Omit<CardConfig, "behaviors">;
 
   constructor(config: CardConfig) {
+    if (!config.id.trim()) {
+      throw new RangeError("card id must not be empty");
+    }
     this.config = config;
+    this.id = config.id;
     this.pattern = config.pattern;
-    this.essence = config.essence;
     this.patternAnnotations = freezePatternAnnotations(
       config.patternAnnotations ?? [],
       config.pattern.getBounds(),
@@ -43,7 +54,7 @@ export class Card {
     for (const behavior of behaviors) {
       if (!behavior.behaviorId.trim() || behaviorIds.has(behavior.behaviorId)) {
         throw new RangeError(
-          `Card ${config.familyId} behavior ids must be unique and non-empty`,
+          `Card ${config.id} behavior ids must be unique and non-empty`,
         );
       }
       behaviorIds.add(behavior.behaviorId);
@@ -59,8 +70,35 @@ export class Card {
     return this.config.familyId;
   }
 
+  /** Vrai pour la carte « Birth pattern » de sa famille. */
+  get followsBirthShape(): boolean {
+    return this.config.followsBirthShape ?? false;
+  }
+
+  /** Essence principale, pour la présentation : celle de la première case. */
+  get essence(): Essence {
+    return this.pattern.getCells()[0]?.essence ?? this.config.familyEssence;
+  }
+
+  /** Essences des cases autres que celle de la famille, sans doublon. */
+  get assignedEssences(): ReadonlyArray<Essence> {
+    const cells = this.pattern.getCells();
+    const ids = assignedEssenceIds(
+      cells.map(({ essence }) => ({ essenceId: essence.id })),
+      this.config.familyEssence.id,
+    );
+    return ids.map(
+      (id) => cells.find(({ essence }) => essence.id === id)!.essence,
+    );
+  }
+
+  /** Toujours calculé depuis le contenu de la carte, jamais déclaré. */
   get staminaCost(): number {
-    return this.config.staminaCost;
+    return computeCardCost({
+      cellCount: this.pattern.getCells().length,
+      assignedEssenceCount: this.assignedEssences.length,
+      powerCount: this.config.powerCount ?? 0,
+    });
   }
 
   get rulesText(): string {
@@ -70,10 +108,6 @@ export class Card {
 
   get flavorText(): string {
     return this.config.flavorText ?? "";
-  }
-
-  get id(): CardId {
-    return createCardId(this.config.familyId, this.pattern.id);
   }
 }
 

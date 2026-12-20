@@ -6,6 +6,9 @@ import {
 import { Scheduler } from "../../Core/ECS/Scheduler";
 import { World } from "../../Core/ECS/World";
 import type { BehaviorInstance } from "../Components/BehaviorSet.component";
+import { EssenceRefComponentType } from "../Components/EssenceRef.component";
+import { OwnershipComponentType } from "../Components/Ownership.component";
+import { ReproductionComponentType } from "../Components/Reproduction.component";
 import { GridResource } from "../Resources/Grid.resource";
 import { installMapResources } from "../Resources/installMapResources";
 import {
@@ -123,6 +126,66 @@ describe("validatePlacement", () => {
     expect(validatePlacement(world, cells, "mushroom")).toEqual({
       accepted: false,
       reason,
+    });
+  });
+});
+
+describe("placement of a pattern mixing essences", () => {
+  it("checks each cell against its own essence", () => {
+    const { place, world } = setup();
+    place([{ x: 2, y: 2 }], { essenceId: "flora" });
+
+    expect(
+      validatePlacement(
+        world,
+        [
+          { x: 2, y: 2, essenceId: "flora" },
+          { x: 3, y: 2 },
+        ],
+        "mushroom",
+      ),
+    ).toEqual({ accepted: true });
+    expect(
+      validatePlacement(world, [{ x: 2, y: 2, essenceId: "tree" }], "flora"),
+    ).toEqual({ accepted: false, reason: "essence-conflict" });
+  });
+
+  it("spawns each cell with its own essence and state over the template", () => {
+    const { run, spatial, world } = setup();
+
+    expect(
+      run({
+        kind: "place-cells",
+        cells: [
+          { x: 1, y: 1 },
+          { x: 2, y: 1, essenceId: "mushroom-sprout", reproductionPoints: 7 },
+        ],
+        template: template(),
+      }),
+    ).toEqual({ accepted: true });
+
+    const cellAt = (x: number) => {
+      const entity = spatial.getAt(x, 1, WIDTH)!;
+      return {
+        essenceId: world.requireComponent(entity, EssenceRefComponentType)
+          .essenceId,
+        reproductionPoints: world.requireComponent(
+          entity,
+          ReproductionComponentType,
+        ).points,
+        playerId: world.requireComponent(entity, OwnershipComponentType)
+          .playerId,
+      };
+    };
+    expect(cellAt(1)).toEqual({
+      essenceId: "mushroom",
+      reproductionPoints: 10,
+      playerId: "p1",
+    });
+    expect(cellAt(2)).toEqual({
+      essenceId: "mushroom-sprout",
+      reproductionPoints: 7,
+      playerId: "p1",
     });
   });
 });

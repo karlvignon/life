@@ -1,10 +1,11 @@
 import { BehaviorInheritanceScore, type CardDefinition } from "../Card.type";
+import { cardPattern } from "../CardPattern";
 
 export const HEAL_MUSHROOM_CARD = Object.freeze({
+  id: "mushroom:heal-mushroom",
   familyId: "mushroom",
-  patternId: "heal-mushroom",
+  pattern: cardPattern("x=3;y=3;cells=000101010"),
   label: "HealMushroom",
-  staminaCost: 30,
   rulesText:
     "Formation — tous les 10 cycles, soigne de 5 la cellule N encadrée par les 3 champignons.",
   patternAnnotations: Object.freeze([

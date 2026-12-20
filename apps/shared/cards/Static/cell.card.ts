@@ -1,9 +1,10 @@
 import type { CardDefinition } from "../Card.type";
+import { cardPattern } from "../CardPattern";
 
 export const STATIC_CELL_CARD = Object.freeze({
+  id: "static:cell",
   familyId: "static",
-  patternId: "cell",
+  pattern: cardPattern("x=1;y=1;cells=1"),
   label: "Cell",
-  staminaCost: 1,
   behaviors: Object.freeze([{ type: "seed-range" as const, value: 3 }]),
 }) satisfies CardDefinition;

@@ -1,9 +1,10 @@
 import type { CardDefinition } from "../Card.type";
+import { cardPattern } from "../CardPattern";
 
 export const HIGH_LIFE_MWSS_CARD = Object.freeze({
+  id: "high-life:mwss",
   familyId: "high-life",
-  patternId: "mwss",
+  pattern: cardPattern("x=5;y=5;cells=1011101000100110110010000"),
   label: "MWSS",
-  staminaCost: 30,
   behaviors: Object.freeze([{ type: "seed-range" as const, value: 3 }]),
 }) satisfies CardDefinition;

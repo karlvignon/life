@@ -1,0 +1,66 @@
+import type { CardPatternDefinition } from "@/shared/cards/Card.type";
+import type { EssenceId } from "@/shared/contracts/Essence";
+import type { EssenceDefinition } from "../../../Plants/main";
+import { Pattern, type PatternCell } from "./Pattern.component";
+
+/** Essence d'une case ; `undefined` désigne celle de la famille de la carte. */
+export type CellEssenceResolver = (
+  essenceId: EssenceId | undefined,
+) => Readonly<EssenceDefinition>;
+
+/** Motif dessiné case par case, porté par la définition de sa carte. */
+export class GridPattern extends Pattern {
+  private readonly cells: ReadonlyArray<PatternCell>;
+  private readonly bounds: Readonly<{ width: number; height: number }>;
+
+  constructor(
+    definition: CardPatternDefinition,
+    essenceOf: CellEssenceResolver,
+  ) {
+    super();
+    const { width, height } = definition;
+    if (!isPositiveInteger(width) || !isPositiveInteger(height)) {
+      throw new RangeError("pattern size must be positive safe integers");
+    }
+    if (definition.cells.length === 0) {
+      throw new RangeError("pattern must contain at least one living cell");
+    }
+
+    const visited = new Set<string>();
+    this.cells = Object.freeze(
+      definition.cells.map(({ x, y, essenceId }) => {
+        if (
+          !Number.isSafeInteger(x) ||
+          !Number.isSafeInteger(y) ||
+          x < 0 ||
+          y < 0 ||
+          x >= width ||
+          y >= height
+        ) {
+          throw new RangeError(
+            `pattern cell (${x},${y}) is outside its ${width}x${height} grid`,
+          );
+        }
+        const key = `${x}:${y}`;
+        if (visited.has(key)) {
+          throw new RangeError(`pattern cell (${x},${y}) is declared twice`);
+        }
+        visited.add(key);
+        return Object.freeze({ x, y, essence: essenceOf(essenceId) });
+      }),
+    );
+    this.bounds = Object.freeze({ width, height });
+  }
+
+  getCells(): ReadonlyArray<PatternCell> {
+    return this.cells;
+  }
+
+  override getBounds(): { width: number; height: number } {
+    return { ...this.bounds };
+  }
+}
+
+function isPositiveInteger(value: number): boolean {
+  return Number.isSafeInteger(value) && value > 0;
+}

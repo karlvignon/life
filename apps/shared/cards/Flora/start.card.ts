@@ -1,10 +1,11 @@
 import type { CardDefinition } from "../Card.type";
+import { cardPattern } from "../CardPattern";
 
 export const FLORA_START_CARD = Object.freeze({
+  id: "flora:start",
   familyId: "flora",
-  patternId: "start",
+  pattern: cardPattern("x=1;y=1;cells=1"),
   label: "START",
-  staminaCost: 1,
   rulesText:
     "Départ Flora. Pose sans portée préalable et crée une portée de semis de 4 cases.",
   behaviors: Object.freeze([

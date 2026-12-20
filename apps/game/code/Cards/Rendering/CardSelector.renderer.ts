@@ -6,6 +6,7 @@ import {
   CardRenderer,
 } from "./Card.renderer";
 import type { CardEvents } from "../Types/CardUi.type";
+import { ButtonRenderer } from "./Button.renderer";
 import { ClearButtonRenderer } from "./ClearButton.renderer";
 import { RotationControlRenderer } from "./RotationControl.renderer";
 import type { PlaceableRotation } from "../Model/Placeable";
@@ -13,7 +14,6 @@ import {
   DEFAULT_CREATE_BUTTONS_UI_LAYOUT,
   type CardId,
   type CreateButtonsUiLayoutConfig,
-  type EssenceFamilyId,
   type ParentLayoutBounds,
 } from "../Types/CardUi.type";
 
@@ -27,6 +27,7 @@ const CONTROLS_GAP = 7;
 const CONTROLS_HAND_GAP = 10;
 const CONTROLS_MARGIN = 12;
 const HAND_SHELF_HEIGHT = 28;
+const CREATE_CARD_ACCENT = 0x22c55e;
 
 export interface CardHandLayout {
   readonly scale: number;
@@ -45,14 +46,17 @@ export interface CardHandLayoutOptions {
   readonly minimumCardStride?: number;
 }
 
+/** Main de cartes du joueur actif, avec les commandes de pose. */
 export class CardSelectorRenderer extends Container {
   private readonly handShelf = new Graphics();
   private readonly handLayer = new Container();
   private readonly controlsGroup = new Container();
-  private readonly cardViews: CardRenderer[];
+  private cardViews: CardRenderer[] = [];
+  private readonly createCardButton: ButtonRenderer;
   private readonly rotationControl: RotationControlRenderer;
   private readonly clearButton: ClearButtonRenderer;
   private readonly layoutConfig: CreateButtonsUiLayoutConfig;
+  private readonly events: CardEvents;
   private parentBounds: ParentLayoutBounds = { width: 0, height: 0 };
 
   private readonly onCardHoverChanged = (): void => {
@@ -60,16 +64,18 @@ export class CardSelectorRenderer extends Container {
   };
 
   constructor(
-    cards: ReadonlyArray<Card>,
     events: CardEvents,
     rotationShortcutLabel: string,
     layoutConfig: CreateButtonsUiLayoutConfig = DEFAULT_CREATE_BUTTONS_UI_LAYOUT,
   ) {
     super();
 
-    this.cardViews = cards.map(
-      (card) => new CardRenderer(events, card, this.onCardHoverChanged),
-    );
+    this.events = events;
+    this.createCardButton = new ButtonRenderer({
+      label: "Create card",
+      accentColor: CREATE_CARD_ACCENT,
+      onPress: () => events.emit("card-creator:open", undefined),
+    });
     this.rotationControl = new RotationControlRenderer(
       events,
       rotationShortcutLabel,
@@ -83,16 +89,26 @@ export class CardSelectorRenderer extends Container {
     this.handLayer.label = "cardHand";
     this.handLayer.sortableChildren = true;
     this.controlsGroup.label = "cardControls";
-    this.controlsGroup.addChild(this.rotationControl, this.clearButton);
+    this.controlsGroup.addChild(
+      this.createCardButton,
+      this.rotationControl,
+      this.clearButton,
+    );
     this.addChild(this.handShelf, this.handLayer, this.controlsGroup);
-    this.handLayer.addChild(...this.cardViews);
   }
 
-  syncSelectedEssence(selectedEssenceId: EssenceFamilyId): void {
+  /** Remplace les cartes affichées par celles de la main, dans son ordre. */
+  setCards(cards: ReadonlyArray<Card>): void {
     for (const cardView of this.cardViews) {
-      cardView.setAvailable(cardView.getEssenceId() === selectedEssenceId);
+      this.handLayer.removeChild(cardView);
+      cardView.destroy();
     }
+    this.cardViews = cards.map(
+      (card) => new CardRenderer(this.events, card, this.onCardHoverChanged),
+    );
+    if (this.cardViews.length > 0) this.handLayer.addChild(...this.cardViews);
     this.layoutCards();
+    this.layoutControls();
   }
 
   syncSelectedCard(selectedCardId: CardId | null): void {
@@ -125,10 +141,9 @@ export class CardSelectorRenderer extends Container {
   }
 
   private layoutCards(): void {
-    const visibleCards = this.cardViews.filter((cardView) => cardView.visible);
     const layout = computeCardHandLayout(
       this.parentBounds,
-      visibleCards.length,
+      this.cardViews.length,
       {
         horizontalMargin: HORIZONTAL_MARGIN,
         marginBottom: this.layoutConfig.marginBottom,
@@ -136,7 +151,7 @@ export class CardSelectorRenderer extends Container {
       },
     );
 
-    for (const [index, cardView] of visibleCards.entries()) {
+    for (const [index, cardView] of this.cardViews.entries()) {
       const isHovered = cardView.isHovered();
       const isActive = cardView.isActive();
       const stateScale = isHovered ? HOVER_SCALE : isActive ? ACTIVE_SCALE : 1;
@@ -157,30 +172,36 @@ export class CardSelectorRenderer extends Container {
       cardView.zIndex = isHovered ? 2_000 : isActive ? 1_000 : index;
     }
 
-    this.redrawHandShelf(layout, visibleCards.length);
+    this.redrawHandShelf(layout, this.cardViews.length);
   }
 
   private layoutControls(): void {
     const gap = this.layoutConfig.buttonGap ?? CONTROLS_GAP;
-    const controlsWidth = Math.max(
-      this.rotationControl.width,
-      this.clearButton.width,
-    );
+    // Alignées à droite au-dessus de la main : la rotation, puis une ligne
+    // « créer une carte » + « vider ». Deux lignes seulement, pour rester
+    // sous la jauge de stamina.
+    const bottomRowWidth =
+      this.createCardButton.width + gap + this.clearButton.width;
+    const controlsWidth = Math.max(this.rotationControl.width, bottomRowWidth);
+    const bottomRowY = this.rotationControl.height + gap;
     this.rotationControl.position.set(
-      Math.max(0, controlsWidth - this.rotationControl.width),
+      controlsWidth - this.rotationControl.width,
       0,
     );
-    this.clearButton.position.set(
-      Math.max(0, controlsWidth - this.clearButton.width),
-      this.rotationControl.height + gap,
+    this.createCardButton.position.set(
+      controlsWidth - bottomRowWidth,
+      bottomRowY,
     );
-
+    this.clearButton.position.set(
+      controlsWidth - this.clearButton.width,
+      bottomRowY,
+    );
     const controlsHeight =
-      this.rotationControl.height + gap + this.clearButton.height;
-    const visibleCards = this.cardViews.filter((cardView) => cardView.visible);
+      bottomRowY +
+      Math.max(this.createCardButton.height, this.clearButton.height);
     const handLayout = computeCardHandLayout(
       this.parentBounds,
-      visibleCards.length,
+      this.cardViews.length,
       {
         horizontalMargin: HORIZONTAL_MARGIN,
         marginBottom: this.layoutConfig.marginBottom,

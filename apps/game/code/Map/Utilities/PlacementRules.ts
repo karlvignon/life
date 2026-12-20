@@ -2,7 +2,10 @@ import { BLIND_SEEDING_BEHAVIOR_ID } from "../../Core/Contracts/Cell.contract";
 import type { World } from "../../Core/ECS/World";
 import { EssenceRefComponentType } from "../Components/EssenceRef.component";
 import { GridResource } from "../Resources/Grid.resource";
-import type { PlacementTemplate } from "../Resources/MapCommandQueue.resource";
+import type {
+  PlacementCell,
+  PlacementTemplate,
+} from "../Resources/MapCommandQueue.resource";
 import { SpatialIndexResource } from "../Resources/SpatialIndex.resource";
 import { packIndex } from "../Types/Grid.type";
 import { collectSeedRangeCoverage } from "./SeedRange";
@@ -19,11 +22,12 @@ export type PlacementValidationResult =
   | { readonly accepted: true }
   | { readonly accepted: false; readonly reason: PlacementRejection };
 
-type Cells = ReadonlyArray<{ readonly x: number; readonly y: number }>;
+type Cells = ReadonlyArray<PlacementCell>;
 
 /**
  * Règle géométrique commune : chaque case est dans la grille, visée une seule
- * fois, et vide ou déjà occupée par la même essence.
+ * fois, et vide ou déjà occupée par l'essence qu'on y pose (`essenceId`, sauf
+ * pour une case qui porte la sienne).
  */
 export function validatePlacement(
   world: World,
@@ -35,7 +39,8 @@ export function validatePlacement(
   const spatial = world.resources.get(SpatialIndexResource);
   const visited = new Set<number>();
 
-  for (const { x, y } of cells) {
+  for (const cell of cells) {
+    const { x, y } = cell;
     if (!grid.contains(x, y)) return reject("out-of-bounds");
     const index = packIndex(x, y, grid.width);
     if (visited.has(index)) return reject("duplicate-position");
@@ -44,7 +49,7 @@ export function validatePlacement(
     if (
       occupant !== undefined &&
       world.requireComponent(occupant, EssenceRefComponentType).essenceId !==
-        essenceId
+        (cell.essenceId ?? essenceId)
     ) {
       return reject("essence-conflict");
     }

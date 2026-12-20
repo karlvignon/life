@@ -29,6 +29,7 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     priority: 1,
     name: "Mushroom sprout",
     color: 0x8b4513,
+    assignable: true,
     initialState: { reproductionPoints: 7 },
     evolutionBehaviorIds: [FAMILY_BIRTH_BEHAVIOR_ID, "mushroom-sprout-birth"],
     weatherBehaviorIds: ["mushroom-cold-damage"],

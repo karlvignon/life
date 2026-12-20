@@ -11,7 +11,7 @@ import {
   type CardViewData,
 } from "./utils/presentCard.dto";
 import type { CardEvents } from "../Types/CardUi.type";
-import type { CardId, EssenceFamilyId } from "../Types/CardUi.type";
+import type { CardId } from "../Types/CardUi.type";
 
 export const CARD_VIEW_WIDTH = 150;
 export const CARD_VIEW_HEIGHT = 210;
@@ -93,10 +93,6 @@ export class CardRenderer extends Container {
     return this.data.id;
   }
 
-  getEssenceId(): EssenceFamilyId {
-    return this.data.familyId;
-  }
-
   get width(): number {
     return CARD_VIEW_WIDTH;
   }
@@ -129,14 +125,6 @@ export class CardRenderer extends Container {
     this.data = data;
     this.rebuildContent();
     this.redrawChrome();
-  }
-
-  setAvailable(available: boolean): void {
-    this.visible = available;
-    this.eventMode = available ? "static" : "none";
-    if (!available && this.hovered) {
-      this.setHovered(false, false);
-    }
   }
 
   setHovered(hovered: boolean, notify = true): void {
@@ -223,10 +211,10 @@ export class CardRenderer extends Container {
   }
 
   private createFamilyText(): Text {
-    const essenceLabel =
-      this.data.familyLabel === this.data.essence.name
-        ? this.data.familyLabel
-        : `${this.data.familyLabel} · ${this.data.essence.name}`;
+    const essenceLabel = [
+      this.data.familyLabel,
+      ...this.data.assignedEssenceNames,
+    ].join(" · ");
     const family = new Text({
       text: essenceLabel,
       style: {
@@ -263,18 +251,19 @@ export class CardRenderer extends Container {
     const gridHeight = height * cellSize + Math.max(0, height - 1) * gap;
     const startX = PREVIEW_X + (PREVIEW_WIDTH - gridWidth) / 2;
     const startY = PREVIEW_Y + (PREVIEW_HEIGHT - gridHeight) / 2;
-    const livingCells = new Set(
-      this.data.pattern.cells.map(({ x, y }) => `${x}:${y}`),
+    const cellColors = new Map(
+      this.data.pattern.cells.map(({ x, y, color }) => [`${x}:${y}`, color]),
     );
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        const isAlive = livingCells.has(`${x}:${y}`);
+        const cellColor = cellColors.get(`${x}:${y}`);
+        const isAlive = cellColor !== undefined;
         const cellX = startX + x * (cellSize + gap);
         const cellY = startY + y * (cellSize + gap);
         const radius = Math.min(2, cellSize / 4);
         grid.roundRect(cellX, cellY, cellSize, cellSize, radius).fill({
-          color: isAlive ? this.data.essence.color : 0x1e293b,
+          color: cellColor ?? 0x1e293b,
           alpha: isAlive ? 1 : 0.7,
         });
         if (isAlive && cellSize >= 4) {

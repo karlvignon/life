@@ -1,20 +1,17 @@
-import type { CellOffset } from "../../../Map/main";
+import type { EssenceId } from "../contracts/Essence";
+import type { CardPatternDefinition } from "./Card.type";
 
 export type PatternEncoding = string;
 
-export interface ParsedPatternEncoding {
-  readonly width: number;
-  readonly height: number;
-  readonly cells: ReadonlyArray<Readonly<CellOffset>>;
-}
-
 /**
- * Parse un motif au format `x=<largeur>;y=<hauteur>;cells=<bits>`.
- * Les bits sont lus ligne par ligne, de gauche à droite (`1` = vivant).
+ * Écrit le motif d'une carte au format `x=<largeur>;y=<hauteur>;cells=<bits>`.
+ * Les bits sont lus ligne par ligne, de gauche à droite (`1` = cellule).
+ * `essenceId` assigne une même essence à toutes les cases du motif.
  */
-export function parsePatternEncoding(
+export function cardPattern(
   encoding: PatternEncoding,
-): ParsedPatternEncoding {
+  essenceId?: EssenceId,
+): CardPatternDefinition {
   const match = /^x=(\d+);y=(\d+);cells=(.*)$/.exec(encoding);
   if (!match) {
     throw new SyntaxError(
@@ -40,27 +37,22 @@ export function parsePatternEncoding(
     );
   }
 
-  const cells: Array<Readonly<CellOffset>> = [];
+  const cells: CardPatternDefinition["cells"][number][] = [];
   for (let index = 0; index < bits.length; index += 1) {
-    if (bits[index] === "1") {
-      cells.push(
-        Object.freeze({
-          x: index % width,
-          y: Math.floor(index / width),
-        }),
-      );
-    }
+    if (bits[index] !== "1") continue;
+    const position = { x: index % width, y: Math.floor(index / width) };
+    cells.push(
+      Object.freeze(
+        essenceId === undefined ? position : { ...position, essenceId },
+      ),
+    );
   }
 
   if (cells.length === 0) {
     throw new RangeError("pattern must contain at least one living cell");
   }
 
-  return Object.freeze({
-    width,
-    height,
-    cells: Object.freeze(cells),
-  });
+  return Object.freeze({ width, height, cells: Object.freeze(cells) });
 }
 
 function parseDimension(value: string, axis: "x" | "y"): number {

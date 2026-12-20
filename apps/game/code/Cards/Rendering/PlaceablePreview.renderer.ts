@@ -9,8 +9,6 @@ export class PlaceablePreviewRenderer extends Container {
   private readonly cellLayer = new Container();
   private readonly directionArrow = new Graphics();
   private readonly cellGraphics: Graphics[] = [];
-  private lastPatternKey: string | null = null;
-  private lastCellSize = 0;
 
   constructor() {
     super();
@@ -28,43 +26,27 @@ export class PlaceablePreviewRenderer extends Container {
 
     this.visible = true;
 
-    const origin = placeable.getOrigin();
-    const rotation = placeable.getRotation();
-    const patternKey = `${placeable.getPattern().id}:${origin.x}:${origin.y}:${rotation}`;
     const worldCells = placeable.getWorldCells();
-    const color = placeable.getEssence().color;
-
-    if (
-      patternKey !== this.lastPatternKey ||
-      cellSize !== this.lastCellSize ||
-      this.cellGraphics.length !== worldCells.length
-    ) {
-      this.rebuildGraphics(worldCells.length, cellSize, color);
-      this.lastPatternKey = patternKey;
-      this.lastCellSize = cellSize;
+    if (this.cellGraphics.length !== worldCells.length) {
+      this.rebuildGraphics(worldCells.length);
     }
 
     for (let i = 0; i < worldCells.length; i++) {
-      const { x, y } = worldCells[i];
+      const { x, y, essence } = worldCells[i];
       const graphic = this.cellGraphics[i];
       graphic.clear();
-      graphic.rect(0, 0, cellSize, cellSize).fill(color);
+      graphic.rect(0, 0, cellSize, cellSize).fill(essence.color);
       graphic.position.set(x * cellSize, y * cellSize);
     }
 
     this.drawDirectionArrow(placeable, cellSize);
   }
 
-  private rebuildGraphics(
-    count: number,
-    cellSize: number,
-    color: number,
-  ): void {
+  private rebuildGraphics(count: number): void {
     this.clearGraphics();
 
     for (let i = 0; i < count; i++) {
       const graphic = new Graphics();
-      graphic.rect(0, 0, cellSize, cellSize).fill(color);
       this.cellLayer.addChild(graphic);
       this.cellGraphics.push(graphic);
     }
@@ -120,7 +102,6 @@ export class PlaceablePreviewRenderer extends Container {
     }
 
     this.cellGraphics.length = 0;
-    this.lastPatternKey = null;
   }
 
   destroy(): void {

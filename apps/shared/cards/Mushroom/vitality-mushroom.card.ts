@@ -1,10 +1,11 @@
 import { BehaviorInheritanceScore, type CardDefinition } from "../Card.type";
+import { cardPattern } from "../CardPattern";
 
 export const VITALITY_MUSHROOM_CARD = Object.freeze({
+  id: "mushroom:vitality-mushroom",
   familyId: "mushroom",
-  patternId: "vitality-mushroom",
+  pattern: cardPattern("x=1;y=1;cells=1"),
   label: "VitalityMushroom",
-  staminaCost: 1,
   rulesText:
     "Cri de guerre — donne +5 reproductibilité aux 8 cellules voisines. Effet transmissible sans limite.",
   behaviors: Object.freeze([

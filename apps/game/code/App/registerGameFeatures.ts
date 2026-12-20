@@ -1,5 +1,10 @@
 import { CARD_DEFINITIONS } from "@/shared/cards/Card.catalog";
-import { registerCardsFeature, registerCardsView } from "../Cards/main";
+import { createCustomCard } from "@/shared/cards/CustomCard";
+import {
+  registerCardCreatorView,
+  registerCardsFeature,
+  registerCardsView,
+} from "../Cards/main";
 import { registerCoreFeature } from "../Core/main";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
 import type { GamePlatform } from "../Core/Runtime/Platform";
@@ -43,12 +48,19 @@ export function registerGameSimulation(
   registerWeatherFeature(runtime);
   registerPlayerFeature(runtime, { primary: config.player });
   registerMapFeature(runtime, config.map);
+  const cardDefinitions = [
+    ...CARD_DEFINITIONS,
+    ...(config.customCards ?? []).map(createCustomCard),
+  ];
   registerPlantsFeature(runtime, {
-    contentBehaviors: CARD_DEFINITIONS.flatMap(
+    contentBehaviors: cardDefinitions.flatMap(
       ({ behaviors }) => behaviors ?? [],
     ),
   });
-  registerCardsFeature(runtime);
+  registerCardsFeature(runtime, {
+    definitions: cardDefinitions,
+    initialHand: config.initialHand,
+  });
 }
 
 /** Renderers PixiJS ; l'ordre d'appel fixe l'empilement des calques. */
@@ -61,4 +73,6 @@ export function registerGamePresentation(
   registerPlayerHud(runtime);
   registerCardsView(runtime);
   if (config.devOptions?.display.devUi) registerDevTools(runtime);
+  // En dernier : la modale passe au-dessus de tous les autres panneaux.
+  registerCardCreatorView(runtime);
 }

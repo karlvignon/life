@@ -1,11 +1,4 @@
-import type {
-  CardDefinition,
-  CardId,
-  CardPatternId,
-  EssenceCatalogEntry,
-  EssenceFamilyId,
-  PatternId,
-} from "./Card.type";
+import type { CardDefinition, CardId, EssenceCatalogEntry } from "./Card.type";
 import { GAME_OF_LIFE_START_CARD } from "./GameOfLife/start.card";
 import { GAME_OF_LIFE_GENESIS_CARD } from "./GameOfLife/genesis.card";
 import { GAME_OF_LIFE_GLIDER_CARD } from "./GameOfLife/glider.card";
@@ -99,19 +92,6 @@ export const CARD_DEFINITIONS: ReadonlyArray<CardDefinition> = Object.freeze([
   TREE_BIRTH_CARD,
 ]);
 
-export function createCardId(
-  familyId: EssenceFamilyId,
-  patternId: CardPatternId,
-): CardId {
-  return `${familyId}:${patternId}`;
-}
-
-export function getCardDefinition(
-  familyId: EssenceFamilyId,
-  patternId: PatternId,
-): CardDefinition | undefined {
-  return CARD_DEFINITIONS.find(
-    (definition) =>
-      definition.familyId === familyId && definition.patternId === patternId,
-  );
+export function getCardDefinition(cardId: CardId): CardDefinition | undefined {
+  return CARD_DEFINITIONS.find(({ id }) => id === cardId);
 }

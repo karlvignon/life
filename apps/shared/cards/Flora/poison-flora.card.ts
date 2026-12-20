@@ -3,6 +3,7 @@ import {
   type CardDefinition,
   type RelativeCardEffectTarget,
 } from "../Card.type";
+import { cardPattern } from "../CardPattern";
 
 const MOORE_NEIGHBORS: ReadonlyArray<RelativeCardEffectTarget> = Object.freeze(
   [-1, 0, 1].flatMap((offsetY) =>
@@ -13,10 +14,10 @@ const MOORE_NEIGHBORS: ReadonlyArray<RelativeCardEffectTarget> = Object.freeze(
 );
 
 export const POISON_FLORA_CARD = Object.freeze({
+  id: "flora:poison-flora",
   familyId: "flora",
-  patternId: "poison-flora",
+  pattern: cardPattern("x=1;y=1;cells=1"),
   label: "PoisonFlora",
-  staminaCost: 25,
   rulesText:
     "À chaque cycle, inflige 10 dégâts aux 8 cellules voisines — même aux alliées.",
   behaviors: Object.freeze([

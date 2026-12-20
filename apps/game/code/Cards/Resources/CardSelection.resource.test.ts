@@ -3,6 +3,10 @@ import { createEssenceCatalog } from "../../Plants/main";
 import { CardCatalog } from "./CardCatalog.resource";
 import { CardSelection } from "./CardSelection.resource";
 
+function positions(cells: ReadonlyArray<{ x: number; y: number }> = []) {
+  return cells.map(({ x, y }) => ({ x, y }));
+}
+
 function setup() {
   const catalog = new CardCatalog(createEssenceCatalog());
   const mushroom = catalog.getFamily("mushroom")!;
@@ -13,6 +17,7 @@ function setup() {
     tree,
     line: catalog.getCard("mushroom:horizontal-line")!,
     start: catalog.getCard("mushroom:start")!,
+    sprout: catalog.getCard("mushroom:mushroom-sprout")!,
     treeStart: catalog.getCard("tree:start")!,
   };
 }
@@ -33,7 +38,7 @@ describe("CardSelection", () => {
 
     selection.toggleSelectedCard(line);
     expect(selection.getSelectedCardId()).toBe("mushroom:horizontal-line");
-    expect(selection.getSelectedCardStaminaCost()).toBe(30);
+    expect(selection.getSelectedCardStaminaCost()).toBe(line.staminaCost);
     expect(selection.revision).toBe(1);
 
     selection.toggleSelectedCard(line);
@@ -76,11 +81,13 @@ describe("CardSelection", () => {
     expect(selection.getPreviewPlaceable()).toBeNull();
 
     selection.setPreviewOrigin({ x: 4, y: 2 });
-    expect(selection.getPreviewPlaceable()?.getWorldCells()).toEqual([
-      { x: 4, y: 2 },
-      { x: 5, y: 2 },
-      { x: 6, y: 2 },
-    ]);
+    expect(positions(selection.getPreviewPlaceable()?.getWorldCells())).toEqual(
+      [
+        { x: 4, y: 2 },
+        { x: 5, y: 2 },
+        { x: 6, y: 2 },
+      ],
+    );
 
     selection.setPreviewOrigin(null);
     expect(selection.getPreviewPlaceable()).toBeNull();
@@ -98,11 +105,13 @@ describe("CardSelection", () => {
       width: 1,
       height: 3,
     });
-    expect(selection.getPreviewPlaceable()?.getWorldCells()).toEqual([
-      { x: 4, y: 2 },
-      { x: 4, y: 3 },
-      { x: 4, y: 4 },
-    ]);
+    expect(positions(selection.getPreviewPlaceable()?.getWorldCells())).toEqual(
+      [
+        { x: 4, y: 2 },
+        { x: 4, y: 3 },
+        { x: 4, y: 4 },
+      ],
+    );
 
     selection.rotatePlacementClockwise();
     selection.rotatePlacementClockwise();
@@ -137,6 +146,25 @@ describe("CardSelection", () => {
       },
       { behaviorId: "blind-seeding", inheritanceRemaining: 0 },
     ]);
-    expect(selection.getSelectedPlaceable()?.getEssence().id).toBe("mushroom");
+  });
+
+  it("carries the essence of each pattern cell onto the placeable", () => {
+    const { selection, sprout, start } = setup();
+    selection.toggleSelectedCard(start);
+    expect(
+      selection
+        .getSelectedPlaceable()
+        ?.getWorldCells()
+        .map(({ essence }) => essence.id),
+    ).toEqual(["mushroom"]);
+
+    selection.toggleSelectedCard(sprout);
+    selection.rotatePlacementClockwise();
+    expect(
+      selection
+        .getSelectedPlaceable()
+        ?.getWorldCells()
+        .map(({ essence }) => essence.id),
+    ).toEqual(["mushroom-sprout", "mushroom-sprout"]);
   });
 });

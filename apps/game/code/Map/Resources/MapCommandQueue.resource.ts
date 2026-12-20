@@ -3,12 +3,42 @@ import type { LivingCellData } from "../Types/LivingCell.type";
 
 export type PlacementTemplate = Omit<LivingCellData, "x" | "y" | "lifeId">;
 
+/**
+ * Case visée par une pose. Ses champs facultatifs remplacent, pour elle seule,
+ * ceux du gabarit : un même motif peut ainsi mêler plusieurs essences.
+ */
+export interface PlacementCell extends Partial<
+  Pick<
+    PlacementTemplate,
+    "essenceId" | "life" | "maximumLife" | "reproductionPoints"
+  >
+> {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Données complètes de la cellule à poser sur une case. */
+export function resolvePlacementCell(
+  template: PlacementTemplate,
+  cell: PlacementCell,
+): LivingCellData {
+  return {
+    ...template,
+    x: cell.x,
+    y: cell.y,
+    essenceId: cell.essenceId ?? template.essenceId,
+    life: cell.life ?? template.life,
+    maximumLife: cell.maximumLife ?? template.maximumLife,
+    reproductionPoints: cell.reproductionPoints ?? template.reproductionPoints,
+  };
+}
+
 export type MapCommand =
   | { readonly kind: "spawn-cell"; readonly cell: LivingCellData }
   | { readonly kind: "despawn-cell"; readonly x: number; readonly y: number }
   | {
       readonly kind: "place-cells";
-      readonly cells: ReadonlyArray<{ readonly x: number; readonly y: number }>;
+      readonly cells: ReadonlyArray<PlacementCell>;
       readonly template: PlacementTemplate;
       /**
        * "seeding" applique les règles d'une pose de joueur (portée de semis ou

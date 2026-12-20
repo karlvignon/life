@@ -1,17 +1,20 @@
 import type { CellOffset } from "@/shared/contracts/Grid";
 import type { BehaviorInstance, EssenceDefinition } from "../../Plants/main";
-import { Pattern } from "../Factory/PatternFactory/Pattern.component";
+import type { Pattern } from "../Factory/PatternFactory/Pattern.component";
 
 export type PlaceableRotation = 0 | 90 | 180 | 270;
 
-type Essence = Readonly<EssenceDefinition>;
 type Behaviors = ReadonlyArray<Readonly<BehaviorInstance>>;
+
+/** Case de la grille visée, avec l'essence de la cellule à y poser. */
+export interface PlaceableCell extends CellOffset {
+  readonly essence: Readonly<EssenceDefinition>;
+}
 
 /** Motif orienté et positionné, prêt à devenir une commande de pose. */
 export class Placeable {
   constructor(
     private readonly pattern: Pattern,
-    private readonly essence: Essence,
     private readonly x: number,
     private readonly y: number,
     private readonly behaviors: Behaviors = [],
@@ -20,10 +23,6 @@ export class Placeable {
 
   getPattern(): Pattern {
     return this.pattern;
-  }
-
-  getEssence(): Essence {
-    return this.essence;
   }
 
   getBehaviors(): Behaviors {
@@ -46,7 +45,7 @@ export class Placeable {
       : bounds;
   }
 
-  getWorldCells(): CellOffset[] {
+  getWorldCells(): PlaceableCell[] {
     const { width, height } = this.pattern.getBounds();
 
     return this.pattern.getCells().map((cell) => {
@@ -55,25 +54,18 @@ export class Placeable {
       return {
         x: this.x + rotatedCell.x,
         y: this.y + rotatedCell.y,
+        essence: cell.essence,
       };
     });
   }
 
   withOrigin(x: number, y: number): Placeable {
-    return new Placeable(
-      this.pattern,
-      this.essence,
-      x,
-      y,
-      this.behaviors,
-      this.rotation,
-    );
+    return new Placeable(this.pattern, x, y, this.behaviors, this.rotation);
   }
 
   withRotation(rotation: PlaceableRotation): Placeable {
     return new Placeable(
       this.pattern,
-      this.essence,
       this.x,
       this.y,
       this.behaviors,

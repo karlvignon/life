@@ -1,11 +1,11 @@
 import type { CardDefinition } from "../Card.type";
+import { cardPattern } from "../CardPattern";
 
 export const MUSHROOM_SPROUT_CARD = Object.freeze({
+  id: "mushroom:mushroom-sprout",
   familyId: "mushroom",
-  essenceId: "mushroom-sprout",
-  patternId: "mushroom-sprout",
+  pattern: cardPattern("x=3;y=3;cells=000010010", "mushroom-sprout"),
   label: "Sprout",
-  staminaCost: 20,
   rulesText:
     "Pose 2 pousses. Chaque paire alignée prolonge la pousse d’une cellule, avec 7 de reproductibilité.",
   behaviors: Object.freeze([{ type: "seed-range" as const, value: 3 }]),

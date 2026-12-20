@@ -3,6 +3,7 @@ import {
   type CardDefinition,
   type RelativeCardEffectTarget,
 } from "../Card.type";
+import { cardPattern } from "../CardPattern";
 
 const MOORE_NEIGHBORS: ReadonlyArray<RelativeCardEffectTarget> = Object.freeze(
   [-1, 0, 1].flatMap((offsetY) =>
@@ -13,10 +14,10 @@ const MOORE_NEIGHBORS: ReadonlyArray<RelativeCardEffectTarget> = Object.freeze(
 );
 
 export const EXPLOSIVE_FLORA_CARD = Object.freeze({
+  id: "flora:explosive-flora",
   familyId: "flora",
-  patternId: "explosive-flora",
+  pattern: cardPattern("x=1;y=1;cells=1"),
   label: "ExplosiveFlora",
-  staminaCost: 20,
   rulesText:
     "Râle d’agonie — inflige 100 dégâts aux 8 cellules voisines, alliées comme ennemies.",
   behaviors: Object.freeze([

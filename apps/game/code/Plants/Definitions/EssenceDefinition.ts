@@ -14,6 +14,11 @@ export interface EssenceDefinition {
   readonly name: string;
   readonly color: number;
   readonly reproductionCost: number;
+  /**
+   * Essence qu'un joueur peut assigner aux cases d'une carte qu'il crée, en
+   * plus de l'essence de la famille.
+   */
+  readonly assignable: boolean;
   readonly initialState: InitialCellState;
   readonly evolutionBehaviorIds: ReadonlyArray<string>;
   readonly weatherBehaviorIds: ReadonlyArray<string>;
@@ -28,6 +33,7 @@ export function defineEssence(
     name: string;
     color: number;
     reproductionCost?: number;
+    assignable?: boolean;
     initialState?: Partial<InitialCellState>;
     evolutionBehaviorIds?: ReadonlyArray<string>;
     weatherBehaviorIds?: ReadonlyArray<string>;
@@ -41,6 +47,7 @@ export function defineEssence(
     name: input.name,
     color: input.color,
     reproductionCost: input.reproductionCost ?? 1,
+    assignable: input.assignable ?? false,
     initialState: {
       life: input.initialState?.life ?? 100,
       maximumLife: input.initialState?.maximumLife ?? 100,

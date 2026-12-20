@@ -3,9 +3,9 @@ import type { Card } from "../../Model/Card";
 import type { CardId, EssenceFamilyId } from "../../Types/CardUi.type";
 
 export interface CardPatternViewData {
-  readonly id: string;
   readonly bounds: Readonly<{ width: number; height: number }>;
-  readonly cells: ReadonlyArray<Readonly<CellOffset>>;
+  /** Chaque case porte la couleur de sa propre essence. */
+  readonly cells: ReadonlyArray<Readonly<CellOffset & { color: number }>>;
   readonly cellCount: number;
   readonly annotations: ReadonlyArray<
     Readonly<{ x: number; y: number; label: string }>
@@ -27,11 +27,14 @@ export interface CardViewData {
   readonly staminaCost: number;
   readonly rulesText: string;
   readonly flavorText: string;
+  /** Essence principale de la carte : couleur du cadre et statistiques. */
   readonly essence: Readonly<{
     id: string;
     name: string;
     color: number;
   }>;
+  /** Noms des essences assignées en plus de celle de la famille. */
+  readonly assignedEssenceNames: ReadonlyArray<string>;
   readonly pattern: CardPatternViewData;
   readonly stats: CardStatsViewData;
 }
@@ -44,8 +47,9 @@ export function transformToCardViewData(card: Card): CardViewData {
   const bounds = card.pattern.getBounds();
   const cells = card.pattern
     .getCells()
-    .map((cell) => Object.freeze({ x: cell.x, y: cell.y }));
-  const properties = card.essence.initialState;
+    .map(({ x, y, essence }) => Object.freeze({ x, y, color: essence.color }));
+  const essence = card.essence;
+  const properties = essence.initialState;
   const annotations = card.patternAnnotations.map((annotation) =>
     Object.freeze({ ...annotation }),
   );
@@ -59,12 +63,14 @@ export function transformToCardViewData(card: Card): CardViewData {
     rulesText: card.rulesText.trim(),
     flavorText: card.flavorText.trim(),
     essence: Object.freeze({
-      id: card.essence.id,
-      name: card.essence.name,
-      color: card.essence.color,
+      id: essence.id,
+      name: essence.name,
+      color: essence.color,
     }),
+    assignedEssenceNames: Object.freeze(
+      card.assignedEssences.map(({ name }) => name),
+    ),
     pattern: Object.freeze({
-      id: card.pattern.id,
       bounds: Object.freeze({ ...bounds }),
       cells: Object.freeze(cells),
       cellCount: cells.length,

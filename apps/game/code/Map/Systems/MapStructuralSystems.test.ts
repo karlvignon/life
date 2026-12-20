@@ -224,7 +224,14 @@ describe("Map sparse structural systems", () => {
         gridHeight: 4,
         cellSize: 16,
         livingCells: [
-          { x: 1, y: 1, alive: true, fillColor: floraColor, lifeRatio: 0.8 },
+          {
+            x: 1,
+            y: 1,
+            alive: true,
+            fillColor: floraColor,
+            lifeRatio: 0.8,
+            growthRatio: 1,
+          },
         ],
       },
     });
@@ -248,6 +255,7 @@ describe("Map sparse structural systems", () => {
       alive: true,
       fillColor: floraColor,
       lifeRatio: 0.8,
+      growthRatio: 1,
     });
     expect(delta?.changedCells).toContainEqual(
       expect.objectContaining({ x: 1, y: 1, alive: false }),

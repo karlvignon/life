@@ -5,6 +5,7 @@ import { SystemPhase } from "../../Core/ECS/System";
 import type { World } from "../../Core/ECS/World";
 import { DevSettingsResource } from "../../Core/Runtime/RuntimeResources";
 import { EssenceCatalogResource } from "../../Plants/Resources/EssenceCatalog.resource";
+import { createCellGrowthReader } from "../../Plants/Utilities/CellGrowth";
 import { EssenceRefComponentType } from "../Components/EssenceRef.component";
 import { GridPositionComponentType } from "../Components/GridPosition.component";
 import { LivingCellComponentType } from "../Components/LivingCell.component";
@@ -25,6 +26,7 @@ import {
 } from "../Types/Render.type";
 
 type ColorOf = (essenceId: string, teamId: string) => number;
+type GrowthOf = ReturnType<typeof createCellGrowthReader>;
 
 /**
  * Traduit les changements du monde en mise à jour visuelle : un delta issu
@@ -62,6 +64,7 @@ export class MapExtractionSystem implements System {
 
     const changes = world.resources.get(MapChangeBufferResource).drain();
     const colorOf = createColorResolver(world, teamColors);
+    const growthOf = createCellGrowthReader(world);
 
     if (structureChanged || state.pendingUpdate?.kind === "full") {
       state.pendingUpdate = {
@@ -71,7 +74,7 @@ export class MapExtractionSystem implements System {
           gridWidth: grid.width,
           gridHeight: grid.height,
           cellSize: world.resources.get(MapViewportResource).cellSize,
-          livingCells: extractLivingCells(world, colorOf),
+          livingCells: extractLivingCells(world, colorOf, growthOf),
         },
       };
     } else if (changes.length > 0) {
@@ -81,7 +84,7 @@ export class MapExtractionSystem implements System {
         const entity = alive ? spatial.getAt(x, y, grid.width) : undefined;
         return entity === undefined
           ? deadCellVisualState(x, y)
-          : cellVisualState(world, entity, x, y, colorOf);
+          : cellVisualState(world, entity, x, y, colorOf, growthOf);
       });
       state.pendingUpdate = {
         kind: "delta",
@@ -101,13 +104,19 @@ export class MapExtractionSystem implements System {
   }
 }
 
-function extractLivingCells(world: World, colorOf: ColorOf): CellVisualState[] {
+function extractLivingCells(
+  world: World,
+  colorOf: ColorOf,
+  growthOf: GrowthOf,
+): CellVisualState[] {
   const cells: CellVisualState[] = [];
   for (const [entity, , position] of world.query(
     LivingCellComponentType,
     GridPositionComponentType,
   )) {
-    cells.push(cellVisualState(world, entity, position.x, position.y, colorOf));
+    cells.push(
+      cellVisualState(world, entity, position.x, position.y, colorOf, growthOf),
+    );
   }
   return cells;
 }
@@ -118,6 +127,7 @@ function cellVisualState(
   x: number,
   y: number,
   colorOf: ColorOf,
+  growthOf: GrowthOf,
 ): CellVisualState {
   const { essenceId } = world.requireComponent(entity, EssenceRefComponentType);
   const { teamId } = world.requireComponent(entity, OwnershipComponentType);
@@ -127,6 +137,7 @@ function cellVisualState(
     y,
     colorOf(essenceId, teamId),
     lifeRatioOf(vitality.life, vitality.maximumLife),
+    growthOf(entity).ratio,
   );
 }
 

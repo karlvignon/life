@@ -13,6 +13,7 @@ import {
   type MapRenderSnapshot,
   type MapRenderUpdate,
 } from "../Types/Render.type";
+import { growthInset } from "./GrowthSize";
 import { lifeGaugeHeight, spentLifeColor } from "./LifeGauge";
 
 export class MapRenderer extends Container {
@@ -171,19 +172,23 @@ export class MapRenderer extends Container {
           continue;
         }
 
-        // Jauge de vie : la couleur vive monte du bas de la case sur un
-        // fond assombri qui montre la vie perdue.
-        const left = x * cellSize;
-        const top = y * cellSize;
-        const gauge = lifeGaugeHeight(cellSize, cell.lifeRatio);
-        if (gauge < cellSize) {
+        // Une cellule qui pousse occupe un carré centré, plus petit que sa
+        // case.
+        const inset = growthInset(cellSize, cell.growthRatio);
+        const size = cellSize - inset * 2;
+        const left = x * cellSize + inset;
+        const top = y * cellSize + inset;
+        // Jauge de vie : la couleur vive monte du bas du carré sur un fond
+        // assombri qui montre la vie perdue.
+        const gauge = lifeGaugeHeight(size, cell.lifeRatio);
+        if (gauge < size) {
           graphic
-            .rect(left, top, cellSize, cellSize - gauge)
+            .rect(left, top, size, size - gauge)
             .fill(spentLifeColor(cell.fillColor));
         }
         if (gauge > 0) {
           graphic
-            .rect(left, top + cellSize - gauge, cellSize, gauge)
+            .rect(left, top + size - gauge, size, gauge)
             .fill(cell.fillColor);
         }
       }

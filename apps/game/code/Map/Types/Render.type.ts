@@ -9,6 +9,8 @@ export interface CellVisualState {
   readonly fillColor: number;
   /** Vie restante rapportée à la vie maximale, entre 0 et 1. */
   readonly lifeRatio: number;
+  /** Part de la taille adulte atteinte, dans ]0, 1] ; 1 pour une adulte. */
+  readonly growthRatio: number;
 }
 
 export interface MapRenderSnapshot {
@@ -52,12 +54,20 @@ export function livingCellVisualState(
   y: number,
   fillColor: number,
   lifeRatio = 1,
+  growthRatio = 1,
 ): CellVisualState {
-  return { x, y, alive: true, fillColor, lifeRatio };
+  return { x, y, alive: true, fillColor, lifeRatio, growthRatio };
 }
 
 export function deadCellVisualState(x: number, y: number): CellVisualState {
-  return { x, y, alive: false, fillColor: DEAD_CELL_COLOR, lifeRatio: 0 };
+  return {
+    x,
+    y,
+    alive: false,
+    fillColor: DEAD_CELL_COLOR,
+    lifeRatio: 0,
+    growthRatio: 1,
+  };
 }
 
 /** Part de vie restante d'une cellule, bornée à [0, 1]. */

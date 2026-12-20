@@ -23,6 +23,7 @@ import { BehaviorInheritanceSystem } from "./Systems/BehaviorInheritance.system"
 import { BirthCompetitionSystem } from "./Systems/BirthCompetition.system";
 import { EvolutionSystem } from "./Systems/Evolution.system";
 import { GenerationMergeSystem } from "./Systems/GenerationMerge.system";
+import { GrowthSystem } from "./Systems/Growth.system";
 import { LifecycleSystem } from "./Systems/Lifecycle.system";
 import { WeatherEffectSystem } from "./Systems/WeatherEffect.system";
 
@@ -73,6 +74,7 @@ export function registerPlantsFeature(
     .addResource(EssenceCatalogResource, essences)
     .addResource(EvolutionPipelineResource, new EvolutionPipeline())
     .addSystem(new EvolutionSystem())
+    .addSystem(new GrowthSystem())
     .addSystem(new BirthCompetitionSystem())
     .addSystem(new BehaviorInheritanceSystem())
     .addSystem(new GenerationMergeSystem())
@@ -88,6 +90,7 @@ export { EvolutionSystem } from "./Systems/Evolution.system";
 export { BirthCompetitionSystem } from "./Systems/BirthCompetition.system";
 export { BehaviorInheritanceSystem } from "./Systems/BehaviorInheritance.system";
 export { GenerationMergeSystem } from "./Systems/GenerationMerge.system";
+export { GrowthSystem } from "./Systems/Growth.system";
 export { LifecycleSystem } from "./Systems/Lifecycle.system";
 export { WeatherEffectSystem } from "./Systems/WeatherEffect.system";
 export type { BehaviorDefinition } from "./Definitions/BehaviorDefinition";

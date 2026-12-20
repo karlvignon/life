@@ -13,9 +13,14 @@ import { SystemPhase } from "../../Core/ECS/System";
 import { GameBalanceResource } from "../../Core/Runtime/RuntimeResources";
 import { BehaviorSetComponentType } from "../Components/BehaviorSet.component";
 import { EssenceRefComponentType } from "../Components/EssenceRef.component";
+import { LifecycleStateComponentType } from "../Components/LifecycleState.component";
 import { BehaviorCatalogResource } from "../Resources/BehaviorCatalog.resource";
 import { EssenceCatalogResource } from "../Resources/EssenceCatalog.resource";
 import { EvolutionPipelineResource } from "../Resources/EvolutionPipeline.resource";
+import {
+  createCellGrowthReader,
+  effectiveReproductionPoints,
+} from "../Utilities/CellGrowth";
 import { computeEvolutionGenerations } from "../Utilities/EvolutionAlgorithms";
 
 export class EvolutionSystem implements System {
@@ -34,6 +39,7 @@ export class EvolutionSystem implements System {
     OwnershipComponentType,
     RotationComponentType,
     BehaviorSetComponentType,
+    LifecycleStateComponentType,
   ];
   readonly writes = [EvolutionPipelineResource];
 
@@ -45,6 +51,7 @@ export class EvolutionSystem implements System {
     pipeline.stepActive = cycle > 0 && pipeline.cycle !== cycle;
     if (!pipeline.stepActive) return;
     const grid = world.resources.get(CellGridResource);
+    const growthOf = createCellGrowthReader(world);
     const cells = [
       ...world.query(
         LivingCellComponentType,
@@ -69,7 +76,11 @@ export class EvolutionSystem implements System {
         entityId,
         index: packIndex(position.x, position.y, grid.width),
         essenceId: essence.essenceId,
-        reproductionPoints: reproduction.points,
+        // Une cellule qui pousse ne peut payer aucune naissance.
+        reproductionPoints: effectiveReproductionPoints(
+          growthOf(entityId),
+          reproduction.points,
+        ),
         playerId: ownership.playerId,
         teamId: ownership.teamId,
         rotationDegrees: rotation.degrees,

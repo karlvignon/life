@@ -1,5 +1,6 @@
 import { Container } from "pixi.js";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_FAMILY_GROWTH_CYCLES } from "@/shared/contracts/Growth";
 import {
   DEFAULT_FAMILY_BIRTH_SHAPE,
   layoutBirthShape,
@@ -66,15 +67,25 @@ type UiEventMap = {
   "map:clear": void;
 };
 
+/** Toutes les familles adultes dès leur apparition. */
+const NO_GROWTH = Object.fromEntries(
+  Object.keys(DEFAULT_FAMILY_GROWTH_CYCLES).map((familyId) => [familyId, 0]),
+);
+
 function createGame(config: GameConfig = {}) {
   const platform = new FakePlatform(SCREEN.width, SCREEN.height);
   const runtime = new GameRuntime();
   registerGameSimulation(runtime, platform, {
     // Horloge arrêtée et stamina figée : chaque test avance le temps lui-même.
     simulation: { initialSpeed: 0, minSpeed: 0, maxSpeed: 10 },
-    gameData: { staminaRecoveryPerSecond: 0 },
     map: GRID,
     ...config,
+    // Sans durée de pousse par défaut : un test qui la vérifie la fixe.
+    gameData: {
+      staminaRecoveryPerSecond: 0,
+      growthCycles: NO_GROWTH,
+      ...config.gameData,
+    },
   });
   const world = runtime.world;
   const events = uiEvents<UiEventMap>(world);
@@ -643,6 +654,76 @@ describe("game simulation without a renderer", () => {
     game.frame();
     expect(balance.birthShapeRevision).toBe(0);
     expect(balance.getBirthShape("static")).toBeUndefined();
+  });
+
+  it("lets a family reproduce only once its cells are grown", () => {
+    const { birth } = layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.flora);
+    const game = createGame({ gameData: { growthCycles: { flora: 2 } } });
+    game.selectFamily("flora");
+    game.selectCard("flora:start");
+    game.clickCell(8, 6);
+    game.selectCard("flora:flora-birth");
+    game.clickCell(9, 5);
+    const placed = game.cellCount();
+
+    // Les parents poussent encore au cycle 1 : aucune naissance.
+    game.advanceCycles(1);
+    expect(game.cellCount()).toBe(placed);
+    expect(game.cellAt(9 + birth.x, 5 + birth.y)).toBeNull();
+
+    // Adultes au cycle 2, ils font naître la case vide.
+    game.advanceCycles(1);
+    expect(game.cellAt(9 + birth.x, 5 + birth.y)).toMatchObject({
+      essenceId: "flora",
+    });
+  });
+
+  it("shows no reproduction score for a growing cell", () => {
+    const game = createGame({ gameData: { growthCycles: { mushroom: 2 } } });
+    const overlays = game.world.resources.get(MapDebugOverlaysResource);
+    game.world.resources.get(DevSettingsResource).reproductibilityMapEnabled =
+      true;
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    game.frame();
+    expect(overlays.reproductibility?.livingCells).toEqual([
+      { x: 5, y: 5, score: 0 },
+    ]);
+
+    game.advanceCycles(1);
+    expect(overlays.reproductibility?.livingCells).toEqual([
+      { x: 5, y: 5, score: 0 },
+    ]);
+
+    game.advanceCycles(1);
+    expect(overlays.reproductibility?.livingCells).toEqual([
+      { x: 5, y: 5, score: 10 },
+    ]);
+  });
+
+  it("re-extracts a growing cell every cycle until it is grown", () => {
+    const game = createGame({ gameData: { growthCycles: { mushroom: 3 } } });
+    const extraction = game.world.resources.get(MapExtractionResource);
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    expect(extraction.pendingUpdate).toMatchObject({
+      kind: "full",
+      snapshot: { livingCells: [{ x: 5, y: 5, growthRatio: 0.25 }] },
+    });
+
+    for (const growthRatio of [0.5, 0.75, 1]) {
+      extraction.pendingUpdate = null;
+      game.advanceCycles(1);
+      expect(extraction.pendingUpdate).toMatchObject({
+        kind: "delta",
+        delta: { changedCells: [{ x: 5, y: 5, alive: true, growthRatio }] },
+      });
+    }
+
+    // Adulte : la cellule n'est plus redessinée.
+    extraction.pendingUpdate = null;
+    game.advanceCycles(1);
+    expect(extraction.pendingUpdate).toBeNull();
   });
 
   it("re-extracts a cell whose life drops under the weather", () => {

@@ -19,6 +19,7 @@ describe("Plants ECS systems", () => {
     registerPlantsFeature(runtime);
     expect(runtime.scheduler.getExecutionOrder()).toEqual([
       "plants.evolution",
+      "plants.growth",
       "plants.birth-competition",
       "plants.behavior-inheritance",
       "plants.generation-merge",

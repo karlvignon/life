@@ -3,6 +3,7 @@ import {
   BIRTH_FAMILY_IDS,
   DEFAULT_FAMILY_BIRTH_SHAPE,
 } from "@/shared/contracts/BirthShape";
+import { DEFAULT_FAMILY_GROWTH_CYCLES } from "@/shared/contracts/Growth";
 import {
   DEFAULT_STAMINA_RECOVERY_PER_SECOND,
   GameBalance,
@@ -58,6 +59,36 @@ describe("GameBalance", () => {
     // Rechoisir la forme courante ne signale aucun changement.
     balance.setBirthShape("tree", "cross");
     expect(balance.birthShapeRevision).toBe(1);
+  });
+
+  it("starts every family on its default growth duration", () => {
+    const balance = new GameBalance();
+    for (const [familyId, cycles] of Object.entries(
+      DEFAULT_FAMILY_GROWTH_CYCLES,
+    )) {
+      expect(balance.getGrowthCycles(familyId)).toBe(cycles);
+    }
+    // Une famille sans durée de pousse est adulte dès son apparition.
+    expect(balance.getGrowthCycles("game-of-life")).toBe(0);
+  });
+
+  it("accepts growth durations chosen at launch, family by family", () => {
+    const balance = new GameBalance({
+      growthCycles: { mushroom: 12, "game-of-life": 2 },
+    });
+    expect(balance.getGrowthCycles("mushroom")).toBe(12);
+    expect(balance.getGrowthCycles("game-of-life")).toBe(2);
+    expect(balance.getGrowthCycles("tree")).toBe(
+      DEFAULT_FAMILY_GROWTH_CYCLES.tree,
+    );
+  });
+
+  it("rejects invalid growth durations", () => {
+    for (const cycles of [-1, 1.5, Number.NaN]) {
+      expect(() => new GameBalance({ growthCycles: { tree: cycles } })).toThrow(
+        RangeError,
+      );
+    }
   });
 
   it("rejects unknown families and shapes", () => {

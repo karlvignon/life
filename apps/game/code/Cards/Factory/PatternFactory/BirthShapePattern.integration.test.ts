@@ -36,7 +36,10 @@ describe("birth shape pattern integration", () => {
       const world = runtime.world;
       installMapResources(world, 7, 7);
       registerPlantsFeature(runtime);
-      const balance = new GameBalance({ birthShapes: { [familyId]: shapeId } });
+      const balance = new GameBalance({
+        birthShapes: { [familyId]: shapeId },
+        growthCycles: { [familyId]: 0 },
+      });
       runtime
         .addResource(GameBalanceResource, balance)
         .addResource(WeatherSnapshotResource, {

@@ -6,5 +6,5 @@ export function birthCardRulesText(
   familyName: string,
 ): string {
   const { parentsText } = BIRTH_SHAPES[shapeId];
-  return `Pose ${parentsText} : une nouvelle cellule ${familyName} peut naître sur la case vide au prochain cycle.`;
+  return `Pose ${parentsText} : une fois adultes, ils font naître une cellule ${familyName} sur la case vide.`;
 }

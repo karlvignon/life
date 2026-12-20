@@ -6,6 +6,10 @@ import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
 import type { World } from "../../Core/ECS/World";
 import { DevSettingsResource } from "../../Core/Runtime/RuntimeResources";
+import {
+  createCellGrowthReader,
+  effectiveReproductionPoints,
+} from "../../Plants/Utilities/CellGrowth";
 import { GridPositionComponentType } from "../Components/GridPosition.component";
 import { LivingCellComponentType } from "../Components/LivingCell.component";
 import { ReproductionComponentType } from "../Components/Reproduction.component";
@@ -69,8 +73,9 @@ function selectedTeamId(world: World): string | null {
 }
 
 function extractReproductibility(world: World): ReproductibilityMapSnapshot {
+  const growthOf = createCellGrowthReader(world);
   const livingCells = [];
-  for (const [, , position, reproduction] of world.query(
+  for (const [entity, , position, reproduction] of world.query(
     LivingCellComponentType,
     GridPositionComponentType,
     ReproductionComponentType,
@@ -78,7 +83,7 @@ function extractReproductibility(world: World): ReproductibilityMapSnapshot {
     livingCells.push({
       x: position.x,
       y: position.y,
-      score: reproduction.points,
+      score: effectiveReproductionPoints(growthOf(entity), reproduction.points),
     });
   }
   return { livingCells };

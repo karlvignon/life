@@ -32,6 +32,7 @@ interface System {
   readonly writes?: readonly AccessType[];
   readonly after?: readonly string[];
   readonly before?: readonly string[];
+  readonly flushCommandsBefore?: boolean;
   execute(context: SystemContext): void;
 }
 ```
@@ -44,6 +45,9 @@ interface System {
 - `before` contient les noms des systèmes qui doivent être exécutés ensuite.
 - `reads` et `writes` documentent les composants ou ressources consultés et
   modifiés.
+- `flushCommandsBefore` crée un point de synchronisation : les commandes
+  différées par les systèmes précédents de la phase sont appliquées avant
+  l'exécution de celui-ci, au lieu d'attendre la fin de la phase.
 - `execute` contient le traitement du système.
 
 Actuellement, `reads` et `writes` n'influencent pas l'ordonnancement et ne

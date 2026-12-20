@@ -1,27 +1,30 @@
+import { SimulationCycleResource } from "../Contracts/Cell.contract";
 import type { System } from "../ECS/System";
 import { SystemPhase } from "../ECS/System";
 import {
   DeltaTimeResource,
-  DomainEventsResource,
   GameClockResource,
   SimulationSpeedResource,
 } from "../Runtime/RuntimeResources";
 
-/** Lit le temps/vitesse, écrit l'horloge du monde et publie les cycles dus. */
+/**
+ * Fait avancer l'horloge de simulation. Au plus un cycle est produit par
+ * frame : chaque cycle reçoit ainsi un pas de simulation complet.
+ */
 export class GameCycleSystem implements System {
   readonly name = "core.game-clock";
-  readonly phase = SystemPhase.Simulation;
+  readonly phase = SystemPhase.PreSimulation;
+  readonly priority = -100;
   readonly reads = [DeltaTimeResource, SimulationSpeedResource] as const;
-  readonly writes = [GameClockResource, DomainEventsResource] as const;
+  readonly writes = [GameClockResource, SimulationCycleResource] as const;
 
   execute({ world }: Parameters<System["execute"]>[0]): void {
     const dtMs = world.resources.get(DeltaTimeResource).milliseconds;
     const speed = world.resources.get(SimulationSpeedResource).stepsPerSecond;
     const clock = world.resources.get(GameClockResource);
-    const events = world.resources.get(DomainEventsResource);
-
-    for (const cycle of clock.consumeDueCycles(dtMs, speed)) {
-      events.emit("simulation:cycle-advanced", { cycle });
+    const [cycle] = clock.consumeDueCycles(dtMs, speed, 1);
+    if (cycle !== undefined) {
+      world.resources.get(SimulationCycleResource).current = cycle;
     }
   }
 }

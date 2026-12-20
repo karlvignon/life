@@ -86,4 +86,35 @@ describe("Scheduler", () => {
     scheduler.run(world);
     expect(observed).toEqual(["0", "1"]);
   });
+
+  it("flushes deferred commands before a system that requests a sync point", () => {
+    const world = new World();
+    const seen: number[] = [];
+    const count = () => [...world.query(MarkerType)].length;
+    const scheduler = new Scheduler()
+      .addSystem({
+        name: "spawn",
+        phase: SystemPhase.Simulation,
+        execute: ({ commands }) => {
+          commands.addComponent(commands.createEntity(), MarkerType, "a");
+        },
+      })
+      .addSystem({
+        name: "same-phase",
+        phase: SystemPhase.Simulation,
+        after: ["spawn"],
+        execute: () => seen.push(count()),
+      })
+      .addSystem({
+        name: "synced",
+        phase: SystemPhase.Simulation,
+        after: ["same-phase"],
+        flushCommandsBefore: true,
+        execute: () => seen.push(count()),
+      });
+
+    scheduler.run(world);
+
+    expect(seen).toEqual([0, 1]);
+  });
 });

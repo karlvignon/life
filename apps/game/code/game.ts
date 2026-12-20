@@ -1,6 +1,6 @@
 import { Application } from "pixi.js";
-import { GameWorld } from "./Core/World/Game.world";
-import type { DevOptions } from "./Core/Systems/DevUI.system";
+import { Game } from "./App/Game";
+import type { DevOptions } from "./DevTools/main";
 
 const devOptions = {
   display: {
@@ -21,8 +21,8 @@ const devOptions = {
 
   document.getElementById("pixi-container")!.appendChild(app.canvas);
 
-  new GameWorld(app, {
-    gameOptions: {
+  new Game(app, {
+    simulation: {
       initialSpeed: 1,
       maxSpeed: 20,
       minSpeed: 0,

@@ -1,14 +1,9 @@
-import type { PlayerId } from "@/shared/contracts/Player";
 import type { TeamId } from "@/shared/contracts/Team";
 
 export interface TeamConfig {
   readonly id: TeamId;
   readonly label: string;
   readonly color: number;
-}
-
-export interface TeamSnapshot extends TeamConfig {
-  readonly playerIds: ReadonlyArray<PlayerId>;
 }
 
 export const BLUE_TEAM_ID: TeamId = "blue";

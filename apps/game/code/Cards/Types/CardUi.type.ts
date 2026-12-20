@@ -1,5 +1,5 @@
-import type { Essence } from "../../Plants/Components/Essences/Essence.component";
-import type { TypedEventBus } from "../../Core/Infrastructure/TypedEventBus";
+import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
+import type { EssenceDefinition } from "../../Plants/main";
 import type {
   CardId,
   EssenceFamilyId,
@@ -15,10 +15,11 @@ export type {
   PatternId,
 } from "../../../../shared/cards/Card.type";
 
-export interface EssenceDefinition {
-  id: EssenceFamilyId;
-  label: string;
-  essence: Essence;
+/** Famille d'essences proposée dans le sélecteur, avec son essence type. */
+export interface EssenceFamily {
+  readonly id: EssenceFamilyId;
+  readonly label: string;
+  readonly essence: Readonly<EssenceDefinition>;
 }
 
 export type CellCreatorEventMap = {
@@ -28,7 +29,7 @@ export type CellCreatorEventMap = {
   "map:clear": void;
 };
 
-export type CardEvents = TypedEventBus<CellCreatorEventMap>;
+export type CardEvents = EventEmitter<CellCreatorEventMap>;
 
 export interface ParentLayoutBounds {
   width: number;

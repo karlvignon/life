@@ -1,32 +1,3 @@
-import type { PlayerId } from "@/shared/contracts/Player";
-import type { Essence } from "../../Plants/Components/Essences/Essence.component";
-import type { Pattern } from "../../Cards/Factory/PatternFactory/Pattern.component";
-import type { TileDataProperties } from "../Components/TileData.component";
-import type { TileBehavior } from "../../Plants/Components/Behaviors/TileBehavior.component";
-import type { PlaceableRotation } from "../../Cards/Model/Placeable";
-
-export type TileProvenance =
-  | {
-      readonly kind: "player-placement";
-      readonly playerId: PlayerId;
-    }
-  | {
-      readonly kind: "simulation-birth";
-      readonly playerId: PlayerId;
-    };
-
-export interface TileSnapshot {
-  x: number;
-  y: number;
-  alive: boolean;
-  essence: Essence | null;
-  data: TileDataProperties | null;
-  provenance: TileProvenance | null;
-  behaviors: ReadonlyArray<TileBehavior>;
-  rotation: PlaceableRotation;
-  lifeId: string | null;
-}
-
 export type HorizontalAlign = "start" | "center" | "end";
 export type VerticalAlign = "start" | "center" | "end";
 
@@ -56,10 +27,9 @@ export const DEFAULT_TILE_INFO_UI_LAYOUT: TileInfoUiLayoutConfig = {
 
 export interface MapConfig {
   cellSize?: number;
-  /** Essence appliquée au motif initial. */
-  defaultEssence?: Essence;
-  /** Motif initial placé au centre de la grille au premier layout. */
-  initialPattern?: Pattern;
+}
+
+export interface MapViewConfig {
   tileInfoLayout?: TileInfoUiLayoutConfig;
 }
 

@@ -1,19 +1,18 @@
-import type { CardDefinition } from "../../../../shared/cards/Card.type";
-import { createPattern } from "../../../../shared/cards/CardPattern.catalog";
-import { createTileBehaviors } from "../../Plants/Components/Behaviors/TileBehaviorFactory.component";
-import { essenceCatalog } from "../../Plants/Components/Essences/EssenceCatalog.component";
+import type { CardDefinition } from "@/shared/cards/Card.type";
+import { createPattern } from "@/shared/cards/CardPattern.catalog";
+import { toBehaviorInstance, type EssenceCatalog } from "../../Plants/main";
 import { Card } from "../Model/Card";
-import type { EssenceDefinition, EssenceFamilyId } from "../Types/CardUi.type";
+import type { EssenceFamily, EssenceFamilyId } from "../Types/CardUi.type";
 
 /** Résout une définition déclarative en carte prête à être utilisée. */
 export class CardFactory {
-  private readonly familiesById: ReadonlyMap<
-    EssenceFamilyId,
-    EssenceDefinition
-  >;
+  private readonly familiesById: ReadonlyMap<EssenceFamilyId, EssenceFamily>;
 
-  constructor(families: ReadonlyArray<EssenceDefinition>) {
-    const familiesById = new Map<EssenceFamilyId, EssenceDefinition>();
+  constructor(
+    families: ReadonlyArray<EssenceFamily>,
+    private readonly essences: EssenceCatalog,
+  ) {
+    const familiesById = new Map<EssenceFamilyId, EssenceFamily>();
     for (const family of families) {
       if (familiesById.has(family.id)) {
         throw new RangeError(`Duplicate essence family: ${family.id}`);
@@ -38,9 +37,9 @@ export class CardFactory {
       patternAnnotations: definition.patternAnnotations,
       pattern: createPattern(definition.patternId),
       essence: definition.essenceId
-        ? essenceCatalog.get(definition.essenceId)
+        ? this.essences.get(definition.essenceId)
         : family.essence,
-      behaviors: createTileBehaviors(definition.behaviors ?? []),
+      behaviors: (definition.behaviors ?? []).map(toBehaviorInstance),
     });
   }
 }

@@ -1,75 +1,32 @@
-import type { PlayerId } from "@/shared/contracts/Player";
-import type { TeamResolver } from "@/shared/contracts/Team";
-import type { CellChangeSet } from "../Components/CellChangeSet.component";
-import type { MapComponent } from "../Components/Map.component";
-import {
-  mergeRenderDeltas,
-  type MapRenderDelta,
-  type MapRenderUpdate,
-} from "../Types/Render.type";
-import type { MapRenderer } from "../Rendering/Map.renderer";
-import type { ChunkCoord } from "../Utilities/ChunkIndex";
+import type { System } from "../../Core/ECS/System";
+import { SystemPhase } from "../../Core/ECS/System";
+import { DevSettingsResource } from "../../Core/Runtime/RuntimeResources";
+import { MapExtractionResource } from "../Resources/MapExtraction.resource";
+import { MapViewResource } from "../Resources/MapView.resource";
+import { MapViewportResource } from "../Resources/MapViewport.resource";
 
-/** Prépare et applique les snapshots/deltas visuels sans porter de règle métier. */
-export class MapRenderSystem {
-  private pendingUpdate: MapRenderUpdate | null = null;
-  private pendingDelta: MapRenderDelta | null = null;
-  private dirty = false;
-  private teamColorsEnabled = false;
+/** Applique la mise à jour visuelle extraite ; ne lit aucune cellule. */
+export class MapRenderSystem implements System {
+  readonly name = "map.render";
+  readonly phase = SystemPhase.Render;
+  readonly reads = [MapViewportResource, DevSettingsResource] as const;
+  readonly writes = [MapExtractionResource, MapViewResource] as const;
 
-  constructor(
-    private readonly view: MapRenderer,
-    private readonly teamResolver?: TeamResolver,
-  ) {}
+  execute({ world }: Parameters<System["execute"]>[0]): void {
+    const view = world.resources.get(MapViewResource);
+    const viewport = world.resources.get(MapViewportResource);
+    const extraction = world.resources.get(MapExtractionResource);
 
-  needsRender(): boolean {
-    return this.dirty;
+    if (view.grid.x !== viewport.originX || view.grid.y !== viewport.originY) {
+      view.grid.position.set(viewport.originX, viewport.originY);
+    }
+
+    const update = extraction.pendingUpdate;
+    if (!update) return;
+    extraction.pendingUpdate = null;
+    const renderedChunks = view.grid.applyUpdate(update);
+    if (world.resources.get(DevSettingsResource).chunkRenderDebugEnabled) {
+      view.chunkFlashes.flash(renderedChunks);
+    }
   }
-
-  setTeamColorsEnabled(
-    enabled: boolean,
-    model: MapComponent,
-    cellSize: number,
-  ): void {
-    if (this.teamColorsEnabled === enabled) return;
-    this.teamColorsEnabled = enabled;
-    this.queueFullSnapshot(model, cellSize);
-  }
-
-  queueFullSnapshot(model: MapComponent, cellSize: number): void {
-    this.pendingUpdate = {
-      kind: "full",
-      snapshot: model.createRenderSnapshot(cellSize, this.resolvePlayerColor),
-    };
-    this.pendingDelta = null;
-    this.dirty = true;
-  }
-
-  queueDelta(model: MapComponent, changeSet: CellChangeSet): void {
-    if (changeSet.changes.length === 0) return;
-    const nextDelta: MapRenderDelta = {
-      revision: model.getRenderRevision(),
-      changedCells: model.cellChangesToVisualStates(
-        changeSet,
-        this.resolvePlayerColor,
-      ),
-    };
-    this.pendingDelta = mergeRenderDeltas(this.pendingDelta, nextDelta);
-    this.pendingUpdate = { kind: "delta", delta: this.pendingDelta };
-    this.dirty = true;
-  }
-
-  render(): ReadonlyArray<ChunkCoord> {
-    if (!this.dirty || !this.pendingUpdate) return [];
-    const renderedChunks = this.view.applyUpdate(this.pendingUpdate);
-    this.dirty = false;
-    this.pendingUpdate = null;
-    this.pendingDelta = null;
-    return renderedChunks;
-  }
-
-  private readonly resolvePlayerColor = (playerId: PlayerId): number | null => {
-    if (!this.teamColorsEnabled) return null;
-    return this.teamResolver?.getPlayerTeam(playerId)?.color ?? null;
-  };
 }

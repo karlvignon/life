@@ -1,0 +1,584 @@
+import { Container } from "pixi.js";
+import { describe, expect, it } from "vitest";
+import {
+  CardSelectionResource,
+  type CardId,
+  type EssenceFamilyId,
+} from "../Cards/main";
+import {
+  LivingCellComponentType,
+  SimulationCycleResource,
+  VitalityComponentType,
+  WeatherSnapshotResource,
+} from "../Core/Contracts/Cell.contract";
+import {
+  PlayerIndexResource,
+  StaminaComponentType,
+} from "../Core/Contracts/Player.contract";
+import { SeasonStateResource } from "../Core/Contracts/Season.contract";
+import { FakePlatform } from "../Core/Runtime/FakePlatform";
+import { GameRuntime } from "../Core/Runtime/GameRuntime";
+import {
+  DevSettingsResource,
+  SimulationSpeedResource,
+  uiEvents,
+  UiLayersResource,
+} from "../Core/Runtime/RuntimeResources";
+import { EssenceRefComponentType } from "../Map/Components/EssenceRef.component";
+import { GridPositionComponentType } from "../Map/Components/GridPosition.component";
+import { OwnershipComponentType } from "../Map/Components/Ownership.component";
+import {
+  GridResource,
+  HoveredGridCellResource,
+  MapDebugOverlaysResource,
+  MapExtractionResource,
+  ModifierIndexResource,
+  SpatialIndexResource,
+  TileInfoExtractionResource,
+} from "../Map/main";
+import {
+  DEFAULT_PLAYER_ID,
+  THIRD_LOCAL_PLAYER_ID,
+} from "../Player/Types/PlayerUi.type";
+import { computeSeasonalWeather } from "../Weather/main";
+import type { MapRenderUpdate } from "../Map/Types/Render.type";
+import type { GameConfig } from "./GameConfig";
+import { registerGameSimulation } from "./registerGameFeatures";
+
+const CELL_SIZE = 16;
+/** 320 × 240 px avec des cases de 16 px : grille de 20 × 15. */
+const SCREEN = { width: 320, height: 240 };
+
+type UiEventMap = {
+  "card:select": { cardId: CardId };
+  "essence:select": { essenceId: EssenceFamilyId };
+  "player:select": { playerId: string };
+  "map:clear": void;
+};
+
+function createGame(config: GameConfig = {}) {
+  const platform = new FakePlatform(SCREEN.width, SCREEN.height);
+  const runtime = new GameRuntime();
+  registerGameSimulation(runtime, platform, {
+    // Horloge arrêtée et stamina figée : chaque test avance le temps lui-même.
+    simulation: { initialSpeed: 0, minSpeed: 0, maxSpeed: 10 },
+    gameData: { staminaRecoveryPerSecond: 0 },
+    ...config,
+  });
+  const world = runtime.world;
+  const events = uiEvents<UiEventMap>(world);
+
+  const game = {
+    platform,
+    runtime,
+    world,
+    events,
+    frame(dtMs = 0): void {
+      runtime.tick(dtMs);
+    },
+    /** Avance la simulation d'exactement `count` cycles, un par frame. */
+    advanceCycles(count: number): void {
+      const speed = world.resources.get(SimulationSpeedResource);
+      const previous = speed.stepsPerSecond;
+      speed.stepsPerSecond = 1;
+      for (let cycle = 0; cycle < count; cycle++) runtime.tick(1_000);
+      speed.stepsPerSecond = previous;
+    },
+    selectFamily(essenceId: EssenceFamilyId): void {
+      events.emit("essence:select", { essenceId });
+      runtime.tick(0);
+    },
+    selectCard(cardId: CardId): void {
+      events.emit("card:select", { cardId });
+      runtime.tick(0);
+    },
+    selectPlayer(playerId: string): void {
+      events.emit("player:select", { playerId });
+      runtime.tick(0);
+    },
+    /** Clique au centre d'une case de grille (grille non décalée). */
+    clickCell(x: number, y: number): void {
+      platform.press(
+        x * CELL_SIZE + CELL_SIZE / 2,
+        y * CELL_SIZE + CELL_SIZE / 2,
+      );
+      runtime.tick(0);
+    },
+    hoverCell(x: number, y: number): void {
+      platform.pointer = {
+        x: x * CELL_SIZE + CELL_SIZE / 2,
+        y: y * CELL_SIZE + CELL_SIZE / 2,
+      };
+      runtime.tick(0);
+    },
+    cellAt(x: number, y: number) {
+      const entity = world.resources
+        .get(SpatialIndexResource)
+        .getAt(x, y, world.resources.get(GridResource).width);
+      if (entity === undefined) return null;
+      return {
+        essenceId: world.requireComponent(entity, EssenceRefComponentType)
+          .essenceId,
+        ...world.requireComponent(entity, OwnershipComponentType),
+      };
+    },
+    cellCount(): number {
+      return world.resources.get(SpatialIndexResource).size;
+    },
+    stamina(playerId: string = DEFAULT_PLAYER_ID): number {
+      const entity = world.resources.get(PlayerIndexResource).get(playerId)!;
+      return world.requireComponent(entity, StaminaComponentType).current;
+    },
+    /** Empreinte triée de toutes les cellules vivantes. */
+    snapshot(): string[] {
+      return [
+        ...world.query(
+          LivingCellComponentType,
+          GridPositionComponentType,
+          EssenceRefComponentType,
+          VitalityComponentType,
+        ),
+      ]
+        .map(
+          ([, , position, essence, vitality]) =>
+            `${position.x},${position.y}:${essence.essenceId}:${vitality.life}`,
+        )
+        .sort();
+    },
+  };
+  return game;
+}
+
+describe("game simulation without a renderer", () => {
+  it("registers no display object: the simulation is headless", () => {
+    const { platform, frame } = createGame();
+    frame(16);
+    expect(platform.stage.children).toHaveLength(0);
+  });
+
+  it("places the selected card where the player clicks and spends its stamina", () => {
+    const game = createGame();
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+
+    expect(game.cellAt(5, 5)).toEqual({
+      essenceId: "mushroom",
+      playerId: DEFAULT_PLAYER_ID,
+      teamId: "blue",
+    });
+    expect(game.cellCount()).toBe(1);
+    expect(game.stamina()).toBe(99);
+  });
+
+  it("ignores a click while no card is selected", () => {
+    const game = createGame();
+    game.clickCell(5, 5);
+    expect(game.cellCount()).toBe(0);
+    expect(game.stamina()).toBe(100);
+  });
+
+  it("only seeds inside the seed range opened by a blind start", () => {
+    const game = createGame();
+    game.selectCard("mushroom:cell");
+    game.clickCell(5, 5);
+    expect(game.cellCount()).toBe(0);
+    expect(game.stamina()).toBe(100);
+
+    // La carte START se pose à l'aveugle et ouvre une portée de 4 cases.
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    game.selectCard("mushroom:cell");
+    game.clickCell(9, 9);
+    game.clickCell(10, 5);
+
+    expect(game.cellAt(9, 9)).not.toBeNull();
+    expect(game.cellAt(10, 5)).toBeNull();
+    expect(game.stamina()).toBe(98);
+  });
+
+  it("keeps each team inside its own seed range", () => {
+    const game = createGame();
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+
+    game.selectPlayer(THIRD_LOCAL_PLAYER_ID);
+    game.selectCard("mushroom:cell");
+    game.clickCell(6, 5);
+    expect(game.cellAt(6, 5)).toBeNull();
+
+    game.selectCard("mushroom:start");
+    game.clickCell(15, 10);
+    game.selectCard("mushroom:cell");
+    game.clickCell(14, 10);
+
+    expect(game.cellAt(15, 10)).toMatchObject({
+      playerId: THIRD_LOCAL_PLAYER_ID,
+      teamId: "red",
+    });
+    expect(game.cellAt(14, 10)).toMatchObject({ teamId: "red" });
+    expect(game.stamina(THIRD_LOCAL_PLAYER_ID)).toBe(98);
+    expect(game.stamina(DEFAULT_PLAYER_ID)).toBe(99);
+  });
+
+  it("rejects a card the player cannot afford, unless costs are disabled", () => {
+    const game = createGame({ player: { initialStamina: 10 } });
+    game.selectFamily("tree");
+    game.selectCard("tree:start");
+    game.clickCell(5, 5);
+    expect(game.stamina()).toBe(9);
+
+    game.selectCard("tree:five-cell-cross");
+    game.clickCell(6, 6);
+    expect(game.cellCount()).toBe(1);
+    expect(game.stamina()).toBe(9);
+
+    game.world.resources.get(DevSettingsResource).cardStaminaCostsDisabled =
+      true;
+    game.clickCell(6, 6);
+    expect(game.cellCount()).toBe(6);
+    expect(game.stamina()).toBe(9);
+  });
+
+  it("recovers stamina with real time, up to the maximum", () => {
+    const game = createGame({
+      gameData: { staminaRecoveryPerSecond: 10 },
+      player: { initialStamina: 50 },
+    });
+    game.frame(500);
+    expect(game.stamina()).toBe(55);
+    game.frame(60_000);
+    expect(game.stamina()).toBe(100);
+  });
+
+  it("rotates the pattern with the rotate key before placing it", () => {
+    const game = createGame();
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+
+    game.selectCard("mushroom:horizontal-line");
+    game.platform.pressKey("KeyR");
+    game.clickCell(7, 4);
+
+    expect(game.cellAt(7, 4)).not.toBeNull();
+    expect(game.cellAt(7, 5)).not.toBeNull();
+    expect(game.cellAt(7, 6)).not.toBeNull();
+    expect(game.cellAt(8, 4)).toBeNull();
+    expect(game.cellCount()).toBe(4);
+  });
+
+  it("neither places nor hovers when the pointer is over a UI panel", () => {
+    const game = createGame();
+    const panel = new Container();
+    game.world.resources.get(UiLayersResource).add(panel);
+    game.selectCard("mushroom:start");
+
+    game.platform.pointerTarget = panel;
+    game.clickCell(5, 5);
+    expect(game.cellCount()).toBe(0);
+    expect(game.world.resources.get(HoveredGridCellResource).position).toBe(
+      null,
+    );
+
+    game.platform.pointerTarget = null;
+    game.clickCell(5, 5);
+    expect(game.cellCount()).toBe(1);
+    expect(game.world.resources.get(HoveredGridCellResource).position).toEqual({
+      x: 5,
+      y: 5,
+    });
+  });
+
+  it("previews the selected card on the hovered cell", () => {
+    const game = createGame();
+    game.selectCard("mushroom:horizontal-line");
+    game.hoverCell(3, 2);
+
+    const preview = game.world.resources
+      .get(CardSelectionResource)
+      .getPreviewPlaceable();
+    expect(preview?.getWorldCells()).toEqual([
+      { x: 3, y: 2 },
+      { x: 4, y: 2 },
+      { x: 5, y: 2 },
+    ]);
+
+    game.platform.pointer = null;
+    game.frame();
+    expect(
+      game.world.resources.get(CardSelectionResource).getPreviewPlaceable(),
+    ).toBeNull();
+  });
+
+  it("clears the map, its modifiers and the card selection", () => {
+    const game = createGame();
+    game.selectFamily("tree");
+    game.selectCard("tree:start");
+    game.clickCell(5, 5);
+    game.selectCard("tree:cell");
+    game.clickCell(7, 5);
+    game.advanceCycles(1);
+    const width = game.world.resources.get(GridResource).width;
+    const modifiers = game.world.resources.get(ModifierIndexResource);
+    expect(modifiers.get(5 * width + 8)).toHaveLength(1);
+
+    game.events.emit("map:clear", undefined);
+    game.frame();
+
+    expect(game.cellCount()).toBe(0);
+    expect(modifiers.get(5 * width + 8)).toHaveLength(0);
+    expect(
+      game.world.resources.get(CardSelectionResource).getSelectedCardId(),
+    ).toBeNull();
+  });
+
+  it("follows the screen size and keeps clicks aligned with the grid", () => {
+    const game = createGame();
+    game.selectCard("mushroom:start");
+    game.clickCell(18, 13);
+
+    // 250 × 170 px : grille de 15 × 10, centrée avec 5 px de marge.
+    game.platform.resize(250, 170);
+    game.frame();
+    const grid = game.world.resources.get(GridResource);
+    expect([grid.width, grid.height]).toEqual([15, 10]);
+    expect(game.cellCount()).toBe(0);
+
+    game.platform.press(5 + 3 * CELL_SIZE + 1, 5 + 2 * CELL_SIZE + 1);
+    game.frame();
+    expect(game.cellAt(3, 2)).not.toBeNull();
+
+    const extraction = game.world.resources.get(MapExtractionResource);
+    expect([extraction.gridWidth, extraction.gridHeight]).toEqual([15, 10]);
+  });
+
+  it("describes the hovered cell and the modifiers applied to it", () => {
+    const game = createGame();
+    game.selectFamily("tree");
+    game.selectCard("tree:start");
+    game.clickCell(5, 5);
+    game.selectCard("tree:cell");
+    game.clickCell(7, 5);
+    game.advanceCycles(1);
+    const tileInfo = game.world.resources.get(TileInfoExtractionResource);
+
+    game.hoverCell(8, 5);
+    expect(tileInfo.view).toEqual({
+      x: 8,
+      y: 5,
+      cell: null,
+      modifiers: [
+        {
+          property: "degrees",
+          mode: "absolute",
+          value: -2,
+          sourceName: "Tree",
+          sourceX: 7,
+          sourceY: 5,
+        },
+      ],
+    });
+
+    game.hoverCell(7, 5);
+    expect(tileInfo.view).toMatchObject({
+      x: 7,
+      y: 5,
+      cell: { essenceName: "Tree", playerId: DEFAULT_PLAYER_ID },
+    });
+
+    // Une case diagonale n'est pas dans l'aura orthogonale de l'arbre.
+    game.hoverCell(8, 6);
+    expect(tileInfo.view).toEqual({ x: 8, y: 6, cell: null, modifiers: [] });
+
+    const revision = tileInfo.revision;
+    game.frame();
+    expect(tileInfo.revision).toBe(revision);
+
+    game.platform.pointer = null;
+    game.frame();
+    expect(tileInfo.view).toBeNull();
+  });
+
+  it("extracts debug overlays for the selected team only when enabled", () => {
+    const game = createGame();
+    const overlays = game.world.resources.get(MapDebugOverlaysResource);
+    const settings = game.world.resources.get(DevSettingsResource);
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    expect(overlays.seedRange).toBeNull();
+    expect(overlays.reproductibility).toBeNull();
+
+    settings.seedRangeMapEnabled = true;
+    settings.reproductibilityMapEnabled = true;
+    game.frame();
+    // Carré de rayon 4 autour de (5,5), moins la case occupée.
+    expect(overlays.seedRange?.coveredCells).toHaveLength(9 * 9 - 1);
+    expect(overlays.reproductibility?.livingCells).toEqual([
+      { x: 5, y: 5, score: expect.any(Number) },
+    ]);
+
+    game.selectPlayer(THIRD_LOCAL_PLAYER_ID);
+    expect(overlays.seedRange?.coveredCells).toHaveLength(0);
+
+    settings.seedRangeMapEnabled = false;
+    settings.reproductibilityMapEnabled = false;
+    game.frame();
+    expect(overlays.seedRange).toBeNull();
+    expect(overlays.reproductibility).toBeNull();
+  });
+
+  it("moves seasons and weather forward with the simulation clock", () => {
+    const game = createGame({ season: { seasonDurationInCycles: 2 } });
+    const season = game.world.resources.get(SeasonStateResource);
+    expect(season.transition.currentSeason.name).toBe("Spring");
+    expect(game.world.resources.get(WeatherSnapshotResource).cycle).toBe(0);
+
+    game.advanceCycles(1);
+    expect(season.transition).toMatchObject({ currentCycle: 1, progress: 0.5 });
+
+    game.advanceCycles(1);
+    expect(season.transition.currentSeason.name).toBe("Summer");
+    expect(game.world.resources.get(WeatherSnapshotResource)).toEqual({
+      cycle: 2,
+      season: "Summer",
+      ...computeSeasonalWeather(season.transition),
+    });
+  });
+
+  it("masks seasonal weather with the debug override, then resumes it", () => {
+    const game = createGame({ season: { seasonDurationInCycles: 2 } });
+    const settings = game.world.resources.get(DevSettingsResource);
+    const season = game.world.resources.get(SeasonStateResource);
+    const weather = () => game.world.resources.get(WeatherSnapshotResource);
+
+    settings.weatherOverride = { enabled: true, windStrength: 7, degrees: 33 };
+    game.advanceCycles(3);
+    expect(weather()).toEqual({
+      cycle: 3,
+      season: "Summer",
+      windStrength: 7,
+      degrees: 33,
+    });
+
+    settings.weatherOverride = { enabled: false, windStrength: 7, degrees: 33 };
+    game.frame();
+    expect(weather()).toEqual({
+      cycle: 3,
+      season: "Summer",
+      ...computeSeasonalWeather(season.transition),
+    });
+  });
+
+  it("produces at most one cycle per frame, whatever the frame duration", () => {
+    const game = createGame({ simulation: { initialSpeed: 10, maxSpeed: 10 } });
+    game.frame(5_000);
+    expect(game.world.resources.get(SimulationCycleResource).current).toBe(1);
+  });
+
+  it("gives the same world whether a cycle spans one frame or several", () => {
+    function play(framesPerCycle: number): string[] {
+      const game = createGame();
+      game.selectFamily("flora");
+      game.selectCard("flora:start");
+      game.clickCell(8, 6);
+      game.selectCard("flora:flora-birth");
+      game.clickCell(9, 5);
+      game.world.resources.get(SimulationSpeedResource).stepsPerSecond = 1;
+      for (let frame = 0; frame < 6 * framesPerCycle; frame++) {
+        game.frame(1_000 / framesPerCycle);
+      }
+      expect(game.world.resources.get(SimulationCycleResource).current).toBe(6);
+      return game.snapshot();
+    }
+
+    const reference = play(1);
+    expect(reference.length).toBeGreaterThan(9);
+    expect(play(4)).toEqual(reference);
+    expect(play(1)).toEqual(reference);
+  });
+
+  it("births the centre of a flora ring on the next cycle", () => {
+    const game = createGame();
+    game.selectFamily("flora");
+    game.selectCard("flora:start");
+    game.clickCell(8, 6);
+    game.selectCard("flora:flora-birth");
+    game.clickCell(9, 5);
+    expect(game.cellCount()).toBe(9);
+    expect(game.cellAt(10, 6)).toBeNull();
+    expect(game.stamina()).toBe(100 - 1 - 80);
+
+    game.advanceCycles(1);
+    expect(game.cellAt(10, 6)).toMatchObject({ essenceId: "flora" });
+  });
+
+  it("re-extracts a cell whose life drops under the weather", () => {
+    const game = createGame();
+    const extraction = game.world.resources.get(MapExtractionResource);
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    expect(extraction.pendingUpdate).toMatchObject({
+      kind: "full",
+      snapshot: { livingCells: [{ x: 5, y: 5, alive: true, lifeRatio: 1 }] },
+    });
+
+    // Le renderer consomme l'image complète ; la suite arrive en deltas.
+    extraction.pendingUpdate = null;
+    game.advanceCycles(9);
+    expect(extraction.pendingUpdate).toBeNull();
+
+    // Au cycle 10, le froid (< 25 °C) retire 10 points de vie au champignon.
+    game.advanceCycles(1);
+    expect(extraction.pendingUpdate).toMatchObject({
+      kind: "delta",
+      delta: { changedCells: [{ x: 5, y: 5, alive: true, lifeRatio: 0.9 }] },
+    });
+  });
+
+  it("re-extracts the cells hurt or killed by a neighbour's effect", () => {
+    const game = createGame();
+    const extraction = game.world.resources.get(MapExtractionResource);
+    game.selectFamily("flora");
+    game.selectCard("flora:start");
+    game.clickCell(8, 6);
+    game.selectCard("flora:poison-flora");
+    game.clickCell(9, 6);
+    extraction.pendingUpdate = null;
+
+    // Le poison retire 10 points de vie par cycle aux 8 cases voisines.
+    game.advanceCycles(2);
+    const update = extraction.pendingUpdate as MapRenderUpdate | null;
+    expect(update?.kind).toBe("delta");
+    const start =
+      update?.kind === "delta"
+        ? update.delta.changedCells.find(({ x, y }) => x === 8 && y === 6)
+        : undefined;
+    expect(start).toMatchObject({ alive: true, lifeRatio: 0.8 });
+
+    extraction.pendingUpdate = null;
+    game.advanceCycles(1);
+    expect(extraction.pendingUpdate).toMatchObject({
+      kind: "delta",
+      delta: {
+        changedCells: [{ x: 8, y: 6, alive: true, lifeRatio: 0.7 }],
+      },
+    });
+
+    // À 0 point de vie, la case est extraite comme morte.
+    extraction.pendingUpdate = null;
+    game.advanceCycles(7);
+    expect(game.cellAt(8, 6)).toBeNull();
+    const last = extraction.pendingUpdate as MapRenderUpdate | null;
+    expect(
+      last?.kind === "delta"
+        ? last.delta.changedCells.find(({ x, y }) => x === 8 && y === 6)
+        : undefined,
+    ).toMatchObject({ alive: false, lifeRatio: 0 });
+  });
+
+  it("releases every platform listener on destroy", () => {
+    const { platform, runtime } = createGame();
+    expect(platform.listenerCount).toBe(2);
+    runtime.destroy();
+    expect(platform.listenerCount).toBe(0);
+  });
+});

@@ -1,5 +1,5 @@
 import { Graphics } from "pixi.js";
-import type { ChunkRenderDebugRenderComponent } from "../Rendering/ChunkRenderDebug.render-component";
+import type { ChunkRenderFlashes } from "../Rendering/ChunkRenderFlashes";
 import { CHUNK_SIZE } from "../Utilities/ChunkIndex";
 
 const BORDER_COLOR = 0x00ff88;
@@ -12,7 +12,7 @@ export class ChunkRenderDebugRenderer extends Graphics {
   }
 
   syncFromModel(
-    model: ChunkRenderDebugRenderComponent,
+    model: ChunkRenderFlashes,
     gridWidth: number,
     gridHeight: number,
   ): void {

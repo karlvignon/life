@@ -2,10 +2,60 @@ import type {
   CellBehaviorDefinition,
   CellMapEffectDefinition,
 } from "@/shared/contracts/Behavior";
-import type {
-  BehaviorDefinition,
-  LifecycleEffectDefinition,
+import {
+  BLIND_SEEDING_BEHAVIOR_ID,
+  SEED_RANGE_BEHAVIOR_ID,
+} from "../../Core/Contracts/Cell.contract";
+import type { BehaviorInstance } from "../Components/BehaviorSet.component";
+import {
+  INFINITE_INHERITANCE,
+  NO_INHERITANCE,
+  type BehaviorDefinition,
+  type LifecycleEffectDefinition,
 } from "./BehaviorDefinition";
+
+export const RELATIVE_BIRTH_SEQUENCE_BEHAVIOR_ID = "relative-birth-sequence";
+
+/**
+ * Instance portée par une cellule posée depuis une carte : identifiant du
+ * comportement, budget d'héritage et état propre à la cellule.
+ */
+export function toBehaviorInstance(
+  input: Readonly<CellBehaviorDefinition>,
+): Readonly<BehaviorInstance> {
+  switch (input.type) {
+    case "seed-range":
+      return Object.freeze({
+        behaviorId: SEED_RANGE_BEHAVIOR_ID,
+        inheritanceRemaining: INFINITE_INHERITANCE,
+        state: Object.freeze({ value: input.value }),
+      });
+    case "blind-seeding":
+      return Object.freeze({
+        behaviorId: BLIND_SEEDING_BEHAVIOR_ID,
+        inheritanceRemaining: NO_INHERITANCE,
+      });
+    case "lifecycle-effects":
+    case "formation-heal":
+      return Object.freeze({
+        behaviorId: input.id,
+        inheritanceRemaining: input.inheritableScore,
+      });
+    case "relative-birth-sequence":
+      return Object.freeze({
+        behaviorId: RELATIVE_BIRTH_SEQUENCE_BEHAVIOR_ID,
+        inheritanceRemaining: input.inheritableScore,
+        state: Object.freeze({
+          cursor: 0,
+          offsets: Object.freeze(
+            input.offsets.map(({ offsetX, offsetY }) =>
+              Object.freeze({ x: offsetX, y: offsetY }),
+            ),
+          ),
+        }),
+      });
+  }
+}
 
 /** Convertit les contrats déclaratifs externes à la frontière de catalogue. */
 export function toBehaviorDefinition(

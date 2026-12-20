@@ -1,27 +1,62 @@
 import { describe, expect, it } from "vitest";
-import { MapComponent } from "../../../Map/Components/Map.component";
+import { createPattern } from "@/shared/cards/CardPattern.catalog";
+import { SimulationCycleResource } from "../../../Core/Contracts/Cell.contract";
+import { GameRuntime } from "../../../Core/Runtime/GameRuntime";
+import {
+  GridResource,
+  installMapResources,
+  MapCommandQueueResource,
+  PlacementSystem,
+  SpatialIndexResource,
+} from "../../../Map/main";
+import {
+  EssenceCatalogResource,
+  EssenceRefComponentType,
+  registerPlantsFeature,
+} from "../../../Plants/main";
+import { WeatherSnapshotResource } from "../../../Core/Contracts/Cell.contract";
 import { Placeable } from "../../Model/Placeable";
-import { FloraEssence } from "../../../Plants/Components/Essences/Flora/FloraEssence.component";
-import { createPattern } from "../../../../../shared/cards/CardPattern.catalog";
-import { placeTestCells } from "../../../Map/testFixtures";
 
 describe("encoded pattern integration", () => {
   it("places the flora ring whose empty center births next cycle", () => {
-    const model = new MapComponent(7, 7);
-    const essence = new FloraEssence();
-    const pattern = createPattern("flora-birth");
-    const placeable = new Placeable(pattern, essence, 2, 2);
+    const runtime = new GameRuntime();
+    const world = runtime.world;
+    installMapResources(world, 7, 7);
+    registerPlantsFeature(runtime);
+    runtime
+      .addResource(WeatherSnapshotResource, {
+        cycle: 0,
+        season: "Spring",
+        windStrength: 0,
+        degrees: 20,
+      })
+      .addSystem(new PlacementSystem());
+    const flora = world.resources.get(EssenceCatalogResource).get("flora");
+    const placeable = new Placeable(createPattern("flora-birth"), flora, 2, 2);
+    const grid = world.resources.get(GridResource);
+    const spatial = world.resources.get(SpatialIndexResource);
 
-    placeTestCells(model, placeable.getWorldCells(), essence);
-    expect(model.getTile(3, 3)?.isAlive()).toBe(false);
-
-    model.step(1, {
-      cycle: 1,
-      season: "Spring",
-      windStrength: 0,
-      degrees: 20,
+    world.resources.get(MapCommandQueueResource).enqueue({
+      kind: "place-cells",
+      cells: placeable.getWorldCells(),
+      template: {
+        essenceId: flora.id,
+        ...flora.initialState,
+        playerId: "player",
+        teamId: "team",
+      },
     });
+    runtime.tick(0);
+    expect(spatial.size).toBe(placeable.getWorldCells().length);
+    expect(spatial.getAt(3, 3, grid.width)).toBeUndefined();
 
-    expect(model.getTile(3, 3)?.getEssence()).toBe(essence);
+    world.resources.get(SimulationCycleResource).current = 1;
+    runtime.tick(0);
+
+    const center = spatial.getAt(3, 3, grid.width);
+    expect(center).toBeDefined();
+    expect(world.requireComponent(center!, EssenceRefComponentType)).toEqual({
+      essenceId: "flora",
+    });
   });
 });

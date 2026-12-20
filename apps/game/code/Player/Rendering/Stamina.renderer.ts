@@ -1,6 +1,8 @@
 import { Container, Graphics, Text } from "pixi.js";
-import type { Player } from "../Model/Player";
-import type { ParentLayoutBounds } from "../Types/PlayerUi.type";
+import type {
+  ParentLayoutBounds,
+  StaminaSnapshot,
+} from "../Types/PlayerUi.type";
 
 const PANEL_PADDING = 10;
 const PANEL_MARGIN = 16;
@@ -44,8 +46,7 @@ export class StaminaRenderer extends Container {
     );
   }
 
-  syncFromModel(player: Player): void {
-    const stamina = player.getStaminaSnapshot();
+  sync(stamina: Readonly<StaminaSnapshot>): void {
     const normalized = Math.min(
       1,
       Math.max(0, stamina.current / stamina.maximum),

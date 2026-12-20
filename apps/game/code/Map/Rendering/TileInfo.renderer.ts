@@ -1,12 +1,14 @@
 import { Container, Graphics, Text } from "pixi.js";
-import type { Modifier } from "../Utilities/Modifier";
 import type {
   HorizontalAlign,
   ParentLayoutBounds,
   TileInfoUiLayoutConfig,
   VerticalAlign,
-  TileSnapshot,
 } from "../Types/Map.type";
+import type {
+  TileInfoModifierView,
+  TileInfoView,
+} from "../Types/TileInfo.type";
 import { DEFAULT_TILE_INFO_UI_LAYOUT } from "../Types/Map.type";
 
 const PANEL_WIDTH = 236;
@@ -136,30 +138,24 @@ export class TileInfoRenderer extends Container {
     this.visible = false;
   }
 
-  setSnapshot(
-    snapshot: Readonly<TileSnapshot> | null,
-    modifiers: ReadonlyArray<Modifier> = [],
-  ): void {
-    if (!snapshot) {
+  setView(view: Readonly<TileInfoView> | null): void {
+    if (!view) {
       this.visible = false;
       return;
     }
 
-    const essence = snapshot.alive ? snapshot.essence : null;
-    const accentColor = essence?.color ?? EMPTY_ACCENT;
-    this.titleText.text = essence?.name ?? "Empty cell";
-    this.coordinatesText.text = `X ${snapshot.x}   ·   Y ${snapshot.y}`;
+    const cell = view.cell;
+    const accentColor = cell?.essenceColor ?? EMPTY_ACCENT;
+    this.titleText.text = cell?.essenceName ?? "Empty cell";
+    this.coordinatesText.text = `X ${view.x}   ·   Y ${view.y}`;
 
-    if (essence && snapshot.data) {
-      if (!snapshot.provenance) {
-        throw new Error("A living tile must have a provenance");
-      }
-      const { life, maximumLife } = snapshot.data;
+    if (cell) {
+      const { life, maximumLife } = cell;
       const lifeRatio =
         maximumLife > 0 ? Math.max(0, Math.min(1, life / maximumLife)) : 0;
 
       this.lifeValue.text = `${life} / ${maximumLife}`;
-      this.ownerText.text = `OWNER  ${snapshot.provenance.playerId}`;
+      this.ownerText.text = `OWNER  ${cell.playerId}`;
       this.ownerText.visible = true;
       this.setLifeElementsVisible(true);
       this.drawLifeBar(lifeRatio, accentColor);
@@ -169,8 +165,8 @@ export class TileInfoRenderer extends Container {
       this.setLifeElementsVisible(false);
     }
 
-    const baseHeight = essence ? LIVING_PANEL_HEIGHT : DEAD_PANEL_HEIGHT;
-    const panelHeight = this.syncModifiers(modifiers, baseHeight);
+    const baseHeight = cell ? LIVING_PANEL_HEIGHT : DEAD_PANEL_HEIGHT;
+    const panelHeight = this.syncModifiers(view.modifiers, baseHeight);
     this.drawPanel(panelHeight, accentColor);
 
     this.visible = true;
@@ -275,7 +271,7 @@ export class TileInfoRenderer extends Container {
   }
 
   private syncModifiers(
-    modifiers: ReadonlyArray<Modifier>,
+    modifiers: ReadonlyArray<TileInfoModifierView>,
     baseHeight: number,
   ): number {
     const visible = modifiers.length > 0;
@@ -317,7 +313,7 @@ export class TileInfoRenderer extends Container {
   }
 }
 
-export function formatModifier(modifier: Modifier): string {
+export function formatModifier(modifier: TileInfoModifierView): string {
   const property = modifier.property === "degrees" ? "Temperature" : "Wind";
   const value =
     modifier.mode === "proportional"
@@ -328,7 +324,7 @@ export function formatModifier(modifier: Modifier): string {
         );
   const mode = modifier.mode === "proportional" ? "PROP" : "ABS";
 
-  return `${property} ${value} ${mode} · ${modifier.author.essence.name} (${modifier.author.x},${modifier.author.y})`;
+  return `${property} ${value} ${mode} · ${modifier.sourceName} (${modifier.sourceX},${modifier.sourceY})`;
 }
 
 function formatSignedValue(value: number, unit: string): string {

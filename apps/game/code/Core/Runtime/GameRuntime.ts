@@ -2,9 +2,7 @@ import type { ResourceType } from "../ECS/ComponentType";
 import { Scheduler } from "../ECS/Scheduler";
 import type { System } from "../ECS/System";
 import { World } from "../ECS/World";
-import { DomainEventQueue } from "../Events/DomainEventQueue";
-import type { GameDomainEventMap } from "../Events/GameEvents";
-import { DeltaTimeResource, DomainEventsResource } from "./RuntimeResources";
+import { DeltaTimeResource } from "./RuntimeResources";
 
 export class GameRuntime {
   readonly world: World;
@@ -16,10 +14,6 @@ export class GameRuntime {
     this.world = world;
     this.scheduler = scheduler;
     this.world.resources.add(DeltaTimeResource, { milliseconds: 0 });
-    this.world.resources.add(
-      DomainEventsResource,
-      new DomainEventQueue<GameDomainEventMap>(),
-    );
   }
 
   addResource<T>(type: ResourceType<T>, resource: T): this {
@@ -61,7 +55,6 @@ export class GameRuntime {
       }
     }
     this.disposables.length = 0;
-    this.world.resources.tryGet(DomainEventsResource)?.clear();
     this.scheduler.clear();
     this.world.clear();
     if (errors.length > 0) {

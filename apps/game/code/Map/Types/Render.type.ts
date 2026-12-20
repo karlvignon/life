@@ -1,16 +1,14 @@
-import type { Essence } from "../../Plants/Components/Essences/Essence.component";
-import type { TileSnapshot } from "./Map.type";
-import { DEFAULT_GAME_OF_LIFE_COLOR } from "../../Plants/Components/Essences/GameOfLife/GameOfLifeEssence.component";
-
 export const DEAD_CELL_COLOR = 0x1a1a2e;
 export const DEAD_CELL_BORDER_COLOR = 0x2a2a3e;
 
-/** État visuel d'une cellule — aucune référence Tile/Essence côté View. */
+/** État visuel d'une cellule : aucune référence au monde ECS côté rendu. */
 export interface CellVisualState {
   readonly x: number;
   readonly y: number;
   readonly alive: boolean;
   readonly fillColor: number;
+  /** Vie restante rapportée à la vie maximale, entre 0 et 1. */
+  readonly lifeRatio: number;
 }
 
 export interface MapRenderSnapshot {
@@ -49,40 +47,23 @@ export type MapRenderUpdate =
   | { kind: "full"; snapshot: MapRenderSnapshot }
   | { kind: "delta"; delta: MapRenderDelta };
 
-export function tileSnapshotToCellVisualState(
-  snapshot: TileSnapshot,
-): CellVisualState {
-  return {
-    x: snapshot.x,
-    y: snapshot.y,
-    alive: snapshot.alive,
-    fillColor: snapshot.alive
-      ? (snapshot.essence?.color ?? DEFAULT_GAME_OF_LIFE_COLOR)
-      : DEAD_CELL_COLOR,
-  };
-}
-
 export function livingCellVisualState(
   x: number,
   y: number,
-  essence: Essence,
-  fillColor = essence.color,
+  fillColor: number,
+  lifeRatio = 1,
 ): CellVisualState {
-  return {
-    x,
-    y,
-    alive: true,
-    fillColor,
-  };
+  return { x, y, alive: true, fillColor, lifeRatio };
 }
 
 export function deadCellVisualState(x: number, y: number): CellVisualState {
-  return {
-    x,
-    y,
-    alive: false,
-    fillColor: DEAD_CELL_COLOR,
-  };
+  return { x, y, alive: false, fillColor: DEAD_CELL_COLOR, lifeRatio: 0 };
+}
+
+/** Part de vie restante d'une cellule, bornée à [0, 1]. */
+export function lifeRatioOf(life: number, maximumLife: number): number {
+  if (!(maximumLife > 0) || !(life > 0)) return 0;
+  return Math.min(1, life / maximumLife);
 }
 
 export function mergeRenderDeltas(

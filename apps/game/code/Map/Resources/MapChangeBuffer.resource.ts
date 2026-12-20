@@ -1,15 +1,13 @@
-import type { EssenceId } from "../../../../shared/contracts/Essence";
-import { defineResource } from "../../Core/ECS/ComponentType";
+import {
+  CellChangeLogResource,
+  type CellChangeLog,
+  type CellVisualChange,
+} from "../../Core/Contracts/Cell.contract";
 
-export interface MapCellChange {
-  readonly x: number;
-  readonly y: number;
-  readonly alive: boolean;
-  readonly essenceId: EssenceId | null;
-}
+export type MapCellChange = CellVisualChange;
 
 /** Flux de deltas compact ; une cellule modifiée plusieurs fois ne garde que son état final. */
-export class MapChangeBuffer {
+export class MapChangeBuffer implements CellChangeLog {
   private readonly pending = new Map<string, MapCellChange>();
 
   get size(): number {
@@ -35,5 +33,4 @@ export class MapChangeBuffer {
   }
 }
 
-export const MapChangeBufferResource =
-  defineResource<MapChangeBuffer>("map.change-buffer");
+export const MapChangeBufferResource = CellChangeLogResource;

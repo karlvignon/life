@@ -33,5 +33,10 @@ export interface System {
   readonly writes?: readonly AccessType[];
   readonly after?: readonly string[];
   readonly before?: readonly string[];
+  /**
+   * Point de synchronisation : applique les commandes différées par les
+   * systèmes précédents de la phase avant d'exécuter celui-ci.
+   */
+  readonly flushCommandsBefore?: boolean;
   execute(context: SystemContext): void;
 }

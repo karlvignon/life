@@ -1,6 +1,5 @@
 import { createCardId } from "../../../../shared/cards/Card.catalog";
-import type { Essence } from "../../Plants/Components/Essences/Essence.component";
-import type { TileBehavior } from "../../Plants/Components/Behaviors/TileBehavior.component";
+import type { BehaviorInstance, EssenceDefinition } from "../../Plants/main";
 import type { Pattern } from "../Factory/PatternFactory/Pattern.component";
 import type { CardPatternAnnotation } from "../../../../shared/cards/Card.type";
 import type { CardId, EssenceFamilyId } from "../Types/CardUi.type";
@@ -13,15 +12,18 @@ export interface CardConfig {
   readonly flavorText?: string;
   readonly patternAnnotations?: ReadonlyArray<CardPatternAnnotation>;
   readonly pattern: Pattern;
-  readonly essence: Essence;
-  readonly behaviors?: ReadonlyArray<TileBehavior>;
+  readonly essence: Readonly<EssenceDefinition>;
+  readonly behaviors?: ReadonlyArray<Readonly<BehaviorInstance>>;
 }
 
-/** Carte résolue depuis une définition déclarative et les catalogues. */
+/**
+ * Carte résolue depuis une définition déclarative et les catalogues : des
+ * données immuables, sans règle de simulation.
+ */
 export class Card {
   readonly pattern: Pattern;
-  readonly essence: Essence;
-  readonly behaviors: ReadonlyArray<TileBehavior>;
+  readonly essence: Readonly<EssenceDefinition>;
+  readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
   readonly patternAnnotations: ReadonlyArray<CardPatternAnnotation>;
   private readonly config: Omit<CardConfig, "behaviors">;
 
@@ -37,12 +39,12 @@ export class Card {
 
     const behaviorIds = new Set<string>();
     for (const behavior of behaviors) {
-      if (!behavior.id.trim() || behaviorIds.has(behavior.id)) {
+      if (!behavior.behaviorId.trim() || behaviorIds.has(behavior.behaviorId)) {
         throw new RangeError(
           `Card ${config.familyId} behavior ids must be unique and non-empty`,
         );
       }
-      behaviorIds.add(behavior.id);
+      behaviorIds.add(behavior.behaviorId);
     }
     this.behaviors = Object.freeze([...behaviors]);
   }

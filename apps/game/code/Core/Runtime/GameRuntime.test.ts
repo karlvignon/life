@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { GameCycleComponent } from "../Components/GameCycle.component";
+import { SimulationCycleResource } from "../Contracts/Cell.contract";
 import { defineResource } from "../ECS/ComponentType";
 import { SystemPhase } from "../ECS/System";
+import { GameClock } from "../Resources/GameClock.resource";
 import { GameCycleSystem } from "../Systems/GameCycle.system";
 import { GameRuntime } from "./GameRuntime";
-import {
-  DomainEventsResource,
-  GameClockResource,
-  SimulationSpeedResource,
-} from "./RuntimeResources";
+import { GameClockResource, SimulationSpeedResource } from "./RuntimeResources";
 
 interface LifecycleState {
   input: string | null;
@@ -21,13 +18,23 @@ interface LifecycleState {
 
 const LifecycleResource = defineResource<LifecycleState>("test.lifecycle");
 
+function createClockedRuntime(stepsPerSecond: number): GameRuntime {
+  return new GameRuntime()
+    .addResource(GameClockResource, new GameClock())
+    .addResource(SimulationCycleResource, { current: 0 })
+    .addResource(SimulationSpeedResource, {
+      stepsPerSecond,
+      minimum: 0,
+      maximum: 100,
+    })
+    .addSystem(new GameCycleSystem());
+}
+
 describe("GameRuntime", () => {
   it("runs a complete browserless frame in explicit phase order", () => {
-    const runtime = new GameRuntime();
+    const runtime = createClockedRuntime(2);
     const calls: string[] = [];
     runtime
-      .addResource(GameClockResource, new GameCycleComponent())
-      .addResource(SimulationSpeedResource, { stepsPerSecond: 2 })
       .addResource(LifecycleResource, {
         input: null,
         season: 0,
@@ -45,25 +52,18 @@ describe("GameRuntime", () => {
           world.resources.get(LifecycleResource).input = "advance";
         },
       })
-      .addSystem(new GameCycleSystem())
       .addSystem({
         name: "season-weather-map",
         phase: SystemPhase.Simulation,
-        after: ["core.game-clock"],
-        reads: [DomainEventsResource],
+        reads: [SimulationCycleResource],
         writes: [LifecycleResource],
         execute: ({ world }) => {
-          for (const event of world.resources
-            .get(DomainEventsResource)
-            .drain("simulation")) {
-            if (event.type !== "simulation:cycle-advanced") continue;
-            const state = world.resources.get(LifecycleResource);
-            const cycle = (event.payload as { cycle: number }).cycle;
-            calls.push("simulation");
-            state.season = cycle;
-            state.weather = state.season * 10;
-            state.mapGeneration = state.weather + 1;
-          }
+          const state = world.resources.get(LifecycleResource);
+          const cycle = world.resources.get(SimulationCycleResource).current;
+          calls.push("simulation");
+          state.season = cycle;
+          state.weather = state.season * 10;
+          state.mapGeneration = state.weather + 1;
         },
       })
       .addSystem({
@@ -98,28 +98,30 @@ describe("GameRuntime", () => {
     });
   });
 
+  it("advances at most one simulation cycle per frame", () => {
+    const runtime = createClockedRuntime(10);
+    const cycle = runtime.world.resources.get(SimulationCycleResource);
+
+    runtime.tick(1_000);
+    expect(cycle.current).toBe(1);
+    runtime.tick(0);
+    expect(cycle.current).toBe(2);
+  });
+
   it("is deterministic for identical inputs", () => {
     const execute = (): readonly number[] => {
-      const runtime = new GameRuntime();
+      const runtime = createClockedRuntime(4);
       const cycles: number[] = [];
-      runtime
-        .addResource(GameClockResource, new GameCycleComponent())
-        .addResource(SimulationSpeedResource, { stepsPerSecond: 4 })
-        .addSystem(new GameCycleSystem());
-      runtime.world.resources
-        .get(DomainEventsResource)
-        .on("simulation:cycle-advanced", ({ cycle }) => cycles.push(cycle));
-      runtime.addSystem({
-        name: "dispatch",
-        phase: SystemPhase.PostSimulation,
-        execute: ({ world }) => {
-          world.resources.get(DomainEventsResource).flush();
-        },
-      });
-      for (const dt of [100, 150, 500, 250]) runtime.tick(dt);
+      for (const dt of [100, 150, 500, 250]) {
+        runtime.tick(dt);
+        cycles.push(
+          runtime.world.resources.get(SimulationCycleResource).current,
+        );
+      }
       return cycles;
     };
 
+    expect(execute()).toEqual([0, 1, 2, 3]);
     expect(execute()).toEqual(execute());
   });
 

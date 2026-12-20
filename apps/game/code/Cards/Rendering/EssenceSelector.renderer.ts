@@ -7,7 +7,7 @@ import {
 } from "pixi.js";
 import type { CardEvents } from "../Types/CardUi.type";
 import type {
-  EssenceDefinition,
+  EssenceFamily,
   EssenceFamilyId,
   ParentLayoutBounds,
 } from "../Types/CardUi.type";
@@ -31,12 +31,12 @@ const BUTTON_BORDER = 0x374151;
 const SWATCH_SIZE = 12;
 
 class EssenceButtonRenderer extends Container {
-  private readonly definition: EssenceDefinition;
+  private readonly definition: EssenceFamily;
   private readonly events: CardEvents;
   private readonly background = new Graphics();
   private active = false;
 
-  constructor(definition: EssenceDefinition, events: CardEvents) {
+  constructor(definition: EssenceFamily, events: CardEvents) {
     super();
 
     this.definition = definition;
@@ -110,10 +110,7 @@ export class EssenceSelectorRenderer extends Container {
   private readonly background = new Graphics();
   private readonly buttons: EssenceButtonRenderer[];
 
-  constructor(
-    definitions: ReadonlyArray<EssenceDefinition>,
-    events: CardEvents,
-  ) {
+  constructor(definitions: ReadonlyArray<EssenceFamily>, events: CardEvents) {
     super();
 
     const title = new Text({

@@ -13,6 +13,7 @@ import {
   type MapRenderSnapshot,
   type MapRenderUpdate,
 } from "../Types/Render.type";
+import { lifeGaugeHeight, spentLifeColor } from "./LifeGauge";
 
 export class MapRenderer extends Container {
   readonly cellSize: number;
@@ -165,9 +166,21 @@ export class MapRenderer extends Container {
           continue;
         }
 
-        graphic
-          .rect(x * cellSize, y * cellSize, cellSize, cellSize)
-          .fill(cell.fillColor);
+        // Jauge de vie : la couleur vive monte du bas de la case sur un
+        // fond assombri qui montre la vie perdue.
+        const left = x * cellSize;
+        const top = y * cellSize;
+        const gauge = lifeGaugeHeight(cellSize, cell.lifeRatio);
+        if (gauge < cellSize) {
+          graphic
+            .rect(left, top, cellSize, cellSize - gauge)
+            .fill(spentLifeColor(cell.fillColor));
+        }
+        if (gauge > 0) {
+          graphic
+            .rect(left, top + cellSize - gauge, cellSize, gauge)
+            .fill(cell.fillColor);
+        }
       }
     }
 

@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import {
+  createEssenceCatalog,
+  EssenceCatalogResource,
+} from "../../Plants/main";
 import { Scheduler } from "../../Core/ECS/Scheduler";
 import { World } from "../../Core/ECS/World";
 import { EssenceRefComponentType } from "../Components/EssenceRef.component";
@@ -17,6 +21,7 @@ import {
   queueSpawnLivingCell,
 } from "../Storage/LivingCellStorage";
 import type { LivingCellData } from "../Types/LivingCell.type";
+import type { MapRenderUpdate } from "../Types/Render.type";
 import { ClearMapSystem } from "./ClearMap.system";
 import { DespawnCellSystem } from "./DespawnCell.system";
 import { PlacementSystem } from "./Placement.system";
@@ -45,6 +50,7 @@ const CELL: LivingCellData = {
 function setup(width = 4, height = 4) {
   const world = new World();
   installMapResources(world, width, height);
+  world.resources.add(EssenceCatalogResource, createEssenceCatalog());
   const scheduler = new Scheduler()
     .addSystem(new SpawnCellSystem())
     .addSystem(new DespawnCellSystem())
@@ -85,9 +91,11 @@ describe("Map sparse structural systems", () => {
       behaviorIds: ["seed-range"],
     });
     expect(world.resources.get(MapRevisionResource).current).toBe(1);
-    expect(world.resources.get(MapChangeBufferResource).drain()).toEqual([
-      { x: 1, y: 1, alive: true, essenceId: "flora" },
-    ]);
+    // Le tampon de changements est consommé par l'extraction de rendu.
+    expect(world.resources.get(MapChangeBufferResource).size).toBe(0);
+    expect(
+      world.resources.get(MapExtractionResource).pendingUpdate,
+    ).toMatchObject({ kind: "full", snapshot: { revision: 1 } });
   });
 
   it("reserves the index before flush and rolls it back on discard", () => {
@@ -223,20 +231,67 @@ describe("Map sparse structural systems", () => {
     ).toHaveLength(1);
   });
 
-  it("publishes an immutable render extraction without empty cells", () => {
+  it("extracts a full visual update first, then only deltas", () => {
     const { world, scheduler, queue } = setup();
+    const extraction = world.resources.get(MapExtractionResource);
+    const floraColor = world.resources
+      .get(EssenceCatalogResource)
+      .get("flora").color;
     queue.enqueue({ kind: "spawn-cell", cell: CELL });
     scheduler.run(world);
 
-    const frame = world.resources.get(MapExtractionResource).frame;
-    expect(frame).toMatchObject({
-      revision: 1,
-      gridWidth: 4,
-      gridHeight: 4,
+    expect(extraction.pendingUpdate).toEqual({
+      kind: "full",
+      snapshot: {
+        revision: 1,
+        gridWidth: 4,
+        gridHeight: 4,
+        cellSize: 16,
+        livingCells: [
+          { x: 1, y: 1, alive: true, fillColor: floraColor, lifeRatio: 0.8 },
+        ],
+      },
     });
-    expect(frame.livingCells).toHaveLength(1);
-    expect(Object.isFrozen(frame)).toBe(true);
-    expect(Object.isFrozen(frame.livingCells)).toBe(true);
-    expect(frame.livingCells[0]).toMatchObject({ x: 1, y: 1 });
+
+    // Le renderer consomme la mise à jour ; la suite arrive en delta.
+    extraction.pendingUpdate = null;
+    scheduler.run(world);
+    expect(extraction.pendingUpdate).toBeNull();
+
+    queue.enqueue({ kind: "despawn-cell", x: 1, y: 1 });
+    queue.enqueue({ kind: "spawn-cell", cell: { ...CELL, x: 2, y: 0 } });
+    scheduler.run(world);
+
+    const update = extraction.pendingUpdate as MapRenderUpdate | null;
+    const delta = update?.kind === "delta" ? update.delta : null;
+    expect(delta).not.toBeNull();
+    expect(delta?.changedCells).toHaveLength(2);
+    expect(delta?.changedCells).toContainEqual({
+      x: 2,
+      y: 0,
+      alive: true,
+      fillColor: floraColor,
+      lifeRatio: 0.8,
+    });
+    expect(delta?.changedCells).toContainEqual(
+      expect.objectContaining({ x: 1, y: 1, alive: false }),
+    );
+    expect(world.resources.get(MapChangeBufferResource).size).toBe(0);
+  });
+
+  it("re-extracts the full grid after a resize", () => {
+    const { world, scheduler, queue } = setup();
+    const extraction = world.resources.get(MapExtractionResource);
+    queue.enqueue({ kind: "spawn-cell", cell: CELL });
+    scheduler.run(world);
+    extraction.pendingUpdate = null;
+
+    queue.enqueue({ kind: "resize-grid", width: 6, height: 5 });
+    scheduler.run(world);
+
+    expect(extraction.pendingUpdate).toMatchObject({
+      kind: "full",
+      snapshot: { gridWidth: 6, gridHeight: 5 },
+    });
   });
 });

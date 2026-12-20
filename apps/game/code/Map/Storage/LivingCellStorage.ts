@@ -28,7 +28,10 @@ import { MapChangeBufferResource } from "../Resources/MapChangeBuffer.resource";
 import { MapRevisionResource } from "../Resources/MapRevision.resource";
 import { SpatialIndexResource } from "../Resources/SpatialIndex.resource";
 import { ModifierIndexResource } from "../Resources/ModifierIndex.resource";
-import { LifecycleStateComponentType } from "../../Plants/Components/LifecycleStateComponent";
+import {
+  LifecycleStateComponentType,
+  NewbornComponentType,
+} from "../../Plants/Components/LifecycleState.component";
 import { SimulationCycleResource } from "../../Core/Contracts/Cell.contract";
 
 export function queueSpawnLivingCell(
@@ -104,15 +107,12 @@ export function queueSpawnLivingCell(
       Object.freeze({
         bornAtCycle:
           world.resources.tryGet(SimulationCycleResource)?.current ?? 0,
-        events: Object.freeze([
-          Object.freeze({
-            type: "CellBorn" as const,
-            cycle:
-              world.resources.tryGet(SimulationCycleResource)?.current ?? 0,
-            cause: input.lifecycleCause ?? "placement",
-          }),
-        ]),
       }),
+    )
+    .addComponent(
+      entity,
+      NewbornComponentType,
+      Object.freeze({ cause: input.lifecycleCause ?? "placement" }),
     )
     .defer(() => {
       world.resources.get(MapChangeBufferResource).push({

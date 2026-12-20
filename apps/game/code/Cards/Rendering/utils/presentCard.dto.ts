@@ -1,4 +1,4 @@
-import type { CellOffset } from "../../../Map/Types/Grid.type";
+import type { CellOffset } from "@/shared/contracts/Grid";
 import type { Card } from "../../Model/Card";
 import type { CardId, EssenceFamilyId } from "../../Types/CardUi.type";
 
@@ -45,7 +45,7 @@ export function transformToCardViewData(card: Card): CardViewData {
   const cells = card.pattern
     .getCells()
     .map((cell) => Object.freeze({ x: cell.x, y: cell.y }));
-  const properties = card.essence.getInitialProperties();
+  const properties = card.essence.initialState;
   const annotations = card.patternAnnotations.map((annotation) =>
     Object.freeze({ ...annotation }),
   );
@@ -73,7 +73,7 @@ export function transformToCardViewData(card: Card): CardViewData {
     stats: Object.freeze({
       life: properties.life,
       maximumLife: properties.maximumLife,
-      reproducibility: properties.reproducibility,
+      reproducibility: properties.reproductionPoints,
     }),
   });
 }

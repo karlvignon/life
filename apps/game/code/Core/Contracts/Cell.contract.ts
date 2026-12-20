@@ -134,6 +134,10 @@ export interface EnvironmentalModifierRecord {
   readonly mode: "absolute" | "proportional";
   readonly value: number;
   readonly sourceLifeId: string;
+  /** Auteur du modificateur au moment de sa création, pour l'affichage. */
+  readonly sourceEssenceId: EssenceId;
+  readonly sourceX: number;
+  readonly sourceY: number;
 }
 
 export interface CellModifierStore {
@@ -149,7 +153,32 @@ export interface CellModifierStore {
   remove(index: CellIndex, key: string, sourceLifeId?: string): void;
   removeSource(sourceLifeId: string): void;
   expireBeforeCycle(currentCycle: number): void;
+  clear(): void;
 }
+
+/** Case dont l'apparence a changé : naissance, mort ou variation de vie. */
+export interface CellVisualChange {
+  readonly x: number;
+  readonly y: number;
+  readonly alive: boolean;
+  readonly essenceId: EssenceId | null;
+}
+
+/**
+ * Journal des cases à redessiner, vidé par l'extraction de rendu. Toute
+ * règle qui modifie l'apparence d'une cellule y signale sa case.
+ */
+export interface CellChangeLog {
+  readonly size: number;
+  push(change: CellVisualChange): void;
+  snapshot(): ReadonlyArray<CellVisualChange>;
+  drain(): ReadonlyArray<CellVisualChange>;
+  clear(): void;
+}
+
+/** Comportements de cellule interprétés par les règles de semis. */
+export const SEED_RANGE_BEHAVIOR_ID = "seed-range";
+export const BLIND_SEEDING_BEHAVIOR_ID = "blind-seeding";
 
 export const CellGridResource =
   defineResource<CellGridAccess>("core.cell-grid");
@@ -170,3 +199,6 @@ export const CellModifierStoreResource = defineResource<CellModifierStore>(
 );
 export const CellRevisionResource =
   defineResource<CellRevision>("core.cell-revision");
+export const CellChangeLogResource = defineResource<CellChangeLog>(
+  "core.cell-change-log",
+);

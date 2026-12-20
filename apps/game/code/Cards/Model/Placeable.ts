@@ -1,17 +1,20 @@
-import type { Essence } from "../../Plants/Components/Essences/Essence.component";
-import type { CellOffset } from "../../Map/Types/Grid.type";
-import type { TileBehavior } from "../../Plants/Components/Behaviors/TileBehavior.component";
+import type { CellOffset } from "@/shared/contracts/Grid";
+import type { BehaviorInstance, EssenceDefinition } from "../../Plants/main";
 import { Pattern } from "../Factory/PatternFactory/Pattern.component";
 
 export type PlaceableRotation = 0 | 90 | 180 | 270;
 
+type Essence = Readonly<EssenceDefinition>;
+type Behaviors = ReadonlyArray<Readonly<BehaviorInstance>>;
+
+/** Motif orienté et positionné, prêt à devenir une commande de pose. */
 export class Placeable {
   constructor(
     private readonly pattern: Pattern,
     private readonly essence: Essence,
     private readonly x: number,
     private readonly y: number,
-    private readonly behaviors: ReadonlyArray<TileBehavior> = [],
+    private readonly behaviors: Behaviors = [],
     private readonly rotation: PlaceableRotation = 0,
   ) {}
 
@@ -23,7 +26,7 @@ export class Placeable {
     return this.essence;
   }
 
-  getBehaviors(): ReadonlyArray<TileBehavior> {
+  getBehaviors(): Behaviors {
     return this.behaviors;
   }
 
@@ -76,23 +79,6 @@ export class Placeable {
       this.behaviors,
       rotation,
     );
-  }
-
-  static centerOnGrid(
-    pattern: Pattern,
-    essence: Essence,
-    gridWidth: number,
-    gridHeight: number,
-    behaviors: ReadonlyArray<TileBehavior> = [],
-    rotation: PlaceableRotation = 0,
-  ): Placeable {
-    const { width, height } = pattern.getBounds();
-    const rotatedWidth = rotation === 90 || rotation === 270 ? height : width;
-    const rotatedHeight = rotation === 90 || rotation === 270 ? width : height;
-    const x = Math.floor(gridWidth / 2) - Math.floor(rotatedWidth / 2);
-    const y = Math.floor(gridHeight / 2) - Math.floor(rotatedHeight / 2);
-
-    return new Placeable(pattern, essence, x, y, behaviors, rotation);
   }
 }
 

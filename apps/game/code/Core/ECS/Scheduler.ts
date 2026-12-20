@@ -52,9 +52,9 @@ export class Scheduler {
       const context: SystemContext = { world, commands };
       try {
         for (const entry of ordered) {
-          if (entry.system.phase === phase) {
-            entry.system.execute(context);
-          }
+          if (entry.system.phase !== phase) continue;
+          if (entry.system.flushCommandsBefore) commands.flush();
+          entry.system.execute(context);
         }
         commands.flush();
       } catch (error) {

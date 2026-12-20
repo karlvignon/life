@@ -1,0 +1,14 @@
+{
+  "name": "@life/game",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && vite build",
+    "dev": "vite",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "pixi.js": "^8.8.1"
+  }
+}

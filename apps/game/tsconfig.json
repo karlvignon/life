@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["../*"]
+    }
+  },
+  "include": ["code", "../shared/cards/Flora", "../shared/cards/GameOfLife", "../shared/cards/HighLife", "../shared/cards/Mushroom", "../shared/cards/Static", "../shared/cards/Tree", "../shared/cards/Card.type.ts", "../shared/contracts", "../shared/cards/Card.catalog.ts", "../shared/cards/CardPattern.catalog.ts"]
+}

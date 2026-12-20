@@ -1,0 +1,21 @@
+{
+  "name": "@life/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@colyseus/core": "0.18.8",
+    "@colyseus/schema": "5.0.20",
+    "@colyseus/ws-transport": "0.18.2",
+    "colyseus": "0.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3"
+  }
+}

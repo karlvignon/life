@@ -2,16 +2,18 @@
   "name": "life",
   "version": "0.0.0",
   "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
   "type": "module",
   "scripts": {
-    "start": "npm run dev",
-    "build": "npm run lint && tsc && vite build",
-    "lint": "eslint .",
-    "dev": "vite",
-    "test": "vitest run"
-  },
-  "dependencies": {
-    "pixi.js": "^8.8.1"
+    "start": "npm run dev --workspace @life/game",
+    "build": "npm run lint && npm run build --workspaces --if-present",
+    "lint": "eslint . && npm run check:cycles",
+    "check:cycles": "node scripts/check-import-cycles.mjs",
+    "dev": "npm run dev --workspace @life/game",
+    "dev:server": "npm run dev --workspace @life/server",
+    "test": "npm run test --workspace @life/game"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",

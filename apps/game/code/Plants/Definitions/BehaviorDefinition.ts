@@ -34,8 +34,12 @@ export interface RelativeSequenceEvolutionDefinition extends BehaviorDefinitionB
   readonly stateBehaviorId: string;
 }
 
-export interface ColdDamageBehaviorDefinition extends BehaviorDefinitionBase {
-  readonly kind: "weather.cold-damage";
+/**
+ * Dégâts périodiques hors plage de température : `min-degree-damage` frappe
+ * sous `thresholdDegrees`, `max-degree-damage` au-dessus (seuil exclu).
+ */
+export interface DegreeDamageBehaviorDefinition extends BehaviorDefinitionBase {
+  readonly kind: "weather.min-degree-damage" | "weather.max-degree-damage";
   readonly thresholdDegrees: number;
   readonly every: number;
   readonly lifeLoss: number;
@@ -114,7 +118,7 @@ export type BehaviorDefinition =
   | PatternBirthBehaviorDefinition
   | FamilyBirthBehaviorDefinition
   | RelativeSequenceEvolutionDefinition
-  | ColdDamageBehaviorDefinition
+  | DegreeDamageBehaviorDefinition
   | PassiveBehaviorDefinition
   | RelativeSequenceStateDefinition
   | LifecycleEffectsDefinition
@@ -149,7 +153,13 @@ export function validateBehaviorDefinition(
   ) {
     validateOffsets(definition.offsets);
   }
-  if (definition.kind === "weather.cold-damage") {
+  if (
+    definition.kind === "weather.min-degree-damage" ||
+    definition.kind === "weather.max-degree-damage"
+  ) {
+    if (!Number.isFinite(definition.thresholdDegrees)) {
+      throw new RangeError("weather threshold must be finite");
+    }
     if (!Number.isSafeInteger(definition.every) || definition.every <= 0) {
       throw new RangeError("weather interval must be a positive safe integer");
     }

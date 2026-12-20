@@ -66,7 +66,7 @@ export const BUILTIN_BEHAVIOR_DEFINITIONS: ReadonlyArray<BehaviorDefinition> = [
   },
   {
     id: "mushroom-cold-damage",
-    kind: "weather.cold-damage",
+    kind: "weather.min-degree-damage",
     inheritableScore: 0,
     thresholdDegrees: 25,
     every: 10,

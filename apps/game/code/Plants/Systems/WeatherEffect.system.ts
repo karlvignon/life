@@ -1,4 +1,3 @@
-import type { WeatherSnapshot } from "@/shared/contracts/Weather";
 import {
   LivingCellComponentType,
   CellChangeLogResource,
@@ -13,12 +12,13 @@ import {
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
 import { EssenceRefComponentType } from "../Components/EssenceRef.component";
-import type { BehaviorDefinition } from "../Definitions/BehaviorDefinition";
 import { BehaviorCatalogResource } from "../Resources/BehaviorCatalog.resource";
 import { EssenceCatalogResource } from "../Resources/EssenceCatalog.resource";
 import { EvolutionPipelineResource } from "../Resources/EvolutionPipeline.resource";
-
-type LocalWeather = Pick<WeatherSnapshot, "degrees" | "windStrength">;
+import {
+  weatherLifeDelta,
+  type LocalWeather,
+} from "../Utilities/WeatherEffects";
 
 /**
  * Applique les répercussions météo une fois par pas de simulation, après
@@ -112,20 +112,4 @@ function applyModifiers(
         : local[modifier.property] * (1 + modifier.value);
   }
   return local;
-}
-
-function weatherLifeDelta(
-  definition: Readonly<BehaviorDefinition>,
-  weather: LocalWeather,
-  cycle: number,
-): number {
-  switch (definition.kind) {
-    case "weather.cold-damage":
-      return weather.degrees < definition.thresholdDegrees &&
-        cycle % definition.every === 0
-        ? -definition.lifeLoss
-        : 0;
-    default:
-      return 0;
-  }
 }

@@ -5,17 +5,24 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
+import type { BirthShapeId } from "@/shared/contracts/BirthShape";
 import type { CardEvents } from "../Types/CardUi.type";
 import type {
   EssenceFamily,
   EssenceFamilyId,
   ParentLayoutBounds,
 } from "../Types/CardUi.type";
+import { BirthShapeSelectorRenderer } from "./BirthShapeSelector.renderer";
+import { CARD_VIEW_HEIGHT } from "./Card.renderer";
 
 const PANEL_PADDING = 12;
 const PANEL_MARGIN = 12;
 const PANEL_GAP = 8;
 const BUTTON_COLUMNS = 2;
+const BIRTH_SHAPE_COLUMNS = 3;
+const BIRTH_SHAPE_BUTTON_MIN_WIDTH = 90;
+// Place laissée à la main de cartes, marge et survol compris.
+const CARD_HAND_RESERVED_HEIGHT = CARD_VIEW_HEIGHT + 22;
 const TOP_LEFT_UI_RESERVED_HEIGHT = 380;
 const BOTTOM_LEFT_UI_RESERVED_HEIGHT = 110;
 const PANEL_BACKGROUND = 0x111827;
@@ -109,8 +116,12 @@ class EssenceButtonRenderer extends Container {
 export class EssenceSelectorRenderer extends Container {
   private readonly background = new Graphics();
   private readonly buttons: EssenceButtonRenderer[];
+  private readonly birthShapeSelector: BirthShapeSelectorRenderer;
 
-  constructor(definitions: ReadonlyArray<EssenceFamily>, events: CardEvents) {
+  constructor(
+    private readonly definitions: ReadonlyArray<EssenceFamily>,
+    events: CardEvents,
+  ) {
     super();
 
     const title = new Text({
@@ -144,17 +155,59 @@ export class EssenceSelectorRenderer extends Container {
       PANEL_PADDING * 2 +
       columnCount * BUTTON_WIDTH +
       Math.max(0, columnCount - 1) * PANEL_GAP;
-    const panelHeight =
+    const buttonsBottom =
       buttonsY +
       rowCount * BUTTON_HEIGHT +
-      Math.max(0, rowCount - 1) * PANEL_GAP +
+      Math.max(0, rowCount - 1) * PANEL_GAP;
+
+    // Forme de naissance de la famille sélectionnée, sous les familles.
+    const innerWidth = panelWidth - PANEL_PADDING * 2;
+    this.birthShapeSelector = new BirthShapeSelectorRenderer(events, {
+      width: innerWidth,
+      buttonHeight: BUTTON_HEIGHT,
+      columns: Math.max(
+        1,
+        Math.min(
+          BIRTH_SHAPE_COLUMNS,
+          Math.floor(innerWidth / BIRTH_SHAPE_BUTTON_MIN_WIDTH),
+        ),
+      ),
+      gap: PANEL_GAP,
+    });
+    const separatorY = buttonsBottom + PANEL_GAP;
+    this.birthShapeSelector.position.set(PANEL_PADDING, separatorY + PANEL_GAP);
+    const panelHeight =
+      separatorY +
+      PANEL_GAP +
+      this.birthShapeSelector.contentHeight +
       PANEL_PADDING;
     this.background
       .roundRect(0, 0, panelWidth, panelHeight, 6)
       .fill(PANEL_BACKGROUND)
+      .stroke({ width: 1, color: PANEL_BORDER })
+      .moveTo(PANEL_PADDING, separatorY)
+      .lineTo(panelWidth - PANEL_PADDING, separatorY)
       .stroke({ width: 1, color: PANEL_BORDER });
 
-    this.addChild(this.background, title, ...this.buttons);
+    this.addChild(
+      this.background,
+      title,
+      ...this.buttons,
+      this.birthShapeSelector,
+    );
+  }
+
+  /** `shapeId` absent : la famille sélectionnée ne suit aucune forme. */
+  syncBirthShape(
+    familyId: EssenceFamilyId,
+    shapeId: BirthShapeId | undefined,
+  ): void {
+    const family = this.definitions.find(({ id }) => id === familyId);
+    this.birthShapeSelector.sync(
+      family && shapeId
+        ? { familyId, color: family.essence.color, shapeId }
+        : null,
+    );
   }
 
   syncSelectedEssence(selectedId: EssenceFamilyId): void {
@@ -178,10 +231,15 @@ export class EssenceSelectorRenderer extends Container {
       availableHeight / localBounds.height,
     );
     this.scale.set(scale);
+    const height = localBounds.height * scale;
+    // Centré dans la zone libre, mais remonté au besoin pour ne pas couvrir la
+    // main de cartes.
+    const centeredY =
+      TOP_LEFT_UI_RESERVED_HEIGHT + (availableHeight - height) / 2;
+    const aboveHandY = bounds.height - CARD_HAND_RESERVED_HEIGHT - height;
     this.position.set(
       PANEL_MARGIN,
-      TOP_LEFT_UI_RESERVED_HEIGHT +
-        (availableHeight - localBounds.height * scale) / 2,
+      Math.max(TOP_LEFT_UI_RESERVED_HEIGHT, Math.min(centeredY, aboveHandY)),
     );
   }
 

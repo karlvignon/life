@@ -6,7 +6,15 @@ import { BUILTIN_BEHAVIOR_DEFINITIONS } from "../Definitions/catalogs/builtinBeh
 import { BUILTIN_ESSENCE_DEFINITIONS } from "../Definitions/catalogs/builtinEssences";
 import type { EntityId } from "../../Core/ECS/EntityId";
 import {
+  BIRTH_SHAPES,
+  birthShapeBehaviorId,
+  DEFAULT_FAMILY_BIRTH_SHAPE,
+  type BirthFamilyId,
+  type BirthShapeId,
+} from "@/shared/contracts/BirthShape";
+import {
   computeEvolutionGenerations,
+  evaluateEvolutionBehavior,
   inheritBehaviorSet,
   resolveBirthCompetition,
   type EssenceGeneration,
@@ -51,38 +59,19 @@ describe("immutable Plants definitions parity", () => {
     {
       family: "Flora",
       essenceId: "flora",
-      alive: [
-        [2, 2],
-        [3, 2],
-        [4, 2],
-        [2, 3],
-        [4, 3],
-        [2, 4],
-        [3, 4],
-        [4, 4],
-      ],
+      alive: birthParentsAround(3, 3, "flora"),
       expectedBirth: [3, 3],
     },
     {
       family: "Mushroom",
       essenceId: "mushroom",
-      alive: [
-        [3, 2],
-        [2, 3],
-        [4, 3],
-        [3, 4],
-      ],
+      alive: birthParentsAround(3, 3, "mushroom"),
       expectedBirth: [3, 3],
     },
     {
       family: "Tree",
       essenceId: "tree",
-      alive: [
-        [2, 2],
-        [4, 2],
-        [2, 4],
-        [4, 4],
-      ],
+      alive: birthParentsAround(3, 3, "tree"),
       expectedBirth: [3, 3],
     },
   ])("preserves $family evolution", ({ essenceId, alive, expectedBirth }) => {
@@ -236,6 +225,115 @@ describe("immutable Plants definitions parity", () => {
     ).toBe(true);
   });
 });
+
+// Chaque forme est vérifiée pour elle-même : ces cas ne dépendent pas de la
+// forme attribuée aux familles dans FAMILY_BIRTH_SHAPE.
+describe("birth shapes", () => {
+  const shapes: ReadonlyArray<{
+    shapeId: BirthShapeId;
+    parents: ReadonlyArray<readonly [number, number]>;
+  }> = [
+    {
+      shapeId: "cross",
+      parents: [
+        [3, 2],
+        [2, 3],
+        [4, 3],
+        [3, 4],
+      ],
+    },
+    {
+      shapeId: "ring",
+      parents: [
+        [2, 2],
+        [3, 2],
+        [4, 2],
+        [2, 3],
+        [4, 3],
+        [2, 4],
+        [3, 4],
+        [4, 4],
+      ],
+    },
+    {
+      shapeId: "diagonal",
+      parents: [
+        [2, 2],
+        [4, 2],
+        [2, 4],
+        [4, 4],
+      ],
+    },
+  ];
+  const center = packIndex(3, 3, bounds.width);
+
+  function birthsOf(
+    shapeId: BirthShapeId,
+    parents: ReadonlyArray<readonly [number, number]>,
+  ) {
+    const sources = parents.map(([x, y], id) => cell(id + 1, x, y, "static"));
+    const indices = new Set(sources.map(({ index }) => index));
+    return evaluateEvolutionBehavior(
+      behaviors.get(birthShapeBehaviorId(shapeId)),
+      {
+        bounds,
+        occupied: indices,
+        familyIndices: indices,
+        sourceIndices: indices,
+        sources,
+      },
+    ).births;
+  }
+
+  it.each(shapes)(
+    "births the centre of a complete $shapeId",
+    ({ shapeId, parents }) => {
+      const births = birthsOf(shapeId, parents);
+      expect(births.map(({ index }) => index)).toEqual([center]);
+      expect([...births[0].parentIndices].sort((a, b) => a - b)).toEqual(
+        parents
+          .map(([x, y]) => packIndex(x, y, bounds.width))
+          .sort((a, b) => a - b),
+      );
+    },
+  );
+
+  it.each(shapes)(
+    "gives a family the $shapeId chosen for the current game",
+    ({ shapeId, parents }) => {
+      const cells = parents.map(([x, y], id) => cell(id + 1, x, y, "tree"));
+      const birthsWith = (chosen: BirthShapeId | undefined) =>
+        computeEvolutionGenerations(
+          { bounds, cycle: 1, cells },
+          essences,
+          behaviors,
+          { birthShapeOf: () => chosen },
+        )[0].births.map(({ index }) => index);
+
+      expect(birthsWith(shapeId)).toContain(center);
+      // Une famille sans forme ne fait naître aucune cellule par ce biais.
+      expect(birthsWith(undefined)).toEqual([]);
+    },
+  );
+
+  it.each(shapes)(
+    "births nothing when a $shapeId misses a parent",
+    ({ shapeId, parents }) => {
+      expect(birthsOf(shapeId, parents.slice(1))).toEqual([]);
+    },
+  );
+});
+
+/** Parents de la forme de lancement de la famille autour de la case (x, y). */
+function birthParentsAround(
+  x: number,
+  y: number,
+  familyId: BirthFamilyId,
+): number[][] {
+  return BIRTH_SHAPES[DEFAULT_FAMILY_BIRTH_SHAPE[familyId]].offsets.map(
+    (offset) => [x + offset.x, y + offset.y],
+  );
+}
 
 function cell(
   entityId: number,

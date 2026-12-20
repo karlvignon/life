@@ -1,6 +1,11 @@
 import { Container } from "pixi.js";
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_FAMILY_BIRTH_SHAPE,
+  layoutBirthShape,
+  type BirthShapeId,
+} from "@/shared/contracts/BirthShape";
+import {
   CardSelectionResource,
   type CardId,
   type EssenceFamilyId,
@@ -20,6 +25,7 @@ import { FakePlatform } from "../Core/Runtime/FakePlatform";
 import { GameRuntime } from "../Core/Runtime/GameRuntime";
 import {
   DevSettingsResource,
+  GameBalanceResource,
   SimulationSpeedResource,
   uiEvents,
   UiLayersResource,
@@ -55,6 +61,7 @@ const SCREEN = { width: 320, height: 240 };
 type UiEventMap = {
   "card:select": { cardId: CardId };
   "essence:select": { essenceId: EssenceFamilyId };
+  "birth-shape:select": { familyId: EssenceFamilyId; shapeId: BirthShapeId };
   "player:select": { playerId: string };
   "map:clear": void;
 };
@@ -534,6 +541,7 @@ describe("game simulation without a renderer", () => {
   });
 
   it("gives the same world whether a cycle spans one frame or several", () => {
+    let placedCells = 0;
     function play(framesPerCycle: number): string[] {
       const game = createGame();
       game.selectFamily("flora");
@@ -541,6 +549,7 @@ describe("game simulation without a renderer", () => {
       game.clickCell(8, 6);
       game.selectCard("flora:flora-birth");
       game.clickCell(9, 5);
+      placedCells = game.cellCount();
       game.world.resources.get(SimulationSpeedResource).stepsPerSecond = 1;
       for (let frame = 0; frame < 6 * framesPerCycle; frame++) {
         game.frame(1_000 / framesPerCycle);
@@ -550,24 +559,90 @@ describe("game simulation without a renderer", () => {
     }
 
     const reference = play(1);
-    expect(reference.length).toBeGreaterThan(9);
+    expect(reference.length).toBeGreaterThan(placedCells);
     expect(play(4)).toEqual(reference);
     expect(play(1)).toEqual(reference);
   });
 
-  it("births the centre of a flora ring on the next cycle", () => {
+  it("births the empty cell of the flora birth pattern on the next cycle", () => {
+    const { birth, parents } = layoutBirthShape(
+      DEFAULT_FAMILY_BIRTH_SHAPE.flora,
+    );
     const game = createGame();
     game.selectFamily("flora");
     game.selectCard("flora:start");
     game.clickCell(8, 6);
     game.selectCard("flora:flora-birth");
     game.clickCell(9, 5);
-    expect(game.cellCount()).toBe(9);
-    expect(game.cellAt(10, 6)).toBeNull();
+    expect(game.cellCount()).toBe(1 + parents.length);
+    expect(game.cellAt(9 + birth.x, 5 + birth.y)).toBeNull();
     expect(game.stamina()).toBe(100 - 1 - 80);
 
     game.advanceCycles(1);
-    expect(game.cellAt(10, 6)).toMatchObject({ essenceId: "flora" });
+    expect(game.cellAt(9 + birth.x, 5 + birth.y)).toMatchObject({
+      essenceId: "flora",
+    });
+  });
+
+  it("starts a game with the birth shapes given at launch", () => {
+    const { birth, parents } = layoutBirthShape("cross");
+    const game = createGame({ gameData: { birthShapes: { flora: "cross" } } });
+    game.selectFamily("flora");
+    game.selectCard("flora:start");
+    game.clickCell(8, 6);
+    game.selectCard("flora:flora-birth");
+    game.clickCell(9, 5);
+    expect(game.cellCount()).toBe(1 + parents.length);
+
+    game.advanceCycles(1);
+    expect(game.cellAt(9 + birth.x, 5 + birth.y)).toMatchObject({
+      essenceId: "flora",
+    });
+  });
+
+  it("switches the birth shape of a family during the game", () => {
+    const game = createGame();
+    const selectShape = (shapeId: BirthShapeId): void => {
+      game.events.emit("birth-shape:select", { familyId: "flora", shapeId });
+      game.frame();
+    };
+    game.selectFamily("flora");
+    game.selectCard("flora:start");
+    game.clickCell(8, 6);
+
+    // La carte déjà sélectionnée pose la nouvelle forme dès le changement.
+    game.selectCard("flora:flora-birth");
+    selectShape("diagonal");
+    game.clickCell(9, 5);
+    const diagonal = layoutBirthShape("diagonal");
+    expect(game.cellCount()).toBe(1 + diagonal.parents.length);
+    for (const parent of diagonal.parents) {
+      expect(game.cellAt(9 + parent.x, 5 + parent.y)).not.toBeNull();
+    }
+
+    // Les cellules en place suivent la règle courante : sous « cross », la
+    // diagonale posée ne fait rien naître.
+    selectShape("cross");
+    game.advanceCycles(1);
+    expect(game.cellAt(9 + diagonal.birth.x, 5 + diagonal.birth.y)).toBeNull();
+
+    selectShape("diagonal");
+    game.advanceCycles(1);
+    expect(
+      game.cellAt(9 + diagonal.birth.x, 5 + diagonal.birth.y),
+    ).toMatchObject({ essenceId: "flora" });
+  });
+
+  it("ignores a birth shape for a family that follows none", () => {
+    const game = createGame();
+    const balance = game.world.resources.get(GameBalanceResource);
+    game.events.emit("birth-shape:select", {
+      familyId: "static",
+      shapeId: "cross",
+    });
+    game.frame();
+    expect(balance.birthShapeRevision).toBe(0);
+    expect(balance.getBirthShape("static")).toBeUndefined();
   });
 
   it("re-extracts a cell whose life drops under the weather", () => {

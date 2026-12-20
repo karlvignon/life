@@ -10,6 +10,7 @@ export interface CardsView {
   readonly essenceSelector: EssenceSelectorRenderer;
   readonly preview: PlaceablePreviewRenderer;
   renderedSelectionRevision: number;
+  renderedBirthShapeRevision: number;
   renderedControlsRevision: number;
   renderedScreenRevision: number;
 }

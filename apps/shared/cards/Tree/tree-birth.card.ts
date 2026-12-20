@@ -5,7 +5,6 @@ export const TREE_BIRTH_CARD = Object.freeze({
   patternId: "tree-birth",
   label: "Birth pattern",
   staminaCost: 40,
-  rulesText:
-    "Pose les 4 parents en diagonale : un nouveau Tree peut naître au centre au prochain cycle.",
+  followsBirthShape: true,
   behaviors: Object.freeze([{ type: "seed-range" as const, value: 3 }]),
 }) satisfies CardDefinition;

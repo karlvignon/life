@@ -1,6 +1,10 @@
 import { createUiLayer } from "../Core/Rendering/UiLayer";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
-import { ControlsResource, uiEvents } from "../Core/Runtime/RuntimeResources";
+import {
+  ControlsResource,
+  GameBalanceResource,
+  uiEvents,
+} from "../Core/Runtime/RuntimeResources";
 import { GAME_COMMANDS } from "../Core/Types/Controls.type";
 import { MapOverlayLayerResource } from "../Map/main";
 import { EssenceCatalogResource } from "../Plants/main";
@@ -29,9 +33,13 @@ export function registerCardsFeature(
   runtime: GameRuntime,
   options: CardCatalogOptions = {},
 ): void {
+  const balance = runtime.world.resources.get(GameBalanceResource);
   const catalog = new CardCatalog(
     runtime.world.resources.get(EssenceCatalogResource),
-    options,
+    {
+      birthShapeOf: (familyId) => balance.getBirthShape(familyId),
+      ...options,
+    },
   );
   runtime
     .addResource(CardCatalogResource, catalog)
@@ -68,6 +76,8 @@ export function registerCardsView(runtime: GameRuntime): void {
       essenceSelector,
       preview,
       renderedSelectionRevision: -1,
+      renderedBirthShapeRevision:
+        world.resources.get(GameBalanceResource).birthShapeRevision,
       renderedControlsRevision: -1,
       renderedScreenRevision: -1,
     })

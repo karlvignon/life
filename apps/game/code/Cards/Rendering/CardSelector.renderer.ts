@@ -102,6 +102,11 @@ export class CardSelectorRenderer extends Container {
     this.layoutCards();
   }
 
+  /** Redessine les cartes dont le contenu a changé depuis leur création. */
+  refreshCards(): void {
+    for (const cardView of this.cardViews) cardView.refresh();
+  }
+
   syncRotation(rotation: PlaceableRotation, enabled: boolean): void {
     this.rotationControl.setState(rotation, enabled);
   }

@@ -56,9 +56,10 @@ export type CardHoverChanged = (
 /** Carte Pixi purement visuelle, alimentee par un snapshot de presentation. */
 export class CardRenderer extends Container {
   private readonly card: Card;
-  private readonly data: CardViewData;
+  private data: CardViewData;
   private readonly events: CardEvents;
   private readonly chrome = new Graphics();
+  private readonly content = new Container();
   private readonly onHoverChanged?: CardHoverChanged;
   private active = false;
   private hovered = false;
@@ -76,23 +77,8 @@ export class CardRenderer extends Container {
     this.onHoverChanged = onHoverChanged;
     this.label = `card:${this.data.id}`;
 
-    const titleText = this.createTitleText();
-    const preview = this.createPatternPreview();
-    const familyText = this.createFamilyText();
-    const { rulesText, flavorText } = this.createRulesText();
-    const footer = this.createFooter();
-    const costText = this.createCostText();
-
-    this.addChild(
-      this.chrome,
-      preview,
-      titleText,
-      familyText,
-      rulesText,
-      flavorText,
-      footer,
-      costText,
-    );
+    this.addChild(this.chrome, this.content);
+    this.rebuildContent();
     this.redrawChrome();
 
     this.eventMode = "static";
@@ -136,6 +122,15 @@ export class CardRenderer extends Container {
     this.redrawChrome();
   }
 
+  /** Reprend les données de la carte et redessine si elles ont changé. */
+  refresh(): void {
+    const data = transformToCardViewData(this.card);
+    if (JSON.stringify(data) === JSON.stringify(this.data)) return;
+    this.data = data;
+    this.rebuildContent();
+    this.redrawChrome();
+  }
+
   setAvailable(available: boolean): void {
     this.visible = available;
     this.eventMode = available ? "static" : "none";
@@ -175,6 +170,22 @@ export class CardRenderer extends Container {
   private readonly onPointerOut = (): void => {
     this.setHovered(false);
   };
+
+  private rebuildContent(): void {
+    for (const child of this.content.removeChildren()) {
+      child.destroy({ children: true });
+    }
+    const { rulesText, flavorText } = this.createRulesText();
+    this.content.addChild(
+      this.createPatternPreview(),
+      this.createTitleText(),
+      this.createFamilyText(),
+      rulesText,
+      flavorText,
+      this.createFooter(),
+      this.createCostText(),
+    );
+  }
 
   private createTitleText(): Text {
     const title = new Text({

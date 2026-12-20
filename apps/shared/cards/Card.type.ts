@@ -36,6 +36,11 @@ export interface CardDefinition {
   readonly staminaCost: number;
   /** Texte de règle déjà rédigé pour la couche de présentation. */
   readonly rulesText?: string;
+  /**
+   * Carte « Birth pattern » : son motif et son texte de règle suivent la forme
+   * de naissance de sa famille pour la partie en cours.
+   */
+  readonly followsBirthShape?: boolean;
   readonly flavorText?: string;
   /** Repères purement visuels affichés sur les cases vides du motif. */
   readonly patternAnnotations?: ReadonlyArray<CardPatternAnnotation>;

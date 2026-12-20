@@ -1,4 +1,12 @@
+import {
+  BIRTH_SHAPE_IDS,
+  BIRTH_SHAPES,
+  birthShapeBehaviorId,
+} from "@/shared/contracts/BirthShape";
 import type { BehaviorDefinition } from "../BehaviorDefinition";
+
+/** Naissance selon la forme de la famille pour la partie en cours. */
+export const FAMILY_BIRTH_BEHAVIOR_ID = "family-birth";
 
 export const BUILTIN_BEHAVIOR_DEFINITIONS: ReadonlyArray<BehaviorDefinition> = [
   {
@@ -16,33 +24,19 @@ export const BUILTIN_BEHAVIOR_DEFINITIONS: ReadonlyArray<BehaviorDefinition> = [
     survivalNeighborCounts: [2, 3],
   },
   {
-    id: "flora-ring-birth",
+    id: FAMILY_BIRTH_BEHAVIOR_ID,
+    kind: "evolution.family-birth",
+    inheritableScore: 0,
+  },
+  // Une règle par forme de naissance : `family-birth` applique celle de la
+  // famille pour la partie en cours.
+  ...BIRTH_SHAPE_IDS.map((shapeId): BehaviorDefinition => ({
+    id: birthShapeBehaviorId(shapeId),
     kind: "evolution.pattern-birth",
     inheritableScore: 0,
     parentScope: "family",
-    offsets: [
-      { x: -1, y: -1 },
-      { x: 0, y: -1 },
-      { x: 1, y: -1 },
-      { x: -1, y: 0 },
-      { x: 1, y: 0 },
-      { x: -1, y: 1 },
-      { x: 0, y: 1 },
-      { x: 1, y: 1 },
-    ],
-  },
-  {
-    id: "mushroom-cross-birth",
-    kind: "evolution.pattern-birth",
-    inheritableScore: 0,
-    parentScope: "family",
-    offsets: [
-      { x: 0, y: -1 },
-      { x: -1, y: 0 },
-      { x: 1, y: 0 },
-      { x: 0, y: 1 },
-    ],
-  },
+    offsets: BIRTH_SHAPES[shapeId].offsets,
+  })),
   {
     id: "mushroom-sprout-birth",
     kind: "evolution.pattern-birth",
@@ -51,18 +45,6 @@ export const BUILTIN_BEHAVIOR_DEFINITIONS: ReadonlyArray<BehaviorDefinition> = [
     offsets: [
       { x: 0, y: 1 },
       { x: 0, y: 2 },
-    ],
-  },
-  {
-    id: "tree-diagonal-birth",
-    kind: "evolution.pattern-birth",
-    inheritableScore: 0,
-    parentScope: "family",
-    offsets: [
-      { x: -1, y: -1 },
-      { x: 1, y: -1 },
-      { x: -1, y: 1 },
-      { x: 1, y: 1 },
     ],
   },
   {

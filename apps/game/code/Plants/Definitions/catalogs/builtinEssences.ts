@@ -1,4 +1,5 @@
 import { defineEssence } from "../EssenceDefinition";
+import { FAMILY_BIRTH_BEHAVIOR_ID } from "./builtinBehaviors";
 
 export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
   defineEssence({
@@ -19,7 +20,7 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     familyId: "mushroom",
     name: "Mushroom",
     color: 0x8b4513,
-    evolutionBehaviorIds: ["mushroom-cross-birth"],
+    evolutionBehaviorIds: [FAMILY_BIRTH_BEHAVIOR_ID],
     weatherBehaviorIds: ["mushroom-cold-damage"],
   }),
   defineEssence({
@@ -29,7 +30,7 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     name: "Mushroom sprout",
     color: 0x8b4513,
     initialState: { reproductionPoints: 7 },
-    evolutionBehaviorIds: ["mushroom-cross-birth", "mushroom-sprout-birth"],
+    evolutionBehaviorIds: [FAMILY_BIRTH_BEHAVIOR_ID, "mushroom-sprout-birth"],
     weatherBehaviorIds: ["mushroom-cold-damage"],
   }),
   defineEssence({
@@ -39,7 +40,7 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     name: "Turning mushroom",
     color: 0x8b4513,
     evolutionBehaviorIds: [
-      "mushroom-cross-birth",
+      FAMILY_BIRTH_BEHAVIOR_ID,
       "turning-mushroom-sequence-birth",
     ],
     weatherBehaviorIds: ["mushroom-cold-damage"],
@@ -48,13 +49,13 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     id: "flora",
     name: "Flora",
     color: 0xec4899,
-    evolutionBehaviorIds: ["flora-ring-birth"],
+    evolutionBehaviorIds: [FAMILY_BIRTH_BEHAVIOR_ID],
   }),
   defineEssence({
     id: "tree",
     name: "Tree",
     color: 0x16a34a,
-    evolutionBehaviorIds: ["tree-diagonal-birth"],
+    evolutionBehaviorIds: [FAMILY_BIRTH_BEHAVIOR_ID],
     lifecycleBehaviorIds: ["tree-temperature-aura"],
   }),
 ]);

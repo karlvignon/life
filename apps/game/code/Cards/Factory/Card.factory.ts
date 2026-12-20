@@ -1,8 +1,19 @@
+import { birthCardRulesText } from "@/shared/cards/BirthCard";
 import type { CardDefinition } from "@/shared/cards/Card.type";
 import { createPattern } from "@/shared/cards/CardPattern.catalog";
+import {
+  defaultBirthShapeOf,
+  type BirthShapeId,
+} from "@/shared/contracts/BirthShape";
 import { toBehaviorInstance, type EssenceCatalog } from "../../Plants/main";
 import { Card } from "../Model/Card";
 import type { EssenceFamily, EssenceFamilyId } from "../Types/CardUi.type";
+import { BirthShapePattern } from "./PatternFactory/BirthShapePattern.component";
+
+/** Forme de naissance courante d'une famille, ou undefined sans forme. */
+export type BirthShapeResolver = (
+  familyId: EssenceFamilyId,
+) => BirthShapeId | undefined;
 
 /** Résout une définition déclarative en carte prête à être utilisée. */
 export class CardFactory {
@@ -11,6 +22,7 @@ export class CardFactory {
   constructor(
     families: ReadonlyArray<EssenceFamily>,
     private readonly essences: EssenceCatalog,
+    private readonly birthShapeOf: BirthShapeResolver = defaultBirthShapeOf,
   ) {
     const familiesById = new Map<EssenceFamilyId, EssenceFamily>();
     for (const family of families) {
@@ -28,19 +40,43 @@ export class CardFactory {
       throw new Error(`Unknown essence family: ${definition.familyId}`);
     }
 
+    const currentBirthShape = definition.followsBirthShape
+      ? this.birthShapeResolverFor(definition)
+      : null;
+
     return new Card({
       familyId: definition.familyId,
       label: definition.label,
       staminaCost: definition.staminaCost,
-      rulesText: definition.rulesText ?? createDefaultRulesText(definition),
+      rulesText: currentBirthShape
+        ? () => birthCardRulesText(currentBirthShape(), family.label)
+        : (definition.rulesText ?? createDefaultRulesText(definition)),
       flavorText: definition.flavorText,
       patternAnnotations: definition.patternAnnotations,
-      pattern: createPattern(definition.patternId),
+      pattern: currentBirthShape
+        ? new BirthShapePattern(definition.patternId, currentBirthShape)
+        : createPattern(definition.patternId),
       essence: definition.essenceId
         ? this.essences.get(definition.essenceId)
         : family.essence,
       behaviors: (definition.behaviors ?? []).map(toBehaviorInstance),
     });
+  }
+
+  private birthShapeResolverFor(
+    definition: CardDefinition,
+  ): () => BirthShapeId {
+    const { familyId } = definition;
+    const resolve = (): BirthShapeId => {
+      const shapeId = this.birthShapeOf(familyId);
+      if (!shapeId) {
+        throw new Error(`Family ${familyId} has no birth shape`);
+      }
+      return shapeId;
+    };
+    // Échoue dès la construction du catalogue pour une famille sans forme.
+    resolve();
+    return resolve;
   }
 }
 

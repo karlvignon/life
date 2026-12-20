@@ -1,3 +1,8 @@
+import {
+  birthShapeBehaviorId,
+  defaultBirthShapeOf,
+  type BirthShapeId,
+} from "@/shared/contracts/BirthShape";
 import type { EssenceId } from "@/shared/contracts/Essence";
 import {
   isInBounds,
@@ -62,10 +67,21 @@ export interface EvolutionSnapshot {
   readonly cells: ReadonlyArray<EvolutionCellSnapshot>;
 }
 
+/** Règles propres à la partie en cours, lues au moment du calcul. */
+export interface EvolutionRules {
+  /** Forme de naissance de la famille, ou undefined si elle n'en suit aucune. */
+  birthShapeOf(familyId: string): BirthShapeId | undefined;
+}
+
+export const DEFAULT_EVOLUTION_RULES: EvolutionRules = Object.freeze({
+  birthShapeOf: defaultBirthShapeOf,
+});
+
 export function computeEvolutionGenerations(
   snapshot: EvolutionSnapshot,
   essences: EssenceCatalog,
   behaviors: BehaviorCatalog,
+  rules: EvolutionRules = DEFAULT_EVOLUTION_RULES,
 ): ReadonlyArray<EssenceGeneration> {
   const cells = [...snapshot.cells].sort(
     (left, right) => left.index - right.index,
@@ -101,7 +117,14 @@ export function computeEvolutionGenerations(
       const survivors = new Set(sourceIndices);
       const births: EvolutionBirth[] = [];
       for (const behaviorId of essence.evolutionBehaviorIds) {
-        const proposal = evaluateEvolutionBehavior(behaviors.get(behaviorId), {
+        const definition = resolveFamilyBirth(
+          behaviors.get(behaviorId),
+          essence.familyId,
+          behaviors,
+          rules,
+        );
+        if (!definition) continue;
+        const proposal = evaluateEvolutionBehavior(definition, {
           bounds: snapshot.bounds,
           occupied,
           familyIndices,
@@ -124,6 +147,21 @@ export function computeEvolutionGenerations(
     }
   }
   return Object.freeze(generations);
+}
+
+/**
+ * Remplace `evolution.family-birth` par la règle de la forme attribuée à la
+ * famille ; null quand la famille n'en suit aucune.
+ */
+function resolveFamilyBirth(
+  definition: Readonly<BehaviorDefinition>,
+  familyId: string,
+  behaviors: BehaviorCatalog,
+  rules: EvolutionRules,
+): Readonly<BehaviorDefinition> | null {
+  if (definition.kind !== "evolution.family-birth") return definition;
+  const shapeId = rules.birthShapeOf(familyId);
+  return shapeId ? behaviors.get(birthShapeBehaviorId(shapeId)) : null;
 }
 
 interface EvaluationInput {

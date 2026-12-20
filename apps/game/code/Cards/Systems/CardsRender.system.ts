@@ -3,6 +3,7 @@ import { SystemPhase } from "../../Core/ECS/System";
 import { layoutUiLayer } from "../../Core/Rendering/UiLayer";
 import {
   ControlsResource,
+  GameBalanceResource,
   ScreenSizeResource,
 } from "../../Core/Runtime/RuntimeResources";
 import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
@@ -17,6 +18,7 @@ export class CardsRenderSystem implements System {
   readonly reads = [
     CardSelectionResource,
     ControlsResource,
+    GameBalanceResource,
     ScreenSizeResource,
     MapViewportResource,
   ] as const;
@@ -37,8 +39,24 @@ export class CardsRenderSystem implements System {
       layoutNeeded = true;
     }
 
-    if (view.renderedSelectionRevision !== selection.revision) {
+    const balance = world.resources.get(GameBalanceResource);
+    const birthShapeChanged =
+      view.renderedBirthShapeRevision !== balance.birthShapeRevision;
+    if (birthShapeChanged) {
+      // Les cartes « Birth pattern » changent de motif et de texte.
+      view.cardSelector.refreshCards();
+      view.renderedBirthShapeRevision = balance.birthShapeRevision;
+    }
+
+    if (
+      birthShapeChanged ||
+      view.renderedSelectionRevision !== selection.revision
+    ) {
       const familyId = selection.getSelectedFamily().id;
+      view.essenceSelector.syncBirthShape(
+        familyId,
+        balance.getBirthShape(familyId),
+      );
       view.cardSelector.syncSelectedEssence(familyId);
       view.cardSelector.syncSelectedCard(selection.getSelectedCardId());
       view.cardSelector.syncRotation(

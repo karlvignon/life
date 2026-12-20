@@ -63,15 +63,12 @@ const patternCatalog = new PatternCatalog([
   { id: "vitality-mushroom", encoding: "x=1;y=1;cells=1" },
   { id: "horizontal-line", encoding: "x=3;y=1;cells=111" },
   { id: "five-cell-cross", encoding: "x=3;y=3;cells=010111010" },
-  { id: "mushroom-birth", encoding: "x=3;y=3;cells=010101010" },
   { id: "mushroom-sprout", encoding: "x=3;y=3;cells=000010010" },
   { id: "heal-mushroom", encoding: "x=3;y=3;cells=000101010" },
   { id: "turning-mushroom", encoding: "x=1;y=1;cells=1" },
-  { id: "flora-birth", encoding: "x=3;y=3;cells=111101111" },
   { id: "explosive-flora", encoding: "x=1;y=1;cells=1" },
   { id: "poison-flora", encoding: "x=1;y=1;cells=1" },
   { id: "duplication-flora", encoding: "x=1;y=1;cells=1" },
-  { id: "tree-birth", encoding: "x=3;y=3;cells=101000101" },
 ]);
 
 export function createPattern(patternId: CardPatternId): Pattern {

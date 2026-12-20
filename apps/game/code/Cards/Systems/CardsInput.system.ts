@@ -5,6 +5,7 @@ import type { World } from "../../Core/ECS/World";
 import {
   ControlsResource,
   DevSettingsResource,
+  GameBalanceResource,
   InputStateResource,
   uiEvents,
   UiEventsResource,
@@ -41,7 +42,11 @@ export class CardsInputSystem implements System {
     MapViewportResource,
     GridResource,
   ] as const;
-  readonly writes = [CardSelectionResource, MapCommandQueueResource] as const;
+  readonly writes = [
+    CardSelectionResource,
+    MapCommandQueueResource,
+    GameBalanceResource,
+  ] as const;
 
   execute({ world }: Parameters<System["execute"]>[0]): void {
     const events = uiEvents<CellCreatorEventMap>(world);
@@ -54,6 +59,12 @@ export class CardsInputSystem implements System {
     for (const { essenceId } of events.read("essence:select")) {
       const family = catalog.getFamily(essenceId);
       if (family) selection.setSelectedFamily(family);
+    }
+    for (const { familyId, shapeId } of events.read("birth-shape:select")) {
+      const balance = world.resources.get(GameBalanceResource);
+      if (balance.getBirthShape(familyId) !== undefined) {
+        balance.setBirthShape(familyId, shapeId);
+      }
     }
     for (const { cardId } of events.read("card:select")) {
       const card = catalog.getCard(cardId);

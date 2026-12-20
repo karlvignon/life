@@ -8,7 +8,8 @@ export interface CardConfig {
   readonly familyId: EssenceFamilyId;
   readonly label: string;
   readonly staminaCost: number;
-  readonly rulesText: string;
+  /** Une fonction est relue à chaque accès, pour un texte qui suit la partie. */
+  readonly rulesText: string | (() => string);
   readonly flavorText?: string;
   readonly patternAnnotations?: ReadonlyArray<CardPatternAnnotation>;
   readonly pattern: Pattern;
@@ -17,8 +18,9 @@ export interface CardConfig {
 }
 
 /**
- * Carte résolue depuis une définition déclarative et les catalogues : des
- * données immuables, sans règle de simulation.
+ * Carte résolue depuis une définition déclarative et les catalogues, sans
+ * règle de simulation. Ses données sont immuables, sauf le motif et le texte
+ * d'une carte « Birth pattern » qui suivent la forme de naissance courante.
  */
 export class Card {
   readonly pattern: Pattern;
@@ -62,7 +64,8 @@ export class Card {
   }
 
   get rulesText(): string {
-    return this.config.rulesText;
+    const { rulesText } = this.config;
+    return typeof rulesText === "function" ? rulesText() : rulesText;
   }
 
   get flavorText(): string {

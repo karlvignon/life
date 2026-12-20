@@ -21,6 +21,14 @@ export interface PatternBirthBehaviorDefinition extends BehaviorDefinitionBase {
   readonly parentScope: "family" | "essence";
 }
 
+/**
+ * Naissance selon la forme attribuée à la famille de la cellule pour la partie
+ * en cours : la règle `evolution.pattern-birth` de cette forme est appliquée.
+ */
+export interface FamilyBirthBehaviorDefinition extends BehaviorDefinitionBase {
+  readonly kind: "evolution.family-birth";
+}
+
 export interface RelativeSequenceEvolutionDefinition extends BehaviorDefinitionBase {
   readonly kind: "evolution.relative-sequence";
   readonly stateBehaviorId: string;
@@ -104,6 +112,7 @@ export interface FormationHealDefinition extends BehaviorDefinitionBase {
 export type BehaviorDefinition =
   | LifeLikeBehaviorDefinition
   | PatternBirthBehaviorDefinition
+  | FamilyBirthBehaviorDefinition
   | RelativeSequenceEvolutionDefinition
   | ColdDamageBehaviorDefinition
   | PassiveBehaviorDefinition

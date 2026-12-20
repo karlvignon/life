@@ -8,7 +8,7 @@ import type {
 } from "@/shared/cards/Card.type";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import type { EssenceCatalog } from "../../Plants/main";
-import { CardFactory } from "../Factory/Card.factory";
+import { CardFactory, type BirthShapeResolver } from "../Factory/Card.factory";
 import type { Card } from "../Model/Card";
 import type {
   CardId,
@@ -24,6 +24,8 @@ export interface CardCatalogOptions {
   readonly definitions?: ReadonlyArray<CardDefinition>;
   readonly families?: ReadonlyArray<EssenceCatalogEntry>;
   readonly selectableFamilyIds?: ReadonlyArray<EssenceFamilyId>;
+  /** Forme de naissance courante ; celles de lancement par défaut. */
+  readonly birthShapeOf?: BirthShapeResolver;
 }
 
 /** Cartes et familles jouables, résolues une fois au démarrage. */
@@ -45,7 +47,11 @@ export class CardCatalog {
         essence: essences.get(entry.defaultEssenceId),
       }),
     );
-    const factory = new CardFactory(allFamilies, essences);
+    const factory = new CardFactory(
+      allFamilies,
+      essences,
+      options.birthShapeOf,
+    );
     const allCards = (options.definitions ?? CARD_DEFINITIONS).map(
       (definition) => factory.create(definition),
     );

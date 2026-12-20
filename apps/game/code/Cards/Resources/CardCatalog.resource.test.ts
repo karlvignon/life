@@ -4,6 +4,13 @@ import {
   ESSENCE_DEFINITIONS,
 } from "@/shared/cards/Card.catalog";
 import type { CardDefinition } from "@/shared/cards/Card.type";
+import {
+  BIRTH_SHAPES,
+  DEFAULT_FAMILY_BIRTH_SHAPE,
+  defaultBirthShapeOf,
+  layoutBirthShape,
+  type BirthShapeId,
+} from "@/shared/contracts/BirthShape";
 import { createBehaviorCatalog, createEssenceCatalog } from "../../Plants/main";
 import { CardCatalog } from "./CardCatalog.resource";
 
@@ -49,6 +56,44 @@ describe("CardCatalog", () => {
         );
       }
     }
+  });
+
+  it("keeps each birth card on the current birth shape of its family", () => {
+    let floraShape: BirthShapeId = "ring";
+    const catalog = new CardCatalog(createCatalogs().essences, {
+      birthShapeOf: (familyId) =>
+        familyId === "flora" ? floraShape : defaultBirthShapeOf(familyId),
+    });
+    const card = catalog.getCard("flora:flora-birth")!;
+    expect(card.pattern.getCells()).toEqual(layoutBirthShape("ring").parents);
+    expect(card.rulesText).toContain(BIRTH_SHAPES.ring.parentsText);
+
+    floraShape = "cross";
+    expect(card.pattern.getCells()).toEqual(layoutBirthShape("cross").parents);
+    expect(card.rulesText).toContain(BIRTH_SHAPES.cross.parentsText);
+    expect(card.id).toBe("flora:flora-birth");
+
+    // Les autres familles ne sont pas touchées.
+    expect(catalog.getCard("tree:tree-birth")!.pattern.getCells()).toEqual(
+      layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.tree).parents,
+    );
+  });
+
+  it("rejects a birth card for a family that follows no birth shape", () => {
+    expect(
+      () =>
+        new CardCatalog(createCatalogs().essences, {
+          definitions: [
+            {
+              familyId: "static",
+              patternId: "static-birth",
+              label: "Birth pattern",
+              staminaCost: 1,
+              followsBirthShape: true,
+            },
+          ],
+        }),
+    ).toThrow("has no birth shape");
   });
 
   it("finds cards by id and by family", () => {

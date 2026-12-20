@@ -1,3 +1,4 @@
+import type { BirthShapeId } from "@/shared/contracts/BirthShape";
 import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
 import type { EssenceDefinition } from "../../Plants/main";
 import type {
@@ -25,6 +26,7 @@ export interface EssenceFamily {
 export type CellCreatorEventMap = {
   "card:select": { cardId: CardId };
   "essence:select": { essenceId: EssenceFamilyId };
+  "birth-shape:select": { familyId: EssenceFamilyId; shapeId: BirthShapeId };
   [GAME_COMMANDS.rotatePlacementClockwise]: void;
   "map:clear": void;
 };

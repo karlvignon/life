@@ -10,6 +10,7 @@ import {
 } from "../../Core/Contracts/Cell.contract";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
+import { GameBalanceResource } from "../../Core/Runtime/RuntimeResources";
 import { BehaviorSetComponentType } from "../Components/BehaviorSet.component";
 import { EssenceRefComponentType } from "../Components/EssenceRef.component";
 import { BehaviorCatalogResource } from "../Resources/BehaviorCatalog.resource";
@@ -25,6 +26,7 @@ export class EvolutionSystem implements System {
     SimulationCycleResource,
     EssenceCatalogResource,
     BehaviorCatalogResource,
+    GameBalanceResource,
     LivingCellComponentType,
     GridPositionComponentType,
     EssenceRefComponentType,
@@ -80,10 +82,16 @@ export class EvolutionSystem implements System {
       cells: Object.freeze(cells),
     });
     pipeline.reset(cycle, snapshot);
+    // Sans données d'équilibrage (simulation isolée), les formes de naissance
+    // de lancement s'appliquent.
+    const balance = world.resources.tryGet(GameBalanceResource);
     pipeline.generations = computeEvolutionGenerations(
       snapshot,
       world.resources.get(EssenceCatalogResource),
       world.resources.get(BehaviorCatalogResource),
+      balance && {
+        birthShapeOf: (familyId) => balance.getBirthShape(familyId),
+      },
     );
   }
 }

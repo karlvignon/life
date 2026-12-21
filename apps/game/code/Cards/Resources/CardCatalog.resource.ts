@@ -17,9 +17,9 @@ import type {
   EssenceFamilyId,
 } from "../Types/CardUi.type";
 
-/** Familles visibles dans le créateur, sans réduire les catalogues métier. */
+/** Familles dont les cartes se jouent, sans réduire les catalogues métier. */
 export const SELECTABLE_ESSENCE_FAMILY_IDS: ReadonlyArray<EssenceFamilyId> =
-  Object.freeze(["mushroom", "flora", "tree"]);
+  Object.freeze(["mushroom", "flora", "tree", "fixture"]);
 
 export interface CardCatalogOptions {
   readonly definitions?: ReadonlyArray<CardDefinition>;
@@ -51,6 +51,7 @@ export class CardCatalog {
         id: entry.id,
         label: entry.label,
         essence,
+        creatable: entry.creatable ?? true,
         assignableEssences: Object.freeze(
           essences
             .values()
@@ -91,18 +92,39 @@ export class CardCatalog {
     return this.playableCards;
   }
 
+  /** Familles qu'un joueur peut choisir en créant une carte. */
+  get creatableFamilies(): ReadonlyArray<EssenceFamily> {
+    return this.families.filter(({ creatable }) => creatable);
+  }
+
   /**
    * Ajoute une carte créée en cours de partie, avec les mêmes contrôles
-   * qu'au démarrage : famille jouable, id libre, coût sous le maximum.
+   * qu'au démarrage. Chacune de ses cases porte l'essence type ou une essence
+   * assignable d'une famille ouverte à la création.
    */
   addCard(definition: CardDefinition): Card {
-    if (!this.getFamily(definition.familyId)) {
-      throw new RangeError(`Family ${definition.familyId} is not playable`);
+    if (!this.getFamily(definition.familyId)?.creatable) {
+      throw new RangeError(
+        `Family ${definition.familyId} is not open to card creation`,
+      );
     }
     if (this.cardsById.has(definition.id)) {
       throw new RangeError(`Duplicate card id: ${definition.id}`);
     }
     const card = this.factory.create(definition);
+    const creatableEssenceIds = new Set(
+      this.creatableFamilies.flatMap(({ essence, assignableEssences }) => [
+        essence.id,
+        ...assignableEssences.map(({ id }) => id),
+      ]),
+    );
+    for (const { essence } of card.pattern.getCells()) {
+      if (!creatableEssenceIds.has(essence.id)) {
+        throw new RangeError(
+          `Card ${definition.id}: essence ${essence.id} is not open to card creation`,
+        );
+      }
+    }
     assertWithinMaximumCost(card);
     this.playableCards.push(card);
     this.cardsById.set(card.id, card);

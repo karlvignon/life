@@ -17,8 +17,8 @@ export interface GameConfig extends CoreFeatureConfig {
   /** Cartes créées par les joueurs, ajoutées au catalogue au lancement. */
   customCards?: ReadonlyArray<CustomCardDraft>;
   /**
-   * Cartes en main de chaque joueur au lancement ; par défaut, la carte
-   * « Birth pattern » de chaque famille jouable.
+   * Cartes en main de chaque joueur au lancement ; par défaut, celles que
+   * leur définition marque `inStartingHand` (Spawn, Birth pattern, ToxicBloom).
    */
   initialHand?: ReadonlyArray<CardId>;
 }

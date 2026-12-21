@@ -1,4 +1,5 @@
 import type { CardDefinition, CardId, EssenceCatalogEntry } from "./Card.type";
+import { FIXTURE_SPAWN_CARD } from "./Fixture/spawn.card";
 import { GAME_OF_LIFE_START_CARD } from "./GameOfLife/start.card";
 import { GAME_OF_LIFE_GENESIS_CARD } from "./GameOfLife/genesis.card";
 import { GAME_OF_LIFE_GLIDER_CARD } from "./GameOfLife/glider.card";
@@ -33,6 +34,7 @@ import { FLORA_BIRTH_CARD } from "./Flora/flora-birth.card";
 import { EXPLOSIVE_FLORA_CARD } from "./Flora/explosive-flora.card";
 import { POISON_FLORA_CARD } from "./Flora/poison-flora.card";
 import { DUPLICATION_FLORA_CARD } from "./Flora/duplication-flora.card";
+import { TOXIC_BLOOM_CARD } from "./Flora/toxic-bloom.card";
 import { TREE_START_CARD } from "./Tree/start.card";
 import { TREE_CELL_CARD } from "./Tree/cell.card";
 import { TREE_FIVE_CELL_CROSS_CARD } from "./Tree/five-cell-cross.card";
@@ -46,12 +48,19 @@ export const ESSENCE_DEFINITIONS: ReadonlyArray<EssenceCatalogEntry> =
     { id: "mushroom", label: "Mushroom", defaultEssenceId: "mushroom" },
     { id: "flora", label: "Flora", defaultEssenceId: "flora" },
     { id: "tree", label: "Tree", defaultEssenceId: "tree" },
+    {
+      id: "fixture",
+      label: "Fixture",
+      defaultEssenceId: "fixture",
+      creatable: false,
+    },
   ]);
 
 export const DEFAULT_CARD_SEED_RANGE_VALUE = 3;
 
 /** Catalogue métier ordonné des cartes déclarées dans les dossiers de famille. */
 export const CARD_DEFINITIONS: ReadonlyArray<CardDefinition> = Object.freeze([
+  FIXTURE_SPAWN_CARD,
   GAME_OF_LIFE_START_CARD,
   GAME_OF_LIFE_GENESIS_CARD,
   GAME_OF_LIFE_GLIDER_CARD,
@@ -86,6 +95,7 @@ export const CARD_DEFINITIONS: ReadonlyArray<CardDefinition> = Object.freeze([
   EXPLOSIVE_FLORA_CARD,
   POISON_FLORA_CARD,
   DUPLICATION_FLORA_CARD,
+  TOXIC_BLOOM_CARD,
   TREE_START_CARD,
   TREE_CELL_CARD,
   TREE_FIVE_CELL_CROSS_CARD,

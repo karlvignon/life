@@ -107,9 +107,9 @@ export class PlacementSystem implements System {
             .addComponent(
               occupant,
               BehaviorSetComponentType,
-              template.behaviors
-                ? createBehaviorSet(template.behaviors)
-                : createBehaviorSetFromIds(template.behaviorIds ?? []),
+              placement.behaviors
+                ? createBehaviorSet(placement.behaviors)
+                : createBehaviorSetFromIds(placement.behaviorIds ?? []),
             )
             .defer(() => {
               world.resources.get(MapChangeBufferResource).push({

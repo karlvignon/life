@@ -1,3 +1,4 @@
+import type { CardDefinition } from "@/shared/cards/Card.type";
 import { PlayerIdentityComponentType } from "../Core/Contracts/Player.contract";
 import { createUiLayer } from "../Core/Rendering/UiLayer";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
@@ -30,6 +31,8 @@ import {
   CardSelectionResource,
 } from "./Resources/CardSelection.resource";
 import { CardsViewResource } from "./Resources/CardsView.resource";
+import { PendingCardPlaysResource } from "./Resources/PendingCardPlays.resource";
+import { CardConsumptionSystem } from "./Systems/CardConsumption.system";
 import { CardCreatorInputSystem } from "./Systems/CardCreatorInput.system";
 import { CardCreatorRenderSystem } from "./Systems/CardCreatorRender.system";
 import { CardsInputSystem } from "./Systems/CardsInput.system";
@@ -38,8 +41,13 @@ import type { CardId, CellCreatorEventMap } from "./Types/CardUi.type";
 
 export interface CardsFeatureOptions extends CardCatalogOptions {
   /**
-   * Cartes en main de chaque joueur au lancement ; par défaut, la carte
-   * « Birth pattern » de chaque famille jouable.
+   * Cartes créées par les joueurs avant le lancement : ajoutées au catalogue
+   * avec les mêmes contrôles qu'une carte créée en cours de partie.
+   */
+  readonly createdCards?: ReadonlyArray<CardDefinition>;
+  /**
+   * Cartes en main de chaque joueur au lancement ; par défaut, celles que
+   * leur définition marque `inStartingHand`.
    */
   readonly initialHand?: ReadonlyArray<CardId>;
 }
@@ -51,7 +59,7 @@ export interface CardsFeatureOptions extends CardCatalogOptions {
  */
 export function registerCardsFeature(
   runtime: GameRuntime,
-  { initialHand, ...options }: CardsFeatureOptions = {},
+  { initialHand, createdCards = [], ...options }: CardsFeatureOptions = {},
 ): void {
   const balance = runtime.world.resources.get(GameBalanceResource);
   const catalog = new CardCatalog(
@@ -61,6 +69,7 @@ export function registerCardsFeature(
       ...options,
     },
   );
+  for (const definition of createdCards) catalog.addCard(definition);
   const startingCards = resolveInitialHand(catalog, initialHand);
   const players = [...runtime.world.query(PlayerIdentityComponentType)];
   for (const [player] of players) {
@@ -74,7 +83,9 @@ export function registerCardsFeature(
     .addResource(CardCatalogResource, catalog)
     .addResource(CardSelectionResource, new CardSelection(catalog.families[0]))
     .addResource(CardCreatorResource, new CardCreator())
+    .addResource(PendingCardPlaysResource, [])
     .addSystem(new CardsInputSystem())
+    .addSystem(new CardConsumptionSystem())
     .addSystem(new CardCreatorInputSystem());
 }
 
@@ -82,7 +93,7 @@ function resolveInitialHand(
   catalog: CardCatalog,
   cardIds?: ReadonlyArray<CardId>,
 ): ReadonlyArray<Card> {
-  if (!cardIds) return catalog.cards.filter((card) => card.followsBirthShape);
+  if (!cardIds) return catalog.cards.filter((card) => card.inStartingHand);
   return cardIds.map((cardId) => {
     const card = catalog.getCard(cardId);
     if (!card) throw new RangeError(`Unknown card in initial hand: ${cardId}`);
@@ -159,6 +170,7 @@ export {
   CardSelectionResource,
 };
 export {
+  CardConsumptionSystem,
   CardCreatorInputSystem,
   CardCreatorRenderSystem,
   CardsInputSystem,

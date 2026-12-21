@@ -6,7 +6,7 @@ import {
   Text,
 } from "pixi.js";
 import type { CardEvents, ParentLayoutBounds } from "../Types/CardUi.type";
-import { ButtonRenderer } from "./Button.renderer";
+import { BUTTON_HEIGHT, ButtonRenderer } from "./Button.renderer";
 import type {
   CardCreatorCellView,
   CardCreatorViewData,
@@ -22,6 +22,9 @@ const BUTTON_GAP = 8;
 const FAMILIES_PER_ROW = 3;
 // Moins d'essences par ligne : leur nom est long et suivi de leur coût.
 const ESSENCES_PER_ROW = 2;
+const POWERS_PER_ROW = 3;
+const POWER_ACCENT = 0xfacc15;
+const GLYPH_STROKE = 0x0f172a;
 const GRID_CELL_SIZE = 46;
 const GRID_GAP = 6;
 
@@ -37,8 +40,8 @@ const COST_OVER_COLOR = 0xf87171;
 const CREATE_ACCENT = 0x22c55e;
 
 /**
- * Modale du créateur de carte : famille, essence, grille de cases et coût.
- * Purement visuelle : chaque geste part en événement, l'état revient par
+ * Modale du créateur de carte : la famille, l'essence et les pouvoirs des
+ * prochaines cellules, la grille de cases et le coût. Purement visuelle : chaque geste part en événement, l'état revient par
  * `sync`.
  */
 export class CardCreatorRenderer extends Container {
@@ -81,6 +84,7 @@ export class CardCreatorRenderer extends Container {
       })),
       "",
       FAMILIES_PER_ROW,
+      data.families.length,
       y,
     );
     y = this.addOptions(
@@ -94,6 +98,20 @@ export class CardCreatorRenderer extends Container {
       })),
       "Pick a family first",
       ESSENCES_PER_ROW,
+      data.essenceSlots,
+      y,
+    );
+    y = this.addOptions(
+      `Powers (+${data.powerCost} each)`,
+      data.powers.map(({ id, label, active }) => ({
+        label,
+        accentColor: POWER_ACCENT,
+        active,
+        onPress: () => this.events.emit("card-creator:power", { powerId: id }),
+      })),
+      data.familySelected ? "No power for this family" : "Pick a family first",
+      POWERS_PER_ROW,
+      data.powerSlots,
       y,
     );
 
@@ -167,17 +185,25 @@ export class CardCreatorRenderer extends Container {
     super.destroy({ children: true });
   }
 
-  /** Titre de section puis boutons sur plusieurs lignes ; renvoie le y suivant. */
+  /**
+   * Titre de section puis boutons sur plusieurs lignes ; renvoie le y suivant.
+   * La section réserve la place de `slots` boutons, pour que la suite de la
+   * modale ne bouge pas quand le nombre d'options change.
+   */
   private addOptions(
     title: string,
     options: ReadonlyArray<{
       label: string;
-      color: number;
+      /** Pastille du bouton, et son contour quand il est actif. */
+      color?: number;
+      /** Contour du bouton actif, sans pastille. */
+      accentColor?: number;
       active: boolean;
       onPress: () => void;
     }>,
     emptyText: string,
     perRow: number,
+    slots: number,
     startY: number,
   ): number {
     let y = startY;
@@ -186,31 +212,39 @@ export class CardCreatorRenderer extends Container {
     this.content.addChild(heading);
     y += heading.height + LABEL_GAP;
 
+    const rows = Math.max(
+      1,
+      Math.ceil(Math.max(slots, options.length) / perRow),
+    );
+    const nextY =
+      y + rows * BUTTON_HEIGHT + (rows - 1) * BUTTON_GAP + SECTION_GAP;
+
     if (options.length === 0) {
       const empty = createText(emptyText, 12, TEXT_MUTED, false);
       empty.position.set(PANEL_PADDING, y + 8);
       this.content.addChild(empty);
-      return y + 32 + SECTION_GAP;
+      return nextY;
     }
 
     const width = (CONTENT_WIDTH - BUTTON_GAP * (perRow - 1)) / perRow;
-    let rowHeight = 0;
     for (const [index, option] of options.entries()) {
-      const column = index % perRow;
-      if (column === 0 && index > 0) y += rowHeight + BUTTON_GAP;
       const button = new ButtonRenderer({
         label: option.label,
         width,
         swatchColor: option.color,
-        accentColor: option.active ? option.color : undefined,
+        accentColor: option.active
+          ? (option.accentColor ?? option.color)
+          : undefined,
         active: option.active,
         onPress: option.onPress,
       });
-      button.position.set(PANEL_PADDING + column * (width + BUTTON_GAP), y);
+      button.position.set(
+        PANEL_PADDING + (index % perRow) * (width + BUTTON_GAP),
+        y + Math.floor(index / perRow) * (BUTTON_HEIGHT + BUTTON_GAP),
+      );
       this.content.addChild(button);
-      rowHeight = button.height;
     }
-    return y + rowHeight + SECTION_GAP;
+    return nextY;
   }
 
   private addGrid(data: CardCreatorViewData, startY: number): number {
@@ -238,8 +272,9 @@ export class CardCreatorRenderer extends Container {
     x: number,
     y: number,
     cell: CardCreatorCellView | undefined,
-  ): Graphics {
-    const tile = new Graphics()
+  ): Container {
+    const tile = new Container();
+    const background = new Graphics()
       .roundRect(0, 0, GRID_CELL_SIZE, GRID_CELL_SIZE, 6)
       .fill(cell?.color ?? EMPTY_CELL_COLOR)
       .stroke({
@@ -250,9 +285,28 @@ export class CardCreatorRenderer extends Container {
     if (cell?.assigned) {
       // Repère d'une essence assignée : elle peut avoir la couleur de la
       // famille.
-      tile
+      background
         .circle(GRID_CELL_SIZE / 2, GRID_CELL_SIZE / 2, GRID_CELL_SIZE / 6)
         .fill({ color: 0xffffff, alpha: 0.85 });
+    }
+    tile.addChild(background);
+    if (cell?.powerGlyphs) {
+      // Une lettre par pouvoir de la cellule, dans le coin de sa case.
+      const glyphs = new Text({
+        text: cell.powerGlyphs,
+        style: {
+          fill: POWER_ACCENT,
+          fontFamily: "monospace",
+          fontSize: 11,
+          fontWeight: "bold",
+          stroke: { color: GLYPH_STROKE, width: 3 },
+        },
+      });
+      glyphs.position.set(
+        GRID_CELL_SIZE - glyphs.width - 3,
+        GRID_CELL_SIZE - glyphs.height - 2,
+      );
+      tile.addChild(glyphs);
     }
     tile.label = `cardCreatorCell:${x}:${y}`;
     tile.eventMode = "static";

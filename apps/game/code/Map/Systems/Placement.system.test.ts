@@ -5,7 +5,10 @@ import {
 } from "../../Core/Contracts/Player.contract";
 import { Scheduler } from "../../Core/ECS/Scheduler";
 import { World } from "../../Core/ECS/World";
-import type { BehaviorInstance } from "../Components/BehaviorSet.component";
+import {
+  BehaviorSetComponentType,
+  type BehaviorInstance,
+} from "../Components/BehaviorSet.component";
 import { EssenceRefComponentType } from "../Components/EssenceRef.component";
 import { OwnershipComponentType } from "../Components/Ownership.component";
 import { ReproductionComponentType } from "../Components/Reproduction.component";
@@ -187,6 +190,88 @@ describe("placement of a pattern mixing essences", () => {
       reproductionPoints: 7,
       playerId: "p1",
     });
+  });
+});
+
+describe("placement of a pattern whose cells carry their own behaviors", () => {
+  const POWER: BehaviorInstance = {
+    behaviorId: "power",
+    inheritanceRemaining: 2,
+  };
+  const behaviorsAt = (
+    { spatial, world }: ReturnType<typeof setup>,
+    x: number,
+  ) =>
+    world.requireComponent(
+      spatial.getAt(x, 1, WIDTH)!,
+      BehaviorSetComponentType,
+    ).behaviors;
+
+  it("adds the behaviors of a cell to those of the template, for that cell only", () => {
+    const game = setup();
+
+    expect(
+      game.run({
+        kind: "place-cells",
+        cells: [
+          { x: 1, y: 1 },
+          { x: 2, y: 1, behaviors: [POWER] },
+          { x: 3, y: 1, behaviors: [] },
+        ],
+        template: template({ behaviors: [SEED_RANGE(3)] }),
+      }),
+    ).toEqual({ accepted: true });
+
+    expect(behaviorsAt(game, 1)).toEqual([SEED_RANGE(3)]);
+    expect(behaviorsAt(game, 2)).toEqual([SEED_RANGE(3), POWER]);
+    expect(behaviorsAt(game, 3)).toEqual([SEED_RANGE(3)]);
+  });
+
+  it("lets a cell replace the template behavior of the same id", () => {
+    const game = setup();
+
+    game.run({
+      kind: "place-cells",
+      cells: [{ x: 1, y: 1, behaviors: [SEED_RANGE(5)] }],
+      template: template({ behaviors: [SEED_RANGE(3), POWER] }),
+    });
+
+    expect(behaviorsAt(game, 1)).toEqual([POWER, SEED_RANGE(5)]);
+  });
+
+  it("keeps the behavior ids of a template declared without instances", () => {
+    const game = setup();
+
+    game.run({
+      kind: "place-cells",
+      cells: [{ x: 1, y: 1, behaviors: [POWER] }],
+      template: template({ behaviorIds: ["blind-seeding"] }),
+    });
+
+    expect(behaviorsAt(game, 1).map(({ behaviorId }) => behaviorId)).toEqual([
+      "blind-seeding",
+      "power",
+    ]);
+  });
+
+  it("gives its own behaviors to a cell placed over an existing one", () => {
+    const game = setup();
+    game.place([
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+    ]);
+
+    game.run({
+      kind: "place-cells",
+      cells: [
+        { x: 1, y: 1 },
+        { x: 2, y: 1, behaviors: [POWER] },
+      ],
+      template: template({ behaviors: [SEED_RANGE(3)] }),
+    });
+
+    expect(behaviorsAt(game, 1)).toEqual([SEED_RANGE(3)]);
+    expect(behaviorsAt(game, 2)).toEqual([SEED_RANGE(3), POWER]);
   });
 });
 

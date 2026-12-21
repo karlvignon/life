@@ -23,14 +23,25 @@ export interface EssenceCatalogEntry {
   readonly id: EssenceFamilyId;
   readonly label: string;
   readonly defaultEssenceId: EssenceId;
+  /**
+   * Faux pour une famille dont les cartes se jouent mais que les joueurs ne
+   * peuvent pas choisir en créant une carte. Vrai par défaut.
+   */
+  readonly creatable?: boolean;
 }
 
 /** Case occupée d'un motif de carte, relative au coin haut-gauche. */
 export interface CardCellDefinition {
   readonly x: number;
   readonly y: number;
-  /** Essence assignée à cette case ; celle de la famille quand elle est absente. */
+  /**
+   * Essence de cette case ; celle de la famille de la carte quand elle est
+   * absente. L'essence d'une autre famille fait de la case une cellule de
+   * cette famille.
+   */
   readonly essenceId?: EssenceId;
+  /** Comportements portés par cette seule case, en plus de ceux de la carte. */
+  readonly behaviors?: ReadonlyArray<CardBehaviorDefinition>;
 }
 
 /** Motif porté par la carte : une grille et ses cases occupées. */
@@ -47,9 +58,13 @@ interface CardDefinitionBase {
   /** Texte de règle déjà rédigé pour la couche de présentation. */
   readonly rulesText?: string;
   readonly flavorText?: string;
-  /** Repères purement visuels affichés sur les cases vides du motif. */
+  /** Repères purement visuels affichés sur des cases du motif. */
   readonly patternAnnotations?: ReadonlyArray<CardPatternAnnotation>;
   readonly behaviors?: ReadonlyArray<CardBehaviorDefinition>;
+  /** Carte à usage unique : elle quitte la main une fois posée. */
+  readonly consumable?: boolean;
+  /** Carte donnée à chaque joueur dans sa main de départ. */
+  readonly inStartingHand?: boolean;
 }
 
 /** Carte dont le motif est dessiné case par case. */

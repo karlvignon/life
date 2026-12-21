@@ -31,6 +31,41 @@ describe("GridPattern", () => {
     expect(pattern.getBounds()).toEqual({ width: 3, height: 3 });
   });
 
+  it("gives each cell its own behaviors, and none by default", () => {
+    const power = {
+      type: "lifecycle-effects",
+      id: "power",
+      inheritableScore: 2,
+    } as const;
+    const pattern = new GridPattern(
+      {
+        width: 2,
+        height: 1,
+        cells: [
+          { x: 0, y: 0 },
+          { x: 1, y: 0, behaviors: [power] },
+        ],
+      },
+      essenceOf,
+    );
+
+    expect(pattern.getCells().map(({ behaviors }) => behaviors)).toEqual([
+      [],
+      [{ behaviorId: "power", inheritanceRemaining: 2 }],
+    ]);
+    expect(
+      () =>
+        new GridPattern(
+          {
+            width: 1,
+            height: 1,
+            cells: [{ x: 0, y: 0, behaviors: [power, power] }],
+          },
+          essenceOf,
+        ),
+    ).toThrow("pattern cell (0,0) declares the same behavior twice");
+  });
+
   it.each([
     ["an empty pattern", { width: 2, height: 2, cells: [] }, "at least one"],
     [

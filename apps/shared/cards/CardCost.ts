@@ -8,7 +8,7 @@ import type { CardBehaviorDefinition } from "./Card.type";
 export const CARD_COST = Object.freeze({
   /** Chaque cellule posée sur le motif. */
   cell: 5,
-  /** Chaque essence assignée à la carte, en plus de celle de sa famille. */
+  /** Chaque essence assignée à la carte, en plus des essences de famille. */
   assignedEssence: 20,
   /** Chaque pouvoir de carte (voir CARD_POWER_BEHAVIOR_TYPES). */
   power: 20,
@@ -45,26 +45,46 @@ export function computeCardCost({
 
 /**
  * Essences assignées d'un motif : celles de ses cases, sans doublon et sans
- * celle de la famille. Chacune est payée une fois, quel que soit le nombre de
- * cases qui la portent.
+ * les essences gratuites (l'essence type de chaque famille). Chacune est payée
+ * une fois, quel que soit le nombre de cases qui la portent.
  */
 export function assignedEssenceIds(
   cells: ReadonlyArray<{ readonly essenceId?: EssenceId }>,
-  familyEssenceId?: EssenceId,
+  freeEssenceIds: Iterable<EssenceId> = [],
 ): ReadonlyArray<EssenceId> {
+  const free = new Set(freeEssenceIds);
   const assigned = new Set<EssenceId>();
   for (const { essenceId } of cells) {
-    if (essenceId !== undefined && essenceId !== familyEssenceId) {
+    if (essenceId !== undefined && !free.has(essenceId)) {
       assigned.add(essenceId);
     }
   }
   return [...assigned];
 }
 
+/**
+ * Pouvoirs d'une carte : ceux qu'elle donne à toutes ses cases et ceux que
+ * portent certaines cases seulement. Chacun est payé une fois, quel que soit
+ * le nombre de cases qui le portent.
+ */
 export function countCardPowers(
   behaviors: ReadonlyArray<CardBehaviorDefinition> = [],
+  cells: ReadonlyArray<{
+    readonly behaviors?: ReadonlyArray<CardBehaviorDefinition>;
+  }> = [],
 ): number {
-  return behaviors.filter(({ type }) =>
-    CARD_POWER_BEHAVIOR_TYPES.includes(type),
-  ).length;
+  const powerIds = new Set<string>();
+  for (const behavior of [
+    ...behaviors,
+    ...cells.flatMap((cell) => cell.behaviors ?? []),
+  ]) {
+    if (isCardPower(behavior)) powerIds.add(behavior.id);
+  }
+  return powerIds.size;
+}
+
+function isCardPower(
+  behavior: CardBehaviorDefinition,
+): behavior is Extract<CardBehaviorDefinition, { readonly id: string }> {
+  return CARD_POWER_BEHAVIOR_TYPES.includes(behavior.type);
 }

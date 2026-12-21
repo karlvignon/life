@@ -15,6 +15,8 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     evolutionBehaviorIds: ["highlife-b36-s23"],
   }),
   defineEssence({ id: "static", name: "Static", color: 0xf97316 }),
+  // Inerte : ni naissance, ni effet de météo. Sert de point de départ.
+  defineEssence({ id: "fixture", name: "Fixture", color: 0x94a3b8 }),
   defineEssence({
     id: "mushroom",
     familyId: "mushroom",

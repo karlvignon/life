@@ -3,7 +3,11 @@ import {
   type BirthShapeId,
 } from "@/shared/contracts/BirthShape";
 import type { EssenceDefinition } from "../../../Plants/main";
-import { Pattern, type PatternCell } from "./Pattern.component";
+import {
+  NO_CELL_BEHAVIORS,
+  Pattern,
+  type PatternCell,
+} from "./Pattern.component";
 
 /**
  * Motif d'une carte « Birth pattern » : les parents de la forme de naissance
@@ -25,7 +29,12 @@ export class BirthShapePattern extends Pattern {
     if (shapeId !== this.cellsShape) {
       this.cells = Object.freeze(
         layoutBirthShape(shapeId).parents.map(({ x, y }) =>
-          Object.freeze({ x, y, essence: this.essence }),
+          Object.freeze({
+            x,
+            y,
+            essence: this.essence,
+            behaviors: NO_CELL_BEHAVIORS,
+          }),
         ),
       );
       this.cellsShape = shapeId;

@@ -19,6 +19,8 @@ export type BirthShapeResolver = (
 /** Résout une définition déclarative en carte prête à être utilisée. */
 export class CardFactory {
   private readonly familiesById: ReadonlyMap<EssenceFamilyId, EssenceFamily>;
+  /** Essence type de chaque famille : aucune carte ne la paie. */
+  private readonly familyEssenceIds: ReadonlySet<string>;
 
   constructor(
     families: ReadonlyArray<EssenceFamily>,
@@ -33,6 +35,7 @@ export class CardFactory {
       familiesById.set(family.id, family);
     }
     this.familiesById = familiesById;
+    this.familyEssenceIds = new Set(families.map(({ essence }) => essence.id));
   }
 
   create(definition: CardDefinition): Card {
@@ -58,13 +61,21 @@ export class CardFactory {
         ? new BirthShapePattern(currentBirthShape, family.essence)
         : this.createGridPattern(definition, family),
       familyEssence: family.essence,
+      freeEssenceIds: this.familyEssenceIds,
       behaviors: (definition.behaviors ?? []).map(toBehaviorInstance),
-      powerCount: countCardPowers(definition.behaviors),
-      followsBirthShape: currentBirthShape !== null,
+      powerCount: countCardPowers(
+        definition.behaviors,
+        definition.pattern?.cells,
+      ),
+      consumable: definition.consumable,
+      inStartingHand: definition.inStartingHand,
     });
   }
 
-  /** Une case porte l'essence de la famille ou une essence de cette famille. */
+  /**
+   * Une case sans essence porte celle de la famille de la carte ; les autres
+   * nomment la leur, y compris celle d'une autre famille.
+   */
   private createGridPattern(
     definition: CardDefinition,
     family: EssenceFamily,
@@ -72,16 +83,9 @@ export class CardFactory {
     if (!definition.pattern) {
       throw new RangeError(`Card ${definition.id} has no pattern`);
     }
-    return new GridPattern(definition.pattern, (essenceId) => {
-      if (essenceId === undefined) return family.essence;
-      const essence = this.essences.get(essenceId);
-      if (essence.familyId !== family.essence.familyId) {
-        throw new RangeError(
-          `Card ${definition.id}: essence ${essenceId} does not belong to family ${family.id}`,
-        );
-      }
-      return essence;
-    });
+    return new GridPattern(definition.pattern, (essenceId) =>
+      essenceId === undefined ? family.essence : this.essences.get(essenceId),
+    );
   }
 
   private birthShapeResolverFor(

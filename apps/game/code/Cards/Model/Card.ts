@@ -17,11 +17,18 @@ export interface CardConfig {
   readonly pattern: Pattern;
   /** Essence de la famille : celle des cases sans essence assignée. */
   readonly familyEssence: Essence;
+  /**
+   * Essences qui ne coûtent rien à la carte : l'essence type de chaque
+   * famille. Celle de la famille de la carte par défaut.
+   */
+  readonly freeEssenceIds?: ReadonlySet<string>;
   readonly behaviors?: ReadonlyArray<Readonly<BehaviorInstance>>;
-  /** Nombre de pouvoirs payants portés par la carte. */
+  /** Nombre de pouvoirs payants portés par la carte ou par ses cases. */
   readonly powerCount?: number;
-  /** Carte « Birth pattern » de sa famille. */
-  readonly followsBirthShape?: boolean;
+  /** Carte à usage unique : elle quitte la main une fois posée. */
+  readonly consumable?: boolean;
+  /** Carte donnée à chaque joueur dans sa main de départ. */
+  readonly inStartingHand?: boolean;
 }
 
 /**
@@ -70,9 +77,14 @@ export class Card {
     return this.config.familyId;
   }
 
-  /** Vrai pour la carte « Birth pattern » de sa famille. */
-  get followsBirthShape(): boolean {
-    return this.config.followsBirthShape ?? false;
+  /** Vrai pour une carte à usage unique, retirée de la main une fois posée. */
+  get consumable(): boolean {
+    return this.config.consumable ?? false;
+  }
+
+  /** Vrai pour une carte donnée à chaque joueur au lancement. */
+  get inStartingHand(): boolean {
+    return this.config.inStartingHand ?? false;
   }
 
   /** Essence principale, pour la présentation : celle de la première case. */
@@ -80,12 +92,12 @@ export class Card {
     return this.pattern.getCells()[0]?.essence ?? this.config.familyEssence;
   }
 
-  /** Essences des cases autres que celle de la famille, sans doublon. */
+  /** Essences payantes des cases, sans doublon : ni essence type de famille. */
   get assignedEssences(): ReadonlyArray<Essence> {
     const cells = this.pattern.getCells();
     const ids = assignedEssenceIds(
       cells.map(({ essence }) => ({ essenceId: essence.id })),
-      this.config.familyEssence.id,
+      this.config.freeEssenceIds ?? [this.config.familyEssence.id],
     );
     return ids.map(
       (id) => cells.find(({ essence }) => essence.id === id)!.essence,

@@ -1,21 +1,29 @@
 import type { EssenceId } from "@/shared/cards/Card.type";
 import { CARD_COST } from "@/shared/cards/CardCost";
 import {
+  cardPowersOfFamily,
+  getCardPower,
+  type CardPowerId,
+} from "@/shared/cards/CardPower";
+import {
   CUSTOM_CARD_GRID_SIZE,
   type CustomCardIssue,
 } from "@/shared/cards/CustomCard";
 import type { CardCatalog } from "../../Resources/CardCatalog.resource";
 import type { CardCreator } from "../../Resources/CardCreator.resource";
-import type { EssenceFamilyId } from "../../Types/CardUi.type";
+import type { EssenceFamily, EssenceFamilyId } from "../../Types/CardUi.type";
 
-/** Couleur d'une cellule posée avant qu'une famille ne soit choisie. */
-const UNASSIGNED_CELL_COLOR = 0x64748b;
+/** Couleur d'une cellule dont la famille n'est plus au catalogue. */
+const UNKNOWN_CELL_COLOR = 0x64748b;
+
+const PICK_FAMILY_HINT = "Pick a family to place cells";
 
 const ISSUE_HINTS: Readonly<Record<CustomCardIssue, string>> = {
-  "missing-family": "Pick a family",
   "no-cell": "Place at least one cell",
   "cell-outside-grid": "A cell is outside the grid",
   "duplicate-cell": "A cell is placed twice",
+  "family-not-allowed": "A cell uses a family that cannot be picked",
+  "power-not-allowed": "A cell has a power its family cannot use",
   "over-budget": "Over the maximum cost",
 };
 
@@ -36,12 +44,22 @@ export interface CardCreatorEssenceOption {
   readonly cost: number;
 }
 
+export interface CardCreatorPowerOption {
+  readonly id: CardPowerId;
+  readonly label: string;
+  readonly glyph: string;
+  readonly active: boolean;
+}
+
 export interface CardCreatorCellView {
   readonly x: number;
   readonly y: number;
+  /** Couleur de l'essence de la cellule : elle montre aussi sa famille. */
   readonly color: number;
   /** Vrai pour une essence assignée, à distinguer de celle de la famille. */
   readonly assigned: boolean;
+  /** Repères des pouvoirs de la cellule, une lettre chacun. */
+  readonly powerGlyphs: string;
 }
 
 /** État du créateur de carte déjà assemblé pour la modale. */
@@ -49,6 +67,17 @@ export interface CardCreatorViewData {
   readonly families: ReadonlyArray<CardCreatorFamilyOption>;
   /** Essences de la famille choisie ; vide tant qu'aucune ne l'est. */
   readonly essences: ReadonlyArray<CardCreatorEssenceOption>;
+  /** Pouvoirs de la famille choisie ; vide si elle n'en a pas. */
+  readonly powers: ReadonlyArray<CardCreatorPowerOption>;
+  /** Ce que la carte paie, une fois, dès qu'une case porte un pouvoir donné. */
+  readonly powerCost: number;
+  /**
+   * Plus grand nombre d'essences et de pouvoirs qu'une famille propose : la
+   * modale leur réserve cette place pour ne pas bouger d'une famille à l'autre.
+   */
+  readonly essenceSlots: number;
+  readonly powerSlots: number;
+  readonly familySelected: boolean;
   readonly gridSize: number;
   readonly cells: ReadonlyArray<CardCreatorCellView>;
   readonly cost: number;
@@ -62,14 +91,16 @@ export function presentCardCreator(
   creator: CardCreator,
   catalog: CardCatalog,
 ): CardCreatorViewData {
+  const families = catalog.creatableFamilies;
   const family =
     creator.selectedFamilyId === null
       ? undefined
-      : catalog.getFamily(creator.selectedFamilyId);
+      : families.find(({ id }) => id === creator.selectedFamilyId);
+  const selectedPowerIds = creator.selectedPowerIds;
   const issues = creator.issues;
 
   return {
-    families: catalog.families.map(({ id, label, essence }) => ({
+    families: families.map(({ id, label, essence }) => ({
       id,
       label,
       color: essence.color,
@@ -93,19 +124,54 @@ export function presentCardCreator(
           })),
         ]
       : [],
+    powers: family
+      ? cardPowersOfFamily(family.id).map(({ id, label, glyph }) => ({
+          id,
+          label,
+          glyph,
+          active: selectedPowerIds.includes(id),
+        }))
+      : [],
+    powerCost: CARD_COST.power,
+    essenceSlots: Math.max(
+      ...families.map(
+        ({ assignableEssences }) => 1 + assignableEssences.length,
+      ),
+    ),
+    powerSlots: Math.max(
+      ...families.map(({ id }) => cardPowersOfFamily(id).length),
+    ),
+    familySelected: family !== undefined,
     gridSize: CUSTOM_CARD_GRID_SIZE,
-    cells: creator.cells.map(({ x, y, essenceId }) => ({
-      x,
-      y,
-      color:
-        family?.assignableEssences.find(({ id }) => id === essenceId)?.color ??
-        family?.essence.color ??
-        UNASSIGNED_CELL_COLOR,
-      assigned: essenceId !== undefined,
-    })),
+    cells: creator.cells.map(({ x, y, familyId, essenceId, powerIds }) => {
+      const cellFamily = catalog.getFamily(familyId);
+      const assigned = assignedEssenceOf(cellFamily, essenceId);
+      return {
+        x,
+        y,
+        color:
+          assigned?.color ?? cellFamily?.essence.color ?? UNKNOWN_CELL_COLOR,
+        assigned: assigned !== undefined,
+        powerGlyphs: (powerIds ?? [])
+          .map((powerId) => getCardPower(powerId)?.glyph ?? "?")
+          .join(""),
+      };
+    }),
     cost: creator.cost,
     maximumCost: CARD_COST.maximum,
-    hint: issues.length > 0 ? ISSUE_HINTS[issues[0]!] : "",
+    hint:
+      family === undefined && creator.cells.length === 0
+        ? PICK_FAMILY_HINT
+        : issues.length > 0
+          ? ISSUE_HINTS[issues[0]!]
+          : "",
     canCreate: issues.length === 0,
   };
+}
+
+function assignedEssenceOf(
+  family: EssenceFamily | undefined,
+  essenceId: EssenceId | undefined,
+) {
+  return family?.assignableEssences.find(({ id }) => id === essenceId);
 }

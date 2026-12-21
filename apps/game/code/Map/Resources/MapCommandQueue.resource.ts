@@ -15,6 +15,11 @@ export interface PlacementCell extends Partial<
 > {
   readonly x: number;
   readonly y: number;
+  /**
+   * Comportements de cette seule case. Ils s'ajoutent à ceux du gabarit et
+   * remplacent celui de même identifiant.
+   */
+  readonly behaviors?: PlacementTemplate["behaviors"];
 }
 
 /** Données complètes de la cellule à poser sur une case. */
@@ -30,7 +35,29 @@ export function resolvePlacementCell(
     life: cell.life ?? template.life,
     maximumLife: cell.maximumLife ?? template.maximumLife,
     reproductionPoints: cell.reproductionPoints ?? template.reproductionPoints,
+    ...(cell.behaviors?.length && {
+      behaviors: mergeBehaviors(template, cell.behaviors),
+    }),
   };
+}
+
+function mergeBehaviors(
+  template: PlacementTemplate,
+  cellBehaviors: NonNullable<PlacementTemplate["behaviors"]>,
+): NonNullable<PlacementTemplate["behaviors"]> {
+  const overridden = new Set(cellBehaviors.map(({ behaviorId }) => behaviorId));
+  // Un gabarit décrit par simples identifiants garde les siens : sans budget
+  // d'héritage, comme createBehaviorSetFromIds.
+  const inherited =
+    template.behaviors ??
+    (template.behaviorIds ?? []).map((behaviorId) => ({
+      behaviorId,
+      inheritanceRemaining: 0,
+    }));
+  return [
+    ...inherited.filter(({ behaviorId }) => !overridden.has(behaviorId)),
+    ...cellBehaviors,
+  ];
 }
 
 export type MapCommand =

@@ -7,7 +7,8 @@ import {
 } from "pixi.js";
 
 const BUTTON_PADDING = 8;
-const BUTTON_HEIGHT = 32;
+/** Hauteur de tout bouton : une rangée de boutons mesure toujours autant. */
+export const BUTTON_HEIGHT = 32;
 const SWATCH_SIZE = 12;
 const BACKGROUND = 0x1f2937;
 const BACKGROUND_HOVER = 0x2b3a4f;

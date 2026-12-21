@@ -26,6 +26,7 @@ import {
 import type { Placeable } from "../Model/Placeable";
 import { CardCatalogResource } from "../Resources/CardCatalog.resource";
 import { CardSelectionResource } from "../Resources/CardSelection.resource";
+import { PendingCardPlaysResource } from "../Resources/PendingCardPlays.resource";
 import type { CellCreatorEventMap } from "../Types/CardUi.type";
 
 /**
@@ -52,6 +53,7 @@ export class CardsInputSystem implements System {
     CardSelectionResource,
     MapCommandQueueResource,
     GameBalanceResource,
+    PendingCardPlaysResource,
   ] as const;
 
   execute({ world }: Parameters<System["execute"]>[0]): void {
@@ -119,9 +121,19 @@ export class CardsInputSystem implements System {
         ),
       );
       const placement = selection.getPreviewPlaceable();
-      const staminaCost = selection.getSelectedCardStaminaCost();
-      if (!placement || staminaCost === null) continue;
-      queue.enqueue(createPlacementCommand(world, placement, staminaCost));
+      const playedCardId = selection.getSelectedCardId();
+      const card = playedCardId === null ? undefined : hand.get(playedCardId);
+      if (!placement || !card) continue;
+      const pendingPlays = world.resources.get(PendingCardPlaysResource);
+      // Une carte à usage unique ne se pose qu'une fois, même sur deux clics
+      // de la même frame.
+      if (pendingPlays.some((play) => play.cardId === card.id)) continue;
+      const commandId = queue.enqueue(
+        createPlacementCommand(world, placement, card.staminaCost),
+      );
+      if (card.consumable) {
+        pendingPlays.push({ commandId, cardId: card.id, hand });
+      }
     }
   }
 }
@@ -133,8 +145,9 @@ function createPlacementCommand(
 ) {
   const player = selectedPlayer(world);
   const cells = placement.getWorldCells();
-  // Le gabarit porte l'essence de la première case ; les cases d'une autre
-  // essence la remplacent pour elles seules.
+  // Le gabarit porte l'essence de la première case et les comportements de
+  // la carte ; une case d'une autre essence, ou avec ses propres
+  // comportements, les précise pour elle seule.
   const template = cells[0]!.essence;
   const free =
     world.resources.get(DevSettingsResource).cardStaminaCostsDisabled;
@@ -142,9 +155,12 @@ function createPlacementCommand(
     kind: "place-cells",
     rules: "seeding",
     staminaCost: free ? 0 : staminaCost,
-    cells: cells.map(({ x, y, essence }) =>
-      essence.id === template.id ? { x, y } : { x, y, ...cellState(essence) },
-    ),
+    cells: cells.map(({ x, y, essence, behaviors }) => ({
+      x,
+      y,
+      ...(essence.id !== template.id && cellState(essence)),
+      ...(behaviors.length > 0 && { behaviors }),
+    })),
     template: {
       ...cellState(template),
       playerId: player.playerId,

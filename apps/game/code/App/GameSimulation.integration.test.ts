@@ -9,6 +9,11 @@ import {
 import { CARD_DEFINITIONS } from "@/shared/cards/Card.catalog";
 import { CARD_COST } from "@/shared/cards/CardCost";
 import {
+  CARD_POWERS,
+  DUPLICATION_POWER,
+  POISON_POWER,
+} from "@/shared/cards/CardPower";
+import {
   CardCatalogResource,
   CardCreatorResource,
   CardHandComponentType,
@@ -37,6 +42,7 @@ import {
   uiEvents,
   UiLayersResource,
 } from "../Core/Runtime/RuntimeResources";
+import { BehaviorSetComponentType } from "../Map/Components/BehaviorSet.component";
 import { EssenceRefComponentType } from "../Map/Components/EssenceRef.component";
 import { GridPositionComponentType } from "../Map/Components/GridPosition.component";
 import { OwnershipComponentType } from "../Map/Components/Ownership.component";
@@ -55,6 +61,7 @@ import {
   DEFAULT_PLAYER_ID,
   THIRD_LOCAL_PLAYER_ID,
 } from "../Player/Types/PlayerUi.type";
+import { BehaviorCatalogResource } from "../Plants/main";
 import { computeSeasonalWeather } from "../Weather/main";
 import type { MapRenderUpdate } from "../Map/Types/Render.type";
 import type { GameConfig } from "./GameConfig";
@@ -74,6 +81,7 @@ type UiEventMap = {
   "card-creator:close": void;
   "card-creator:family": { familyId: EssenceFamilyId };
   "card-creator:essence": { essenceId: string | null };
+  "card-creator:power": { powerId: string };
   "card-creator:cell": { x: number; y: number };
   "card-creator:validate": void;
   "map:clear": void;
@@ -162,6 +170,15 @@ function createGame(config: GameConfig = {}) {
           .essenceId,
         ...world.requireComponent(entity, OwnershipComponentType),
       };
+    },
+    /** Comportements portés par la cellule d'une case, [] si elle est vide. */
+    behaviorIdsAt(x: number, y: number): ReadonlyArray<string> {
+      const entity = world.resources
+        .get(SpatialIndexResource)
+        .getAt(x, y, world.resources.get(GridResource).width);
+      return entity === undefined
+        ? []
+        : world.requireComponent(entity, BehaviorSetComponentType).behaviorIds;
     },
     cellCount(): number {
       return world.resources.get(SpatialIndexResource).size;
@@ -709,12 +726,21 @@ describe("game simulation without a renderer", () => {
         {
           id: "custom:sprout-line",
           label: "Sprout line",
-          familyId: "mushroom",
           // Dessinée au milieu de la grille de création : recadrée à la pose.
           cells: [
-            { x: 1, y: 2 },
-            { x: 2, y: 2, essenceId: "mushroom-sprout" },
-            { x: 3, y: 2, essenceId: "mushroom-sprout" },
+            { x: 1, y: 2, familyId: "mushroom" },
+            {
+              x: 2,
+              y: 2,
+              familyId: "mushroom",
+              essenceId: "mushroom-sprout",
+            },
+            {
+              x: 3,
+              y: 2,
+              familyId: "mushroom",
+              essenceId: "mushroom-sprout",
+            },
           ],
         },
       ],
@@ -743,33 +769,163 @@ describe("game simulation without a renderer", () => {
   });
 
   it("refuses to start with a custom card that breaks the creation rules", () => {
-    const card = { id: "custom:bad", label: "Bad", familyId: "mushroom" };
+    const card = { id: "custom:bad", label: "Bad" };
+    const cell = { x: 0, y: 0, familyId: "mushroom" };
 
     expect(() => createGame({ customCards: [{ ...card, cells: [] }] })).toThrow(
       "Custom card custom:bad is not valid: no-cell",
     );
     expect(() =>
       createGame({
-        customCards: [{ ...card, familyId: null, cells: [{ x: 0, y: 0 }] }],
+        customCards: [{ ...card, cells: [{ ...cell, familyId: "fixture" }] }],
       }),
-    ).toThrow("missing-family");
+    ).toThrow("family-not-allowed");
+    // Le poison est un pouvoir de fleur, pas de champignon.
     expect(() =>
       createGame({
-        customCards: [{ ...card, cells: [{ x: 0, y: 0, essenceId: "flora" }] }],
+        customCards: [
+          { ...card, cells: [{ ...cell, powerIds: [POISON_POWER.id] }] },
+        ],
       }),
-    ).toThrow("essence flora does not belong to family mushroom");
+    ).toThrow("power-not-allowed");
+    expect(() =>
+      createGame({
+        customCards: [
+          { ...card, cells: [{ ...cell, essenceId: "turning-mushroom" }] },
+        ],
+      }),
+    ).toThrow("essence turning-mushroom is not open to card creation");
   });
 
-  it("deals each player the birth pattern card of every family", () => {
+  /** Une carte dont chaque cellule a sa famille, son essence ou son pouvoir. */
+  const MIXED_CARD_GAME: GameConfig = {
+    initialHand: ["mushroom:start", "custom:mixed"],
+    customCards: [
+      {
+        id: "custom:mixed",
+        label: "Mixed",
+        cells: [
+          { x: 0, y: 0, familyId: "mushroom" },
+          { x: 1, y: 0, familyId: "flora", powerIds: [POISON_POWER.id] },
+          { x: 2, y: 0, familyId: "tree" },
+          { x: 3, y: 0, familyId: "mushroom", essenceId: "mushroom-sprout" },
+        ],
+      },
+    ],
+  };
+
+  it("plays a created card whose cells each have their family, essence and powers", () => {
+    const game = createGame(MIXED_CARD_GAME);
+    // Les essences de famille sont gratuites, quelle que soit la famille.
+    const cost =
+      4 * CARD_COST.cell + CARD_COST.assignedEssence + CARD_COST.power;
+    expect(game.costOf("custom:mixed")).toBe(cost);
+    expect(game.hand().get("custom:mixed")).toMatchObject({
+      // La carte prend la famille de sa première cellule.
+      familyId: "mushroom",
+      // Le motif de la carte marque la cellule qui porte le pouvoir.
+      patternAnnotations: [{ x: 1, y: 0, label: POISON_POWER.glyph }],
+    });
+    expect(game.hand().get("custom:mixed")?.rulesText).toContain(
+      POISON_POWER.label,
+    );
+
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    game.selectCard("custom:mixed");
+    game.clickCell(6, 6);
+
+    expect(game.cellAt(6, 6)).toMatchObject({ essenceId: "mushroom" });
+    expect(game.cellAt(7, 6)).toMatchObject({ essenceId: "flora" });
+    expect(game.cellAt(8, 6)).toMatchObject({ essenceId: "tree" });
+    expect(game.cellAt(9, 6)).toMatchObject({ essenceId: "mushroom-sprout" });
+    expect(game.stamina()).toBe(100 - game.costOf("mushroom:start") - cost);
+
+    // Seule la fleur porte le poison ; toutes gardent la portée de la carte.
+    const poisonId = POISON_POWER.behavior.id;
+    expect(game.behaviorIdsAt(7, 6)).toEqual(["seed-range", poisonId]);
+    for (const x of [6, 8, 9]) {
+      expect(game.behaviorIdsAt(x, 6)).toEqual(["seed-range"]);
+    }
+  });
+
+  it("keeps the powers on their own cells when the card is rotated", () => {
+    const game = createGame(MIXED_CARD_GAME);
+    const poisonId = POISON_POWER.behavior.id;
+
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    game.selectCard("custom:mixed");
+    game.platform.pressKey("KeyR");
+    game.clickCell(3, 2);
+
+    // Un quart de tour : la ligne devient une colonne, dans le même ordre.
+    expect(game.cellAt(3, 2)).toMatchObject({ essenceId: "mushroom" });
+    expect(game.cellAt(3, 3)).toMatchObject({ essenceId: "flora" });
+    expect(game.cellAt(3, 4)).toMatchObject({ essenceId: "tree" });
+    expect(game.cellAt(3, 5)).toMatchObject({ essenceId: "mushroom-sprout" });
+    expect(game.behaviorIdsAt(3, 3)).toContain(poisonId);
+    for (const y of [2, 4, 5]) {
+      expect(game.behaviorIdsAt(3, y)).not.toContain(poisonId);
+    }
+  });
+
+  it("plays the toxic bloom from the starting hand, each flower with its own powers", () => {
     const game = createGame({ initialHand: undefined });
-    const birthCards = [
+    const duplication = DUPLICATION_POWER.behavior.id;
+    const poison = POISON_POWER.behavior.id;
+
+    // La Spawn pose sa cellule en (6, 6) et ouvre la portée de semis.
+    game.selectCard("fixture:spawn");
+    game.clickCell(5, 5);
+    game.selectCard("flora:toxic-bloom");
+    game.clickCell(7, 6);
+
+    // Grille 3×3 posée depuis (7, 6) : rangée en y = 7, fleur seule en y = 8.
+    for (const x of [7, 8, 9]) {
+      expect(game.cellAt(x, 6)).toBeNull();
+      expect(game.cellAt(x, 7)).toMatchObject({ essenceId: "flora" });
+      expect(game.behaviorIdsAt(x, 7)).toEqual([
+        "seed-range",
+        duplication,
+        poison,
+      ]);
+    }
+    expect(game.cellAt(8, 8)).toMatchObject({ essenceId: "flora" });
+    expect(game.behaviorIdsAt(8, 8)).toEqual(["seed-range", poison]);
+    expect(game.cellAt(7, 8)).toBeNull();
+    expect(game.cellAt(9, 8)).toBeNull();
+
+    // Contrairement à la Spawn, elle reste en main une fois posée.
+    expect(game.hand().has("flora:toxic-bloom")).toBe(true);
+    expect(game.stamina()).toBe(
+      100 - game.costOf("fixture:spawn") - game.costOf("flora:toxic-bloom"),
+    );
+  });
+
+  it("knows every card power from the start, for cards created later", () => {
+    const game = createGame();
+    const behaviors = game.world.resources.get(BehaviorCatalogResource);
+
+    for (const { behavior } of CARD_POWERS) {
+      expect(behaviors.has(behavior.id)).toBe(true);
+    }
+  });
+
+  it("deals each player the spawn card, a birth pattern card per family and the toxic bloom", () => {
+    const game = createGame({ initialHand: undefined });
+    const startingCards = [
+      "fixture:spawn",
       "mushroom:mushroom-birth",
       "flora:flora-birth",
+      "flora:toxic-bloom",
       "tree:tree-birth",
     ];
 
     for (const playerId of [DEFAULT_PLAYER_ID, THIRD_LOCAL_PLAYER_ID]) {
-      expect(game.hand(playerId).cards.map(({ id }) => id)).toEqual(birthCards);
+      expect(game.hand(playerId).cards.map(({ id }) => id)).toEqual(
+        startingCards,
+      );
     }
     // Chaque joueur a sa propre main.
     expect(game.hand(THIRD_LOCAL_PLAYER_ID)).not.toBe(game.hand());
@@ -779,6 +935,81 @@ describe("game simulation without a renderer", () => {
     expect(game.selectedCardId()).toBe("tree:tree-birth");
     game.selectCard("flora:flora-birth");
     expect(game.selectedCardId()).toBe("flora:flora-birth");
+  });
+
+  it("uses up the spawn card once placed, and opens the map to the other cards", () => {
+    const game = createGame({ initialHand: undefined });
+    const spawnCost = game.costOf("fixture:spawn");
+    expect(spawnCost).toBe(CARD_COST.cell);
+
+    // Sans portée préalable : la cellule tombe au centre de la grille 3×3.
+    game.selectCard("fixture:spawn");
+    game.clickCell(5, 5);
+    expect(game.cellAt(6, 6)).toMatchObject({ essenceId: "fixture" });
+    expect(game.cellCount()).toBe(1);
+    expect(game.stamina()).toBe(100 - spawnCost);
+
+    // Jouée, elle quitte la main de ce joueur seulement.
+    expect(game.hand().has("fixture:spawn")).toBe(false);
+    expect(game.hand(THIRD_LOCAL_PLAYER_ID).has("fixture:spawn")).toBe(true);
+    game.frame();
+    expect(game.selectedCardId()).toBeNull();
+    game.selectCard("fixture:spawn");
+    expect(game.selectedCardId()).toBeNull();
+
+    // Les autres cartes se posent dans la portée ouverte, et restent en main.
+    const { parents } = layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.mushroom);
+    game.selectCard("mushroom:mushroom-birth");
+    game.clickCell(7, 5);
+    expect(game.cellCount()).toBe(1 + parents.length);
+    expect(game.hand().has("mushroom:mushroom-birth")).toBe(true);
+    expect(game.selectedCardId()).toBe("mushroom:mushroom-birth");
+
+    // Inerte : la cellule Fixture ne bouge pas au fil des cycles.
+    game.advanceCycles(3);
+    expect(game.cellAt(6, 6)).toMatchObject({ essenceId: "fixture" });
+  });
+
+  it("keeps the spawn card in hand when its placement is refused", () => {
+    const game = createGame({
+      initialHand: undefined,
+      player: { initialStamina: 0 },
+    });
+    game.selectCard("fixture:spawn");
+
+    // Pas assez de stamina.
+    game.clickCell(5, 5);
+    expect(game.cellCount()).toBe(0);
+    expect(game.hand().has("fixture:spawn")).toBe(true);
+
+    // Hors de la carte.
+    game.world.resources.get(DevSettingsResource).cardStaminaCostsDisabled =
+      true;
+    game.clickCell(GRID.gridWidth - 1, GRID.gridHeight - 1);
+    expect(game.cellCount()).toBe(0);
+    expect(game.hand().has("fixture:spawn")).toBe(true);
+    expect(game.selectedCardId()).toBe("fixture:spawn");
+
+    game.clickCell(5, 5);
+    expect(game.cellCount()).toBe(1);
+    expect(game.hand().has("fixture:spawn")).toBe(false);
+  });
+
+  it("places a single-use card only once for two clicks in the same frame", () => {
+    const game = createGame({ initialHand: undefined });
+    game.selectCard("fixture:spawn");
+
+    for (const x of [5, 10]) {
+      game.platform.press(
+        x * CELL_SIZE + CELL_SIZE / 2,
+        5 * CELL_SIZE + CELL_SIZE / 2,
+      );
+    }
+    game.frame();
+
+    expect(game.cellCount()).toBe(1);
+    expect(game.stamina()).toBe(100 - game.costOf("fixture:spawn"));
+    expect(game.hand().has("fixture:spawn")).toBe(false);
   });
 
   it("only lets a player play the cards of their own hand", () => {
@@ -878,6 +1109,65 @@ describe("game simulation without a renderer", () => {
     });
   });
 
+  it("creates a card mixing families, with a power on some cells only", () => {
+    const game = createGame({ initialHand: ["mushroom:start"] });
+    const creator = game.world.resources.get(CardCreatorResource);
+    const emit = game.events.emit.bind(game.events);
+    const step = <K extends keyof UiEventMap>(
+      event: K,
+      payload: UiEventMap[K],
+    ) => {
+      emit(event, payload);
+      game.frame();
+    };
+
+    step("card-creator:open", undefined);
+    step("card-creator:family", { familyId: "mushroom" });
+    step("card-creator:cell", { x: 0, y: 0 });
+    // Changer de famille ne touche pas aux cellules déjà posées.
+    step("card-creator:family", { familyId: "flora" });
+    step("card-creator:cell", { x: 1, y: 0 });
+    step("card-creator:power", { powerId: POISON_POWER.id });
+    step("card-creator:cell", { x: 2, y: 0 });
+    step("card-creator:cell", { x: 3, y: 0 });
+    expect(creator.cells).toEqual([
+      { x: 0, y: 0, familyId: "mushroom" },
+      { x: 1, y: 0, familyId: "flora" },
+      { x: 2, y: 0, familyId: "flora", powerIds: [POISON_POWER.id] },
+      { x: 3, y: 0, familyId: "flora", powerIds: [POISON_POWER.id] },
+    ]);
+    // Le pouvoir est payé une fois, pour deux cellules qui le portent.
+    const cost = 4 * CARD_COST.cell + CARD_COST.power;
+    expect(creator.cost).toBe(cost);
+
+    step("card-creator:validate", undefined);
+    expect(game.hand().get("custom:1")).toMatchObject({ staminaCost: cost });
+
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    game.selectCard("custom:1");
+    game.clickCell(6, 6);
+    expect(game.cellAt(6, 6)).toMatchObject({ essenceId: "mushroom" });
+    expect(game.cellAt(7, 6)).toMatchObject({ essenceId: "flora" });
+    const poisonId = POISON_POWER.behavior.id;
+    expect(game.behaviorIdsAt(6, 6)).not.toContain(poisonId);
+    expect(game.behaviorIdsAt(7, 6)).not.toContain(poisonId);
+    expect(game.behaviorIdsAt(8, 6)).toContain(poisonId);
+    expect(game.behaviorIdsAt(9, 6)).toContain(poisonId);
+
+    // Le poison de la cellule agit : 10 dégâts par cycle sur ses voisines.
+    const life = (x: number, y: number) =>
+      game.world.requireComponent(
+        game.world.resources
+          .get(SpatialIndexResource)
+          .getAt(x, y, GRID.gridWidth)!,
+        VitalityComponentType,
+      ).life;
+    const before = life(7, 6);
+    game.advanceCycles(1);
+    expect(life(7, 6)).toBe(before - 10);
+  });
+
   it("creates nothing while the card is incomplete, cancelled or never opened", () => {
     const game = createGame({ initialHand: ["mushroom:start"] });
     const creator = game.world.resources.get(CardCreatorResource);
@@ -891,12 +1181,15 @@ describe("game simulation without a renderer", () => {
     game.frame();
     expect(handSize()).toBe(1);
 
-    // Sans famille puis sans cellule : la validation ne fait rien.
+    // Sans famille, aucune cellule ne se pose : la validation ne fait rien.
     emit("card-creator:open", undefined);
     emit("card-creator:cell", { x: 0, y: 0 });
+    emit("card-creator:power", { powerId: POISON_POWER.id });
     emit("card-creator:validate", undefined);
     game.frame();
     expect(creator.isOpen).toBe(true);
+    expect(creator.cells).toEqual([]);
+    expect(creator.selectedPowerIds).toEqual([]);
     expect(handSize()).toBe(1);
 
     // Une essence d'une autre famille, ou non assignable, est refusée.
@@ -906,7 +1199,14 @@ describe("game simulation without a renderer", () => {
     emit("card-creator:essence", { essenceId: "turning-mushroom" });
     game.frame();
     expect(creator.selectedEssenceId).toBeNull();
+    // Un pouvoir inconnu, ou réservé à une autre famille, est refusé aussi.
+    emit("card-creator:power", { powerId: POISON_POWER.id });
+    emit("card-creator:power", { powerId: "ghost" });
+    game.frame();
+    expect(creator.selectedPowerIds).toEqual([]);
+    // Une famille non jouable, ou fermée à la création, est refusée aussi.
     emit("card-creator:family", { familyId: "static" });
+    emit("card-creator:family", { familyId: "fixture" });
     game.frame();
     expect(creator.selectedFamilyId).toBe("mushroom");
 

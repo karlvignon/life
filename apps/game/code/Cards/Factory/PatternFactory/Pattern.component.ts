@@ -1,10 +1,16 @@
 import type { CellOffset } from "../../../Map/Types/Grid.type";
-import type { EssenceDefinition } from "../../../Plants/main";
+import type { BehaviorInstance, EssenceDefinition } from "../../../Plants/main";
 
-/** Case d'un motif, avec l'essence de la cellule qui y sera posée. */
+/**
+ * Case d'un motif, avec l'essence de la cellule qui y sera posée et les
+ * comportements qu'elle seule porte, en plus de ceux de la carte.
+ */
 export interface PatternCell extends CellOffset {
   readonly essence: Readonly<EssenceDefinition>;
+  readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
 }
+
+export const NO_CELL_BEHAVIORS: PatternCell["behaviors"] = Object.freeze([]);
 
 export abstract class Pattern {
   /** Cellules du motif, relatives à (0, 0) — coin haut-gauche. */

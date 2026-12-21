@@ -1,4 +1,5 @@
 import { CARD_DEFINITIONS } from "@/shared/cards/Card.catalog";
+import { CARD_POWERS } from "@/shared/cards/CardPower";
 import { createCustomCard } from "@/shared/cards/CustomCard";
 import {
   registerCardCreatorView,
@@ -48,17 +49,18 @@ export function registerGameSimulation(
   registerWeatherFeature(runtime);
   registerPlayerFeature(runtime, { primary: config.player });
   registerMapFeature(runtime, config.map);
-  const cardDefinitions = [
-    ...CARD_DEFINITIONS,
-    ...(config.customCards ?? []).map(createCustomCard),
-  ];
+  const createdCards = (config.customCards ?? []).map(createCustomCard);
   registerPlantsFeature(runtime, {
-    contentBehaviors: cardDefinitions.flatMap(
-      ({ behaviors }) => behaviors ?? [],
-    ),
+    // Tous les pouvoirs sont connus dès le lancement : une carte créée en
+    // cours de partie peut donner n'importe lequel à ses cellules.
+    contentBehaviors: [
+      ...CARD_POWERS.map(({ behavior }) => behavior),
+      ...CARD_DEFINITIONS.flatMap(({ behaviors }) => behaviors ?? []),
+    ],
   });
   registerCardsFeature(runtime, {
-    definitions: cardDefinitions,
+    definitions: CARD_DEFINITIONS,
+    createdCards,
     initialHand: config.initialHand,
   });
 }

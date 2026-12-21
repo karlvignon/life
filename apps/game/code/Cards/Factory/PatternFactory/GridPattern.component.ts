@@ -1,7 +1,14 @@
 import type { CardPatternDefinition } from "@/shared/cards/Card.type";
 import type { EssenceId } from "@/shared/contracts/Essence";
-import type { EssenceDefinition } from "../../../Plants/main";
-import { Pattern, type PatternCell } from "./Pattern.component";
+import {
+  toBehaviorInstance,
+  type EssenceDefinition,
+} from "../../../Plants/main";
+import {
+  NO_CELL_BEHAVIORS,
+  Pattern,
+  type PatternCell,
+} from "./Pattern.component";
 
 /** Essence d'une case ; `undefined` désigne celle de la famille de la carte. */
 export type CellEssenceResolver = (
@@ -28,7 +35,7 @@ export class GridPattern extends Pattern {
 
     const visited = new Set<string>();
     this.cells = Object.freeze(
-      definition.cells.map(({ x, y, essenceId }) => {
+      definition.cells.map(({ x, y, essenceId, behaviors }) => {
         if (
           !Number.isSafeInteger(x) ||
           !Number.isSafeInteger(y) ||
@@ -46,7 +53,12 @@ export class GridPattern extends Pattern {
           throw new RangeError(`pattern cell (${x},${y}) is declared twice`);
         }
         visited.add(key);
-        return Object.freeze({ x, y, essence: essenceOf(essenceId) });
+        return Object.freeze({
+          x,
+          y,
+          essence: essenceOf(essenceId),
+          behaviors: toCellBehaviors(x, y, behaviors),
+        });
       }),
     );
     this.bounds = Object.freeze({ width, height });
@@ -59,6 +71,22 @@ export class GridPattern extends Pattern {
   override getBounds(): { width: number; height: number } {
     return { ...this.bounds };
   }
+}
+
+function toCellBehaviors(
+  x: number,
+  y: number,
+  definitions: CardPatternDefinition["cells"][number]["behaviors"] = [],
+): PatternCell["behaviors"] {
+  if (definitions.length === 0) return NO_CELL_BEHAVIORS;
+  const behaviors = definitions.map(toBehaviorInstance);
+  const ids = new Set(behaviors.map(({ behaviorId }) => behaviorId));
+  if (ids.size !== behaviors.length) {
+    throw new RangeError(
+      `pattern cell (${x},${y}) declares the same behavior twice`,
+    );
+  }
+  return Object.freeze(behaviors);
 }
 
 function isPositiveInteger(value: number): boolean {

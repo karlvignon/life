@@ -217,7 +217,7 @@ describe("immutable Plants definitions parity", () => {
 
   it("serializes catalogs without simulation methods", () => {
     const serialized = JSON.parse(JSON.stringify(essences.values()));
-    expect(serialized).toHaveLength(8);
+    expect(serialized).toHaveLength(BUILTIN_ESSENCE_DEFINITIONS.length);
     expect(
       serialized.every((definition: object) =>
         Object.values(definition).every((value) => typeof value !== "function"),

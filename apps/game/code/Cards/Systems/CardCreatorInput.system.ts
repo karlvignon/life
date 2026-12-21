@@ -1,3 +1,4 @@
+import { cardPowersOfFamily } from "@/shared/cards/CardPower";
 import { createCustomCard } from "@/shared/cards/CustomCard";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
@@ -38,7 +39,9 @@ export class CardCreatorInputSystem implements System {
     if (events.read("card-creator:open").length > 0) creator.open();
 
     for (const { familyId } of events.read("card-creator:family")) {
-      if (catalog.getFamily(familyId)) creator.selectFamily(familyId);
+      if (catalog.getFamily(familyId)?.creatable) {
+        creator.selectFamily(familyId);
+      }
     }
     for (const { essenceId } of events.read("card-creator:essence")) {
       // Seules les essences assignables de la famille choisie sont acceptées.
@@ -51,6 +54,17 @@ export class CardCreatorInputSystem implements System {
         family?.assignableEssences.some(({ id }) => id === essenceId)
       ) {
         creator.selectEssence(essenceId);
+      }
+    }
+    for (const { powerId } of events.read("card-creator:power")) {
+      // Seuls les pouvoirs ouverts à la famille choisie sont acceptés.
+      if (
+        creator.selectedFamilyId !== null &&
+        cardPowersOfFamily(creator.selectedFamilyId).some(
+          ({ id }) => id === powerId,
+        )
+      ) {
+        creator.togglePower(powerId);
       }
     }
     for (const { x, y } of events.read("card-creator:cell")) {

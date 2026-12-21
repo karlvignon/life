@@ -102,6 +102,7 @@ describe("birth shape pattern integration", () => {
         x,
         y,
         essence: flora,
+        behaviors: [],
       })),
     );
     expect(pattern.getBounds()).toEqual({ width: 3, height: 3 });

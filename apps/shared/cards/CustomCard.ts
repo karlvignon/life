@@ -2,45 +2,62 @@ import type {
   CardCellDefinition,
   CardDefinition,
   CardId,
+  CardPatternAnnotation,
   EssenceFamilyId,
 } from "./Card.type";
+import type { EssenceId } from "../contracts/Essence";
 import {
   DEFAULT_CARD_SEED_RANGE_VALUE,
   ESSENCE_DEFINITIONS,
 } from "./Card.catalog";
 import { assignedEssenceIds, CARD_COST, computeCardCost } from "./CardCost";
+import {
+  getCardPower,
+  type CardPowerDefinition,
+  type CardPowerId,
+} from "./CardPower";
 
 /** Côté de la grille sur laquelle un joueur dessine sa carte. */
 export const CUSTOM_CARD_GRID_SIZE = 4;
 
 /**
- * Carte en cours de création par un joueur : une grille vide au départ, une
- * famille à choisir, puis des cases dont certaines portent une essence
- * assignée de cette famille.
+ * Cellule posée sur la grille de création. Chacune choisit sa famille, son
+ * essence et ses pouvoirs : une même carte peut mêler plusieurs familles.
  */
+export interface CustomCardCellDraft {
+  readonly x: number;
+  readonly y: number;
+  readonly familyId: EssenceFamilyId;
+  /** Essence assignée de sa famille ; l'essence type quand elle est absente. */
+  readonly essenceId?: EssenceId;
+  /** Pouvoirs portés par cette cellule (voir CardPower.ts). */
+  readonly powerIds?: ReadonlyArray<CardPowerId>;
+}
+
+/** Carte en cours de création par un joueur : une grille vide au départ. */
 export interface CustomCardDraft {
   readonly id: CardId;
   readonly label: string;
-  readonly familyId: EssenceFamilyId | null;
-  /** Cases posées, en coordonnées de la grille de création. */
-  readonly cells: ReadonlyArray<CardCellDefinition>;
+  /** Cellules posées, en coordonnées de la grille de création. */
+  readonly cells: ReadonlyArray<CustomCardCellDraft>;
 }
 
 export type CustomCardIssue =
-  | "missing-family"
   | "no-cell"
   | "cell-outside-grid"
   | "duplicate-cell"
+  | "family-not-allowed"
+  | "power-not-allowed"
   | "over-budget";
 
-/** Coût courant du brouillon : 0 tant qu'aucune case n'est posée. */
+/** Coût courant du brouillon : 0 tant qu'aucune cellule n'est posée. */
 export function customCardCost(draft: CustomCardDraft): number {
   return computeCardCost({
     cellCount: draft.cells.length,
-    assignedEssenceCount: assignedEssenceIds(
-      draft.cells,
-      familyEssenceIdOf(draft.familyId),
-    ).length,
+    assignedEssenceCount: assignedEssenceIds(draft.cells, FAMILY_ESSENCE_IDS)
+      .length,
+    powerCount: new Set(draft.cells.flatMap(({ powerIds }) => powerIds ?? []))
+      .size,
   });
 }
 
@@ -49,15 +66,23 @@ export function customCardIssues(
   draft: CustomCardDraft,
 ): ReadonlyArray<CustomCardIssue> {
   const issues = new Set<CustomCardIssue>();
-  if (draft.familyId === null) issues.add("missing-family");
   if (draft.cells.length === 0) issues.add("no-cell");
 
   const visited = new Set<string>();
-  for (const { x, y } of draft.cells) {
+  for (const { x, y, familyId, powerIds = [] } of draft.cells) {
     if (!isInsideGrid(x) || !isInsideGrid(y)) issues.add("cell-outside-grid");
     const key = `${x}:${y}`;
     if (visited.has(key)) issues.add("duplicate-cell");
     visited.add(key);
+
+    if (!isCreatableFamily(familyId)) issues.add("family-not-allowed");
+    if (
+      powerIds.some(
+        (powerId) => !getCardPower(powerId)?.familyIds.includes(familyId),
+      )
+    ) {
+      issues.add("power-not-allowed");
+    }
   }
 
   if (customCardCost(draft) > CARD_COST.maximum) issues.add("over-budget");
@@ -66,12 +91,12 @@ export function customCardIssues(
 
 /**
  * Transforme un brouillon valide en définition de carte. Le motif est recadré
- * sur ses cases : la carte se pose depuis sa première case, pas depuis le coin
- * de la grille de création.
+ * sur ses cellules : la carte se pose depuis la première, pas depuis le coin
+ * de la grille de création. La carte prend la famille de sa première cellule.
  */
 export function createCustomCard(draft: CustomCardDraft): CardDefinition {
   const issues = customCardIssues(draft);
-  if (issues.length > 0 || draft.familyId === null) {
+  if (issues.length > 0) {
     throw new RangeError(
       `Custom card ${draft.id} is not valid: ${issues.join(", ")}`,
     );
@@ -79,20 +104,52 @@ export function createCustomCard(draft: CustomCardDraft): CardDefinition {
 
   const minX = Math.min(...draft.cells.map(({ x }) => x));
   const minY = Math.min(...draft.cells.map(({ y }) => y));
-  const cells = [...draft.cells]
-    .sort((a, b) => a.y - b.y || a.x - b.x)
-    .map(({ x, y, essenceId }) =>
-      Object.freeze(
-        essenceId === undefined
-          ? { x: x - minX, y: y - minY }
-          : { x: x - minX, y: y - minY, essenceId },
-      ),
+  const drafts = [...draft.cells].sort((a, b) => a.y - b.y || a.x - b.x);
+  const familyId = drafts[0]!.familyId;
+  const powers = new Map<CardPowerId, CardPowerDefinition>();
+  const annotations: CardPatternAnnotation[] = [];
+
+  const cells = drafts.map((cell): CardCellDefinition => {
+    // Une cellule d'une autre famille se reconnaît à l'essence de celle-ci.
+    const essenceId =
+      cell.essenceId ??
+      (cell.familyId === familyId
+        ? undefined
+        : familyEssenceIdOf(cell.familyId));
+    const cellPowers = [...new Set(cell.powerIds ?? [])].map((powerId) =>
+      getCardPower(powerId)!,
     );
+    for (const power of cellPowers) powers.set(power.id, power);
+
+    if (cellPowers.length > 0) {
+      // Le motif de la carte marque les cases qui portent un pouvoir.
+      annotations.push(
+        Object.freeze({
+          x: cell.x - minX,
+          y: cell.y - minY,
+          label: cellPowers.map(({ glyph }) => glyph).join(""),
+        }),
+      );
+    }
+
+    return Object.freeze({
+      x: cell.x - minX,
+      y: cell.y - minY,
+      ...(essenceId !== undefined && { essenceId }),
+      ...(cellPowers.length > 0 && {
+        behaviors: Object.freeze(cellPowers.map(({ behavior }) => behavior)),
+      }),
+    });
+  });
 
   return Object.freeze({
     id: draft.id,
-    familyId: draft.familyId,
+    familyId,
     label: draft.label,
+    ...(powers.size > 0 && {
+      rulesText: customCardRulesText([...powers.values()]),
+      patternAnnotations: Object.freeze(annotations),
+    }),
     pattern: Object.freeze({
       width: Math.max(...cells.map(({ x }) => x)) + 1,
       height: Math.max(...cells.map(({ y }) => y)) + 1,
@@ -107,9 +164,27 @@ export function createCustomCard(draft: CustomCardDraft): CardDefinition {
   });
 }
 
-function familyEssenceIdOf(familyId: EssenceFamilyId | null) {
+/** Légende des repères de pouvoir posés sur le motif de la carte. */
+function customCardRulesText(
+  powers: ReadonlyArray<CardPowerDefinition>,
+): string {
+  const legend = powers.map(({ glyph, label }) => `${glyph} = ${label}`);
+  return `Pouvoirs des cases marquées : ${legend.join(", ")}.`;
+}
+
+/** Essence type de chaque famille : elle ne coûte jamais rien à une carte. */
+const FAMILY_ESSENCE_IDS: ReadonlyArray<EssenceId> = Object.freeze(
+  ESSENCE_DEFINITIONS.map(({ defaultEssenceId }) => defaultEssenceId),
+);
+
+function familyEssenceIdOf(familyId: EssenceFamilyId): EssenceId | undefined {
   return ESSENCE_DEFINITIONS.find(({ id }) => id === familyId)
     ?.defaultEssenceId;
+}
+
+function isCreatableFamily(familyId: EssenceFamilyId): boolean {
+  const family = ESSENCE_DEFINITIONS.find(({ id }) => id === familyId);
+  return family !== undefined && family.creatable !== false;
 }
 
 function isInsideGrid(coordinate: number): boolean {

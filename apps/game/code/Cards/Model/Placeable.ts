@@ -6,9 +6,13 @@ export type PlaceableRotation = 0 | 90 | 180 | 270;
 
 type Behaviors = ReadonlyArray<Readonly<BehaviorInstance>>;
 
-/** Case de la grille visée, avec l'essence de la cellule à y poser. */
+/**
+ * Case de la grille visée, avec l'essence de la cellule à y poser et les
+ * comportements qu'elle seule porte, en plus de ceux de la carte.
+ */
 export interface PlaceableCell extends CellOffset {
   readonly essence: Readonly<EssenceDefinition>;
+  readonly behaviors: Behaviors;
 }
 
 /** Motif orienté et positionné, prêt à devenir une commande de pose. */
@@ -55,6 +59,7 @@ export class Placeable {
         x: this.x + rotatedCell.x,
         y: this.y + rotatedCell.y,
         essence: cell.essence,
+        behaviors: cell.behaviors,
       };
     });
   }

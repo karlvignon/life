@@ -1,33 +1,37 @@
-import { SEED_RANGE_BEHAVIOR_ID } from "../../Core/Contracts/Cell.contract";
+import { CellGridResource } from "../../Core/Contracts/Cell.contract";
+import { createCellAttributeReader } from "../../Attributes/main";
 import type { World } from "../../Core/ECS/World";
 import type { TeamId } from "@/shared/contracts/Team";
-import { BehaviorSetComponentType } from "../Components/BehaviorSet.component";
-import { GridPositionComponentType } from "../Components/GridPosition.component";
-import { LivingCellComponentType } from "../Components/LivingCell.component";
-import { OwnershipComponentType } from "../Components/Ownership.component";
-import { GridResource } from "../Resources/Grid.resource";
+import { GridPositionComponentType } from "../../Core/Contracts/Cell.contract";
+import { LivingCellTag } from "../../Core/Contracts/Cell.contract";
+import { OwnershipComponentType } from "../../Core/Contracts/Cell.contract";
 import { packIndex, type CellIndex } from "../Types/Grid.type";
 
 /**
- * Cases dans lesquelles une équipe peut semer : carré de rayon `value`
- * autour de chacune de ses cellules portant une portée de semis.
+ * Cases dans lesquelles une équipe peut semer : carré de rayon `seedRange`
+ * autour de chacune de ses cellules qui en porte un.
+ *
+ * Seule la valeur courante de l'attribut compte : une cellule de portée nulle
+ * ne sème pas, quels que soient les modificateurs qui y mènent. Tant qu'elle
+ * pousse, ses modificateurs innés sont sans effet : elle n'ouvre aucune
+ * portée.
  */
 export function collectSeedRangeCoverage(
   world: World,
   teamId: TeamId,
 ): Set<CellIndex> {
-  const grid = world.resources.get(GridResource);
+  const grid = world.resources.get(CellGridResource);
   const covered = new Set<CellIndex>();
+  const attributes = createCellAttributeReader(world);
 
-  for (const [, , position, ownership, behaviorSet] of world.query(
-    LivingCellComponentType,
+  for (const [entity, , position, ownership] of world.query(
+    LivingCellTag,
     GridPositionComponentType,
     OwnershipComponentType,
-    BehaviorSetComponentType,
   )) {
     if (ownership.teamId !== teamId) continue;
-    const range = seedRangeOf(behaviorSet.behaviors);
-    if (range === null) continue;
+    const range = Math.floor(attributes.current(entity, "seedRange"));
+    if (range < 1) continue;
 
     const minX = Math.max(0, position.x - range);
     const maxX = Math.min(grid.width - 1, position.x + range);
@@ -40,22 +44,4 @@ export function collectSeedRangeCoverage(
     }
   }
   return covered;
-}
-
-function seedRangeOf(
-  behaviors: ReadonlyArray<{
-    readonly behaviorId: string;
-    readonly state?: Readonly<Record<string, unknown>>;
-  }>,
-): number | null {
-  for (const behavior of behaviors) {
-    if (behavior.behaviorId !== SEED_RANGE_BEHAVIOR_ID) continue;
-    const value = behavior.state?.value;
-    return typeof value === "number" &&
-      Number.isSafeInteger(value) &&
-      value >= 0
-      ? value
-      : null;
-  }
-  return null;
 }

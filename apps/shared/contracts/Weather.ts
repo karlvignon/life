@@ -5,7 +5,7 @@ export type SeasonName = "Spring" | "Summer" | "Autumn" | "Winter";
 
 export interface SeasonWeatherSnapshot {
   name: SeasonName;
-  windStrenghRange: WeatherRange;
+  windStrengthRange: WeatherRange;
   degreeRange: WeatherRange;
 }
 
@@ -31,14 +31,3 @@ export interface WeatherOverride extends WeatherValues {
 }
 
 export type WeatherProperty = keyof WeatherValues;
-export type ModifierMode = "absolute" | "proportional";
-export type ModifierLifetime =
-  | { readonly type: "while-source-alive" }
-  | { readonly type: "cycles"; readonly duration: number }
-  | { readonly type: "permanent" };
-
-export interface ModifierDefinition {
-  readonly property: WeatherProperty;
-  readonly mode: ModifierMode;
-  readonly value: number;
-}

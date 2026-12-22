@@ -1,5 +1,5 @@
 import { Graphics } from "pixi.js";
-import type { ChunkRenderFlashes } from "../Rendering/ChunkRenderFlashes";
+import type { ChunkRenderFlashes } from "./ChunkRenderFlashes";
 import { CHUNK_SIZE } from "../Utilities/ChunkIndex";
 
 const BORDER_COLOR = 0x00ff88;

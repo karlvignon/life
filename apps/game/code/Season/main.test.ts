@@ -1,20 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { SimulationCycleResource } from "../Core/Contracts/Cell.contract";
+import {
+  createSimulationStep,
+  SimulationStepResource,
+} from "../Core/Contracts/Simulation.contract";
 import { SeasonStateResource } from "../Core/Contracts/Season.contract";
 import { GameRuntime } from "../Core/Runtime/GameRuntime";
 import { registerSeasonFeature, type SeasonConfig } from "./main";
 
 function setup(config?: SeasonConfig) {
-  const runtime = new GameRuntime().addResource(SimulationCycleResource, {
-    current: 0,
-  });
+  const runtime = new GameRuntime().addResource(
+    SimulationStepResource,
+    createSimulationStep(),
+  );
   registerSeasonFeature(runtime, config);
   const world = runtime.world;
   return {
     runtime,
     state: world.resources.get(SeasonStateResource),
     runCycle(cycle: number): void {
-      world.resources.get(SimulationCycleResource).current = cycle;
+      world.resources.get(SimulationStepResource).cycle = cycle;
       runtime.tick(0);
     },
   };
@@ -68,8 +72,8 @@ describe("registerSeasonFeature", () => {
     const { runCycle, state } = setup({
       seasonDurationInCycles: 1,
       seasons: [
-        { name: "Winter", windStrenghRange: [0, 1], degreeRange: [-5, 0] },
-        { name: "Summer", windStrenghRange: [0, 1], degreeRange: [20, 30] },
+        { name: "Winter", windStrengthRange: [0, 1], degreeRange: [-5, 0] },
+        { name: "Summer", windStrengthRange: [0, 1], degreeRange: [20, 30] },
       ],
     });
     expect(state.transition.currentSeason.name).toBe("Winter");

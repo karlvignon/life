@@ -117,4 +117,37 @@ describe("Scheduler", () => {
 
     expect(seen).toEqual([0, 1]);
   });
+
+  it("undoes staged mutations of a failed phase, not direct ones", () => {
+    const world = new World();
+    const wallet = { direct: 10, staged: 10, deferred: 10 };
+    const scheduler = new Scheduler()
+      .addSystem({
+        name: "spend",
+        phase: SystemPhase.Simulation,
+        execute: ({ commands }) => {
+          wallet.direct -= 1;
+          commands.stageResourceMutation(
+            () => (wallet.staged -= 1),
+            () => (wallet.staged += 1),
+          );
+          commands.defer(() => (wallet.deferred -= 1));
+          commands.addComponent(commands.createEntity(), MarkerType, "bought");
+        },
+      })
+      .addSystem({
+        name: "fail",
+        phase: SystemPhase.Simulation,
+        after: ["spend"],
+        execute: () => {
+          throw new Error("phase failed");
+        },
+      });
+
+    expect(() => scheduler.run(world)).toThrow("phase failed");
+
+    // Rien n'a été acheté : seule l'écriture directe a quand même débité.
+    expect([...world.query(MarkerType)]).toEqual([]);
+    expect(wallet).toEqual({ direct: 9, staged: 10, deferred: 10 });
+  });
 });

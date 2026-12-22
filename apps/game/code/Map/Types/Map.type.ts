@@ -11,11 +11,6 @@ export interface TileInfoUiLayoutConfig {
   maxHeight?: number;
 }
 
-export interface ParentLayoutBounds {
-  width: number;
-  height: number;
-}
-
 export const DEFAULT_TILE_INFO_UI_LAYOUT: TileInfoUiLayoutConfig = {
   anchor: { x: 1, y: 0 },
   horizontalAlign: "end",

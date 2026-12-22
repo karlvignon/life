@@ -2,16 +2,13 @@ import {
   BehaviorInheritanceScore,
   type CardBehaviorDefinition,
   type EssenceFamilyId,
-  type RelativeCardEffectTarget,
+  type CardEffectTarget,
 } from "./Card.type";
 
 export type CardPowerId = string;
 
-/** Comportement d'effet : le seul genre de comportement compté comme pouvoir. */
-export type CardPowerBehavior = Extract<
-  CardBehaviorDefinition,
-  { readonly id: string }
->;
+/** Comportement que porte la cellule dotée du pouvoir. */
+export type CardPowerBehavior = CardBehaviorDefinition;
 
 /**
  * Pouvoir qu'une cellule peut porter. Les cartes intégrées et le créateur de
@@ -28,36 +25,54 @@ export interface CardPowerDefinition {
   readonly behavior: CardPowerBehavior;
 }
 
-const MOORE_NEIGHBORS: ReadonlyArray<RelativeCardEffectTarget> = Object.freeze(
-  [-1, 0, 1].flatMap((offsetY) =>
+const MOORE_NEIGHBORS: ReadonlyArray<CardEffectTarget> = Object.freeze(
+  [-1, 0, 1].flatMap((y) =>
     [-1, 0, 1]
-      .filter((offsetX) => offsetX !== 0 || offsetY !== 0)
-      .map((offsetX) => Object.freeze({ offsetX, offsetY })),
+      .filter((x) => x !== 0 || y !== 0)
+      .map((x) => Object.freeze({ x, y })),
   ),
 );
 
-const CROSS_NEIGHBORS: ReadonlyArray<RelativeCardEffectTarget> = Object.freeze([
-  Object.freeze({ offsetX: 0, offsetY: -1 }),
-  Object.freeze({ offsetX: 1, offsetY: 0 }),
-  Object.freeze({ offsetX: 0, offsetY: 1 }),
-  Object.freeze({ offsetX: -1, offsetY: 0 }),
+const CROSS_NEIGHBORS: ReadonlyArray<CardEffectTarget> = Object.freeze([
+  Object.freeze({ x: 0, y: -1 }),
+  Object.freeze({ x: 1, y: 0 }),
+  Object.freeze({ x: 0, y: 1 }),
+  Object.freeze({ x: -1, y: 0 }),
+]);
+
+// Valeurs des pouvoirs : chacune sert à la fois à l'effet et à son texte de
+// règle, qui ne peut donc pas annoncer autre chose que ce qui s'applique.
+const POISON_DAMAGE = 10;
+const EXPLOSIVE_DAMAGE = 100;
+const DUPLICATION_GENERATIONS = 2;
+const HEAL_PERIOD_IN_CYCLES = 10;
+const HEAL_AMOUNT = 5;
+const VITALITY_REPRODUCTION_BONUS = 5;
+/** Champignons qui, avec le porteur, encadrent la cellule soignée. */
+const HEAL_REQUIRED_NEIGHBORS: ReadonlyArray<CardEffectTarget> = Object.freeze([
+  Object.freeze({ x: -1, y: -1 }),
+  Object.freeze({ x: 1, y: -1 }),
 ]);
 
 export const POISON_POWER: CardPowerDefinition = Object.freeze({
   id: "poison",
   label: "Poison",
   glyph: "P",
-  rulesText:
-    "À chaque cycle, inflige 10 dégâts aux 8 cellules voisines — même aux alliées.",
+  rulesText: `À chaque cycle, inflige ${POISON_DAMAGE} dégâts aux ${MOORE_NEIGHBORS.length} cellules voisines — même aux alliées.`,
   familyIds: Object.freeze(["flora"]),
   behavior: Object.freeze({
-    type: "lifecycle-effects" as const,
+    kind: "lifecycle.effects" as const,
     id: "poison-flora-cycle",
     inheritableScore: BehaviorInheritanceScore.INFINITE,
     onCycle: Object.freeze({
+      every: 1,
       effects: Object.freeze(
         MOORE_NEIGHBORS.map((target) =>
-          Object.freeze({ type: "damage" as const, target, amount: 10 }),
+          Object.freeze({
+            type: "damage" as const,
+            target,
+            amount: POISON_DAMAGE,
+          }),
         ),
       ),
     }),
@@ -68,16 +83,19 @@ export const EXPLOSIVE_POWER: CardPowerDefinition = Object.freeze({
   id: "explosive",
   label: "Explosive",
   glyph: "E",
-  rulesText:
-    "Râle d’agonie — inflige 100 dégâts aux 8 cellules voisines, alliées comme ennemies.",
+  rulesText: `Râle d’agonie — inflige ${EXPLOSIVE_DAMAGE} dégâts aux ${MOORE_NEIGHBORS.length} cellules voisines, alliées comme ennemies.`,
   familyIds: Object.freeze(["flora"]),
   behavior: Object.freeze({
-    type: "lifecycle-effects" as const,
+    kind: "lifecycle.effects" as const,
     id: "explosive-flora-death",
     inheritableScore: BehaviorInheritanceScore.INFINITE,
     onDeath: Object.freeze(
       MOORE_NEIGHBORS.map((target) =>
-        Object.freeze({ type: "damage" as const, target, amount: 100 }),
+        Object.freeze({
+          type: "damage" as const,
+          target,
+          amount: EXPLOSIVE_DAMAGE,
+        }),
       ),
     ),
   }),
@@ -87,13 +105,12 @@ export const DUPLICATION_POWER: CardPowerDefinition = Object.freeze({
   id: "duplication",
   label: "Duplication",
   glyph: "D",
-  rulesText:
-    "Râle d’agonie — fait naître jusqu’à 4 DuplicationFlora en croix. Transmissible sur 2 générations.",
+  rulesText: `Râle d’agonie — fait naître jusqu’à ${CROSS_NEIGHBORS.length} DuplicationFlora en croix. Transmissible sur ${DUPLICATION_GENERATIONS} générations.`,
   familyIds: Object.freeze(["flora"]),
   behavior: Object.freeze({
-    type: "lifecycle-effects" as const,
+    kind: "lifecycle.effects" as const,
     id: "duplication-flora-death",
-    inheritableScore: 2,
+    inheritableScore: DUPLICATION_GENERATIONS,
     onDeath: Object.freeze(
       CROSS_NEIGHBORS.map((target) =>
         Object.freeze({
@@ -112,20 +129,16 @@ export const HEAL_POWER: CardPowerDefinition = Object.freeze({
   id: "heal",
   label: "Heal",
   glyph: "H",
-  rulesText:
-    "Formation — tous les 10 cycles, soigne de 5 la cellule N encadrée par les 3 champignons.",
+  rulesText: `Formation — tous les ${HEAL_PERIOD_IN_CYCLES} cycles, soigne de ${HEAL_AMOUNT} la cellule N encadrée par les ${HEAL_REQUIRED_NEIGHBORS.length + 1} champignons.`,
   familyIds: Object.freeze(["mushroom"]),
   behavior: Object.freeze({
-    type: "formation-heal" as const,
+    kind: "lifecycle.formation-heal" as const,
     id: "heal-mushroom-formation",
     inheritableScore: BehaviorInheritanceScore.NONE,
-    every: 10,
-    amount: 5,
-    target: Object.freeze({ offsetX: 0, offsetY: -1 }),
-    requiredNeighbors: Object.freeze([
-      Object.freeze({ offsetX: -1, offsetY: -1 }),
-      Object.freeze({ offsetX: 1, offsetY: -1 }),
-    ]),
+    every: HEAL_PERIOD_IN_CYCLES,
+    amount: HEAL_AMOUNT,
+    target: Object.freeze({ x: 0, y: -1 }),
+    requiredNeighbors: HEAL_REQUIRED_NEIGHBORS,
     requiredEssenceId: "mushroom",
   }),
 });
@@ -134,20 +147,19 @@ export const VITALITY_POWER: CardPowerDefinition = Object.freeze({
   id: "vitality",
   label: "Vitality",
   glyph: "V",
-  rulesText:
-    "Cri de guerre — donne +5 reproductibilité aux 8 cellules voisines. Effet transmissible sans limite.",
+  rulesText: `Cri de guerre — donne +${VITALITY_REPRODUCTION_BONUS} reproductibilité aux ${MOORE_NEIGHBORS.length} cellules voisines. Effet transmissible sans limite.`,
   familyIds: Object.freeze(["mushroom"]),
   behavior: Object.freeze({
-    type: "lifecycle-effects" as const,
+    kind: "lifecycle.effects" as const,
     id: "vitality-mushroom-birth",
     inheritableScore: BehaviorInheritanceScore.INFINITE,
     onBirth: Object.freeze(
       MOORE_NEIGHBORS.map((target) =>
         Object.freeze({
-          type: "tile-data:add" as const,
+          type: "attribute:add" as const,
           target,
-          property: "reproducibility" as const,
-          value: 5,
+          attribute: "reproductionPoints" as const,
+          value: VITALITY_REPRODUCTION_BONUS,
         }),
       ),
     ),

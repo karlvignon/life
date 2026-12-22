@@ -4,7 +4,19 @@ import {
   type SystemContext,
   SystemPhase,
 } from "./System";
+import type { AccessType } from "./ComponentType";
 import type { World } from "./World";
+
+/** Ce qu'un système déclare, dans l'ordre où la frame l'exécute. */
+export interface SystemDescription {
+  readonly name: string;
+  readonly phase: SystemPhase;
+  readonly priority: number | undefined;
+  readonly after: readonly string[];
+  readonly before: readonly string[];
+  readonly reads: readonly AccessType[];
+  readonly writes: readonly AccessType[];
+}
 
 interface RegisteredSystem {
   readonly system: System;
@@ -41,8 +53,25 @@ export class Scheduler {
     return this;
   }
 
+  hasSystem(name: string): boolean {
+    return this.registered.some(({ system }) => system.name === name);
+  }
+
   getExecutionOrder(): readonly string[] {
     return this.compile().map(({ system }) => system.name);
+  }
+
+  /** Contrat de frame : chaque système et ses déclarations, en ordre. */
+  describe(): readonly SystemDescription[] {
+    return this.compile().map(({ system }) => ({
+      name: system.name,
+      phase: system.phase,
+      priority: system.priority,
+      after: system.after ?? [],
+      before: system.before ?? [],
+      reads: system.reads ?? [],
+      writes: system.writes ?? [],
+    }));
   }
 
   run(world: World): void {
@@ -53,8 +82,9 @@ export class Scheduler {
       try {
         for (const entry of ordered) {
           if (entry.system.phase !== phase) continue;
+          if (entry.system.runIf && !entry.system.runIf(world)) continue;
           if (entry.system.flushCommandsBefore) commands.flush();
-          entry.system.execute(context);
+          this.executeSystem(entry.system, context);
         }
         commands.flush();
       } catch (error) {
@@ -67,6 +97,11 @@ export class Scheduler {
   clear(): void {
     this.registered.length = 0;
     this.ordered = null;
+  }
+
+  /** Point d'extension des outils de test (voir `Testing/AccessRecorder`). */
+  protected executeSystem(system: System, context: SystemContext): void {
+    system.execute(context);
   }
 
   private compile(): readonly RegisteredSystem[] {

@@ -1,3 +1,4 @@
+import type { AttributeId } from "../contracts/Attribute";
 import type { EssenceId } from "../contracts/Essence";
 import type { CardBehaviorDefinition } from "./Card.type";
 
@@ -10,19 +11,29 @@ export const CARD_COST = Object.freeze({
   cell: 5,
   /** Chaque essence assignée à la carte, en plus des essences de famille. */
   assignedEssence: 20,
-  /** Chaque pouvoir de carte (voir CARD_POWER_BEHAVIOR_TYPES). */
+  /** Chaque pouvoir de carte (voir CARD_POWER_BEHAVIOR_KINDS). */
   power: 20,
   /** Coût au-delà duquel une carte est refusée. */
   maximum: 100,
 });
 
 /**
- * Comportements de carte comptés comme un pouvoir payant. Les autres (portée
- * de semis, semis à l'aveugle, séquence de naissance) sont gratuits.
+ * Comportements de carte comptés comme un pouvoir payant. Les autres (semis à
+ * l'aveugle, suite de naissances) sont gratuits, de même qu'un comportement
+ * `cell.modifiers` qui ne touche que des attributs gratuits.
  */
-export const CARD_POWER_BEHAVIOR_TYPES: ReadonlyArray<
-  CardBehaviorDefinition["type"]
-> = Object.freeze(["lifecycle-effects", "formation-heal"]);
+export const CARD_POWER_BEHAVIOR_KINDS: ReadonlyArray<
+  CardBehaviorDefinition["kind"]
+> = Object.freeze([
+  "lifecycle.effects",
+  "lifecycle.formation-heal",
+  "cell.modifiers",
+]);
+
+/** Attributs qu'une carte modifie sans rien payer : la portée de semis. */
+export const FREE_CARD_ATTRIBUTES: ReadonlyArray<AttributeId> = Object.freeze([
+  "seedRange",
+]);
 
 export interface CardCostInput {
   readonly cellCount: number;
@@ -83,8 +94,12 @@ export function countCardPowers(
   return powerIds.size;
 }
 
-function isCardPower(
-  behavior: CardBehaviorDefinition,
-): behavior is Extract<CardBehaviorDefinition, { readonly id: string }> {
-  return CARD_POWER_BEHAVIOR_TYPES.includes(behavior.type);
+function isCardPower(behavior: CardBehaviorDefinition): boolean {
+  if (!CARD_POWER_BEHAVIOR_KINDS.includes(behavior.kind)) return false;
+  return (
+    behavior.kind !== "cell.modifiers" ||
+    behavior.modifiers.some(
+      ({ attribute }) => !FREE_CARD_ATTRIBUTES.includes(attribute),
+    )
+  );
 }

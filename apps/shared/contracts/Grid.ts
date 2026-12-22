@@ -62,3 +62,20 @@ export function countMooreNeighborsInSet(
   });
   return count;
 }
+
+/** Décalage après rotation horaire de `degrees` (multiple de 90). */
+export function rotateOffset(
+  offset: Readonly<CellOffset>,
+  degrees: number,
+): CellOffset {
+  switch (((degrees % 360) + 360) % 360) {
+    case 90:
+      return { x: -offset.y, y: offset.x };
+    case 180:
+      return { x: -offset.x, y: -offset.y };
+    case 270:
+      return { x: offset.y, y: -offset.x };
+    default:
+      return { x: offset.x, y: offset.y };
+  }
+}

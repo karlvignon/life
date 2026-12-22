@@ -31,10 +31,6 @@ export class Controls {
     return this.controls[command];
   }
 
-  getSnapshot(): GameControls {
-    return this.controls;
-  }
-
   /** La commande clavier est maintenue enfoncée pendant cette frame. */
   isHeld(command: KeyboardGameCommand, input: KeyboardInput): boolean {
     const binding = this.controls[command];

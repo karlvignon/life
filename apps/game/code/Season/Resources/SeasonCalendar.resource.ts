@@ -89,9 +89,9 @@ function createSeasonSnapshot(
 ): SeasonWeatherSnapshot {
   return Object.freeze({
     name: season.name,
-    windStrenghRange: validateRange(
-      season.windStrenghRange,
-      "windStrenghRange",
+    windStrengthRange: validateRange(
+      season.windStrengthRange,
+      "windStrengthRange",
     ),
     degreeRange: validateRange(season.degreeRange, "degreeRange"),
   });

@@ -1,8 +1,13 @@
 import { defineResource } from "../../Core/ECS/ComponentType";
 import {
-  freezeBehaviorDefinition,
+  validateBehaviorDefinition,
   type BehaviorDefinition,
-} from "../Definitions/BehaviorDefinition";
+} from "@/shared/contracts/Behavior";
+
+/**
+ * Définitions de comportements de la partie, validées et figées à la
+ * construction : les intégrées et celles que déclare le contenu.
+ */
 
 export class BehaviorCatalog {
   private readonly definitions: ReadonlyMap<
@@ -16,7 +21,8 @@ export class BehaviorCatalog {
       if (entries.has(definition.id)) {
         throw new RangeError(`Duplicate behavior definition: ${definition.id}`);
       }
-      entries.set(definition.id, freezeBehaviorDefinition(definition));
+      validateBehaviorDefinition(definition);
+      entries.set(definition.id, deepFreeze(structuredClone(definition)));
     }
     this.definitions = entries;
     Object.freeze(this);
@@ -28,6 +34,11 @@ export class BehaviorCatalog {
     return definition;
   }
 
+  /** Définition de cet identifiant, ou undefined s'il est inconnu. */
+  find(id: string): Readonly<BehaviorDefinition> | undefined {
+    return this.definitions.get(id);
+  }
+
   has(id: string): boolean {
     return this.definitions.has(id);
   }
@@ -35,6 +46,14 @@ export class BehaviorCatalog {
   values(): ReadonlyArray<Readonly<BehaviorDefinition>> {
     return Object.freeze([...this.definitions.values()]);
   }
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const nested of Object.values(value)) deepFreeze(nested);
+  }
+  return value;
 }
 
 export const BehaviorCatalogResource = defineResource<BehaviorCatalog>(

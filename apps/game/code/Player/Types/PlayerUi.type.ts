@@ -33,12 +33,6 @@ export interface StaminaSnapshot {
   readonly maximum: number;
 }
 
-export interface ParentLayoutBounds {
-  readonly width: number;
-  readonly height: number;
-}
-
-export const DEFAULT_MAXIMUM_STAMINA = 100;
 export const DEFAULT_PLAYER_ID: PlayerId = "local-player";
 export const SECOND_LOCAL_PLAYER_ID: PlayerId = "local-player-2";
 export const THIRD_LOCAL_PLAYER_ID: PlayerId = "local-player-3";

@@ -1,19 +1,30 @@
+import { SimulationStepResource } from "../../Core/Contracts/Simulation.contract";
+import {
+  CellGridResource,
+  CellRevisionResource,
+  CellSpatialResource,
+} from "../../Core/Contracts/Cell.contract";
+import {
+  type ActiveModifierEntry,
+  createCellAttributeReader,
+  ModifierStoreResource,
+} from "../../Attributes/main";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
 import type { World } from "../../Core/ECS/World";
-import { EssenceCatalogResource } from "../../Plants/Resources/EssenceCatalog.resource";
-import { EssenceRefComponentType } from "../Components/EssenceRef.component";
-import { OwnershipComponentType } from "../Components/Ownership.component";
-import { VitalityComponentType } from "../Components/Vitality.component";
-import { GridResource } from "../Resources/Grid.resource";
+import {
+  EssenceCatalogResource,
+  EssenceRefComponentType,
+} from "../../Plants/main";
+import { LifeIdentityComponentType } from "../../Core/Contracts/Cell.contract";
+import { OwnershipComponentType } from "../../Core/Contracts/Cell.contract";
 import { HoveredGridCellResource } from "../Resources/HoveredGridCell.resource";
-import { MapCycleResource } from "../Resources/MapCycle.resource";
-import { MapRevisionResource } from "../Resources/MapRevision.resource";
-import { ModifierIndexResource } from "../Resources/ModifierIndex.resource";
-import { SpatialIndexResource } from "../Resources/SpatialIndex.resource";
 import { TileInfoExtractionResource } from "../Resources/TileInfoExtraction.resource";
 import { packIndex } from "../Types/Grid.type";
-import type { TileInfoView } from "../Types/TileInfo.type";
+import type {
+  TileInfoModifierView,
+  TileInfoView,
+} from "../Types/TileInfo.type";
 
 /** Assemble les données d'infobulle de la case survolée. */
 export class TileInfoExtractionSystem implements System {
@@ -21,27 +32,28 @@ export class TileInfoExtractionSystem implements System {
   readonly phase = SystemPhase.RenderExtraction;
   readonly reads = [
     HoveredGridCellResource,
-    GridResource,
-    SpatialIndexResource,
-    ModifierIndexResource,
+    CellGridResource,
+    CellSpatialResource,
+    ModifierStoreResource,
     EssenceCatalogResource,
-    MapRevisionResource,
-    MapCycleResource,
+    CellRevisionResource,
+    SimulationStepResource,
+    OwnershipComponentType,
   ] as const;
   readonly writes = [TileInfoExtractionResource] as const;
 
   execute({ world }: Parameters<System["execute"]>[0]): void {
     const target = world.resources.get(HoveredGridCellResource).position;
     const output = world.resources.get(TileInfoExtractionResource);
-    const grid = world.resources.get(GridResource);
+    const grid = world.resources.get(CellGridResource);
     const visible = target !== null && grid.contains(target.x, target.y);
     // Les modificateurs expirent avec le cycle sans toucher la révision Map.
     const sourceKey = visible
       ? [
           target.x,
           target.y,
-          world.resources.get(MapRevisionResource).current,
-          world.resources.get(MapCycleResource).current,
+          world.resources.get(CellRevisionResource).current,
+          world.resources.get(SimulationStepResource).cycle,
         ].join(":")
       : "";
     if (sourceKey === output.sourceKey) return;
@@ -53,41 +65,66 @@ export class TileInfoExtractionSystem implements System {
 }
 
 function extractTileInfo(world: World, x: number, y: number): TileInfoView {
-  const grid = world.resources.get(GridResource);
+  const grid = world.resources.get(CellGridResource);
   const essences = world.resources.get(EssenceCatalogResource);
+  const store = world.resources.get(ModifierStoreResource);
   const index = packIndex(x, y, grid.width);
-  const entity = world.resources.get(SpatialIndexResource).getByIndex(index);
+  const entity = world.resources.get(CellSpatialResource).getByIndex(index);
+  const sourceNameOf = (essenceId: string): string =>
+    essences.has(essenceId) ? essences.get(essenceId).name : essenceId;
+  const cycle = world.resources.get(SimulationStepResource).cycle;
+  const viewOf = ({
+    modifier,
+    expiresAfterCycle,
+  }: ActiveModifierEntry): TileInfoModifierView =>
+    Object.freeze({
+      name: modifier.key,
+      attribute: modifier.attribute,
+      operation: modifier.operation,
+      value: modifier.value,
+      sourceName: sourceNameOf(modifier.sourceEssenceId),
+      sourceX: modifier.sourceX,
+      sourceY: modifier.sourceY,
+      remainingCycles:
+        expiresAfterCycle === null ? null : expiresAfterCycle - cycle + 1,
+    });
 
+  // Modificateurs de la case, puis ceux de la cellule qui l'occupe.
+  const modifiers = store.entriesAt(x, y).map(viewOf);
   let cell: TileInfoView["cell"] = null;
   if (entity !== undefined) {
-    const essence = essences.get(
-      world.requireComponent(entity, EssenceRefComponentType).essenceId,
+    const attributes = createCellAttributeReader(world);
+    const { essenceId } = world.requireComponent(
+      entity,
+      EssenceRefComponentType,
     );
-    const vitality = world.requireComponent(entity, VitalityComponentType);
+    const essence = essences.get(essenceId);
     cell = Object.freeze({
       essenceName: essence.name,
       essenceColor: essence.color,
-      life: vitality.life,
-      maximumLife: vitality.maximumLife,
+      life: attributes.current(entity, "life"),
+      maximumLife: attributes.current(entity, "maximumLife"),
       playerId: world.requireComponent(entity, OwnershipComponentType).playerId,
     });
+    const identity = world.getComponent(entity, LifeIdentityComponentType);
+    if (identity)
+      modifiers.push(...store.entriesForCell(identity.lifeId).map(viewOf));
+    // Un modificateur inné a pour auteur la cellule elle-même.
+    for (const modifier of attributes.innateOf(entity)) {
+      modifiers.push(
+        Object.freeze({
+          name: null,
+          attribute: modifier.attribute,
+          operation: modifier.operation,
+          value: modifier.value,
+          sourceName: essence.name,
+          sourceX: x,
+          sourceY: y,
+          remainingCycles: null,
+        }),
+      );
+    }
   }
-
-  const modifiers = world.resources
-    .get(ModifierIndexResource)
-    .getAt(x, y)
-    .map((modifier) =>
-      Object.freeze({
-        property: modifier.property,
-        mode: modifier.mode,
-        value: modifier.value,
-        sourceName: essences.has(modifier.sourceEssenceId)
-          ? essences.get(modifier.sourceEssenceId).name
-          : modifier.sourceEssenceId,
-        sourceX: modifier.sourceX,
-        sourceY: modifier.sourceY,
-      }),
-    );
 
   return Object.freeze({ x, y, cell, modifiers: Object.freeze(modifiers) });
 }

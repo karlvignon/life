@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { SimulationCycleResource } from "../Contracts/Cell.contract";
+import {
+  createSimulationStep,
+  SimulationControlEvents,
+  SimulationStepResource,
+} from "../Contracts/Simulation.contract";
 import { defineResource } from "../ECS/ComponentType";
 import { SystemPhase } from "../ECS/System";
 import { GameClock } from "../Resources/GameClock.resource";
@@ -19,9 +23,11 @@ interface LifecycleState {
 const LifecycleResource = defineResource<LifecycleState>("test.lifecycle");
 
 function createClockedRuntime(stepsPerSecond: number): GameRuntime {
-  return new GameRuntime()
+  const runtime = new GameRuntime();
+  SimulationControlEvents.install(runtime.world);
+  return runtime
     .addResource(GameClockResource, new GameClock())
-    .addResource(SimulationCycleResource, { current: 0 })
+    .addResource(SimulationStepResource, createSimulationStep())
     .addResource(SimulationSpeedResource, {
       stepsPerSecond,
       minimum: 0,
@@ -55,11 +61,11 @@ describe("GameRuntime", () => {
       .addSystem({
         name: "season-weather-map",
         phase: SystemPhase.Simulation,
-        reads: [SimulationCycleResource],
+        reads: [SimulationStepResource],
         writes: [LifecycleResource],
         execute: ({ world }) => {
           const state = world.resources.get(LifecycleResource);
-          const cycle = world.resources.get(SimulationCycleResource).current;
+          const cycle = world.resources.get(SimulationStepResource).cycle;
           calls.push("simulation");
           state.season = cycle;
           state.weather = state.season * 10;
@@ -100,12 +106,12 @@ describe("GameRuntime", () => {
 
   it("advances at most one simulation cycle per frame", () => {
     const runtime = createClockedRuntime(10);
-    const cycle = runtime.world.resources.get(SimulationCycleResource);
+    const cycle = runtime.world.resources.get(SimulationStepResource);
 
     runtime.tick(1_000);
-    expect(cycle.current).toBe(1);
+    expect(cycle.cycle).toBe(1);
     runtime.tick(0);
-    expect(cycle.current).toBe(2);
+    expect(cycle.cycle).toBe(2);
   });
 
   it("is deterministic for identical inputs", () => {
@@ -114,9 +120,7 @@ describe("GameRuntime", () => {
       const cycles: number[] = [];
       for (const dt of [100, 150, 500, 250]) {
         runtime.tick(dt);
-        cycles.push(
-          runtime.world.resources.get(SimulationCycleResource).current,
-        );
+        cycles.push(runtime.world.resources.get(SimulationStepResource).cycle);
       }
       return cycles;
     };

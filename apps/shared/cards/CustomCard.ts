@@ -5,12 +5,14 @@ import type {
   CardPatternAnnotation,
   EssenceFamilyId,
 } from "./Card.type";
+import { validateCellBehaviorDefinition } from "../contracts/Behavior";
 import type { EssenceId } from "../contracts/Essence";
 import {
   DEFAULT_CARD_SEED_RANGE_VALUE,
   ESSENCE_DEFINITIONS,
 } from "./Card.catalog";
 import { assignedEssenceIds, CARD_COST, computeCardCost } from "./CardCost";
+import { seedRangeBehavior } from "./SeedRange";
 import {
   getCardPower,
   type CardPowerDefinition,
@@ -70,7 +72,8 @@ export function customCardIssues(
 
   const visited = new Set<string>();
   for (const { x, y, familyId, powerIds = [] } of draft.cells) {
-    if (!isInsideGrid(x) || !isInsideGrid(y)) issues.add("cell-outside-grid");
+    if (!isInsideCustomCardGrid(x) || !isInsideCustomCardGrid(y))
+      issues.add("cell-outside-grid");
     const key = `${x}:${y}`;
     if (visited.has(key)) issues.add("duplicate-cell");
     visited.add(key);
@@ -119,7 +122,12 @@ export function createCustomCard(draft: CustomCardDraft): CardDefinition {
     const cellPowers = [...new Set(cell.powerIds ?? [])].map((powerId) =>
       getCardPower(powerId)!,
     );
-    for (const power of cellPowers) powers.set(power.id, power);
+    for (const power of cellPowers) {
+      // Frontière de confiance : ce que la carte donne à ses cellules est
+      // revalidé ici, quel que soit l'auteur du brouillon.
+      validateCellBehaviorDefinition(power.behavior);
+      powers.set(power.id, power);
+    }
 
     if (cellPowers.length > 0) {
       // Le motif de la carte marque les cases qui portent un pouvoir.
@@ -156,10 +164,7 @@ export function createCustomCard(draft: CustomCardDraft): CardDefinition {
       cells: Object.freeze(cells),
     }),
     behaviors: Object.freeze([
-      Object.freeze({
-        type: "seed-range" as const,
-        value: DEFAULT_CARD_SEED_RANGE_VALUE,
-      }),
+      seedRangeBehavior(DEFAULT_CARD_SEED_RANGE_VALUE),
     ]),
   });
 }
@@ -187,7 +192,8 @@ function isCreatableFamily(familyId: EssenceFamilyId): boolean {
   return family !== undefined && family.creatable !== false;
 }
 
-function isInsideGrid(coordinate: number): boolean {
+/** La coordonnée tombe-t-elle dans la grille de création ? */
+export function isInsideCustomCardGrid(coordinate: number): boolean {
   return (
     Number.isSafeInteger(coordinate) &&
     coordinate >= 0 &&

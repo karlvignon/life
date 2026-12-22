@@ -1,54 +1,74 @@
 import type { World } from "../../Core/ECS/World";
-import { CellCommandGatewayResource } from "../../Core/Contracts/Cell.contract";
+import {
+  CellChangeLogResource,
+  CellCommandGatewayResource,
+  CellGridResource,
+  CellRevisionResource,
+  CellSpatialResource,
+} from "../../Core/Contracts/Cell.contract";
 import {
   queueDespawnLivingCell,
   queueSpawnLivingCell,
 } from "../Storage/LivingCellStorage";
 import { DEFAULT_CELL_SIZE } from "../Types/Map.type";
-import { GridResource, GridState } from "./Grid.resource";
+import { GridState } from "./Grid.resource";
 import { HoveredGridCellResource } from "./HoveredGridCell.resource";
 import {
   LifeIdSequence,
   LifeIdSequenceResource,
 } from "./LifeIdSequence.resource";
 import { MapCameraResource } from "./MapCamera.resource";
-import {
-  MapChangeBuffer,
-  MapChangeBufferResource,
-} from "./MapChangeBuffer.resource";
-import {
-  MapCommandQueue,
-  MapCommandQueueResource,
-} from "./MapCommandQueue.resource";
-import { MapCycleResource } from "./MapCycle.resource";
+import { MapChangeBuffer } from "./MapChangeBuffer.resource";
+import { MapFacts, MapUiEvents } from "./MapEvents.resource";
 import { MapDebugOverlaysResource } from "./MapDebugOverlays.resource";
 import {
   emptyMapExtraction,
   MapExtractionResource,
 } from "./MapExtraction.resource";
-import { MapRevision, MapRevisionResource } from "./MapRevision.resource";
+import { MapRevision } from "./MapRevision.resource";
 import { MapViewportResource } from "./MapViewport.resource";
-import { ModifierIndex, ModifierIndexResource } from "./ModifierIndex.resource";
-import { SpatialIndex, SpatialIndexResource } from "./SpatialIndex.resource";
+import { SpatialIndex } from "./SpatialIndex.resource";
 import { TileInfoExtractionResource } from "./TileInfoExtraction.resource";
+import {
+  createSimulationStep,
+  SimulationStepResource,
+} from "../../Core/Contracts/Simulation.contract";
 
-export function installMapResources(
+/** État de simulation de la carte : ce qu'un serveur fait tourner. */
+export function installMapSimulationResources(
   world: World,
   width: number,
   height: number,
+): void {
+  world.resources.add(CellGridResource, new GridState(width, height));
+  world.resources.add(CellSpatialResource, new SpatialIndex());
+  world.resources.add(CellRevisionResource, new MapRevision());
+  world.resources.add(CellChangeLogResource, new MapChangeBuffer());
+  MapUiEvents.install(world);
+  MapFacts.install(world);
+  world.resources.add(LifeIdSequenceResource, new LifeIdSequence());
+  if (!world.resources.has(SimulationStepResource)) {
+    world.resources.add(SimulationStepResource, createSimulationStep());
+  }
+  world.resources.add(CellCommandGatewayResource, {
+    spawn: queueSpawnLivingCell,
+    despawn: queueDespawnLivingCell,
+  });
+}
+
+/**
+ * État propre à un client : caméra, repère écran, survol et extractions
+ * destinées au rendu. Sans Pixi, mais sans objet côté serveur.
+ */
+export function installMapExtractionResources(
+  world: World,
   cellSize = DEFAULT_CELL_SIZE,
 ): void {
-  world.resources.add(GridResource, new GridState(width, height));
-  world.resources.add(SpatialIndexResource, new SpatialIndex());
-  world.resources.add(ModifierIndexResource, new ModifierIndex());
-  world.resources.add(MapRevisionResource, new MapRevision());
-  world.resources.add(MapChangeBufferResource, new MapChangeBuffer());
-  world.resources.add(MapCommandQueueResource, new MapCommandQueue());
-  world.resources.add(LifeIdSequenceResource, new LifeIdSequence());
+  const grid = world.resources.get(CellGridResource);
   // La caméra démarre centrée sur la carte.
   world.resources.add(MapCameraResource, {
-    centerX: width / 2,
-    centerY: height / 2,
+    centerX: grid.width / 2,
+    centerY: grid.height / 2,
     zoom: 1,
   });
   world.resources.add(MapViewportResource, {
@@ -70,11 +90,15 @@ export function installMapResources(
     revision: 0,
     sourceKey: "",
   });
-  if (!world.resources.has(MapCycleResource)) {
-    world.resources.add(MapCycleResource, { current: 0 });
-  }
-  world.resources.add(CellCommandGatewayResource, {
-    spawn: queueSpawnLivingCell,
-    despawn: queueDespawnLivingCell,
-  });
+}
+
+/** Les deux à la fois, pour un test qui monte la carte sans le runtime. */
+export function installMapResources(
+  world: World,
+  width: number,
+  height: number,
+  cellSize = DEFAULT_CELL_SIZE,
+): void {
+  installMapSimulationResources(world, width, height);
+  installMapExtractionResources(world, cellSize);
 }

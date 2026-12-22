@@ -8,19 +8,19 @@ import {
   interpolateRange,
   sampleRange,
   smoothVariation,
-  validateWeatherValues,
+  isValidWeatherOverride,
   variationTarget,
   type WeatherConfig,
 } from "./WeatherMath";
 
 const SPRING: SeasonWeatherSnapshot = {
   name: "Spring",
-  windStrenghRange: [10, 20],
+  windStrengthRange: [10, 20],
   degreeRange: [0, 10],
 };
 const SUMMER: SeasonWeatherSnapshot = {
   name: "Summer",
-  windStrenghRange: [0, 10],
+  windStrengthRange: [0, 10],
   degreeRange: [20, 40],
 };
 const CONFIG: WeatherConfig = {
@@ -64,8 +64,8 @@ describe("computeSeasonalWeather", () => {
         CONFIG,
       );
       const [windMin, windMax] = interpolateRange(
-        SPRING.windStrenghRange,
-        SUMMER.windStrenghRange,
+        SPRING.windStrengthRange,
+        SUMMER.windStrengthRange,
         progress,
       );
       const [degreeMin, degreeMax] = interpolateRange(
@@ -114,9 +114,9 @@ describe("computeSeasonalWeather", () => {
     [
       "a non-finite range",
       transition(0, 0, {
-        nextSeason: { ...SUMMER, windStrenghRange: [0, Number.NaN] },
+        nextSeason: { ...SUMMER, windStrengthRange: [0, Number.NaN] },
       }),
-      "nextSeason.windStrenghRange must contain two finite ordered values",
+      "nextSeason.windStrengthRange must contain two finite ordered values",
     ],
   ])("rejects %s", (_label, invalid, message) => {
     expect(() => computeSeasonalWeather(invalid, CONFIG)).toThrow(message);
@@ -161,15 +161,18 @@ describe("weather variation helpers", () => {
     }
   });
 
-  it("rejects non-finite weather values", () => {
-    expect(() =>
-      validateWeatherValues({ windStrength: Number.NaN, degrees: 0 }),
-    ).toThrow("weather override values must be finite");
-    expect(() =>
-      validateWeatherValues({ windStrength: 0, degrees: Infinity }),
-    ).toThrow(RangeError);
-    expect(() =>
-      validateWeatherValues({ windStrength: 0, degrees: -5 }),
-    ).not.toThrow();
+  it("accepts only complete, finite overrides", () => {
+    const valid = { enabled: true, windStrength: 0, degrees: -5 };
+    expect(isValidWeatherOverride(valid)).toBe(true);
+    expect(isValidWeatherOverride({ ...valid, windStrength: Number.NaN })).toBe(
+      false,
+    );
+    expect(isValidWeatherOverride({ ...valid, degrees: Infinity })).toBe(false);
+    expect(
+      isValidWeatherOverride({
+        ...valid,
+        enabled: "yes" as unknown as boolean,
+      }),
+    ).toBe(false);
   });
 });

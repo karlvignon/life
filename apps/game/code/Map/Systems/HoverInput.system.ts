@@ -1,7 +1,8 @@
+import { CellGridResource } from "../../Core/Contracts/Cell.contract";
 import type { System } from "../../Core/ECS/System";
+import { MAP_SYSTEMS } from "../SystemNames";
 import { SystemPhase } from "../../Core/ECS/System";
 import { InputStateResource } from "../../Core/Runtime/RuntimeResources";
-import { GridResource } from "../Resources/Grid.resource";
 import { HoveredGridCellResource } from "../Resources/HoveredGridCell.resource";
 import { MapViewportResource } from "../Resources/MapViewport.resource";
 import { screenToGrid } from "../Utilities/Viewport";
@@ -11,13 +12,13 @@ import { screenToGrid } from "../Utilities/Viewport";
  * n'est survolée quand le pointeur passe au-dessus d'un panneau.
  */
 export class HoverInputSystem implements System {
-  readonly name = "map.hover-input";
+  readonly name = MAP_SYSTEMS.hoverInput;
   readonly phase = SystemPhase.Input;
-  readonly after = ["map.grid-layout"] as const;
+  readonly after = [MAP_SYSTEMS.gridLayout] as const;
   readonly reads = [
     InputStateResource,
     MapViewportResource,
-    GridResource,
+    CellGridResource,
   ] as const;
   readonly writes = [HoveredGridCellResource] as const;
 
@@ -28,7 +29,7 @@ export class HoverInputSystem implements System {
       pointer && !pointer.overUi
         ? screenToGrid(
             world.resources.get(MapViewportResource),
-            world.resources.get(GridResource),
+            world.resources.get(CellGridResource),
             pointer.x,
             pointer.y,
           )

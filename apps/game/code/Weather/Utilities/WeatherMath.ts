@@ -1,4 +1,5 @@
 import type {
+  WeatherOverride,
   WeatherRange,
   WeatherTransition,
   WeatherValues,
@@ -26,8 +27,8 @@ export function computeSeasonalWeather(
 ): WeatherValues {
   validateTransition(transition);
   const windRange = interpolateRange(
-    transition.currentSeason.windStrenghRange,
-    transition.nextSeason.windStrenghRange,
+    transition.currentSeason.windStrengthRange,
+    transition.nextSeason.windStrengthRange,
     transition.progress,
   );
   const degreeRange = interpolateRange(
@@ -107,13 +108,15 @@ export function variationTarget(index: number, seed: number): number {
   return (value >>> 0) / 0xffffffff;
 }
 
-export function validateWeatherValues(values: WeatherValues): void {
-  if (
-    !Number.isFinite(values.windStrength) ||
-    !Number.isFinite(values.degrees)
-  ) {
-    throw new RangeError("weather override values must be finite");
-  }
+/** Un override reçu d'un autre acteur n'est appliqué que s'il est complet. */
+export function isValidWeatherOverride(
+  override: Readonly<WeatherOverride>,
+): boolean {
+  return (
+    typeof override.enabled === "boolean" &&
+    Number.isFinite(override.windStrength) &&
+    Number.isFinite(override.degrees)
+  );
 }
 
 function lerp(start: number, end: number, progress: number): number {
@@ -129,16 +132,16 @@ function validateTransition(transition: Readonly<WeatherTransition>): void {
   }
 
   validateRange(
-    transition.currentSeason.windStrenghRange,
-    "currentSeason.windStrenghRange",
+    transition.currentSeason.windStrengthRange,
+    "currentSeason.windStrengthRange",
   );
   validateRange(
     transition.currentSeason.degreeRange,
     "currentSeason.degreeRange",
   );
   validateRange(
-    transition.nextSeason.windStrenghRange,
-    "nextSeason.windStrenghRange",
+    transition.nextSeason.windStrengthRange,
+    "nextSeason.windStrengthRange",
   );
   validateRange(transition.nextSeason.degreeRange, "nextSeason.degreeRange");
 

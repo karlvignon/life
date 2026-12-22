@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { growthAge, growthRatio, isGrown } from "@/shared/contracts/Growth";
-import { effectiveReproductionPoints } from "./CellGrowth";
+import { behaviorsActive, effectiveReproductionPoints } from "./CellGrowth";
 
 describe("growth", () => {
   it("counts the cycles since a cell appeared", () => {
@@ -27,5 +27,12 @@ describe("growth", () => {
     const grown = { age: 3, growthCycles: 3, ratio: 1, grown: true };
     expect(effectiveReproductionPoints(growing, 10)).toBe(0);
     expect(effectiveReproductionPoints(grown, 10)).toBe(10);
+  });
+
+  it("keeps the behaviors of a growing cell without effect", () => {
+    const growing = { age: 1, growthCycles: 3, ratio: 0.5, grown: false };
+    const grown = { age: 3, growthCycles: 3, ratio: 1, grown: true };
+    expect(behaviorsActive(growing)).toBe(false);
+    expect(behaviorsActive(grown)).toBe(true);
   });
 });

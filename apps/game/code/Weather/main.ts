@@ -1,17 +1,16 @@
-import { WeatherSnapshotResource } from "../Core/Contracts/Cell.contract";
+import { WeatherSnapshotResource } from "../Core/Contracts/Weather.contract";
 import { SeasonStateResource } from "../Core/Contracts/Season.contract";
-import { createUiLayer } from "../Core/Rendering/UiLayer";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
-import { WeatherPanelRenderer } from "./Rendering/WeatherPanel.renderer";
 import {
   SeasonalWeatherResource,
   WeatherConfigResource,
 } from "./Resources/Weather.resource";
-import { WeatherPanelViewResource } from "./Resources/WeatherPanelView.resource";
+import {
+  WeatherOverrideResource,
+  WeatherUiEvents,
+} from "./Resources/WeatherOverride.resource";
 import { SeasonalWeatherSystem } from "./Systems/SeasonalWeather.system";
-import { WeatherPanelRenderSystem } from "./Systems/WeatherPanelRender.system";
 import { WeatherPublishSystem } from "./Systems/WeatherPublish.system";
-import type { WeatherPanelLayoutConfig } from "./Types/WeatherPanel.type";
 import {
   computeSeasonalWeather,
   DEFAULT_WEATHER_CONFIG,
@@ -22,17 +21,22 @@ export interface WeatherFeatureConfig {
   readonly variation?: WeatherConfig;
 }
 
-export interface WeatherPanelConfig {
-  readonly layout?: WeatherPanelLayoutConfig;
-}
-
-/** Ressources et systèmes de simulation ; requiert la feature Season. */
+/**
+ * Ressources et systèmes de simulation. Requiert la feature Season,
+ * enregistrée avant : la météo initiale se calcule sur sa transition.
+ */
 export function registerWeatherFeature(
   runtime: GameRuntime,
   config: WeatherFeatureConfig = {},
 ): void {
   const variation = config.variation ?? DEFAULT_WEATHER_CONFIG;
-  const { transition } = runtime.world.resources.get(SeasonStateResource);
+  const season = runtime.world.resources.tryGet(SeasonStateResource);
+  if (!season) {
+    throw new Error(
+      "registerWeatherFeature requires the Season feature: call registerSeasonFeature first",
+    );
+  }
+  const { transition } = season;
   const initial = computeSeasonalWeather(transition, variation);
   const seasonal = {
     cycle: transition.currentCycle,
@@ -43,29 +47,18 @@ export function registerWeatherFeature(
     .addResource(WeatherConfigResource, variation)
     .addResource(SeasonalWeatherResource, seasonal)
     .addResource(WeatherSnapshotResource, Object.freeze({ ...seasonal }))
+    .addResource(WeatherOverrideResource, { value: null })
     .addSystem(new SeasonalWeatherSystem())
     .addSystem(new WeatherPublishSystem());
+  WeatherUiEvents.install(runtime.world);
 }
 
-/** Panneau météo PixiJS, optionnel pour une exécution sans affichage. */
-export function registerWeatherPanel(
-  runtime: GameRuntime,
-  config: WeatherPanelConfig = {},
-): void {
-  const layer = createUiLayer(runtime, "weatherPanelLayer");
-  const panel = new WeatherPanelRenderer(config.layout);
-  layer.addChild(panel);
-  runtime
-    .addResource(WeatherPanelViewResource, {
-      layer,
-      panel,
-      renderedSnapshot: null,
-      renderedScreenRevision: -1,
-    })
-    .addSystem(new WeatherPanelRenderSystem());
-}
-
-export { SeasonalWeatherSystem, WeatherPublishSystem };
-export { SeasonalWeatherResource, WeatherConfigResource };
-export { computeSeasonalWeather, DEFAULT_WEATHER_CONFIG };
-export type { WeatherConfig, WeatherPanelLayoutConfig };
+export { computeSeasonalWeather };
+export type { WeatherConfig };
+export type { WeatherPanelConfig } from "./Types/WeatherPanel.type";
+export {
+  WeatherOverrideResource,
+  WeatherUiEvents,
+} from "./Resources/WeatherOverride.resource";
+export type { WeatherIntentMap } from "./Resources/WeatherOverride.resource";
+export { WEATHER_SYSTEMS } from "./SystemNames";

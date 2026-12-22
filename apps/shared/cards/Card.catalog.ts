@@ -1,4 +1,4 @@
-import type { CardDefinition, CardId, EssenceCatalogEntry } from "./Card.type";
+import type { CardDefinition, EssenceCatalogEntry } from "./Card.type";
 import { FIXTURE_SPAWN_CARD } from "./Fixture/spawn.card";
 import { GAME_OF_LIFE_START_CARD } from "./GameOfLife/start.card";
 import { GAME_OF_LIFE_GENESIS_CARD } from "./GameOfLife/genesis.card";
@@ -101,7 +101,3 @@ export const CARD_DEFINITIONS: ReadonlyArray<CardDefinition> = Object.freeze([
   TREE_FIVE_CELL_CROSS_CARD,
   TREE_BIRTH_CARD,
 ]);
-
-export function getCardDefinition(cardId: CardId): CardDefinition | undefined {
-  return CARD_DEFINITIONS.find(({ id }) => id === cardId);
-}

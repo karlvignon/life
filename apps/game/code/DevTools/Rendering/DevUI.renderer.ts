@@ -1,6 +1,6 @@
 import { Container, FederatedPointerEvent, Graphics, Text } from "pixi.js";
 import type { DevEvents } from "../Types/DevUI.type";
-import type { DevUIState } from "../Resources/DevUIState.resource";
+import type { DevUIViewData } from "../Utilities/DevUIViewData";
 
 const PANEL_PADDING = 8;
 const PANEL_BACKGROUND = 0x111827;
@@ -43,7 +43,7 @@ export class DevUIRenderer extends Container {
   private readonly teamColorsCheckbox = new Graphics();
   private readonly teamColorsCheckmark = new Graphics();
   private readonly teamColorsLabel: Text;
-  private model: DevUIState | null = null;
+  private view: DevUIViewData | null = null;
 
   constructor(private readonly events: DevEvents) {
     super();
@@ -176,11 +176,11 @@ export class DevUIRenderer extends Container {
     this.drawBackground();
   }
 
-  syncFromModel(model: DevUIState): void {
-    this.model = model;
+  sync(view: DevUIViewData): void {
+    this.view = view;
     const text = [
-      `FPS: ${model.getFps()}`,
-      `Render CPU: ${model.getAverageRenderTimeMs().toFixed(2)} ms`,
+      `FPS: ${view.fps}`,
+      `Render CPU: ${view.averageRenderTimeMs.toFixed(2)} ms`,
     ].join("\n");
 
     if (this.statsText.text !== text) {
@@ -188,25 +188,25 @@ export class DevUIRenderer extends Container {
       this.layout();
     }
 
-    const enabled = model.isWeatherOverrideEnabled();
+    const enabled = view.weatherOverrideEnabled;
     this.drawCheckbox(enabled);
-    this.drawCardCostCheckbox(model.areCardStaminaCostsDisabled());
-    this.drawReproductibilityMapCheckbox(model.isReproductibilityMapEnabled());
-    this.drawSeedRangeMapCheckbox(model.isSeedRangeMapEnabled());
-    this.drawTeamColorsCheckbox(model.areTeamColorsEnabled());
+    this.drawCardCostCheckbox(view.cardStaminaCostsDisabled);
+    this.drawReproductibilityMapCheckbox(view.reproductibilityMapEnabled);
+    this.drawSeedRangeMapCheckbox(view.seedRangeMapEnabled);
+    this.drawTeamColorsCheckbox(view.teamColorsEnabled);
     this.speedSlider.setState(
-      model.getNormalizedSpeed(),
-      formatSpeed(model.getSpeed()),
+      view.speed.normalized,
+      formatSpeed(view.speed.value),
       true,
     );
     this.windSlider.setState(
-      model.getNormalizedWindStrength(),
-      model.getWindStrength().toFixed(1),
+      view.windStrength.normalized,
+      view.windStrength.value.toFixed(1),
       enabled,
     );
     this.degreesSlider.setState(
-      model.getNormalizedDegrees(),
-      `${model.getDegrees().toFixed(1)} °C`,
+      view.degrees.normalized,
+      `${view.degrees.value.toFixed(1)} °C`,
       enabled,
     );
     this.drawBackground();
@@ -270,52 +270,52 @@ export class DevUIRenderer extends Container {
   }
 
   private readonly onToggleOverride = (): void => {
-    if (!this.model) {
+    if (!this.view) {
       return;
     }
 
     this.events.emit("weather-override:toggle", {
-      enabled: !this.model.isWeatherOverrideEnabled(),
+      enabled: !this.view.weatherOverrideEnabled,
     });
   };
 
   private readonly onToggleCardCost = (): void => {
-    if (!this.model) {
+    if (!this.view) {
       return;
     }
 
     this.events.emit("card-stamina-cost:toggle", {
-      disabled: !this.model.areCardStaminaCostsDisabled(),
+      disabled: !this.view.cardStaminaCostsDisabled,
     });
   };
 
   private readonly onToggleReproductibilityMap = (): void => {
-    if (!this.model) {
+    if (!this.view) {
       return;
     }
 
     this.events.emit("reproductibility-map:toggle", {
-      enabled: !this.model.isReproductibilityMapEnabled(),
+      enabled: !this.view.reproductibilityMapEnabled,
     });
   };
 
   private readonly onToggleSeedRangeMap = (): void => {
-    if (!this.model) {
+    if (!this.view) {
       return;
     }
 
     this.events.emit("seed-range-map:toggle", {
-      enabled: !this.model.isSeedRangeMapEnabled(),
+      enabled: !this.view.seedRangeMapEnabled,
     });
   };
 
   private readonly onToggleTeamColors = (): void => {
-    if (!this.model) {
+    if (!this.view) {
       return;
     }
 
     this.events.emit("team-colors:toggle", {
-      enabled: !this.model.areTeamColorsEnabled(),
+      enabled: !this.view.teamColorsEnabled,
     });
   };
 

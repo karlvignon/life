@@ -1,41 +1,49 @@
 import { describe, expect, it } from "vitest";
+import { WeatherSnapshotResource } from "../Core/Contracts/Weather.contract";
 import {
-  SimulationCycleResource,
-  WeatherSnapshotResource,
-} from "../Core/Contracts/Cell.contract";
+  createSimulationStep,
+  SimulationStepResource,
+} from "../Core/Contracts/Simulation.contract";
 import { SeasonStateResource } from "../Core/Contracts/Season.contract";
 import { GameRuntime } from "../Core/Runtime/GameRuntime";
-import {
-  createDevSettings,
-  DevSettingsResource,
-} from "../Core/Runtime/RuntimeResources";
 import { registerSeasonFeature } from "../Season/main";
+import type { WeatherOverride } from "@/shared/contracts/Weather";
 import {
   computeSeasonalWeather,
   registerWeatherFeature,
-  SeasonalWeatherResource,
+  WeatherOverrideResource,
+  WeatherUiEvents,
 } from "./main";
+import { SeasonalWeatherResource } from "./Resources/Weather.resource";
 
 const SEASON_DURATION = 5;
 
 function setup() {
-  const runtime = new GameRuntime()
-    .addResource(SimulationCycleResource, { current: 0 })
-    .addResource(DevSettingsResource, createDevSettings());
+  const runtime = new GameRuntime().addResource(
+    SimulationStepResource,
+    createSimulationStep(),
+  );
   registerSeasonFeature(runtime, { seasonDurationInCycles: SEASON_DURATION });
   registerWeatherFeature(runtime);
   const world = runtime.world;
   return {
     runtime,
     world,
-    settings: world.resources.get(DevSettingsResource),
+    /** Demande d'override, comme l'émet le panneau de debug. */
+    requestOverride(override: WeatherOverride | null): void {
+      const intents = WeatherUiEvents.of(world);
+      // Sans Core, rien ne vide la file : une demande remplace la précédente.
+      intents.clear();
+      intents.emit("weather:override", { override });
+    },
+    override: () => world.resources.get(WeatherOverrideResource).value,
     weather: () => world.resources.get(WeatherSnapshotResource),
     seasonalValues: () =>
       computeSeasonalWeather(
         world.resources.get(SeasonStateResource).transition,
       ),
     runCycle(cycle: number): void {
-      world.resources.get(SimulationCycleResource).current = cycle;
+      world.resources.get(SimulationStepResource).cycle = cycle;
       runtime.tick(0);
     },
   };
@@ -89,8 +97,8 @@ describe("registerWeatherFeature", () => {
   });
 
   it("keeps override values while cycles and seasons keep moving", () => {
-    const { runCycle, settings, weather, world } = setup();
-    settings.weatherOverride = { enabled: true, windStrength: 3, degrees: -8 };
+    const { requestOverride, runCycle, weather, world } = setup();
+    requestOverride({ enabled: true, windStrength: 3, degrees: -8 });
 
     runCycle(1);
     expect(weather()).toEqual({
@@ -114,11 +122,12 @@ describe("registerWeatherFeature", () => {
   });
 
   it("resumes seasonal weather as soon as the override is disabled", () => {
-    const { runCycle, runtime, seasonalValues, settings, weather } = setup();
-    settings.weatherOverride = { enabled: true, windStrength: 3, degrees: -8 };
+    const { requestOverride, runCycle, runtime, seasonalValues, weather } =
+      setup();
+    requestOverride({ enabled: true, windStrength: 3, degrees: -8 });
     runCycle(7);
 
-    settings.weatherOverride = { enabled: false, windStrength: 3, degrees: -8 };
+    requestOverride({ enabled: false, windStrength: 3, degrees: -8 });
     runtime.tick(0);
     expect(weather()).toEqual({
       cycle: 7,
@@ -126,20 +135,46 @@ describe("registerWeatherFeature", () => {
       ...seasonalValues(),
     });
 
-    settings.weatherOverride = null;
+    requestOverride(null);
     runCycle(8);
     expect(weather()).toMatchObject({ cycle: 8, ...seasonalValues() });
   });
 
-  it("refuses to publish a non-finite override", () => {
-    const { runtime, settings } = setup();
-    settings.weatherOverride = {
-      enabled: true,
-      windStrength: Number.NaN,
-      degrees: 0,
-    };
-    expect(() => runtime.tick(0)).toThrow(
-      "weather override values must be finite",
+  it("keeps the override it owns out of the caller's reach", () => {
+    const { override, requestOverride, runtime } = setup();
+    const requested = { enabled: true, windStrength: 3, degrees: -8 };
+    requestOverride(requested);
+    runtime.tick(0);
+
+    expect(override()).toEqual(requested);
+    expect(override()).not.toBe(requested);
+    expect(Object.isFrozen(override())).toBe(true);
+  });
+
+  it("refuses a non-finite override and keeps the previous one", () => {
+    const { override, requestOverride, runtime, seasonalValues, weather } =
+      setup();
+    requestOverride({ enabled: true, windStrength: Number.NaN, degrees: 0 });
+    runtime.tick(0);
+    expect(override()).toBeNull();
+    expect(weather()).toMatchObject(seasonalValues());
+
+    const accepted = { enabled: true, windStrength: 3, degrees: -8 };
+    requestOverride(accepted);
+    runtime.tick(0);
+    requestOverride({ enabled: true, windStrength: 9, degrees: Infinity });
+    runtime.tick(0);
+    expect(override()).toEqual(accepted);
+    expect(weather()).toMatchObject({ windStrength: 3, degrees: -8 });
+  });
+
+  it("fails with a clear message when Season is not registered", () => {
+    const runtime = new GameRuntime().addResource(
+      SimulationStepResource,
+      createSimulationStep(),
+    );
+    expect(() => registerWeatherFeature(runtime)).toThrow(
+      "registerWeatherFeature requires the Season feature",
     );
   });
 });

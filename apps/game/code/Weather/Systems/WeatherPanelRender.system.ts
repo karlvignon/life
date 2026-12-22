@@ -1,7 +1,7 @@
-import { WeatherSnapshotResource } from "../../Core/Contracts/Cell.contract";
+import { WeatherSnapshotResource } from "../../Core/Contracts/Weather.contract";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
-import { layoutUiLayer } from "../../Core/Rendering/UiLayer";
+import { layoutUiLayer } from "../../Core/view";
 import { ScreenSizeResource } from "../../Core/Runtime/RuntimeResources";
 import { WeatherPanelViewResource } from "../Resources/WeatherPanelView.resource";
 

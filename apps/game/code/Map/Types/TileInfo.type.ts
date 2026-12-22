@@ -1,10 +1,17 @@
+import type { ModifiableAttributeId } from "@/shared/contracts/Attribute";
+import type { ModifierOperation } from "@/shared/contracts/Modifier";
+
 export interface TileInfoModifierView {
-  readonly property: "degrees" | "windStrength";
-  readonly mode: "absolute" | "proportional";
+  /** Nom donné par l'effet qui l'a posé ; null pour un modificateur inné. */
+  readonly name: string | null;
+  readonly attribute: ModifiableAttributeId;
+  readonly operation: ModifierOperation;
   readonly value: number;
   readonly sourceName: string;
   readonly sourceX: number;
   readonly sourceY: number;
+  /** Cycles pendant lesquels il agit encore, celui-ci compris ; null : sans échéance. */
+  readonly remainingCycles: number | null;
 }
 
 export interface TileInfoCellView {

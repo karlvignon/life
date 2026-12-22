@@ -1,8 +1,8 @@
-import type { CellOffset } from "@/shared/contracts/Grid";
+import type { CellOffset, CellRotation } from "@/shared/contracts/Grid";
 import { defineResource } from "../../Core/ECS/ComponentType";
-import type { Card } from "../Model/Card";
-import { Placeable, type PlaceableRotation } from "../Model/Placeable";
+import type { Card } from "../Definitions/Card";
 import type { CardId, EssenceFamily } from "../Types/CardUi.type";
+import { projectCard, type PlacementPreview } from "../Utilities/CardPlacement";
 
 /**
  * Sélection courante du créateur : famille, carte, rotation et case visée.
@@ -11,9 +11,8 @@ import type { CardId, EssenceFamily } from "../Types/CardUi.type";
 export class CardSelection {
   private selectedFamily: EssenceFamily;
   private selectedCard: Card | null = null;
-  private selectedPlaceable: Placeable | null = null;
   private previewOrigin: CellOffset | null = null;
-  private placementRotation: PlaceableRotation = 0;
+  private placementRotation: CellRotation = 0;
   private currentRevision = 0;
 
   constructor(initialFamily: EssenceFamily) {
@@ -51,14 +50,12 @@ export class CardSelection {
     this.selectedCard = card;
     this.previewOrigin = null;
     this.placementRotation = 0;
-    this.selectedPlaceable = new Placeable(card.pattern, 0, 0, card.behaviors);
     this.currentRevision++;
   }
 
   clearSelectedCard(): void {
     if (!this.selectedCard) return;
     this.selectedCard = null;
-    this.selectedPlaceable = null;
     this.previewOrigin = null;
     this.placementRotation = 0;
     this.currentRevision++;
@@ -68,43 +65,32 @@ export class CardSelection {
     return this.selectedCard?.id ?? null;
   }
 
-  getSelectedCardStaminaCost(): number | null {
-    return this.selectedCard?.staminaCost ?? null;
-  }
-
-  getSelectedPlaceable(): Placeable | null {
-    return this.selectedPlaceable;
-  }
-
-  getPlacementRotation(): PlaceableRotation {
+  getPlacementRotation(): CellRotation {
     return this.placementRotation;
   }
 
   /** Sans effet tant qu'aucune carte n'est sélectionnée. */
   rotatePlacementClockwise(): void {
-    if (!this.selectedPlaceable) return;
+    if (!this.selectedCard) return;
     this.placementRotation = ((this.placementRotation + 90) %
-      360) as PlaceableRotation;
-    this.selectedPlaceable = this.selectedPlaceable.withRotation(
-      this.placementRotation,
-    );
+      360) as CellRotation;
     this.currentRevision++;
   }
 
   setPreviewOrigin(origin: CellOffset | null): void {
-    this.previewOrigin = this.selectedPlaceable ? origin : null;
+    this.previewOrigin = this.selectedCard ? origin : null;
   }
 
-  /** Motif positionné sur la case visée, ou null sans carte ni case. */
-  getPreviewPlaceable(): Placeable | null {
-    if (!this.selectedPlaceable || !this.previewOrigin) {
-      return null;
-    }
+  /**
+   * Motif de la carte sélectionnée, orienté et posé sur la case visée, ou
+   * null sans carte ni case.
+   */
+  getPlacementPreview(): PlacementPreview | null {
+    const card = this.selectedCard;
+    const origin = this.previewOrigin;
+    if (!card || !origin) return null;
 
-    return this.selectedPlaceable.withOrigin(
-      this.previewOrigin.x,
-      this.previewOrigin.y,
-    );
+    return projectCard(card, origin, this.placementRotation);
   }
 }
 

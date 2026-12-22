@@ -5,7 +5,8 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
-import type { CardEvents } from "../Types/CardUi.type";
+import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
+import type { MapIntentMap } from "../../Map/main";
 
 const BUTTON_PADDING = 8;
 const BUTTON_BACKGROUND = 0x1f1111;
@@ -14,12 +15,12 @@ const BUTTON_BACKGROUND_HOVER = 0x2a1515;
 const TEXT_COLOR = 0xfca5a5;
 
 export class ClearButtonRenderer extends Container {
-  private readonly events: CardEvents;
+  private readonly events: EventEmitter<MapIntentMap>;
   private readonly background: Graphics;
   private readonly buttonWidth: number;
   private readonly buttonHeight: number;
 
-  constructor(events: CardEvents) {
+  constructor(events: EventEmitter<MapIntentMap>) {
     super();
 
     this.events = events;

@@ -1,3 +1,4 @@
+import { PlayerUiEvents } from "./Resources/PlayerUiEvents.resource";
 import { describe, expect, it } from "vitest";
 import {
   PlayerIdentityComponentType,
@@ -9,28 +10,27 @@ import {
 import { registerCoreFeature } from "../Core/main";
 import { FakePlatform } from "../Core/Runtime/FakePlatform";
 import { GameRuntime } from "../Core/Runtime/GameRuntime";
-import { uiEvents } from "../Core/Runtime/RuntimeResources";
+import { Scheduler } from "../Core/ECS/Scheduler";
+import { SystemPhase } from "../Core/ECS/System";
 import {
-  canSpendStamina,
-  createStamina,
-  recoverStamina,
   registerPlayerFeature,
-  trySpendStamina,
+  StaminaLedgerResource,
   type PlayerFeatureConfig,
 } from "./main";
-import type { PlayerEventMap } from "./Types/PlayerUi.type";
+import { canAfford, createStamina, recoverStamina } from "./Utilities/Stamina";
 
 function setup(config?: PlayerFeatureConfig, staminaRecoveryPerSecond = 10) {
   const runtime = new GameRuntime();
-  registerCoreFeature(runtime, new FakePlatform(), {
-    gameData: { staminaRecoveryPerSecond },
+  registerCoreFeature(runtime, new FakePlatform());
+  registerPlayerFeature(runtime, {
+    ...config,
+    balance: { staminaRecoveryPerSecond },
   });
-  registerPlayerFeature(runtime, config);
   const world = runtime.world;
   return {
     runtime,
     world,
-    events: uiEvents<PlayerEventMap>(world),
+    events: PlayerUiEvents.of(world),
     staminaOf(playerId: string) {
       const entity = world.resources.get(PlayerIndexResource).get(playerId)!;
       return world.requireComponent(entity, StaminaComponentType);
@@ -173,14 +173,12 @@ describe("stamina rules", () => {
     expect(() => createStamina({ initialStamina: -1 })).toThrow(RangeError);
   });
 
-  it("spends only what the player can afford", () => {
+  it("affords a cost up to the current reserve", () => {
     const stamina = createStamina({ initialStamina: 30 });
 
-    expect(canSpendStamina(stamina, 30)).toBe(true);
-    expect(trySpendStamina(stamina, 31)).toBe(false);
-    expect(stamina.current).toBe(30);
-    expect(trySpendStamina(stamina, 30)).toBe(true);
-    expect(stamina.current).toBe(0);
+    expect(canAfford(stamina, 30)).toBe(true);
+    expect(canAfford(stamina, 31)).toBe(false);
+    expect(canAfford(stamina, 0)).toBe(true);
   });
 
   it("recovers up to the maximum and rejects invalid amounts", () => {
@@ -189,6 +187,91 @@ describe("stamina rules", () => {
     expect(stamina.current).toBe(100);
 
     expect(() => recoverStamina(stamina, -1)).toThrow(RangeError);
-    expect(() => canSpendStamina(stamina, Number.NaN)).toThrow(RangeError);
+    expect(() => canAfford(stamina, Number.NaN)).toThrow(RangeError);
+  });
+});
+
+describe("stamina ledger", () => {
+  const PLAYERS = [{ id: "a", teamId: "blue", initialStamina: 30 }];
+
+  function ledgerSetup() {
+    const game = setup({ players: PLAYERS }, 0);
+    const ledger = game.world.resources.get(StaminaLedgerResource);
+    return { ...game, ledger };
+  }
+
+  it("debits an affordable cost exactly once", () => {
+    const { ledger, staminaOf, world } = ledgerSetup();
+    const commands = world.commands();
+
+    expect(ledger.canSpend(world, "a", 20)).toBe(true);
+    expect(staminaOf("a").current).toBe(30);
+    expect(ledger.spend(world, commands, "a", 20)).toBe(true);
+    commands.flush();
+
+    expect(staminaOf("a").current).toBe(10);
+  });
+
+  it("refuses what the player cannot pay and leaves the reserve intact", () => {
+    const { ledger, staminaOf, world } = ledgerSetup();
+    const commands = world.commands();
+
+    expect(ledger.canSpend(world, "a", 31)).toBe(false);
+    expect(ledger.spend(world, commands, "a", 31)).toBe(false);
+    commands.flush();
+
+    expect(staminaOf("a").current).toBe(30);
+  });
+
+  it("sees an earlier spend of the same phase", () => {
+    const { ledger, staminaOf, world } = ledgerSetup();
+    const commands = world.commands();
+
+    expect(ledger.spend(world, commands, "a", 20)).toBe(true);
+    expect(ledger.canSpend(world, "a", 20)).toBe(false);
+    expect(ledger.spend(world, commands, "a", 20)).toBe(false);
+    commands.flush();
+
+    expect(staminaOf("a").current).toBe(10);
+  });
+
+  it.each([
+    ["an unknown player", "nobody", 1],
+    ["a negative cost", "a", -1],
+    ["a cost that is not a number", "a", Number.NaN],
+    ["an infinite cost", "a", Number.POSITIVE_INFINITY],
+  ])("refuses %s without throwing", (_label, playerId, cost) => {
+    const { ledger, staminaOf, world } = ledgerSetup();
+    const commands = world.commands();
+
+    expect(ledger.canSpend(world, playerId, cost)).toBe(false);
+    expect(ledger.spend(world, commands, playerId, cost)).toBe(false);
+    commands.flush();
+
+    expect(staminaOf("a").current).toBe(30);
+  });
+
+  it("refunds the debit when the phase fails", () => {
+    const { ledger, staminaOf, world } = ledgerSetup();
+    const scheduler = new Scheduler()
+      .addSystem({
+        name: "test.spend",
+        phase: SystemPhase.PreSimulation,
+        execute: ({ commands }) => {
+          ledger.spend(world, commands, "a", 20);
+        },
+      })
+      .addSystem({
+        name: "test.fail",
+        phase: SystemPhase.PreSimulation,
+        after: ["test.spend"],
+        execute: () => {
+          throw new Error("phase failed");
+        },
+      });
+
+    expect(() => scheduler.run(world)).toThrow("phase failed");
+
+    expect(staminaOf("a").current).toBe(30);
   });
 });

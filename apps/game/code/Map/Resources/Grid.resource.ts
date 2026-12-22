@@ -1,4 +1,3 @@
-import { CellGridResource } from "../../Core/Contracts/Cell.contract";
 import type { GridBounds } from "../Types/Grid.type";
 
 /** Dimensions de la carte en cases, fixées à la création. */
@@ -17,8 +16,6 @@ export class GridState implements GridBounds {
     return x >= 0 && x < this.width && y >= 0 && y < this.height;
   }
 }
-
-export const GridResource = CellGridResource;
 
 function assertGridDimension(value: number, label: string): void {
   if (!Number.isSafeInteger(value) || value < 0) {

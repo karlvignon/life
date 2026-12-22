@@ -1,35 +1,25 @@
+import {
+  CellChangeLogResource,
+  CellGridResource,
+  CellRevisionResource,
+  CellSpatialResource,
+  GridPositionComponentType,
+  LifeIdentityComponentType,
+  type LivingCellData,
+  LivingCellTag,
+  OwnershipComponentType,
+  ReproductionComponentType,
+  RotationComponentType,
+  VitalityComponentType,
+} from "../../Core/Contracts/Cell.contract";
+import { SimulationStepResource } from "../../Core/Contracts/Simulation.contract";
+import { clampAttribute } from "@/shared/contracts/Attribute";
 import type { CommandBuffer } from "../../Core/ECS/CommandBuffer";
 import type { EntityId } from "../../Core/ECS/EntityId";
 import type { World } from "../../Core/ECS/World";
-import {
-  BehaviorSetComponentType,
-  createBehaviorSet,
-  createBehaviorSetFromIds,
-} from "../Components/BehaviorSet.component";
-import { EssenceRefComponentType } from "../Components/EssenceRef.component";
-import { GridPositionComponentType } from "../Components/GridPosition.component";
-import { LifeIdentityComponentType } from "../Components/LifeIdentity.component";
-import { LivingCellComponentType } from "../Components/LivingCell.component";
-import { OwnershipComponentType } from "../Components/Ownership.component";
-import { ReproductionComponentType } from "../Components/Reproduction.component";
-import { RotationComponentType } from "../Components/Rotation.component";
-import { VitalityComponentType } from "../Components/Vitality.component";
-import type {
-  LivingCellData,
-  LivingCellSnapshot,
-} from "../Types/LivingCell.type";
+import { plantCellComponents } from "../../Plants/main";
 import { packIndex } from "../Types/Grid.type";
-import { GridResource } from "../Resources/Grid.resource";
 import { LifeIdSequenceResource } from "../Resources/LifeIdSequence.resource";
-import { MapChangeBufferResource } from "../Resources/MapChangeBuffer.resource";
-import { MapRevisionResource } from "../Resources/MapRevision.resource";
-import { SpatialIndexResource } from "../Resources/SpatialIndex.resource";
-import { ModifierIndexResource } from "../Resources/ModifierIndex.resource";
-import {
-  LifecycleStateComponentType,
-  NewbornComponentType,
-} from "../../Plants/Components/LifecycleState.component";
-import { SimulationCycleResource } from "../../Core/Contracts/Cell.contract";
 
 export function queueSpawnLivingCell(
   world: World,
@@ -37,13 +27,19 @@ export function queueSpawnLivingCell(
   input: LivingCellData,
 ): EntityId {
   validateLivingCellData(input);
-  const grid = world.resources.get(GridResource);
+  // Essence, comportements, âge : Plants décrit ce qu'elle apporte, et
+  // refuse ici des comportements invalides, avant toute commande.
+  const plantComponents = plantCellComponents(
+    input,
+    world.resources.tryGet(SimulationStepResource)?.cycle ?? 0,
+  );
+  const grid = world.resources.get(CellGridResource);
   if (!grid.contains(input.x, input.y)) {
     throw new RangeError(`Cell (${input.x},${input.y}) is outside the grid`);
   }
 
   const index = packIndex(input.x, input.y, grid.width);
-  const spatial = world.resources.get(SpatialIndexResource);
+  const spatial = world.resources.get(CellSpatialResource);
   if (spatial.hasCell(index)) {
     throw new Error(`Cell (${input.x},${input.y}) is already occupied`);
   }
@@ -58,20 +54,11 @@ export function queueSpawnLivingCell(
     () => spatial.unbindEntity(entity),
   );
   commands
-    .addComponent(
-      entity,
-      LivingCellComponentType,
-      Object.freeze({ alive: true }),
-    )
+    .addTag(entity, LivingCellTag)
     .addComponent(
       entity,
       GridPositionComponentType,
       Object.freeze({ x: input.x, y: input.y }),
-    )
-    .addComponent(
-      entity,
-      EssenceRefComponentType,
-      Object.freeze({ essenceId: input.essenceId }),
     )
     .addComponent(entity, VitalityComponentType, {
       life: input.life,
@@ -90,36 +77,19 @@ export function queueSpawnLivingCell(
       RotationComponentType,
       Object.freeze({ degrees: input.rotationDegrees ?? 0 }),
     )
-    .addComponent(
-      entity,
-      BehaviorSetComponentType,
-      input.behaviors
-        ? createBehaviorSet(input.behaviors)
-        : createBehaviorSetFromIds(input.behaviorIds ?? []),
-    )
-    .addComponent(entity, LifeIdentityComponentType, Object.freeze({ lifeId }))
-    .addComponent(
-      entity,
-      LifecycleStateComponentType,
-      Object.freeze({
-        bornAtCycle:
-          world.resources.tryGet(SimulationCycleResource)?.current ?? 0,
-      }),
-    )
-    .addComponent(
-      entity,
-      NewbornComponentType,
-      Object.freeze({ cause: input.lifecycleCause ?? "placement" }),
-    )
-    .defer(() => {
-      world.resources.get(MapChangeBufferResource).push({
-        x: input.x,
-        y: input.y,
-        alive: true,
-        essenceId: input.essenceId,
-      });
-      world.resources.get(MapRevisionResource).increment();
+    .addComponent(entity, LifeIdentityComponentType, Object.freeze({ lifeId }));
+  for (const { type, value } of plantComponents) {
+    commands.addComponent(entity, type, value);
+  }
+  commands.defer(() => {
+    world.resources.get(CellChangeLogResource).push({
+      x: input.x,
+      y: input.y,
+      alive: true,
+      essenceId: input.essenceId,
     });
+    world.resources.get(CellRevisionResource).increment();
+  });
   return entity;
 }
 
@@ -130,10 +100,8 @@ export function queueDespawnLivingCell(
 ): boolean {
   if (!world.entities.exists(entity)) return false;
   const position = world.getComponent(entity, GridPositionComponentType);
-  const identity = world.getComponent(entity, LifeIdentityComponentType);
-  if (!position || !world.hasComponent(entity, LivingCellComponentType))
-    return false;
-  const spatial = world.resources.get(SpatialIndexResource);
+  if (!position || !world.hasComponent(entity, LivingCellTag)) return false;
+  const spatial = world.resources.get(CellSpatialResource);
   const index = spatial.getIndex(entity);
   if (index === undefined) {
     throw new Error(
@@ -144,51 +112,17 @@ export function queueDespawnLivingCell(
     () => spatial.unbindEntity(entity),
     () => spatial.bind(index, entity),
   );
+  // Ses modificateurs partent avec elle : Attributes observe sa disparition.
   commands.destroyEntity(entity).defer(() => {
-    if (identity) {
-      world.resources.get(ModifierIndexResource).removeSource(identity.lifeId);
-    }
-    world.resources.get(MapChangeBufferResource).push({
+    world.resources.get(CellChangeLogResource).push({
       x: position.x,
       y: position.y,
       alive: false,
       essenceId: null,
     });
-    world.resources.get(MapRevisionResource).increment();
+    world.resources.get(CellRevisionResource).increment();
   });
   return true;
-}
-
-export function extractLivingCellSnapshot(
-  world: World,
-  entity: EntityId,
-): Readonly<LivingCellSnapshot> {
-  const position = world.requireComponent(entity, GridPositionComponentType);
-  const essence = world.requireComponent(entity, EssenceRefComponentType);
-  const vitality = world.requireComponent(entity, VitalityComponentType);
-  const reproduction = world.requireComponent(
-    entity,
-    ReproductionComponentType,
-  );
-  const ownership = world.requireComponent(entity, OwnershipComponentType);
-  const rotation = world.requireComponent(entity, RotationComponentType);
-  const behaviors = world.requireComponent(entity, BehaviorSetComponentType);
-  const identity = world.requireComponent(entity, LifeIdentityComponentType);
-  return Object.freeze({
-    entityId: entity,
-    x: position.x,
-    y: position.y,
-    essenceId: essence.essenceId,
-    life: vitality.life,
-    maximumLife: vitality.maximumLife,
-    reproductionPoints: reproduction.points,
-    playerId: ownership.playerId,
-    teamId: ownership.teamId,
-    rotationDegrees: rotation.degrees,
-    behaviorIds: Object.freeze([...behaviors.behaviorIds]),
-    behaviors: behaviors.behaviors,
-    lifeId: identity.lifeId,
-  });
 }
 
 export function validateLivingCellData(input: LivingCellData): void {
@@ -204,8 +138,18 @@ export function validateLivingCellData(input: LivingCellData): void {
     if (!Number.isFinite(value))
       throw new RangeError(`${label} must be finite`);
   }
-  if (input.maximumLife < 0) {
-    throw new RangeError("maximumLife must be non-negative");
+  // Les invariants du moteur d'attributs valent dès la création.
+  for (const attribute of [
+    "life",
+    "maximumLife",
+    "reproductionPoints",
+  ] as const) {
+    if (clampAttribute(attribute, input[attribute]) !== input[attribute]) {
+      throw new RangeError(`${attribute} is out of bounds`);
+    }
+  }
+  if (input.life > input.maximumLife) {
+    throw new RangeError("life must not exceed maximumLife");
   }
   for (const [label, value] of [
     ["essenceId", input.essenceId],
@@ -215,6 +159,4 @@ export function validateLivingCellData(input: LivingCellData): void {
   ] as const) {
     if (!value.trim()) throw new RangeError(`${label} must not be empty`);
   }
-  if (input.behaviors) createBehaviorSet(input.behaviors);
-  else createBehaviorSetFromIds(input.behaviorIds ?? []);
 }

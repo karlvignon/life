@@ -1,7 +1,4 @@
-import {
-  CellSpatialResource,
-  type CellSpatialAccess,
-} from "../../Core/Contracts/Cell.contract";
+import type { CellSpatialAccess } from "../../Core/Contracts/Cell.contract";
 import type { EntityId } from "../../Core/ECS/EntityId";
 import { packIndex, type CellIndex } from "../Types/Grid.type";
 
@@ -72,5 +69,3 @@ export class SpatialIndex implements CellSpatialAccess {
     this.byEntity.clear();
   }
 }
-
-export const SpatialIndexResource = CellSpatialResource;

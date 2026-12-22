@@ -1,28 +1,46 @@
+import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import {
   Container,
   FederatedPointerEvent,
+  FederatedWheelEvent,
   Graphics,
   Rectangle,
   Text,
 } from "pixi.js";
-import type { CardEvents, ParentLayoutBounds } from "../Types/CardUi.type";
+import type { CardEvents } from "../Types/CardUi.type";
 import { BUTTON_HEIGHT, ButtonRenderer } from "./Button.renderer";
 import type {
   CardCreatorCellView,
+  CardCreatorPowerOption,
   CardCreatorViewData,
-} from "./utils/presentCardCreator.dto";
+} from "./presentCardCreator";
 
-const PANEL_WIDTH = 372;
 const PANEL_PADDING = 20;
 const PANEL_MARGIN = 12;
-const CONTENT_WIDTH = PANEL_WIDTH - PANEL_PADDING * 2;
+/** Colonne de gauche : famille, essence, grille, coût et actions. */
+const CONTENT_WIDTH = 332;
+const CONTENT_CENTER_X = PANEL_PADDING + CONTENT_WIDTH / 2;
+/** Colonne de droite : la liste des pouvoirs, qui défile. */
+const COLUMN_GAP = 24;
+const POWERS_X = PANEL_PADDING + CONTENT_WIDTH + COLUMN_GAP;
+const POWERS_WIDTH = 250;
+const PANEL_WIDTH = POWERS_X + POWERS_WIDTH + PANEL_PADDING;
+const POWER_ROW_GAP = 6;
+const POWER_ROW_PADDING = 8;
+const POWER_GLYPH_SIZE = 22;
+/** Marge intérieure de la liste : le contour des lignes n'est pas rogné. */
+const POWER_LIST_INSET = 2;
+const SCROLLBAR_WIDTH = 4;
+/** Place laissée à droite des lignes pour la barre de défilement. */
+const SCROLLBAR_GUTTER = SCROLLBAR_WIDTH + 6;
+/** Pixels défilés par cran de molette, au plus. */
+const WHEEL_STEP_LIMIT = 60;
 const SECTION_GAP = 14;
 const LABEL_GAP = 6;
 const BUTTON_GAP = 8;
 const FAMILIES_PER_ROW = 3;
 // Moins d'essences par ligne : leur nom est long et suivi de leur coût.
 const ESSENCES_PER_ROW = 2;
-const POWERS_PER_ROW = 3;
 const POWER_ACCENT = 0xfacc15;
 const GLYPH_STROKE = 0x0f172a;
 const GRID_CELL_SIZE = 46;
@@ -32,6 +50,10 @@ const BACKDROP_COLOR = 0x020617;
 const BACKDROP_OPACITY = 0.7;
 const PANEL_BACKGROUND = 0x111827;
 const PANEL_BORDER = 0x374151;
+const POWER_ROW_BACKGROUND = 0x1f2937;
+const POWER_ROW_ACTIVE = 0x273548;
+const SCROLLBAR_TRACK = 0x1f2937;
+const SCROLLBAR_THUMB = 0x4b5563;
 const EMPTY_CELL_COLOR = 0x1e293b;
 const EMPTY_CELL_BORDER = 0x334155;
 const TEXT_COLOR = 0xf9fafb;
@@ -40,8 +62,10 @@ const COST_OVER_COLOR = 0xf87171;
 const CREATE_ACCENT = 0x22c55e;
 
 /**
- * Modale du créateur de carte : la famille, l'essence et les pouvoirs des
- * prochaines cellules, la grille de cases et le coût. Purement visuelle : chaque geste part en événement, l'état revient par
+ * Modale du créateur de carte. À gauche : la famille et l'essence des
+ * prochaines cellules, la grille de cases, le coût et les actions. À droite :
+ * les pouvoirs de la famille choisie, dans une liste qui défile à la molette.
+ * Purement visuelle : chaque geste part en événement, l'état revient par
  * `sync`.
  */
 export class CardCreatorRenderer extends Container {
@@ -51,6 +75,14 @@ export class CardCreatorRenderer extends Container {
   private readonly content = new Container();
   private panelHeight = 0;
   private parentBounds: ParentLayoutBounds = { width: 0, height: 0 };
+  /** Liste des pouvoirs : elle défile sous son masque, dans sa fenêtre. */
+  private powerList: Container | null = null;
+  private powerScrollbar: Graphics | null = null;
+  private powerViewport = { y: 0, height: 0 };
+  private powerContentHeight = 0;
+  /** Défilement gardé d'une mise à jour à l'autre, tant que la liste est la même. */
+  private powerScroll = 0;
+  private powerListKey = "";
 
   constructor(private readonly events: CardEvents) {
     super();
@@ -72,6 +104,8 @@ export class CardCreatorRenderer extends Container {
     title.position.set(PANEL_PADDING, y);
     this.content.addChild(title);
     y += title.height + SECTION_GAP;
+    // La colonne des pouvoirs occupe toute la hauteur, sous le titre.
+    const powersTop = y;
 
     y = this.addOptions(
       "Family",
@@ -101,20 +135,6 @@ export class CardCreatorRenderer extends Container {
       data.essenceSlots,
       y,
     );
-    y = this.addOptions(
-      `Powers (+${data.powerCost} each)`,
-      data.powers.map(({ id, label, active }) => ({
-        label,
-        accentColor: POWER_ACCENT,
-        active,
-        onPress: () => this.events.emit("card-creator:power", { powerId: id }),
-      })),
-      data.familySelected ? "No power for this family" : "Pick a family first",
-      POWERS_PER_ROW,
-      data.powerSlots,
-      y,
-    );
-
     y = this.addGrid(data, y);
 
     const cost = createText(
@@ -122,13 +142,13 @@ export class CardCreatorRenderer extends Container {
       15,
       data.cost > data.maximumCost ? COST_OVER_COLOR : TEXT_COLOR,
     );
-    cost.position.set((PANEL_WIDTH - cost.width) / 2, y);
+    cost.position.set(CONTENT_CENTER_X - cost.width / 2, y);
     this.content.addChild(cost);
     y += cost.height + 4;
 
     // La ligne d'aide garde sa hauteur : la modale ne saute pas à la fin.
     const hint = createText(data.hint || " ", 11, TEXT_MUTED, false);
-    hint.position.set((PANEL_WIDTH - hint.width) / 2, y);
+    hint.position.set(CONTENT_CENTER_X - hint.width / 2, y);
     this.content.addChild(hint);
     y += hint.height + SECTION_GAP;
 
@@ -151,6 +171,7 @@ export class CardCreatorRenderer extends Container {
     y += cancel.height + PANEL_PADDING;
 
     this.panelHeight = y;
+    this.addPowerList(data, powersTop, y - PANEL_PADDING);
     this.panelBackground
       .clear()
       .roundRect(0, 0, PANEL_WIDTH, this.panelHeight, 12)
@@ -247,10 +268,186 @@ export class CardCreatorRenderer extends Container {
     return nextY;
   }
 
+  /**
+   * Colonne des pouvoirs, de `top` à `bottom` : un titre puis la liste, qui
+   * défile à la molette quand elle dépasse sa fenêtre.
+   */
+  private addPowerList(
+    data: CardCreatorViewData,
+    top: number,
+    bottom: number,
+  ): void {
+    const divider = new Graphics()
+      .moveTo(POWERS_X - COLUMN_GAP / 2, PANEL_PADDING)
+      .lineTo(POWERS_X - COLUMN_GAP / 2, bottom)
+      .stroke({ width: 1, color: PANEL_BORDER });
+    const heading = createText(
+      `Powers (+${data.powerCost} each)`,
+      11,
+      TEXT_MUTED,
+    );
+    heading.position.set(POWERS_X, top);
+    this.content.addChild(divider, heading);
+
+    const viewportY = top + heading.height + LABEL_GAP;
+    const viewportHeight = Math.max(0, bottom - viewportY);
+    this.powerViewport = { y: viewportY, height: viewportHeight };
+
+    if (data.powers.length === 0) {
+      const empty = createText(
+        data.familySelected
+          ? "No power for this family"
+          : "Pick a family first",
+        12,
+        TEXT_MUTED,
+        false,
+      );
+      empty.position.set(POWERS_X, viewportY + 8);
+      this.content.addChild(empty);
+      this.powerList = null;
+      this.powerScrollbar = null;
+      this.powerListKey = "";
+      this.powerScroll = 0;
+      return;
+    }
+
+    // Une autre famille, une autre liste : elle repart du haut.
+    const key = data.powers.map(({ id }) => id).join("|");
+    if (key !== this.powerListKey) this.powerScroll = 0;
+    this.powerListKey = key;
+
+    const viewport = new Container();
+    viewport.label = "cardCreatorPowers";
+    viewport.position.set(POWERS_X, viewportY);
+    // La fenêtre capte la molette, même entre deux lignes.
+    viewport.eventMode = "static";
+    viewport.hitArea = new Rectangle(0, 0, POWERS_WIDTH, viewportHeight);
+    viewport.on("wheel", this.onPowerWheel);
+
+    const mask = new Graphics()
+      .rect(0, 0, POWERS_WIDTH, viewportHeight)
+      .fill(0xffffff);
+    const list = new Container();
+    list.mask = mask;
+    const rowWidth = POWERS_WIDTH - SCROLLBAR_GUTTER;
+    let rowY = POWER_LIST_INSET;
+    for (const power of data.powers) {
+      const row = this.createPowerRow(power, rowWidth);
+      row.position.set(0, rowY);
+      list.addChild(row);
+      rowY += row.height + POWER_ROW_GAP;
+    }
+    this.powerContentHeight = rowY - POWER_ROW_GAP + POWER_LIST_INSET;
+
+    const scrollbar = new Graphics();
+    scrollbar.position.set(POWERS_WIDTH - SCROLLBAR_WIDTH, 0);
+    viewport.addChild(mask, list, scrollbar);
+    this.content.addChild(viewport);
+    this.powerList = list;
+    this.powerScrollbar = scrollbar;
+    this.applyPowerScroll();
+  }
+
+  /** Ligne de pouvoir : lettre, nom et effet. Un clic l'active ou la retire. */
+  private createPowerRow(
+    power: CardCreatorPowerOption,
+    width: number,
+  ): Container {
+    const row = new Container();
+    row.label = `cardCreatorPower:${power.id}`;
+
+    const textX = POWER_ROW_PADDING + POWER_GLYPH_SIZE + POWER_ROW_PADDING;
+    const textWidth = width - textX - POWER_ROW_PADDING;
+    const label = createText(power.label, 12, TEXT_COLOR);
+    label.position.set(textX, POWER_ROW_PADDING);
+    const rules = new Text({
+      text: power.rulesText,
+      style: {
+        fill: TEXT_MUTED,
+        fontFamily: "monospace",
+        fontSize: 10,
+        lineHeight: 13,
+        wordWrap: true,
+        wordWrapWidth: textWidth,
+      },
+    });
+    rules.position.set(textX, label.y + label.height + 3);
+    const height = Math.max(
+      rules.y + rules.height + POWER_ROW_PADDING,
+      POWER_GLYPH_SIZE + POWER_ROW_PADDING * 2,
+    );
+
+    const background = new Graphics()
+      .roundRect(0, 0, width, height, 6)
+      .fill(power.active ? POWER_ROW_ACTIVE : POWER_ROW_BACKGROUND)
+      .stroke({
+        width: power.active ? 2 : 1,
+        color: power.active ? POWER_ACCENT : PANEL_BORDER,
+      });
+    const badge = new Graphics()
+      .roundRect(0, 0, POWER_GLYPH_SIZE, POWER_GLYPH_SIZE, 5)
+      .fill(power.active ? POWER_ACCENT : SCROLLBAR_THUMB);
+    badge.position.set(POWER_ROW_PADDING, POWER_ROW_PADDING);
+    const glyph = createText(
+      power.glyph,
+      12,
+      power.active ? GLYPH_STROKE : TEXT_COLOR,
+    );
+    glyph.position.set(
+      POWER_ROW_PADDING + (POWER_GLYPH_SIZE - glyph.width) / 2,
+      POWER_ROW_PADDING + (POWER_GLYPH_SIZE - glyph.height) / 2,
+    );
+    row.addChild(background, badge, glyph, label, rules);
+
+    row.eventMode = "static";
+    row.cursor = "pointer";
+    row.hitArea = new Rectangle(0, 0, width, height);
+    row.on("pointerdown", (event: FederatedPointerEvent) => {
+      event.stopPropagation();
+      this.events.emit("card-creator:power", { powerId: power.id });
+    });
+    return row;
+  }
+
+  private readonly onPowerWheel = (event: FederatedWheelEvent): void => {
+    event.stopPropagation();
+    const step = Math.max(
+      -WHEEL_STEP_LIMIT,
+      Math.min(WHEEL_STEP_LIMIT, event.deltaY),
+    );
+    this.powerScroll += step;
+    this.applyPowerScroll();
+  };
+
+  /** Place la liste selon le défilement, borné, et redessine la barre. */
+  private applyPowerScroll(): void {
+    const list = this.powerList;
+    const scrollbar = this.powerScrollbar;
+    if (!list || !scrollbar) return;
+    const { height } = this.powerViewport;
+    const maxScroll = Math.max(0, this.powerContentHeight - height);
+    this.powerScroll = Math.max(0, Math.min(maxScroll, this.powerScroll));
+    list.y = -this.powerScroll;
+
+    scrollbar.clear();
+    // La barre n'apparaît que si la liste dépasse sa fenêtre.
+    if (maxScroll === 0) return;
+    const thumbHeight = Math.max(
+      24,
+      (height * height) / this.powerContentHeight,
+    );
+    const thumbY = (this.powerScroll / maxScroll) * (height - thumbHeight);
+    scrollbar
+      .roundRect(0, 0, SCROLLBAR_WIDTH, height, SCROLLBAR_WIDTH / 2)
+      .fill(SCROLLBAR_TRACK)
+      .roundRect(0, thumbY, SCROLLBAR_WIDTH, thumbHeight, SCROLLBAR_WIDTH / 2)
+      .fill(SCROLLBAR_THUMB);
+  }
+
   private addGrid(data: CardCreatorViewData, startY: number): number {
     const side =
       data.gridSize * GRID_CELL_SIZE + (data.gridSize - 1) * GRID_GAP;
-    const startX = (PANEL_WIDTH - side) / 2;
+    const startX = CONTENT_CENTER_X - side / 2;
     const cells = new Map(
       data.cells.map((cell) => [`${cell.x}:${cell.y}`, cell]),
     );

@@ -1,10 +1,7 @@
 import { Container, Rectangle } from "pixi.js";
 import type { GameRuntime } from "../Runtime/GameRuntime";
-import {
-  StageResource,
-  UiLayersResource,
-  type ScreenSize,
-} from "../Runtime/RuntimeResources";
+import { UiLayersResource, type ScreenSize } from "../Runtime/RuntimeResources";
+import { StageResource } from "./RenderResources";
 
 /**
  * Crée une racine d'interface au-dessus de la scène. Un clic qui touche un
@@ -23,17 +20,6 @@ export function createUiLayer(runtime: GameRuntime, label: string): Container {
     layer.destroy({ children: true });
   });
   return layer;
-}
-
-/** Vrai si `target` est une racine d'interface ou l'un de ses descendants. */
-export function isInsideUiLayer(
-  target: Container | null,
-  uiLayers: ReadonlySet<Container>,
-): boolean {
-  for (let node = target; node; node = node.parent) {
-    if (uiLayers.has(node)) return true;
-  }
-  return false;
 }
 
 export function layoutUiLayer(layer: Container, screen: ScreenSize): void {

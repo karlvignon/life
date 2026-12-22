@@ -8,6 +8,13 @@ import { CARD_COST, countCardPowers } from "@/shared/cards/CardCost";
 import { cardPattern } from "@/shared/cards/CardPattern";
 import { DUPLICATION_POWER, POISON_POWER } from "@/shared/cards/CardPower";
 import {
+  createCustomCard,
+  customCardCost,
+  type CustomCardCellDraft,
+  type CustomCardDraft,
+} from "@/shared/cards/CustomCard";
+import { declaredSeedRange, seedRangeBehavior } from "@/shared/cards/SeedRange";
+import {
   BIRTH_SHAPES,
   DEFAULT_FAMILY_BIRTH_SHAPE,
   defaultBirthShapeOf,
@@ -24,6 +31,24 @@ const CONTENT_BEHAVIORS = CARD_DEFINITIONS.flatMap(
 function createCatalogs() {
   const behaviors = createBehaviorCatalog(CONTENT_BEHAVIORS);
   return { behaviors, essences: createEssenceCatalog(behaviors) };
+}
+
+/** Comportement de portée de semis que la carte donne à ses cellules. */
+function seedRangeIdOf(cardId: string): string {
+  const card = CARD_DEFINITIONS.find(({ id }) => id === cardId)!;
+  return seedRangeBehavior(declaredSeedRange(card.behaviors)!).id;
+}
+
+/** Catalogue d'une partie lancée avec cette forme de naissance pour Flora. */
+function catalogWithFloraShape(shapeId: BirthShapeId) {
+  return new CardCatalog(createCatalogs().essences, {
+    birthShapeOf: (familyId) =>
+      familyId === "flora" ? shapeId : defaultBirthShapeOf(familyId),
+  });
+}
+
+function floraBirthCard(shapeId: BirthShapeId) {
+  return catalogWithFloraShape(shapeId).getCard("flora:flora-birth")!;
 }
 
 function positions(cells: ReadonlyArray<{ x: number; y: number }>) {
@@ -72,28 +97,23 @@ describe("CardCatalog", () => {
     }
   });
 
-  it("keeps each birth card on the current birth shape of its family", () => {
-    let floraShape: BirthShapeId = "ring";
-    const catalog = new CardCatalog(createCatalogs().essences, {
-      birthShapeOf: (familyId) =>
-        familyId === "flora" ? floraShape : defaultBirthShapeOf(familyId),
-    });
-    const card = catalog.getCard("flora:flora-birth")!;
-    expect(positions(card.pattern.getCells())).toEqual(
-      layoutBirthShape("ring").parents,
-    );
-    expect(card.rulesText).toContain(BIRTH_SHAPES.ring.parentsText);
-
-    floraShape = "cross";
-    expect(positions(card.pattern.getCells())).toEqual(
-      layoutBirthShape("cross").parents,
-    );
-    expect(card.rulesText).toContain(BIRTH_SHAPES.cross.parentsText);
-    expect(card.id).toBe("flora:flora-birth");
+  it("builds each birth card on the birth shape of its family", () => {
+    for (const shapeId of ["ring", "cross"] as const) {
+      const card = floraBirthCard(shapeId);
+      expect(positions(card.pattern.getCells())).toEqual(
+        layoutBirthShape(shapeId).parents,
+      );
+      expect(card.rulesText).toContain(BIRTH_SHAPES[shapeId].parentsText);
+      expect(card.id).toBe("flora:flora-birth");
+    }
 
     // Les autres familles ne sont pas touchées.
     expect(
-      positions(catalog.getCard("tree:tree-birth")!.pattern.getCells()),
+      positions(
+        catalogWithFloraShape("cross")
+          .getCard("tree:tree-birth")!
+          .pattern.getCells(),
+      ),
     ).toEqual(layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.tree).parents);
   });
 
@@ -124,7 +144,7 @@ describe("CardCatalog", () => {
     });
     expect(start?.essence.id).toBe("tree");
     expect(start?.behaviors.map(({ behaviorId }) => behaviorId)).toEqual([
-      "seed-range",
+      seedRangeIdOf("tree:start"),
       "blind-seeding",
     ]);
     expect(catalog.getCardsForFamily("tree").map(({ id }) => id)).toEqual([
@@ -214,16 +234,9 @@ describe("CardCatalog", () => {
     );
   });
 
-  it("makes a birth card cost the cells of its current shape", () => {
-    let floraShape: BirthShapeId = "ring";
-    const card = new CardCatalog(createCatalogs().essences, {
-      birthShapeOf: (familyId) =>
-        familyId === "flora" ? floraShape : defaultBirthShapeOf(familyId),
-    }).getCard("flora:flora-birth")!;
-
+  it("makes a birth card cost the cells of its shape", () => {
     for (const shapeId of ["ring", "cross", "diagonal"] as const) {
-      floraShape = shapeId;
-      expect(card.staminaCost).toBe(
+      expect(floraBirthCard(shapeId).staminaCost).toBe(
         layoutBirthShape(shapeId).parents.length * CARD_COST.cell,
       );
     }
@@ -275,7 +288,7 @@ describe("CardCatalog", () => {
     expect(positions(spawn.pattern.getCells())).toEqual([{ x: 1, y: 1 }]);
     expect(spawn.pattern.getBounds()).toEqual({ width: 3, height: 3 });
     expect(spawn.behaviors.map(({ behaviorId }) => behaviorId)).toEqual([
-      "seed-range",
+      seedRangeIdOf(spawn.id),
       "blind-seeding",
     ]);
 
@@ -452,4 +465,44 @@ describe("CardCatalog", () => {
       () => new CardCatalog(essences, { definitions: [definition] }),
     ).toThrow(`above the maximum of ${CARD_COST.maximum}`);
   });
+
+  it("prices a created card the same way the creator announced it", () => {
+    const drafts: CustomCardDraft[] = [
+      { id: "custom:plain", label: "Plain", cells: [mushroomCell(0, 0)] },
+      {
+        id: "custom:mixed",
+        label: "Mixed",
+        cells: [
+          mushroomCell(0, 0),
+          mushroomCell(1, 0, { essenceId: "mushroom-sprout" }),
+          mushroomCell(2, 0, { familyId: "flora" }),
+          mushroomCell(3, 0, {
+            familyId: "flora",
+            powerIds: [POISON_POWER.id, DUPLICATION_POWER.id],
+          }),
+          mushroomCell(0, 1, {
+            familyId: "flora",
+            powerIds: [POISON_POWER.id],
+          }),
+        ],
+      },
+    ];
+    const catalog = new CardCatalog(createCatalogs().essences);
+
+    for (const draft of drafts) {
+      // Deux chemins de calcul, un seul prix : celui que le joueur a vu en
+      // dessinant est celui que la partie lui fera payer.
+      expect(catalog.addCard(createCustomCard(draft)).staminaCost).toBe(
+        customCardCost(draft),
+      );
+    }
+  });
 });
+
+function mushroomCell(
+  x: number,
+  y: number,
+  overrides: Partial<CustomCardCellDraft> = {},
+): CustomCardCellDraft {
+  return { x, y, familyId: "mushroom", ...overrides };
+}

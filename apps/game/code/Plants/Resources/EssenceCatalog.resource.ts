@@ -24,10 +24,18 @@ export class EssenceCatalog {
         ...definition.evolutionBehaviorIds,
         ...definition.weatherBehaviorIds,
         ...definition.lifecycleBehaviorIds,
+        ...definition.modifierBehaviorIds,
       ]) {
         if (behaviors && !behaviors.has(behaviorId)) {
           throw new RangeError(
             `Essence ${definition.id} references unknown behavior ${behaviorId}`,
+          );
+        }
+      }
+      for (const behaviorId of definition.modifierBehaviorIds) {
+        if (behaviors && behaviors.get(behaviorId).kind !== "cell.modifiers") {
+          throw new RangeError(
+            `Essence ${definition.id} lists ${behaviorId} as a modifier, but it declares none`,
           );
         }
       }

@@ -1,27 +1,32 @@
 import { Container } from "pixi.js";
+import { defineFrameEvents } from "./Events/FrameEvents";
 import { describe, expect, it } from "vitest";
-import { SimulationCycleResource } from "./Contracts/Cell.contract";
+import {
+  SimulationControlEvents,
+  SimulationStepResource,
+} from "./Contracts/Simulation.contract";
 import { SystemPhase } from "./ECS/System";
 import { registerCoreFeature, type CoreFeatureConfig } from "./main";
-import { createUiLayer } from "./Rendering/UiLayer";
+import { createUiLayer, registerCoreView } from "./view";
 import { FakePlatform } from "./Runtime/FakePlatform";
 import { GameRuntime } from "./Runtime/GameRuntime";
 import {
-  DevSettingsResource,
   FrameStatsResource,
   InputStateResource,
   ScreenSizeResource,
   SimulationSpeedResource,
-  uiEvents,
   UiLayersResource,
   type PointerPress,
 } from "./Runtime/RuntimeResources";
+import { DevSettingsResource } from "./Contracts/DevSettings.contract";
 
 function setup(config?: CoreFeatureConfig) {
   const platform = new FakePlatform(320, 240);
   const runtime = new GameRuntime();
+  const stage = new Container();
   registerCoreFeature(runtime, platform, config);
-  return { platform, runtime, world: runtime.world };
+  registerCoreView(runtime, stage);
+  return { platform, runtime, stage, world: runtime.world };
 }
 
 describe("registerCoreFeature", () => {
@@ -114,7 +119,9 @@ describe("registerCoreFeature", () => {
 
   it("delivers UI intents to the next frame only", () => {
     const { runtime, world } = setup();
-    const events = uiEvents<{ ping: { value: number } }>(world);
+    const events = defineFrameEvents<{ ping: { value: number } }>(
+      "test.ui-events",
+    ).install(world);
     const seen: number[][] = [];
     runtime.addSystem({
       name: "test.probe",
@@ -150,42 +157,75 @@ describe("registerCoreFeature", () => {
     });
   });
 
+  it("applies a requested speed inside its bounds, on the same frame", () => {
+    const { runtime, world } = setup({
+      simulation: { minSpeed: 1, maxSpeed: 5, initialSpeed: 1 },
+    });
+    const control = SimulationControlEvents.of(world);
+    const speed = world.resources.get(SimulationSpeedResource);
+    const step = world.resources.get(SimulationStepResource);
+
+    control.emit("simulation:set-speed", { stepsPerSecond: 4 });
+    runtime.tick(250);
+    expect(speed.stepsPerSecond).toBe(4);
+    // La nouvelle vitesse vaut dès cette frame : 250 ms suffisent pour un cycle.
+    expect(step.cycle).toBe(1);
+
+    control.emit("simulation:set-speed", { stepsPerSecond: 50 });
+    runtime.tick(0);
+    expect(speed.stepsPerSecond).toBe(5);
+
+    control.emit("simulation:set-speed", { stepsPerSecond: -3 });
+    runtime.tick(0);
+    expect(speed.stepsPerSecond).toBe(1);
+  });
+
+  it("refuses a speed that is not a finite number", () => {
+    const { runtime, world } = setup({ simulation: { initialSpeed: 2 } });
+    const control = SimulationControlEvents.of(world);
+    const speed = world.resources.get(SimulationSpeedResource);
+
+    control.emit("simulation:set-speed", { stepsPerSecond: Number.NaN });
+    control.emit("simulation:set-speed", { stepsPerSecond: Infinity });
+    runtime.tick(0);
+
+    expect(speed.stepsPerSecond).toBe(2);
+  });
+
   it("owns the simulation clock: one cycle at most per frame", () => {
     const { runtime, world } = setup({ simulation: { initialSpeed: 2 } });
-    const cycle = world.resources.get(SimulationCycleResource);
+    const cycle = world.resources.get(SimulationStepResource);
 
     runtime.tick(499);
-    expect(cycle.current).toBe(0);
+    expect(cycle.cycle).toBe(0);
     runtime.tick(1);
-    expect(cycle.current).toBe(1);
+    expect(cycle.cycle).toBe(1);
     runtime.tick(10_000);
-    expect(cycle.current).toBe(2);
+    expect(cycle.cycle).toBe(2);
   });
 
   it("applies dev setting overrides over the defaults", () => {
     const { world } = setup({ devSettings: { teamColorsEnabled: true } });
     expect(world.resources.get(DevSettingsResource)).toEqual({
-      cardStaminaCostsDisabled: false,
       reproductibilityMapEnabled: false,
       seedRangeMapEnabled: false,
       teamColorsEnabled: true,
       chunkRenderDebugEnabled: false,
-      weatherOverride: null,
     });
   });
 
   it("detaches platform listeners and UI layers on destroy", () => {
-    const { platform, runtime, world } = setup();
+    const { platform, runtime, stage, world } = setup();
     const layers = world.resources.get(UiLayersResource);
     createUiLayer(runtime, "panel");
     expect(platform.listenerCount).toBe(2);
-    expect(platform.stage.children).toHaveLength(1);
+    expect(stage.children).toHaveLength(1);
     expect(layers.size).toBe(1);
 
     runtime.destroy();
 
     expect(platform.listenerCount).toBe(0);
-    expect(platform.stage.children).toHaveLength(0);
+    expect(stage.children).toHaveLength(0);
     expect(layers.size).toBe(0);
   });
 });

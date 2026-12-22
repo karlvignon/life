@@ -1,43 +1,38 @@
-import type { CardDefinition } from "@/shared/cards/Card.type";
+import type { CardDefinition, CardId } from "@/shared/cards/Card.type";
 import { PlayerIdentityComponentType } from "../Core/Contracts/Player.contract";
-import { createUiLayer } from "../Core/Rendering/UiLayer";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
-import {
-  ControlsResource,
-  GameBalanceResource,
-  uiEvents,
-} from "../Core/Runtime/RuntimeResources";
-import { GAME_COMMANDS } from "../Core/Types/Controls.type";
-import { MapOverlayLayerResource } from "../Map/main";
-import { EssenceCatalogResource } from "../Plants/main";
+import { EssenceCatalogResource, PlantsBalanceResource } from "../Plants/main";
 import { CardHandComponentType } from "./Components/CardHand.component";
-import type { Card } from "./Model/Card";
-import { CardHand } from "./Model/CardHand";
-import { CardCreatorRenderer } from "./Rendering/CardCreator.renderer";
-import { CardSelectorRenderer } from "./Rendering/CardSelector.renderer";
-import { PlaceablePreviewRenderer } from "./Rendering/PlaceablePreview.renderer";
 import {
   CardCatalog,
   CardCatalogResource,
   type CardCatalogOptions,
 } from "./Resources/CardCatalog.resource";
 import {
+  CardCommandQueue,
+  CardCommandQueueResource,
+} from "./Resources/CardCommandQueue.resource";
+import {
   CardCreator,
   CardCreatorResource,
 } from "./Resources/CardCreator.resource";
-import { CardCreatorViewResource } from "./Resources/CardCreatorView.resource";
+import { CardFacts } from "./Resources/CardFacts.resource";
+import {
+  type CardRules,
+  CardRulesResource,
+  createCardRules,
+} from "./Resources/CardRules.resource";
 import {
   CardSelection,
   CardSelectionResource,
 } from "./Resources/CardSelection.resource";
-import { CardsViewResource } from "./Resources/CardsView.resource";
-import { PendingCardPlaysResource } from "./Resources/PendingCardPlays.resource";
-import { CardConsumptionSystem } from "./Systems/CardConsumption.system";
+import { CardUiEvents } from "./Resources/CardUiEvents.resource";
+import { CardCommandsSystem } from "./Systems/CardCommands.system";
 import { CardCreatorInputSystem } from "./Systems/CardCreatorInput.system";
-import { CardCreatorRenderSystem } from "./Systems/CardCreatorRender.system";
-import { CardsInputSystem } from "./Systems/CardsInput.system";
-import { CardsRenderSystem } from "./Systems/CardsRender.system";
-import type { CardId, CellCreatorEventMap } from "./Types/CardUi.type";
+import { CardPlayInputSystem } from "./Systems/CardPlayInput.system";
+import { CardSelectionInputSystem } from "./Systems/CardSelectionInput.system";
+import { CardSelectionResetSystem } from "./Systems/CardSelectionReset.system";
+import { createCardHand } from "./Utilities/CardHand";
 
 export interface CardsFeatureOptions extends CardCatalogOptions {
   /**
@@ -50,18 +45,27 @@ export interface CardsFeatureOptions extends CardCatalogOptions {
    * leur définition marque `inStartingHand`.
    */
   readonly initialHand?: ReadonlyArray<CardId>;
+  /** Règles de partie au lancement ; coûts normaux par défaut. */
+  readonly rules?: Partial<CardRules>;
 }
 
 /**
- * Catalogue de cartes, main de chaque joueur, sélection et entrées du
- * créateur. Requiert les features Plants (essences), Map (commandes) et
- * Player (joueurs).
+ * Catalogue de cartes, main de chaque joueur, commandes et état d'interface
+ * du joueur local. Requiert Plants (essences), Map (pose) et Player (joueurs,
+ * stamina). Le contrat de la feature est dans `README.md`.
  */
 export function registerCardsFeature(
   runtime: GameRuntime,
-  { initialHand, createdCards = [], ...options }: CardsFeatureOptions = {},
+  {
+    initialHand,
+    createdCards = [],
+    rules,
+    ...options
+  }: CardsFeatureOptions = {},
 ): void {
-  const balance = runtime.world.resources.get(GameBalanceResource);
+  CardUiEvents.install(runtime.world);
+  CardFacts.install(runtime.world);
+  const balance = runtime.world.resources.get(PlantsBalanceResource);
   const catalog = new CardCatalog(
     runtime.world.resources.get(EssenceCatalogResource),
     {
@@ -76,112 +80,56 @@ export function registerCardsFeature(
     runtime.world.addComponent(
       player,
       CardHandComponentType,
-      new CardHand(startingCards),
+      createCardHand(startingCards),
     );
   }
   runtime
     .addResource(CardCatalogResource, catalog)
     .addResource(CardSelectionResource, new CardSelection(catalog.families[0]))
     .addResource(CardCreatorResource, new CardCreator())
-    .addResource(PendingCardPlaysResource, [])
-    .addSystem(new CardsInputSystem())
-    .addSystem(new CardConsumptionSystem())
-    .addSystem(new CardCreatorInputSystem());
+    .addResource(CardCommandQueueResource, new CardCommandQueue())
+    .addResource(CardRulesResource, createCardRules(rules))
+    .addSystem(new CardSelectionInputSystem())
+    .addSystem(new CardPlayInputSystem())
+    .addSystem(new CardCreatorInputSystem())
+    .addSystem(new CardCommandsSystem())
+    .addSystem(new CardSelectionResetSystem());
 }
 
 function resolveInitialHand(
   catalog: CardCatalog,
   cardIds?: ReadonlyArray<CardId>,
-): ReadonlyArray<Card> {
-  if (!cardIds) return catalog.cards.filter((card) => card.inStartingHand);
-  return cardIds.map((cardId) => {
-    const card = catalog.getCard(cardId);
-    if (!card) throw new RangeError(`Unknown card in initial hand: ${cardId}`);
-    return card;
-  });
-}
-
-/** Main de cartes du joueur actif et aperçu de pose PixiJS. */
-export function registerCardsView(runtime: GameRuntime): void {
-  const world = runtime.world;
-  const events = uiEvents<CellCreatorEventMap>(world);
-  const overlay = world.resources.get(MapOverlayLayerResource);
-
-  const layer = createUiLayer(runtime, "cardsLayer");
-  const cardSelector = new CardSelectorRenderer(
-    events,
-    world.resources
-      .get(ControlsResource)
-      .getBinding(GAME_COMMANDS.rotatePlacementClockwise).label,
-  );
-  layer.addChild(cardSelector);
-
-  const preview = new PlaceablePreviewRenderer();
-  preview.visible = false;
-  overlay.addChild(preview);
-
-  runtime
-    .addResource(CardsViewResource, {
-      layer,
-      cardSelector,
-      preview,
-      renderedHand: null,
-      renderedHandRevision: -1,
-      renderedSelectionRevision: -1,
-      renderedBirthShapeRevision:
-        world.resources.get(GameBalanceResource).birthShapeRevision,
-      renderedControlsRevision: -1,
-      renderedScreenRevision: -1,
-    })
-    .addSystem(new CardsRenderSystem())
-    .addDisposable(() => {
-      overlay.removeChild(preview);
-      preview.destroy();
-    });
-}
-
-/**
- * Modale du créateur de carte. À enregistrer après les autres vues : elle
- * recouvre tout l'écran tant qu'elle est ouverte.
- */
-export function registerCardCreatorView(runtime: GameRuntime): void {
-  const layer = createUiLayer(runtime, "cardCreatorLayer");
-  const modal = new CardCreatorRenderer(
-    uiEvents<CellCreatorEventMap>(runtime.world),
-  );
-  modal.visible = false;
-  layer.addChild(modal);
-  runtime
-    .addResource(CardCreatorViewResource, {
-      layer,
-      modal,
-      renderedRevision: -1,
-      renderedScreenRevision: -1,
-    })
-    .addSystem(new CardCreatorRenderSystem());
+): ReadonlyArray<CardId> {
+  if (!cardIds) {
+    return catalog.cards
+      .filter((card) => card.inStartingHand)
+      .map(({ id }) => id);
+  }
+  for (const cardId of cardIds) {
+    if (!catalog.getCard(cardId)) {
+      throw new RangeError(`Unknown card in initial hand: ${cardId}`);
+    }
+  }
+  return cardIds;
 }
 
 export {
-  CardCatalog,
   CardCatalogResource,
-  CardCreator,
+  CardCommandQueueResource,
   CardCreatorResource,
-  CardSelection,
+  CardRulesResource,
   CardSelectionResource,
 };
+export { CardHandComponentType } from "./Components/CardHand.component";
+export type { CardCommand } from "./Resources/CardCommandQueue.resource";
 export {
-  CardConsumptionSystem,
-  CardCreatorInputSystem,
-  CardCreatorRenderSystem,
-  CardsInputSystem,
-  CardsRenderSystem,
-};
-export {
-  CardHandComponentType,
-  selectedPlayerHand,
-} from "./Components/CardHand.component";
-export { Card } from "./Model/Card";
-export { CardHand } from "./Model/CardHand";
-export { Placeable, type PlaceableRotation } from "./Model/Placeable";
+  CardFacts,
+  type CardFactMap,
+  type CardPlayRejection,
+} from "./Resources/CardFacts.resource";
+export type { CardRules } from "./Resources/CardRules.resource";
+export { CARDS_SYSTEMS } from "./SystemNames";
 export type { CardCatalogOptions };
-export type { CardId, EssenceFamilyId } from "@/shared/cards/Card.type";
+export type { CardId } from "@/shared/cards/Card.type";
+export { CardUiEvents };
+export type { CardIntentMap } from "./Types/CardUi.type";

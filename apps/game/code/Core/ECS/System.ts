@@ -38,5 +38,11 @@ export interface System {
    * systèmes précédents de la phase avant d'exécuter celui-ci.
    */
   readonly flushCommandsBefore?: boolean;
+  /**
+   * Condition d'exécution, évaluée à chaque frame juste avant le système :
+   * s'il ne tourne pas, il ne déclenche pas non plus son point de
+   * synchronisation.
+   */
+  runIf?(world: World): boolean;
   execute(context: SystemContext): void;
 }

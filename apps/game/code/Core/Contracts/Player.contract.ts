@@ -4,6 +4,24 @@ import { defineComponent, defineResource } from "../ECS/ComponentType";
 import type { EntityId } from "../ECS/EntityId";
 import type { World } from "../ECS/World";
 
+/**
+ * Joueurs et équipes, lus par Cards, Map et l'affichage.
+ * Propriétaire : Player, qui crée les entités à l'enregistrement.
+ *
+ * | Donnée                   | Écrivain                                         |
+ * | ------------------------ | ------------------------------------------------ |
+ * | `PlayerIdentity`         | personne après la création                       |
+ * | `TeamMembership`         | personne après la création                       |
+ * | `Stamina`                | Player seul : récupération, et `StaminaLedger`   |
+ * |                          | pour toute dépense demandée par une autre feature |
+ * | `PlayerIndexResource`    | personne après la création                       |
+ * | `TeamCatalogResource`    | personne après la création                       |
+ * | `SelectedPlayerResource` | `player.selection`                               |
+ *
+ * `SelectedPlayerResource` est un état d'entrée du client : quel joueur local
+ * tient la souris. Une commande porte toujours son `playerId` ; la simulation
+ * ne déduit jamais l'auteur d'une action de cette ressource.
+ */
 export interface PlayerIdentityComponent {
   readonly playerId: PlayerId;
   readonly label: string;
@@ -25,7 +43,7 @@ export const StaminaComponentType =
 export const TeamMembershipComponentType =
   defineComponent<TeamMembershipComponent>("core.team-membership");
 
-/** Joueur local qui signe les prochaines poses. */
+/** Joueur local actif : état d'entrée du client, pas une autorité. */
 export interface SelectedPlayer {
   entity: EntityId;
 }

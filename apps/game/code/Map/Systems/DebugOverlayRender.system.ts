@@ -1,10 +1,8 @@
+import { CellGridResource } from "../../Core/Contracts/Cell.contract";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
-import {
-  DeltaTimeResource,
-  DevSettingsResource,
-} from "../../Core/Runtime/RuntimeResources";
-import { GridResource } from "../Resources/Grid.resource";
+import { DeltaTimeResource } from "../../Core/Runtime/RuntimeResources";
+import { DevSettingsResource } from "../../Core/Contracts/DevSettings.contract";
 import { MapDebugOverlaysResource } from "../Resources/MapDebugOverlays.resource";
 import { MapViewResource } from "../Resources/MapView.resource";
 
@@ -17,7 +15,7 @@ export class DebugOverlayRenderSystem implements System {
     MapDebugOverlaysResource,
     DevSettingsResource,
     DeltaTimeResource,
-    GridResource,
+    CellGridResource,
   ] as const;
   readonly writes = [MapViewResource] as const;
 
@@ -48,7 +46,7 @@ export class DebugOverlayRenderSystem implements System {
       }
       return;
     }
-    const grid = world.resources.get(GridResource);
+    const grid = world.resources.get(CellGridResource);
     const hadMarkers = view.chunkFlashes.getMarkers().length > 0;
     view.chunkFlashes.update(
       world.resources.get(DeltaTimeResource).milliseconds,

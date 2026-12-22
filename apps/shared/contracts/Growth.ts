@@ -14,6 +14,13 @@ export const DEFAULT_FAMILY_GROWTH_CYCLES: GrowthCyclesByFamily = Object.freeze(
   },
 );
 
+/** Toutes les familles adultes dès leur apparition. */
+export const NO_GROWTH_CYCLES: GrowthCyclesByFamily = Object.freeze(
+  Object.fromEntries(
+    Object.keys(DEFAULT_FAMILY_GROWTH_CYCLES).map((familyId) => [familyId, 0]),
+  ),
+);
+
 /** Cycles écoulés depuis l'apparition d'une cellule. */
 export function growthAge(bornAtCycle: number, cycle: number): number {
   return Math.max(0, cycle - bornAtCycle);

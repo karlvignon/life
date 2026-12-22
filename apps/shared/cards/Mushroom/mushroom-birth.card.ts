@@ -1,4 +1,5 @@
 import type { CardDefinition } from "../Card.type";
+import { seedRangeBehavior } from "../SeedRange";
 
 export const MUSHROOM_BIRTH_CARD = Object.freeze({
   id: "mushroom:mushroom-birth",
@@ -6,5 +7,5 @@ export const MUSHROOM_BIRTH_CARD = Object.freeze({
   label: "Birth pattern",
   followsBirthShape: true,
   inStartingHand: true,
-  behaviors: Object.freeze([{ type: "seed-range" as const, value: 3 }]),
+  behaviors: Object.freeze([seedRangeBehavior(3)]),
 }) satisfies CardDefinition;

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { CARD_DEFINITIONS } from "@/shared/cards/Card.catalog";
+import { declaredSeedRange, seedRangeBehavior } from "@/shared/cards/SeedRange";
 import { createEssenceCatalog } from "../../Plants/main";
 import { CardCatalog } from "./CardCatalog.resource";
 import { CardSelection } from "./CardSelection.resource";
@@ -28,8 +30,7 @@ describe("CardSelection", () => {
 
     expect(selection.getSelectedFamily()).toBe(mushroom);
     expect(selection.getSelectedCardId()).toBeNull();
-    expect(selection.getSelectedCardStaminaCost()).toBeNull();
-    expect(selection.getPreviewPlaceable()).toBeNull();
+    expect(selection.getPlacementPreview()).toBeNull();
     expect(selection.revision).toBe(0);
   });
 
@@ -38,7 +39,6 @@ describe("CardSelection", () => {
 
     selection.toggleSelectedCard(line);
     expect(selection.getSelectedCardId()).toBe("mushroom:horizontal-line");
-    expect(selection.getSelectedCardStaminaCost()).toBe(line.staminaCost);
     expect(selection.revision).toBe(1);
 
     selection.toggleSelectedCard(line);
@@ -75,22 +75,20 @@ describe("CardSelection", () => {
     const { line, selection } = setup();
 
     selection.setPreviewOrigin({ x: 4, y: 2 });
-    expect(selection.getPreviewPlaceable()).toBeNull();
+    expect(selection.getPlacementPreview()).toBeNull();
 
     selection.toggleSelectedCard(line);
-    expect(selection.getPreviewPlaceable()).toBeNull();
+    expect(selection.getPlacementPreview()).toBeNull();
 
     selection.setPreviewOrigin({ x: 4, y: 2 });
-    expect(positions(selection.getPreviewPlaceable()?.getWorldCells())).toEqual(
-      [
-        { x: 4, y: 2 },
-        { x: 5, y: 2 },
-        { x: 6, y: 2 },
-      ],
-    );
+    expect(positions(selection.getPlacementPreview()?.cells)).toEqual([
+      { x: 4, y: 2 },
+      { x: 5, y: 2 },
+      { x: 6, y: 2 },
+    ]);
 
     selection.setPreviewOrigin(null);
-    expect(selection.getPreviewPlaceable()).toBeNull();
+    expect(selection.getPlacementPreview()).toBeNull();
   });
 
   it("rotates the selected pattern clockwise by quarter turns", () => {
@@ -100,18 +98,16 @@ describe("CardSelection", () => {
 
     selection.rotatePlacementClockwise();
     expect(selection.getPlacementRotation()).toBe(90);
-    expect(selection.getPreviewPlaceable()?.getRotation()).toBe(90);
-    expect(selection.getPreviewPlaceable()?.getBounds()).toEqual({
+    expect(selection.getPlacementPreview()?.rotation).toBe(90);
+    expect(selection.getPlacementPreview()?.bounds).toEqual({
       width: 1,
       height: 3,
     });
-    expect(positions(selection.getPreviewPlaceable()?.getWorldCells())).toEqual(
-      [
-        { x: 4, y: 2 },
-        { x: 4, y: 3 },
-        { x: 4, y: 4 },
-      ],
-    );
+    expect(positions(selection.getPlacementPreview()?.cells)).toEqual([
+      { x: 4, y: 2 },
+      { x: 4, y: 3 },
+      { x: 4, y: 4 },
+    ]);
 
     selection.rotatePlacementClockwise();
     selection.rotatePlacementClockwise();
@@ -131,40 +127,38 @@ describe("CardSelection", () => {
     selection.rotatePlacementClockwise();
     selection.toggleSelectedCard(start);
     expect(selection.getPlacementRotation()).toBe(0);
-    expect(selection.getSelectedPlaceable()?.getRotation()).toBe(0);
+    selection.setPreviewOrigin({ x: 0, y: 0 });
+    expect(selection.getPlacementPreview()?.rotation).toBe(0);
   });
 
-  it("carries the card behaviors onto the placeable", () => {
+  it("carries the card behaviors onto the placement preview", () => {
     const { selection, start } = setup();
     selection.toggleSelectedCard(start);
+    selection.setPreviewOrigin({ x: 0, y: 0 });
 
-    expect(selection.getSelectedPlaceable()?.getBehaviors()).toEqual([
+    const declared = CARD_DEFINITIONS.find(({ id }) => id === start.id)!;
+    expect(selection.getPlacementPreview()?.behaviors).toEqual([
       {
-        behaviorId: "seed-range",
+        behaviorId: seedRangeBehavior(declaredSeedRange(declared.behaviors)!)
+          .id,
         inheritanceRemaining: -1,
-        state: { value: 4 },
       },
       { behaviorId: "blind-seeding", inheritanceRemaining: 0 },
     ]);
   });
 
-  it("carries the essence of each pattern cell onto the placeable", () => {
+  it("carries the essence of each pattern cell onto the placement preview", () => {
     const { selection, sprout, start } = setup();
+    const essenceIds = () =>
+      selection.getPlacementPreview()?.cells.map(({ essence }) => essence.id);
+
     selection.toggleSelectedCard(start);
-    expect(
-      selection
-        .getSelectedPlaceable()
-        ?.getWorldCells()
-        .map(({ essence }) => essence.id),
-    ).toEqual(["mushroom"]);
+    selection.setPreviewOrigin({ x: 0, y: 0 });
+    expect(essenceIds()).toEqual(["mushroom"]);
 
     selection.toggleSelectedCard(sprout);
+    selection.setPreviewOrigin({ x: 0, y: 0 });
     selection.rotatePlacementClockwise();
-    expect(
-      selection
-        .getSelectedPlaceable()
-        ?.getWorldCells()
-        .map(({ essence }) => essence.id),
-    ).toEqual(["mushroom-sprout", "mushroom-sprout"]);
+    expect(essenceIds()).toEqual(["mushroom-sprout", "mushroom-sprout"]);
   });
 });

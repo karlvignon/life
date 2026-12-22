@@ -1,28 +1,16 @@
-const MAX_SAFE_CYCLE = Number.MAX_SAFE_INTEGER;
-export const DEFAULT_MAX_STEPS_PER_FRAME = 10;
-
+/**
+ * Accumulateur de temps de simulation : dit combien de pas sont dus pour le
+ * temps écoulé. Il ne compte pas les cycles : le numéro de cycle n'existe
+ * qu'à un endroit, `SimulationStepResource`.
+ */
 export class GameClock {
-  private currentCycle = 0;
   private accumulatorMs = 0;
 
-  getCurrentCycle(): number {
-    return this.currentCycle;
-  }
-
-  advance(): number {
-    if (this.currentCycle >= MAX_SAFE_CYCLE) {
-      throw new RangeError("Game cycle exceeded Number.MAX_SAFE_INTEGER");
-    }
-
-    this.currentCycle++;
-    return this.currentCycle;
-  }
-
-  consumeDueCycles(
-    dtMs: number,
-    stepsPerSecond: number,
-    maxStepsPerFrame = DEFAULT_MAX_STEPS_PER_FRAME,
-  ): readonly number[] {
+  /**
+   * Pas de simulation dus, au plus `maxSteps` par appel. Le retard au-delà
+   * est abandonné : la simulation ralentit au lieu de rattraper sans fin.
+   */
+  consumeDueSteps(dtMs: number, stepsPerSecond: number, maxSteps = 1): number {
     if (!Number.isFinite(dtMs) || dtMs < 0) {
       throw new RangeError("dtMs must be a non-negative finite number");
     }
@@ -31,22 +19,19 @@ export class GameClock {
         "stepsPerSecond must be a non-negative finite number",
       );
     }
-    if (!Number.isSafeInteger(maxStepsPerFrame) || maxStepsPerFrame <= 0) {
-      throw new RangeError("maxStepsPerFrame must be a positive safe integer");
+    if (!Number.isSafeInteger(maxSteps) || maxSteps <= 0) {
+      throw new RangeError("maxSteps must be a positive safe integer");
     }
     if (stepsPerSecond === 0) {
-      return [];
+      return 0;
     }
 
     const stepIntervalMs = 1000 / stepsPerSecond;
     this.accumulatorMs += dtMs;
-    const cycles: number[] = [];
+    let steps = 0;
 
-    while (
-      this.accumulatorMs >= stepIntervalMs &&
-      cycles.length < maxStepsPerFrame
-    ) {
-      cycles.push(this.advance());
+    while (this.accumulatorMs >= stepIntervalMs && steps < maxSteps) {
+      steps += 1;
       this.accumulatorMs -= stepIntervalMs;
     }
 
@@ -54,11 +39,6 @@ export class GameClock {
       this.accumulatorMs = stepIntervalMs;
     }
 
-    return cycles;
-  }
-
-  reset(): void {
-    this.currentCycle = 0;
-    this.accumulatorMs = 0;
+    return steps;
   }
 }

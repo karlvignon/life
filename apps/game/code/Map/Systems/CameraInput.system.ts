@@ -1,4 +1,6 @@
+import { CellGridResource } from "../../Core/Contracts/Cell.contract";
 import type { System } from "../../Core/ECS/System";
+import { MAP_SYSTEMS } from "../SystemNames";
 import { SystemPhase } from "../../Core/ECS/System";
 import {
   ControlsResource,
@@ -9,7 +11,6 @@ import {
   GAME_COMMANDS,
   type KeyboardGameCommand,
 } from "../../Core/Types/Controls.type";
-import { GridResource } from "../Resources/Grid.resource";
 import { MapCameraResource } from "../Resources/MapCamera.resource";
 import { MapViewportResource } from "../Resources/MapViewport.resource";
 import {
@@ -26,12 +27,12 @@ import {
 export class CameraInputSystem implements System {
   readonly name = "map.camera-input";
   readonly phase = SystemPhase.Input;
-  readonly before = ["map.grid-layout"] as const;
+  readonly before = [MAP_SYSTEMS.gridLayout] as const;
   readonly reads = [
     InputStateResource,
     ControlsResource,
     DeltaTimeResource,
-    GridResource,
+    CellGridResource,
     MapViewportResource,
   ] as const;
   readonly writes = [MapCameraResource] as const;
@@ -51,7 +52,7 @@ export class CameraInputSystem implements System {
 
     const seconds = world.resources.get(DeltaTimeResource).milliseconds / 1000;
     const camera = world.resources.get(MapCameraResource);
-    const grid = world.resources.get(GridResource);
+    const grid = world.resources.get(CellGridResource);
     const { cellSize } = world.resources.get(MapViewportResource);
 
     camera.zoom = clamp(

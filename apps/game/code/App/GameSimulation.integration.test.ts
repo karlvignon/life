@@ -1,105 +1,131 @@
-import { Container } from "pixi.js";
-import { describe, expect, it } from "vitest";
-import { DEFAULT_FAMILY_GROWTH_CYCLES } from "@/shared/contracts/Growth";
+import { PlayerUiEvents } from "../Player/main";
+import { afterEach, describe, expect, it } from "vitest";
+import { NO_GROWTH_CYCLES } from "@/shared/contracts/Growth";
 import {
   DEFAULT_FAMILY_BIRTH_SHAPE,
   layoutBirthShape,
-  type BirthShapeId,
 } from "@/shared/contracts/BirthShape";
-import { CARD_DEFINITIONS } from "@/shared/cards/Card.catalog";
+import {
+  CARD_DEFINITIONS,
+  DEFAULT_CARD_SEED_RANGE_VALUE,
+} from "@/shared/cards/Card.catalog";
 import { CARD_COST } from "@/shared/cards/CardCost";
+import { TURNING_MUSHROOM_CARD } from "@/shared/cards/Mushroom/turning-mushroom.card";
 import {
   CARD_POWERS,
   DUPLICATION_POWER,
   POISON_POWER,
 } from "@/shared/cards/CardPower";
+import { declaredSeedRange, seedRangeBehavior } from "@/shared/cards/SeedRange";
+import { ModifierStoreResource } from "../Attributes/main";
 import {
   CardCatalogResource,
   CardCreatorResource,
   CardHandComponentType,
+  CardRulesResource,
   CardSelectionResource,
   type CardId,
-  type EssenceFamilyId,
+  CardUiEvents,
+  type CardIntentMap,
 } from "../Cards/main";
 import { SELECTABLE_ESSENCE_FAMILY_IDS } from "../Cards/Resources/CardCatalog.resource";
 import {
-  LivingCellComponentType,
-  SimulationCycleResource,
+  addCardToHand,
+  isCardInHand,
+  removeCardFromHand,
+} from "../Cards/Utilities/CardHand";
+import type { ComponentType } from "../Core/ECS/ComponentType";
+import {
+  CellGridResource,
+  CellSpatialResource,
+  LivingCellTag,
+  ReproductionComponentType,
   VitalityComponentType,
-  WeatherSnapshotResource,
 } from "../Core/Contracts/Cell.contract";
+import { WeatherSnapshotResource } from "../Core/Contracts/Weather.contract";
+import { SimulationStepResource } from "../Core/Contracts/Simulation.contract";
 import {
   PlayerIndexResource,
   StaminaComponentType,
 } from "../Core/Contracts/Player.contract";
 import { SeasonStateResource } from "../Core/Contracts/Season.contract";
 import { FakePlatform } from "../Core/Runtime/FakePlatform";
+import { RecordingScheduler } from "../Core/ECS/Testing/AccessRecorder";
+import { World } from "../Core/ECS/World";
 import { GameRuntime } from "../Core/Runtime/GameRuntime";
 import {
-  DevSettingsResource,
-  GameBalanceResource,
   SimulationSpeedResource,
-  uiEvents,
   UiLayersResource,
 } from "../Core/Runtime/RuntimeResources";
-import { BehaviorSetComponentType } from "../Map/Components/BehaviorSet.component";
-import { EssenceRefComponentType } from "../Map/Components/EssenceRef.component";
-import { GridPositionComponentType } from "../Map/Components/GridPosition.component";
-import { OwnershipComponentType } from "../Map/Components/Ownership.component";
+import { DevSettingsResource } from "../Core/Contracts/DevSettings.contract";
 import {
-  GridResource,
+  BehaviorCatalogResource,
+  BehaviorSetComponentType,
+  EssenceRefComponentType,
+} from "../Plants/main";
+import { GridPositionComponentType } from "../Core/Contracts/Cell.contract";
+import { OwnershipComponentType } from "../Core/Contracts/Cell.contract";
+import {
   HoveredGridCellResource,
   MapCameraResource,
   MapDebugOverlaysResource,
   MapExtractionResource,
+  MapUiEvents,
   MapViewportResource,
-  ModifierIndexResource,
-  SpatialIndexResource,
   TileInfoExtractionResource,
 } from "../Map/main";
 import {
   DEFAULT_PLAYER_ID,
   THIRD_LOCAL_PLAYER_ID,
 } from "../Player/Types/PlayerUi.type";
-import { BehaviorCatalogResource } from "../Plants/main";
-import { computeSeasonalWeather } from "../Weather/main";
+import { computeSeasonalWeather, WeatherUiEvents } from "../Weather/main";
 import type { MapRenderUpdate } from "../Map/Types/Render.type";
 import type { GameConfig } from "./GameConfig";
-import { registerGameSimulation } from "./registerGameFeatures";
+import { SERVICE_COVERAGE } from "./Testing/frameContract";
+import { registerGameSimulation } from "./registerGameSimulation";
 
 const CELL_SIZE = 16;
 const GRID = { gridWidth: 20, gridHeight: 15 };
 /** 320 × 240 px : la carte de 20 × 15 cases de 16 px remplit l'écran. */
 const SCREEN = { width: 320, height: 240 };
 
-type UiEventMap = {
-  "card:select": { cardId: CardId };
-  "essence:select": { essenceId: EssenceFamilyId };
-  "birth-shape:select": { familyId: EssenceFamilyId; shapeId: BirthShapeId };
-  "player:select": { playerId: string };
-  "card-creator:open": void;
-  "card-creator:close": void;
-  "card-creator:family": { familyId: EssenceFamilyId };
-  "card-creator:essence": { essenceId: string | null };
-  "card-creator:power": { powerId: string };
-  "card-creator:cell": { x: number; y: number };
-  "card-creator:validate": void;
-  "map:clear": void;
-};
+type UiEventMap = CardIntentMap;
 
-/** Toutes les familles adultes dès leur apparition. */
-const NO_GROWTH = Object.fromEntries(
-  Object.keys(DEFAULT_FAMILY_GROWTH_CYCLES).map((familyId) => [familyId, 0]),
-);
+/** Comportement de portée de semis que la carte donne à ses cellules. */
+function seedRangeIdOf(cardId: CardId): string {
+  const card = CARD_DEFINITIONS.find(({ id }) => id === cardId)!;
+  return seedRangeBehavior(declaredSeedRange(card.behaviors)!).id;
+}
+/** Une carte créée par un joueur porte toujours la portée par défaut. */
+const CUSTOM_CARD_SEED_RANGE_ID = seedRangeBehavior(
+  DEFAULT_CARD_SEED_RANGE_VALUE,
+).id;
 
 /** Toutes les cartes jouables : chaque test joue celle dont il a besoin. */
 const FULL_HAND = CARD_DEFINITIONS.filter(({ familyId }) =>
   SELECTABLE_ESSENCE_FAMILY_IDS.includes(familyId),
 ).map(({ id }) => id);
 
+/** Ordonnanceurs des parties du test en cours, contrôlés à sa fin. */
+const recordedSchedulers: RecordingScheduler[] = [];
+
+// Chaque scénario vérifie au passage que les systèmes ne touchent que ce
+// qu'ils déclarent en `reads` / `writes`.
+afterEach(() => {
+  const undeclared = recordedSchedulers
+    .splice(0)
+    .flatMap((scheduler) =>
+      scheduler.recorder.undeclaredAccesses(scheduler, SERVICE_COVERAGE),
+    );
+  expect([...new Set(undeclared)]).toEqual([]);
+});
+
 function createGame(config: GameConfig = {}) {
   const platform = new FakePlatform(SCREEN.width, SCREEN.height);
-  const runtime = new GameRuntime();
+  const world = new World();
+  const scheduler = new RecordingScheduler().attach(world);
+  recordedSchedulers.push(scheduler);
+  const runtime = new GameRuntime(world, scheduler);
   registerGameSimulation(runtime, platform, {
     // Horloge arrêtée et stamina figée : chaque test avance le temps lui-même.
     simulation: { initialSpeed: 0, minSpeed: 0, maxSpeed: 10 },
@@ -110,12 +136,11 @@ function createGame(config: GameConfig = {}) {
     // Sans durée de pousse par défaut : un test qui la vérifie la fixe.
     gameData: {
       staminaRecoveryPerSecond: 0,
-      growthCycles: NO_GROWTH,
+      growthCycles: NO_GROWTH_CYCLES,
       ...config.gameData,
     },
   });
-  const world = runtime.world;
-  const events = uiEvents<UiEventMap>(world);
+  const events = CardUiEvents.of(world);
 
   const game = {
     platform,
@@ -133,16 +158,12 @@ function createGame(config: GameConfig = {}) {
       for (let cycle = 0; cycle < count; cycle++) runtime.tick(1_000);
       speed.stepsPerSecond = previous;
     },
-    selectFamily(essenceId: EssenceFamilyId): void {
-      events.emit("essence:select", { essenceId });
-      runtime.tick(0);
-    },
     selectCard(cardId: CardId): void {
       events.emit("card:select", { cardId });
       runtime.tick(0);
     },
     selectPlayer(playerId: string): void {
-      events.emit("player:select", { playerId });
+      PlayerUiEvents.of(world).emit("player:select", { playerId });
       runtime.tick(0);
     },
     /** Clique au centre d'une case de grille (grille non décalée). */
@@ -162,8 +183,8 @@ function createGame(config: GameConfig = {}) {
     },
     cellAt(x: number, y: number) {
       const entity = world.resources
-        .get(SpatialIndexResource)
-        .getAt(x, y, world.resources.get(GridResource).width);
+        .get(CellSpatialResource)
+        .getAt(x, y, world.resources.get(CellGridResource).width);
       if (entity === undefined) return null;
       return {
         essenceId: world.requireComponent(entity, EssenceRefComponentType)
@@ -174,18 +195,26 @@ function createGame(config: GameConfig = {}) {
     /** Comportements portés par la cellule d'une case, [] si elle est vide. */
     behaviorIdsAt(x: number, y: number): ReadonlyArray<string> {
       const entity = world.resources
-        .get(SpatialIndexResource)
-        .getAt(x, y, world.resources.get(GridResource).width);
+        .get(CellSpatialResource)
+        .getAt(x, y, world.resources.get(CellGridResource).width);
       return entity === undefined
         ? []
-        : world.requireComponent(entity, BehaviorSetComponentType).behaviorIds;
+        : world
+            .requireComponent(entity, BehaviorSetComponentType)
+            .behaviors.map(({ behaviorId }) => behaviorId);
     },
     cellCount(): number {
-      return world.resources.get(SpatialIndexResource).size;
+      return world.resources.get(CellSpatialResource).size;
     },
     hand(playerId: string = DEFAULT_PLAYER_ID) {
       const entity = world.resources.get(PlayerIndexResource).get(playerId)!;
       return world.requireComponent(entity, CardHandComponentType);
+    },
+    /** Carte de cet id si le joueur l'a en main, résolue par le catalogue. */
+    cardInHand(cardId: CardId, playerId: string = DEFAULT_PLAYER_ID) {
+      return isCardInHand(game.hand(playerId), cardId)
+        ? world.resources.get(CardCatalogResource).getCard(cardId)
+        : undefined;
     },
     selectedCardId(): CardId | null {
       return world.resources.get(CardSelectionResource).getSelectedCardId();
@@ -203,7 +232,7 @@ function createGame(config: GameConfig = {}) {
     snapshot(): string[] {
       return [
         ...world.query(
-          LivingCellComponentType,
+          LivingCellTag,
           GridPositionComponentType,
           EssenceRefComponentType,
           VitalityComponentType,
@@ -220,12 +249,6 @@ function createGame(config: GameConfig = {}) {
 }
 
 describe("game simulation without a renderer", () => {
-  it("registers no display object: the simulation is headless", () => {
-    const { platform, frame } = createGame();
-    frame(16);
-    expect(platform.stage.children).toHaveLength(0);
-  });
-
   it("places the selected card where the player clicks and spends its stamina", () => {
     const game = createGame();
     game.selectCard("mushroom:start");
@@ -302,7 +325,6 @@ describe("game simulation without a renderer", () => {
     const game = createGame({ player: { initialStamina: 2 * CARD_COST.cell } });
     const afterStart = 2 * CARD_COST.cell - game.costOf("tree:start");
     expect(game.costOf("tree:five-cell-cross")).toBeGreaterThan(afterStart);
-    game.selectFamily("tree");
     game.selectCard("tree:start");
     game.clickCell(5, 5);
     expect(game.stamina()).toBe(afterStart);
@@ -312,8 +334,7 @@ describe("game simulation without a renderer", () => {
     expect(game.cellCount()).toBe(1);
     expect(game.stamina()).toBe(afterStart);
 
-    game.world.resources.get(DevSettingsResource).cardStaminaCostsDisabled =
-      true;
+    game.world.resources.get(CardRulesResource).staminaCostsDisabled = true;
     game.clickCell(6, 6);
     expect(game.cellCount()).toBe(6);
     expect(game.stamina()).toBe(afterStart);
@@ -348,7 +369,7 @@ describe("game simulation without a renderer", () => {
 
   it("neither places nor hovers when the pointer is over a UI panel", () => {
     const game = createGame();
-    const panel = new Container();
+    const panel = { parent: null };
     game.world.resources.get(UiLayersResource).add(panel);
     game.selectCard("mushroom:start");
 
@@ -375,8 +396,8 @@ describe("game simulation without a renderer", () => {
 
     const preview = game.world.resources
       .get(CardSelectionResource)
-      .getPreviewPlaceable();
-    expect(preview?.getWorldCells().map(({ x, y }) => ({ x, y }))).toEqual([
+      .getPlacementPreview();
+    expect(preview?.cells.map(({ x, y }) => ({ x, y }))).toEqual([
       { x: 3, y: 2 },
       { x: 4, y: 2 },
       { x: 5, y: 2 },
@@ -385,22 +406,21 @@ describe("game simulation without a renderer", () => {
     game.platform.pointer = null;
     game.frame();
     expect(
-      game.world.resources.get(CardSelectionResource).getPreviewPlaceable(),
+      game.world.resources.get(CardSelectionResource).getPlacementPreview(),
     ).toBeNull();
   });
 
   it("clears the map, its modifiers and the card selection", () => {
     const game = createGame();
-    game.selectFamily("tree");
     game.selectCard("tree:start");
     game.clickCell(5, 5);
     game.selectCard("tree:cell");
     game.clickCell(7, 5);
     game.advanceCycles(1);
-    const modifiers = game.world.resources.get(ModifierIndexResource);
+    const modifiers = game.world.resources.get(ModifierStoreResource);
     expect(modifiers.getAt(8, 5)).toHaveLength(1);
 
-    game.events.emit("map:clear", undefined);
+    MapUiEvents.of(game.world).emit("map:clear", undefined);
     game.frame();
 
     expect(game.cellCount()).toBe(0);
@@ -425,7 +445,7 @@ describe("game simulation without a renderer", () => {
     // 100 × 60 px : la case (5, 4) sort de l'écran mais reste dans le modèle.
     game.platform.resize(100, 60);
     game.frame();
-    const grid = game.world.resources.get(GridResource);
+    const grid = game.world.resources.get(CellGridResource);
     expect([grid.width, grid.height]).toEqual([20, 15]);
     expect(game.cellCount()).toBe(cellCount);
     expect(game.cellAt(5, 4)).not.toBeNull();
@@ -488,7 +508,6 @@ describe("game simulation without a renderer", () => {
 
   it("describes the hovered cell and the modifiers applied to it", () => {
     const game = createGame();
-    game.selectFamily("tree");
     game.selectCard("tree:start");
     game.clickCell(5, 5);
     game.selectCard("tree:cell");
@@ -503,12 +522,15 @@ describe("game simulation without a renderer", () => {
       cell: null,
       modifiers: [
         {
-          property: "degrees",
-          mode: "absolute",
+          // Posée tant que l'arbre vit : un nom, pas d'échéance.
+          name: expect.any(String),
+          attribute: "degrees",
+          operation: "add",
           value: -2,
           sourceName: "Tree",
           sourceX: 7,
           sourceY: 5,
+          remainingCycles: null,
         },
       ],
     });
@@ -581,11 +603,13 @@ describe("game simulation without a renderer", () => {
 
   it("masks seasonal weather with the debug override, then resumes it", () => {
     const game = createGame({ season: { seasonDurationInCycles: 2 } });
-    const settings = game.world.resources.get(DevSettingsResource);
+    const intents = WeatherUiEvents.of(game.world);
     const season = game.world.resources.get(SeasonStateResource);
     const weather = () => game.world.resources.get(WeatherSnapshotResource);
 
-    settings.weatherOverride = { enabled: true, windStrength: 7, degrees: 33 };
+    intents.emit("weather:override", {
+      override: { enabled: true, windStrength: 7, degrees: 33 },
+    });
     game.advanceCycles(3);
     expect(weather()).toEqual({
       cycle: 3,
@@ -594,7 +618,9 @@ describe("game simulation without a renderer", () => {
       degrees: 33,
     });
 
-    settings.weatherOverride = { enabled: false, windStrength: 7, degrees: 33 };
+    intents.emit("weather:override", {
+      override: { enabled: false, windStrength: 7, degrees: 33 },
+    });
     game.frame();
     expect(weather()).toEqual({
       cycle: 3,
@@ -606,14 +632,13 @@ describe("game simulation without a renderer", () => {
   it("produces at most one cycle per frame, whatever the frame duration", () => {
     const game = createGame({ simulation: { initialSpeed: 10, maxSpeed: 10 } });
     game.frame(5_000);
-    expect(game.world.resources.get(SimulationCycleResource).current).toBe(1);
+    expect(game.world.resources.get(SimulationStepResource).cycle).toBe(1);
   });
 
   it("gives the same world whether a cycle spans one frame or several", () => {
     let placedCells = 0;
     function play(framesPerCycle: number): string[] {
       const game = createGame();
-      game.selectFamily("flora");
       game.selectCard("flora:start");
       game.clickCell(8, 6);
       game.selectCard("flora:flora-birth");
@@ -623,7 +648,7 @@ describe("game simulation without a renderer", () => {
       for (let frame = 0; frame < 6 * framesPerCycle; frame++) {
         game.frame(1_000 / framesPerCycle);
       }
-      expect(game.world.resources.get(SimulationCycleResource).current).toBe(6);
+      expect(game.world.resources.get(SimulationStepResource).cycle).toBe(6);
       return game.snapshot();
     }
 
@@ -638,7 +663,6 @@ describe("game simulation without a renderer", () => {
       DEFAULT_FAMILY_BIRTH_SHAPE.flora,
     );
     const game = createGame();
-    game.selectFamily("flora");
     game.selectCard("flora:start");
     game.clickCell(8, 6);
     game.selectCard("flora:flora-birth");
@@ -661,7 +685,6 @@ describe("game simulation without a renderer", () => {
   it("starts a game with the birth shapes given at launch", () => {
     const { birth, parents } = layoutBirthShape("cross");
     const game = createGame({ gameData: { birthShapes: { flora: "cross" } } });
-    game.selectFamily("flora");
     game.selectCard("flora:start");
     game.clickCell(8, 6);
     game.selectCard("flora:flora-birth");
@@ -674,53 +697,51 @@ describe("game simulation without a renderer", () => {
     });
   });
 
-  it("switches the birth shape of a family during the game", () => {
-    const game = createGame();
-    const selectShape = (shapeId: BirthShapeId): void => {
-      game.events.emit("birth-shape:select", { familyId: "flora", shapeId });
-      game.frame();
-    };
-    game.selectFamily("flora");
-    game.selectCard("flora:start");
-    game.clickCell(8, 6);
+  it("plays the birth card and applies the birth rule of the launch shape", () => {
+    for (const shapeId of ["cross", "diagonal"] as const) {
+      const { birth, parents } = layoutBirthShape(shapeId);
+      const game = createGame({
+        gameData: { birthShapes: { flora: shapeId } },
+      });
+      game.selectCard("flora:start");
+      game.clickCell(8, 6);
 
-    // La carte déjà sélectionnée pose la nouvelle forme dès le changement.
-    game.selectCard("flora:flora-birth");
-    selectShape("diagonal");
-    game.clickCell(9, 5);
-    const diagonal = layoutBirthShape("diagonal");
-    expect(game.cellCount()).toBe(1 + diagonal.parents.length);
-    for (const parent of diagonal.parents) {
-      expect(game.cellAt(9 + parent.x, 5 + parent.y)).not.toBeNull();
+      // La carte pose les parents de la forme de la partie.
+      game.selectCard("flora:flora-birth");
+      game.clickCell(9, 5);
+      expect(game.cellCount()).toBe(1 + parents.length);
+      for (const parent of parents) {
+        expect(game.cellAt(9 + parent.x, 5 + parent.y)).not.toBeNull();
+      }
+
+      game.advanceCycles(1);
+      expect(game.cellAt(9 + birth.x, 5 + birth.y)).toMatchObject({
+        essenceId: "flora",
+      });
     }
-
-    // Les cellules en place suivent la règle courante : sous « cross », la
-    // diagonale posée ne fait rien naître.
-    selectShape("cross");
-    game.advanceCycles(1);
-    expect(game.cellAt(9 + diagonal.birth.x, 5 + diagonal.birth.y)).toBeNull();
-
-    selectShape("diagonal");
-    game.advanceCycles(1);
-    expect(
-      game.cellAt(9 + diagonal.birth.x, 5 + diagonal.birth.y),
-    ).toMatchObject({ essenceId: "flora" });
   });
 
-  it("ignores a birth shape for a family that follows none", () => {
-    const game = createGame();
-    const balance = game.world.resources.get(GameBalanceResource);
-    game.events.emit("birth-shape:select", {
-      familyId: "static",
-      shapeId: "cross",
-    });
-    game.frame();
-    expect(balance.birthShapeRevision).toBe(0);
-    expect(balance.getBirthShape("static")).toBeUndefined();
+  it("lets a pattern of another shape give birth to nothing", () => {
+    // Sous « cross », la diagonale posée case par case ne fait rien naître.
+    const diagonal = layoutBirthShape("diagonal");
+    const game = createGame({ gameData: { birthShapes: { flora: "cross" } } });
+    game.selectCard("flora:start");
+    game.clickCell(8, 6);
+    game.selectCard("flora:cell");
+    for (const parent of diagonal.parents) {
+      game.clickCell(9 + parent.x, 5 + parent.y);
+    }
+    expect(game.cellCount()).toBe(1 + diagonal.parents.length);
+
+    game.advanceCycles(1);
+    expect(game.cellAt(9 + diagonal.birth.x, 5 + diagonal.birth.y)).toBeNull();
   });
 
   it("plays a card created by a player, with one essence per cell", () => {
+    // Trois poses dans ce test : aucune carte ne coûte plus que le maximum.
+    const budget = 3 * CARD_COST.maximum;
     const game = createGame({
+      player: { maximumStamina: budget },
       initialHand: ["mushroom:start", "custom:sprout-line"],
       customCards: [
         {
@@ -757,7 +778,7 @@ describe("game simulation without a renderer", () => {
     expect(game.cellAt(7, 6)).toMatchObject({ essenceId: "mushroom-sprout" });
     expect(game.cellAt(8, 6)).toMatchObject({ essenceId: "mushroom-sprout" });
     expect(game.cellCount()).toBe(4);
-    expect(game.stamina()).toBe(100 - game.costOf("mushroom:start") - cost);
+    expect(game.stamina()).toBe(budget - game.costOf("mushroom:start") - cost);
 
     // Tournée d'un quart de tour, chaque case garde son essence.
     game.platform.pressKey("KeyR");
@@ -766,6 +787,35 @@ describe("game simulation without a renderer", () => {
     expect(game.cellAt(3, 3)).toMatchObject({ essenceId: "mushroom-sprout" });
     expect(game.cellAt(3, 4)).toMatchObject({ essenceId: "mushroom-sprout" });
     expect(game.cellCount()).toBe(7);
+  });
+
+  it("grows a turning mushroom along the sequence its card declares", () => {
+    const sequence = TURNING_MUSHROOM_CARD.behaviors.flatMap((behavior) =>
+      behavior.kind === "cell.relative-sequence" ? behavior.offsets : [],
+    );
+    expect(sequence.length).toBeGreaterThan(0);
+    const game = createGame();
+    game.selectCard("mushroom:start");
+    game.clickCell(2, 2);
+    game.selectCard(TURNING_MUSHROOM_CARD.id);
+    game.clickCell(5, 2);
+    expect(game.cellCount()).toBe(2);
+
+    // Chaque naissance part de la précédente ; au bout de la suite, elle
+    // recommence.
+    let head = { x: 5, y: 2 };
+    for (let step = 0; step < sequence.length + 2; step++) {
+      const offset = sequence[step % sequence.length];
+      head = { x: head.x + offset.x, y: head.y + offset.y };
+      expect(game.cellAt(head.x, head.y)).toBeNull();
+
+      game.advanceCycles(1);
+
+      expect(game.cellAt(head.x, head.y)).toMatchObject({
+        essenceId: "turning-mushroom",
+      });
+      expect(game.cellCount()).toBe(step + 3);
+    }
   });
 
   it("refuses to start with a custom card that breaks the creation rules", () => {
@@ -820,13 +870,13 @@ describe("game simulation without a renderer", () => {
     const cost =
       4 * CARD_COST.cell + CARD_COST.assignedEssence + CARD_COST.power;
     expect(game.costOf("custom:mixed")).toBe(cost);
-    expect(game.hand().get("custom:mixed")).toMatchObject({
+    expect(game.cardInHand("custom:mixed")).toMatchObject({
       // La carte prend la famille de sa première cellule.
       familyId: "mushroom",
       // Le motif de la carte marque la cellule qui porte le pouvoir.
       patternAnnotations: [{ x: 1, y: 0, label: POISON_POWER.glyph }],
     });
-    expect(game.hand().get("custom:mixed")?.rulesText).toContain(
+    expect(game.cardInHand("custom:mixed")?.rulesText).toContain(
       POISON_POWER.label,
     );
 
@@ -843,9 +893,12 @@ describe("game simulation without a renderer", () => {
 
     // Seule la fleur porte le poison ; toutes gardent la portée de la carte.
     const poisonId = POISON_POWER.behavior.id;
-    expect(game.behaviorIdsAt(7, 6)).toEqual(["seed-range", poisonId]);
+    expect(game.behaviorIdsAt(7, 6)).toEqual([
+      CUSTOM_CARD_SEED_RANGE_ID,
+      poisonId,
+    ]);
     for (const x of [6, 8, 9]) {
-      expect(game.behaviorIdsAt(x, 6)).toEqual(["seed-range"]);
+      expect(game.behaviorIdsAt(x, 6)).toEqual([CUSTOM_CARD_SEED_RANGE_ID]);
     }
   });
 
@@ -874,6 +927,7 @@ describe("game simulation without a renderer", () => {
     const game = createGame({ initialHand: undefined });
     const duplication = DUPLICATION_POWER.behavior.id;
     const poison = POISON_POWER.behavior.id;
+    const seedRange = seedRangeIdOf("flora:toxic-bloom");
 
     // La Spawn pose sa cellule en (6, 6) et ouvre la portée de semis.
     game.selectCard("fixture:spawn");
@@ -886,18 +940,18 @@ describe("game simulation without a renderer", () => {
       expect(game.cellAt(x, 6)).toBeNull();
       expect(game.cellAt(x, 7)).toMatchObject({ essenceId: "flora" });
       expect(game.behaviorIdsAt(x, 7)).toEqual([
-        "seed-range",
+        seedRange,
         duplication,
         poison,
       ]);
     }
     expect(game.cellAt(8, 8)).toMatchObject({ essenceId: "flora" });
-    expect(game.behaviorIdsAt(8, 8)).toEqual(["seed-range", poison]);
+    expect(game.behaviorIdsAt(8, 8)).toEqual([seedRange, poison]);
     expect(game.cellAt(7, 8)).toBeNull();
     expect(game.cellAt(9, 8)).toBeNull();
 
     // Contrairement à la Spawn, elle reste en main une fois posée.
-    expect(game.hand().has("flora:toxic-bloom")).toBe(true);
+    expect(isCardInHand(game.hand(), "flora:toxic-bloom")).toBe(true);
     expect(game.stamina()).toBe(
       100 - game.costOf("fixture:spawn") - game.costOf("flora:toxic-bloom"),
     );
@@ -923,9 +977,7 @@ describe("game simulation without a renderer", () => {
     ];
 
     for (const playerId of [DEFAULT_PLAYER_ID, THIRD_LOCAL_PLAYER_ID]) {
-      expect(game.hand(playerId).cards.map(({ id }) => id)).toEqual(
-        startingCards,
-      );
+      expect(game.hand(playerId).cardIds).toEqual(startingCards);
     }
     // Chaque joueur a sa propre main.
     expect(game.hand(THIRD_LOCAL_PLAYER_ID)).not.toBe(game.hand());
@@ -950,8 +1002,10 @@ describe("game simulation without a renderer", () => {
     expect(game.stamina()).toBe(100 - spawnCost);
 
     // Jouée, elle quitte la main de ce joueur seulement.
-    expect(game.hand().has("fixture:spawn")).toBe(false);
-    expect(game.hand(THIRD_LOCAL_PLAYER_ID).has("fixture:spawn")).toBe(true);
+    expect(isCardInHand(game.hand(), "fixture:spawn")).toBe(false);
+    expect(
+      isCardInHand(game.hand(THIRD_LOCAL_PLAYER_ID), "fixture:spawn"),
+    ).toBe(true);
     game.frame();
     expect(game.selectedCardId()).toBeNull();
     game.selectCard("fixture:spawn");
@@ -962,7 +1016,7 @@ describe("game simulation without a renderer", () => {
     game.selectCard("mushroom:mushroom-birth");
     game.clickCell(7, 5);
     expect(game.cellCount()).toBe(1 + parents.length);
-    expect(game.hand().has("mushroom:mushroom-birth")).toBe(true);
+    expect(isCardInHand(game.hand(), "mushroom:mushroom-birth")).toBe(true);
     expect(game.selectedCardId()).toBe("mushroom:mushroom-birth");
 
     // Inerte : la cellule Fixture ne bouge pas au fil des cycles.
@@ -980,19 +1034,18 @@ describe("game simulation without a renderer", () => {
     // Pas assez de stamina.
     game.clickCell(5, 5);
     expect(game.cellCount()).toBe(0);
-    expect(game.hand().has("fixture:spawn")).toBe(true);
+    expect(isCardInHand(game.hand(), "fixture:spawn")).toBe(true);
 
     // Hors de la carte.
-    game.world.resources.get(DevSettingsResource).cardStaminaCostsDisabled =
-      true;
+    game.world.resources.get(CardRulesResource).staminaCostsDisabled = true;
     game.clickCell(GRID.gridWidth - 1, GRID.gridHeight - 1);
     expect(game.cellCount()).toBe(0);
-    expect(game.hand().has("fixture:spawn")).toBe(true);
+    expect(isCardInHand(game.hand(), "fixture:spawn")).toBe(true);
     expect(game.selectedCardId()).toBe("fixture:spawn");
 
     game.clickCell(5, 5);
     expect(game.cellCount()).toBe(1);
-    expect(game.hand().has("fixture:spawn")).toBe(false);
+    expect(isCardInHand(game.hand(), "fixture:spawn")).toBe(false);
   });
 
   it("places a single-use card only once for two clicks in the same frame", () => {
@@ -1009,19 +1062,16 @@ describe("game simulation without a renderer", () => {
 
     expect(game.cellCount()).toBe(1);
     expect(game.stamina()).toBe(100 - game.costOf("fixture:spawn"));
-    expect(game.hand().has("fixture:spawn")).toBe(false);
+    expect(isCardInHand(game.hand(), "fixture:spawn")).toBe(false);
   });
 
   it("only lets a player play the cards of their own hand", () => {
     const game = createGame({ initialHand: ["mushroom:start"] });
-    const catalog = game.world.resources.get(CardCatalogResource);
-    const cell = catalog.getCard("mushroom:cell")!;
-
     game.selectCard("mushroom:cell");
     expect(game.selectedCardId()).toBeNull();
 
     // La carte reçue devient jouable, pour ce joueur seulement.
-    expect(game.hand().add(cell)).toBe(true);
+    expect(addCardToHand(game.hand(), "mushroom:cell")).toBe(true);
     game.selectCard("mushroom:cell");
     expect(game.selectedCardId()).toBe("mushroom:cell");
 
@@ -1039,12 +1089,12 @@ describe("game simulation without a renderer", () => {
     game.clickCell(5, 5);
     game.selectCard("mushroom:cell");
 
-    expect(game.hand().remove("mushroom:cell")).toBe(true);
+    expect(removeCardFromHand(game.hand(), "mushroom:cell")).toBe(true);
     game.clickCell(6, 5);
 
     expect(game.selectedCardId()).toBeNull();
     expect(game.cellCount()).toBe(1);
-    expect(game.hand().cards.map(({ id }) => id)).toEqual(["mushroom:start"]);
+    expect(game.hand().cardIds).toEqual(["mushroom:start"]);
   });
 
   it("refuses to start with an unknown card in the initial hand", () => {
@@ -1076,12 +1126,11 @@ describe("game simulation without a renderer", () => {
     game.frame();
 
     expect(creator.isOpen).toBe(false);
-    expect(game.hand().cards.map(({ id }) => id)).toEqual([
-      "mushroom:start",
-      "custom:1",
-    ]);
-    expect(game.hand(THIRD_LOCAL_PLAYER_ID).has("custom:1")).toBe(false);
-    expect(game.hand().get("custom:1")).toMatchObject({
+    expect(game.hand().cardIds).toEqual(["mushroom:start", "custom:1"]);
+    expect(isCardInHand(game.hand(THIRD_LOCAL_PLAYER_ID), "custom:1")).toBe(
+      false,
+    );
+    expect(game.cardInHand("custom:1")).toMatchObject({
       label: "Custom 1",
       familyId: "mushroom",
       staminaCost: cost,
@@ -1103,7 +1152,7 @@ describe("game simulation without a renderer", () => {
     emit("card-creator:cell", { x: 0, y: 0 });
     emit("card-creator:validate", undefined);
     game.frame();
-    expect(game.hand().get("custom:2")).toMatchObject({
+    expect(game.cardInHand("custom:2")).toMatchObject({
       familyId: "tree",
       staminaCost: CARD_COST.cell,
     });
@@ -1141,7 +1190,9 @@ describe("game simulation without a renderer", () => {
     expect(creator.cost).toBe(cost);
 
     step("card-creator:validate", undefined);
-    expect(game.hand().get("custom:1")).toMatchObject({ staminaCost: cost });
+    expect(game.cardInHand("custom:1")).toMatchObject({
+      staminaCost: cost,
+    });
 
     game.selectCard("mushroom:start");
     game.clickCell(5, 5);
@@ -1159,7 +1210,7 @@ describe("game simulation without a renderer", () => {
     const life = (x: number, y: number) =>
       game.world.requireComponent(
         game.world.resources
-          .get(SpatialIndexResource)
+          .get(CellSpatialResource)
           .getAt(x, y, GRID.gridWidth)!,
         VitalityComponentType,
       ).life;
@@ -1172,7 +1223,7 @@ describe("game simulation without a renderer", () => {
     const game = createGame({ initialHand: ["mushroom:start"] });
     const creator = game.world.resources.get(CardCreatorResource);
     const emit = game.events.emit.bind(game.events);
-    const handSize = () => game.hand().size;
+    const handSize = () => game.hand().cardIds.length;
 
     // Créateur fermé : les gestes sont ignorés.
     emit("card-creator:family", { familyId: "mushroom" });
@@ -1219,23 +1270,253 @@ describe("game simulation without a renderer", () => {
   it("lets a family reproduce only once its cells are grown", () => {
     const { birth } = layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.flora);
     const game = createGame({ gameData: { growthCycles: { flora: 2 } } });
-    game.selectFamily("flora");
-    game.selectCard("flora:start");
-    game.clickCell(8, 6);
+    placeSpawn(game);
     game.selectCard("flora:flora-birth");
-    game.clickCell(9, 5);
+    game.clickCell(6, 1);
     const placed = game.cellCount();
 
     // Les parents poussent encore au cycle 1 : aucune naissance.
     game.advanceCycles(1);
     expect(game.cellCount()).toBe(placed);
-    expect(game.cellAt(9 + birth.x, 5 + birth.y)).toBeNull();
+    expect(game.cellAt(6 + birth.x, 1 + birth.y)).toBeNull();
 
     // Adultes au cycle 2, ils font naître la case vide.
     game.advanceCycles(1);
-    expect(game.cellAt(9 + birth.x, 5 + birth.y)).toMatchObject({
+    expect(game.cellAt(6 + birth.x, 1 + birth.y)).toMatchObject({
       essenceId: "flora",
     });
+  });
+
+  /** Composant d'une cellule posée, pour lire ou forcer son état. */
+  function componentAt<T>(
+    game: ReturnType<typeof createGame>,
+    x: number,
+    y: number,
+    type: ComponentType<T>,
+  ): T {
+    const entity = game.world.resources
+      .get(CellSpatialResource)
+      .getAt(x, y, GRID.gridWidth)!;
+    return game.world.requireComponent(entity, type);
+  }
+
+  /**
+   * Joue la Spawn : sa Fixture en (5, 5) ne pousse pas et ouvre aussitôt une
+   * portée de semis de 4 cases, là où une cellule qui pousse n'en ouvre pas.
+   */
+  function placeSpawn(game: ReturnType<typeof createGame>): void {
+    game.selectCard("fixture:spawn");
+    game.clickCell(4, 4);
+    expect(game.cellAt(5, 5)).toMatchObject({ essenceId: "fixture" });
+  }
+
+  it("gives the spawn fixture no reproducibility", () => {
+    const game = createGame({ gameData: { growthCycles: NO_GROWTH_CYCLES } });
+    placeSpawn(game);
+    expect(componentAt(game, 5, 5, ReproductionComponentType).points).toBe(0);
+  });
+
+  it("lists in the tooltip the modifiers a cell carries, with itself as their author", () => {
+    const game = createGame({ gameData: { growthCycles: NO_GROWTH_CYCLES } });
+    placeSpawn(game);
+    const tileInfo = game.world.resources.get(TileInfoExtractionResource);
+    // Innés : ni nom d'effet, ni échéance.
+    const own = {
+      name: null,
+      sourceName: "Fixture",
+      sourceX: 5,
+      sourceY: 5,
+      remainingCycles: null,
+    };
+
+    game.hoverCell(5, 5);
+    // La portée que donne la carte, puis l'immunité de l'essence.
+    expect(tileInfo.view?.modifiers).toEqual(
+      expect.arrayContaining([
+        {
+          attribute: "seedRange",
+          operation: "add",
+          value: declaredSeedRange(
+            CARD_DEFINITIONS.find(({ id }) => id === "fixture:spawn")!
+              .behaviors,
+          ),
+          ...own,
+        },
+        {
+          attribute: "damageResistance",
+          operation: "add",
+          value: 1,
+          ...own,
+        },
+      ]),
+    );
+    expect(tileInfo.view?.modifiers).toHaveLength(2);
+    // Sans modificateur de vie maximale, l'infobulle montre la base.
+    expect(tileInfo.view?.cell).toMatchObject(
+      componentAt(game, 5, 5, VitalityComponentType),
+    );
+  });
+
+  it("leaves the spawn fixture untouched by its neighbours' damage", () => {
+    const game = createGame({ gameData: { growthCycles: NO_GROWTH_CYCLES } });
+    placeSpawn(game);
+    game.selectCard("flora:cell");
+    game.clickCell(7, 5);
+    game.selectCard("flora:poison-flora");
+    game.clickCell(6, 5);
+    const lifeAt = (x: number, y: number) =>
+      componentAt(game, x, y, VitalityComponentType).life;
+    const full = lifeAt(5, 5);
+
+    // Le poison frappe ses deux voisines ; la Fixture annule tous ses dégâts.
+    game.advanceCycles(3);
+    expect(lifeAt(7, 5)).toBe(full - 30);
+    expect(lifeAt(5, 5)).toBe(full);
+  });
+
+  it("opens no seed range around a cell until it is grown", () => {
+    const game = createGame({
+      gameData: { growthCycles: { ...NO_GROWTH_CYCLES, mushroom: 2 } },
+    });
+    // Le semis à l'aveugle de la carte Start ne dépend d'aucune portée.
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    const stamina = game.stamina();
+    game.selectCard("mushroom:cell");
+    const sowNextToIt = () => game.clickCell(6, 5);
+
+    // Tant que la cellule pousse, rien ne se sème à côté d'elle.
+    sowNextToIt();
+    expect(game.cellAt(6, 5)).toBeNull();
+    game.advanceCycles(1);
+    sowNextToIt();
+    expect(game.cellAt(6, 5)).toBeNull();
+    expect(game.stamina()).toBe(stamina);
+
+    // Adulte au cycle 2, elle ouvre sa portée.
+    game.advanceCycles(1);
+    sowNextToIt();
+    expect(game.cellAt(6, 5)).toMatchObject({ essenceId: "mushroom" });
+    expect(game.stamina()).toBe(stamina - game.costOf("mushroom:cell"));
+  });
+
+  it("keeps the cycle effect of a growing cell silent until it is grown", () => {
+    const game = createGame({
+      gameData: { growthCycles: { ...NO_GROWTH_CYCLES, flora: 2 } },
+    });
+    placeSpawn(game);
+    game.selectCard("flora:cell");
+    game.clickCell(8, 6);
+    game.selectCard("flora:poison-flora");
+    game.clickCell(9, 6);
+    const lifeOfNeighbor = () =>
+      componentAt(game, 8, 6, VitalityComponentType).life;
+    const full = lifeOfNeighbor();
+
+    // Le poison pousse encore au cycle 1 : sa voisine ne perd rien.
+    game.advanceCycles(1);
+    expect(lifeOfNeighbor()).toBe(full);
+
+    // Adulte au cycle 2, il retire 10 points de vie par cycle.
+    game.advanceCycles(1);
+    expect(lifeOfNeighbor()).toBe(full - 10);
+    game.advanceCycles(1);
+    expect(lifeOfNeighbor()).toBe(full - 20);
+  });
+
+  it("gives no death effect to a cell that dies while growing", () => {
+    const GROWTH = 3;
+    /**
+     * Un poison adulte en (7, 5) tue l'explosive en (8, 5), entre lui et un
+     * témoin en (9, 5). `explosiveAge` : cycles vécus par l'explosive avant
+     * le coup fatal.
+     */
+    const killExplosive = (explosiveAge: number) => {
+      const game = createGame({
+        gameData: { growthCycles: { ...NO_GROWTH_CYCLES, flora: GROWTH } },
+      });
+      placeSpawn(game);
+      game.selectCard("flora:poison-flora");
+      game.clickCell(7, 5);
+      game.advanceCycles(GROWTH);
+      game.selectCard("flora:explosive-flora");
+      game.clickCell(8, 5);
+      game.selectCard("flora:cell");
+      game.clickCell(9, 5);
+      game.advanceCycles(explosiveAge);
+
+      // Le prochain coup de poison (10 dégâts) l'achève.
+      componentAt(game, 8, 5, VitalityComponentType).life = 10;
+      game.advanceCycles(1);
+      expect(game.cellAt(8, 5)).toBeNull();
+      return game;
+    };
+
+    // Morte au cycle 1 de sa pousse : pas d'explosion, ses voisines vivent.
+    const young = killExplosive(0);
+    expect(young.cellAt(7, 5)).not.toBeNull();
+    expect(young.cellAt(9, 5)).not.toBeNull();
+    const witness = componentAt(young, 9, 5, VitalityComponentType);
+    expect(witness.life).toBe(witness.maximumLife);
+
+    // Morte adulte : l'explosion emporte ses deux voisines.
+    const adult = killExplosive(GROWTH);
+    expect(adult.cellAt(7, 5)).toBeNull();
+    expect(adult.cellAt(9, 5)).toBeNull();
+  });
+
+  it("holds the birth effect of a cell until it is grown, then applies it once", () => {
+    const game = createGame({
+      gameData: { growthCycles: { ...NO_GROWTH_CYCLES, mushroom: 2 } },
+    });
+    placeSpawn(game);
+    game.selectCard("mushroom:cell");
+    game.clickCell(7, 5);
+    const pointsOfNeighbor = () =>
+      componentAt(game, 7, 5, ReproductionComponentType).points;
+    const initial = pointsOfNeighbor();
+
+    // Vitality : +5 de reproductibilité aux voisines, à la naissance.
+    game.selectCard("mushroom:vitality-mushroom");
+    game.clickCell(8, 5);
+    game.frame();
+    expect(pointsOfNeighbor()).toBe(initial);
+    game.advanceCycles(1);
+    expect(pointsOfNeighbor()).toBe(initial);
+
+    // Adulte au cycle 2 : l'effet de naissance se déclenche, une seule fois.
+    game.advanceCycles(1);
+    expect(pointsOfNeighbor()).toBe(initial + 5);
+    game.advanceCycles(2);
+    expect(pointsOfNeighbor()).toBe(initial + 5);
+  });
+
+  it("applies the birth effect at once for a family that does not grow", () => {
+    const game = createGame();
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    const initial = componentAt(game, 5, 5, ReproductionComponentType).points;
+
+    game.selectCard("mushroom:vitality-mushroom");
+    game.clickCell(6, 5);
+    game.frame();
+    expect(componentAt(game, 5, 5, ReproductionComponentType).points).toBe(
+      initial + 5,
+    );
+  });
+
+  it("raises the aura of a tree only once it is grown", () => {
+    const game = createGame({
+      gameData: { growthCycles: { ...NO_GROWTH_CYCLES, tree: 2 } },
+    });
+    const modifiers = game.world.resources.get(ModifierStoreResource);
+    game.selectCard("tree:start");
+    game.clickCell(5, 5);
+
+    game.advanceCycles(1);
+    expect(modifiers.getAt(6, 5)).toHaveLength(0);
+    game.advanceCycles(1);
+    expect(modifiers.getAt(6, 5)).toHaveLength(1);
   });
 
   it("shows no reproduction score for a growing cell", () => {
@@ -1312,7 +1593,6 @@ describe("game simulation without a renderer", () => {
   it("re-extracts the cells hurt or killed by a neighbour's effect", () => {
     const game = createGame();
     const extraction = game.world.resources.get(MapExtractionResource);
-    game.selectFamily("flora");
     game.selectCard("flora:start");
     game.clickCell(8, 6);
     game.selectCard("flora:poison-flora");

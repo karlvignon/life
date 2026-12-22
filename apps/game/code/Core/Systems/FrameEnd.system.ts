@@ -1,9 +1,9 @@
 import type { System } from "../ECS/System";
 import { SystemPhase } from "../ECS/System";
+import { FrameEventQueuesResource } from "../Events/FrameEvents";
 import {
   FrameStatsResource,
   InputStateResource,
-  UiEventsResource,
 } from "../Runtime/RuntimeResources";
 
 /** Marque le début du rendu pour la mesure du temps de frame. */
@@ -26,7 +26,7 @@ export class FrameEndSystem implements System {
   readonly priority = 1_000;
   readonly writes = [
     InputStateResource,
-    UiEventsResource,
+    FrameEventQueuesResource,
     FrameStatsResource,
   ] as const;
 
@@ -34,7 +34,9 @@ export class FrameEndSystem implements System {
     const input = world.resources.get(InputStateResource);
     input.pointerPresses.length = 0;
     input.keysPressed.length = 0;
-    world.resources.get(UiEventsResource).clear();
+    for (const queue of world.resources.get(FrameEventQueuesResource)) {
+      queue.clear();
+    }
     const stats = world.resources.get(FrameStatsResource);
     stats.lastRenderDurationMs = performance.now() - stats.renderStartedAtMs;
   }

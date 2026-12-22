@@ -1,92 +1,118 @@
+import { PlantsBalanceResource } from "../../Plants/Resources/PlantsBalance.resource";
 import {
-  LivingCellComponentType,
-  CellChangeLogResource,
-  CellModifierStoreResource,
+  AttributeChangeLogResource,
+  createCellAttributeReader,
+  createEffectApplier,
+  type EffectContext,
+  ModifierStoreResource,
+} from "../../Attributes/main";
+import {
+  LivingCellTag,
   CellRevisionResource,
   GridPositionComponentType,
-  SimulationCycleResource,
   VitalityComponentType,
-  WeatherSnapshotResource,
-  type EnvironmentalModifierRecord,
 } from "../../Core/Contracts/Cell.contract";
+import { WeatherSnapshotResource } from "../../Core/Contracts/Weather.contract";
+import {
+  simulationStepActive,
+  SimulationStepResource,
+} from "../../Core/Contracts/Simulation.contract";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
+import { PLANTS_SYSTEMS } from "../SystemNames";
+import { BehaviorSetComponentType } from "../Components/BehaviorSet.component";
 import { EssenceRefComponentType } from "../Components/EssenceRef.component";
+import {
+  DyingTag,
+  LifecycleStateComponentType,
+} from "../Components/LifecycleState.component";
 import { BehaviorCatalogResource } from "../Resources/BehaviorCatalog.resource";
 import { EssenceCatalogResource } from "../Resources/EssenceCatalog.resource";
-import { EvolutionPipelineResource } from "../Resources/EvolutionPipeline.resource";
-import {
-  weatherLifeDelta,
-  type LocalWeather,
-} from "../Utilities/WeatherEffects";
+import { weatherLifeDelta } from "../Behaviors/Weather/WeatherEffects";
+
+/** La météo n'a pas de cellule source : l'effet vient du monde. */
+const WEATHER: EffectContext = Object.freeze({ cause: "weather" });
 
 /**
  * Applique les répercussions météo une fois par pas de simulation, après
  * matérialisation des naissances du cycle (point de synchronisation).
+ *
+ * Ce système ne décide que du montant : une perte de vie est un effet
+ * `damage`, un gain un effet `heal`, appliqués par le moteur d'attributs. Une
+ * cellule laissée sans vie est remise à LifecycleSystem, qui la fait mourir.
  */
 export class WeatherEffectSystem implements System {
-  readonly name = "plants.weather-effects";
+  readonly name = PLANTS_SYSTEMS.weatherEffects;
   readonly phase = SystemPhase.Simulation;
-  readonly after = ["plants.generation-merge"];
+  readonly after = [PLANTS_SYSTEMS.generationMerge] as const;
   readonly flushCommandsBefore = true;
+  readonly runIf = simulationStepActive;
   readonly reads = [
     WeatherSnapshotResource,
-    SimulationCycleResource,
+    SimulationStepResource,
     EssenceCatalogResource,
     BehaviorCatalogResource,
-    CellModifierStoreResource,
-    LivingCellComponentType,
+    ModifierStoreResource,
+    LivingCellTag,
     GridPositionComponentType,
     EssenceRefComponentType,
+    // Modificateurs innés : comportements et état de pousse de la cellule.
+    BehaviorSetComponentType,
+    LifecycleStateComponentType,
+    PlantsBalanceResource,
   ];
   readonly writes = [
-    VitalityComponentType,
-    EvolutionPipelineResource,
+    DyingTag,
+    // Vitalité, reproduction et modificateurs ne changent que par effets :
+    // la façade des effets le déclare pour eux.
+    AttributeChangeLogResource,
     CellRevisionResource,
-    CellChangeLogResource,
   ];
 
   execute({ world, commands }: Parameters<System["execute"]>[0]): void {
-    const pipeline = world.resources.get(EvolutionPipelineResource);
-    if (!pipeline.stepActive) return;
-    const weather = world.resources.tryGet(WeatherSnapshotResource);
-    if (!weather) return;
-    const cycle = world.resources.get(SimulationCycleResource).current;
+    if (!world.resources.has(WeatherSnapshotResource)) return;
+    const cycle = world.resources.get(SimulationStepResource).cycle;
     const essences = world.resources.get(EssenceCatalogResource);
     const behaviors = world.resources.get(BehaviorCatalogResource);
-    const modifierStore = world.resources.get(CellModifierStoreResource);
-    const changeLog = world.resources.get(CellChangeLogResource);
+    const attributes = createCellAttributeReader(world);
+    const effects = createEffectApplier(world, commands, attributes);
     let stateChanged = false;
 
-    for (const [entity, , position, essenceRef, vitality] of world.query(
-      LivingCellComponentType,
-      GridPositionComponentType,
-      EssenceRefComponentType,
-      VitalityComponentType,
-    )) {
-      if (pipeline.dying.has(entity)) continue;
+    for (const [entity, , position, essenceRef] of world
+      .query(
+        LivingCellTag,
+        GridPositionComponentType,
+        EssenceRefComponentType,
+        VitalityComponentType,
+        // Une cellule déjà condamnée par l'évolution ne subit plus la météo.
+      )
+      .without(DyingTag)) {
       const weatherBehaviorIds = essences.get(
         essenceRef.essenceId,
       ).weatherBehaviorIds;
       if (weatherBehaviorIds.length === 0) continue;
-      const localWeather = applyModifiers(
-        weather,
-        modifierStore.getAt(position.x, position.y),
-      );
+      // Météo vue par la cellule : modificateurs de sa case appliqués.
+      const localWeather = {
+        degrees: attributes.current(entity, "degrees"),
+        windStrength: attributes.current(entity, "windStrength"),
+      };
       let lifeDelta = 0;
       for (const id of weatherBehaviorIds) {
         lifeDelta += weatherLifeDelta(behaviors.get(id), localWeather, cycle);
       }
       if (lifeDelta === 0) continue;
-      vitality.life += lifeDelta;
-      changeLog.push({
-        x: position.x,
-        y: position.y,
-        alive: true,
-        essenceId: essenceRef.essenceId,
-      });
+      // Une perte de vie est un coup : la résistance de la cellule s'y
+      // applique. Un gain ne dépasse pas sa vie maximale.
+      const outcome = effects.apply(
+        lifeDelta < 0
+          ? { type: "damage", amount: -lifeDelta }
+          : { type: "heal", amount: lifeDelta },
+        { x: position.x, y: position.y, entity },
+        WEATHER,
+      );
+      if (!outcome.applied) continue;
       stateChanged = true;
-      if (vitality.life <= 0) pipeline.dying.add(entity);
+      if (outcome.lethal) commands.addTag(entity, DyingTag);
     }
 
     if (stateChanged) {
@@ -95,21 +121,4 @@ export class WeatherEffectSystem implements System {
       );
     }
   }
-}
-
-function applyModifiers(
-  weather: LocalWeather,
-  modifiers: ReadonlyArray<EnvironmentalModifierRecord>,
-): LocalWeather {
-  const local = {
-    degrees: weather.degrees,
-    windStrength: weather.windStrength,
-  };
-  for (const modifier of modifiers) {
-    local[modifier.property] =
-      modifier.mode === "absolute"
-        ? local[modifier.property] + modifier.value
-        : local[modifier.property] * (1 + modifier.value);
-  }
-  return local;
 }

@@ -1,4 +1,5 @@
 import type { System } from "../../Core/ECS/System";
+import { MAP_SYSTEMS } from "../SystemNames";
 import { SystemPhase } from "../../Core/ECS/System";
 import { ScreenSizeResource } from "../../Core/Runtime/RuntimeResources";
 import { MapCameraResource } from "../Resources/MapCamera.resource";
@@ -10,7 +11,7 @@ import { MapViewportResource } from "../Resources/MapViewport.resource";
  * ce qui dépasse de l'écran n'est simplement pas visible.
  */
 export class GridLayoutSystem implements System {
-  readonly name = "map.grid-layout";
+  readonly name = MAP_SYSTEMS.gridLayout;
   readonly phase = SystemPhase.Input;
   readonly reads = [ScreenSizeResource, MapCameraResource] as const;
   readonly writes = [MapViewportResource] as const;

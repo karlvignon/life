@@ -1,6 +1,6 @@
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
-import { DevSettingsResource } from "../../Core/Runtime/RuntimeResources";
+import { DevSettingsResource } from "../../Core/Contracts/DevSettings.contract";
 import { MapExtractionResource } from "../Resources/MapExtraction.resource";
 import { MapViewResource } from "../Resources/MapView.resource";
 import { MapViewportResource } from "../Resources/MapViewport.resource";

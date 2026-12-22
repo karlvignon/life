@@ -1,6 +1,7 @@
 import type { CardDefinition } from "../Card.type";
 import { cardPattern } from "../CardPattern";
 import { HEAL_POWER } from "../CardPower";
+import { seedRangeBehavior } from "../SeedRange";
 
 export const HEAL_MUSHROOM_CARD = Object.freeze({
   id: "mushroom:heal-mushroom",
@@ -11,8 +12,5 @@ export const HEAL_MUSHROOM_CARD = Object.freeze({
   patternAnnotations: Object.freeze([
     Object.freeze({ x: 1, y: 1, label: "N" }),
   ]),
-  behaviors: Object.freeze([
-    { type: "seed-range" as const, value: 3 },
-    HEAL_POWER.behavior,
-  ]),
+  behaviors: Object.freeze([seedRangeBehavior(3), HEAL_POWER.behavior]),
 }) satisfies CardDefinition;

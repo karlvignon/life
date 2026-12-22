@@ -1,34 +1,29 @@
-import type { Container } from "pixi.js";
-import { SimulationCycleResource } from "./Contracts/Cell.contract";
-import { FrameEventQueue } from "./Events/FrameEventQueue";
+import { FrameEventQueuesResource } from "./Events/FrameEvents";
 import { Controls } from "./Resources/Controls.resource";
-import {
-  GameBalance,
-  type GameDataConfig,
-} from "./Resources/GameBalance.resource";
 import { GameClock } from "./Resources/GameClock.resource";
 import type { GameRuntime } from "./Runtime/GameRuntime";
-import type { GamePlatform } from "./Runtime/Platform";
+import type { GamePlatform, HitTarget } from "./Runtime/Platform";
 import {
   ControlsResource,
-  createDevSettings,
-  DevSettingsResource,
   FrameStatsResource,
-  GameBalanceResource,
   GameClockResource,
   InputStateResource,
   PlatformResource,
   ScreenSizeResource,
   SimulationSpeedResource,
-  StageResource,
-  UiEventsResource,
   UiLayersResource,
-  type DevSettings,
   type InputState,
 } from "./Runtime/RuntimeResources";
-import { isInsideUiLayer } from "./Rendering/UiLayer";
+import {
+  createDevSettings,
+  DevSettingsResource,
+  type DevSettings,
+} from "./Contracts/DevSettings.contract";
+import { SimulationControlEvents } from "./Contracts/Simulation.contract";
+import { isInsideUiLayer } from "./Runtime/UiLayers";
 import { FrameEndSystem, RenderTimerSystem } from "./Systems/FrameEnd.system";
 import { GameCycleSystem } from "./Systems/GameCycle.system";
+import { installSimulationStep } from "./Systems/SimulationStep.system";
 import { InputSystem } from "./Systems/Input.system";
 import type { GameControlsConfig } from "./Types/Controls.type";
 import {
@@ -40,7 +35,6 @@ import {
 
 export interface CoreFeatureConfig {
   readonly simulation?: SimulationSpeedConfig;
-  readonly gameData?: GameDataConfig;
   readonly controls?: GameControlsConfig;
   readonly devSettings?: Partial<DevSettings>;
 }
@@ -66,11 +60,10 @@ export function registerCoreFeature(
     keysPressed: [],
     keysHeld: new Set(),
   };
-  const uiLayers = new Set<Container>();
+  const uiLayers = new Set<HitTarget>();
 
   runtime
     .addResource(PlatformResource, platform)
-    .addResource(StageResource, platform.stage)
     .addResource(UiLayersResource, uiLayers)
     .addResource(ScreenSizeResource, {
       ...platform.getScreenSize(),
@@ -82,21 +75,22 @@ export function registerCoreFeature(
       renderStartedAtMs: 0,
       lastRenderDurationMs: 0,
     })
-    .addResource(UiEventsResource, new FrameEventQueue<object>())
+    .addResource(FrameEventQueuesResource, new Set())
     .addResource(SimulationSpeedResource, {
       stepsPerSecond: Math.min(maximum, Math.max(minimum, initial)),
       minimum,
       maximum,
     })
     .addResource(GameClockResource, new GameClock())
-    .addResource(SimulationCycleResource, { current: 0 })
-    .addResource(GameBalanceResource, new GameBalance(config.gameData))
     .addResource(ControlsResource, new Controls(config.controls))
     .addResource(DevSettingsResource, createDevSettings(config.devSettings))
     .addSystem(new InputSystem())
     .addSystem(new GameCycleSystem())
     .addSystem(new RenderTimerSystem())
     .addSystem(new FrameEndSystem());
+
+  installSimulationStep(runtime);
+  SimulationControlEvents.install(runtime.world);
 
   // Les événements discrets de l'hôte sont mis en file pour la phase Input.
   const offPointerDown = platform.onPointerDown((press) => {
@@ -115,3 +109,6 @@ export function registerCoreFeature(
     offKeyDown();
   });
 }
+
+export { CORE_SYSTEMS } from "./SystemNames";
+export { installSimulationStep } from "./Systems/SimulationStep.system";

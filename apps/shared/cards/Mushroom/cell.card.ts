@@ -1,5 +1,6 @@
 import type { CardDefinition } from "../Card.type";
 import { cardPattern } from "../CardPattern";
+import { seedRangeBehavior } from "../SeedRange";
 
 export const MUSHROOM_CELL_CARD = Object.freeze({
   id: "mushroom:cell",
@@ -8,5 +9,5 @@ export const MUSHROOM_CELL_CARD = Object.freeze({
   label: "Cell",
   rulesText:
     "Pose 1 Mushroom. Quatre alliés en croix font naître une cellule au centre.",
-  behaviors: Object.freeze([{ type: "seed-range" as const, value: 3 }]),
+  behaviors: Object.freeze([seedRangeBehavior(3)]),
 }) satisfies CardDefinition;

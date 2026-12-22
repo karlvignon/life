@@ -1,5 +1,9 @@
+import { MUSHROOM_SPROUT_REPRODUCTION_POINTS } from "@/shared/contracts/Essence";
 import { defineEssence } from "../EssenceDefinition";
-import { FAMILY_BIRTH_BEHAVIOR_ID } from "./builtinBehaviors";
+import {
+  FAMILY_BIRTH_BEHAVIOR_ID,
+  FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID,
+} from "./builtinBehaviors";
 
 export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
   defineEssence({
@@ -15,8 +19,15 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     evolutionBehaviorIds: ["highlife-b36-s23"],
   }),
   defineEssence({ id: "static", name: "Static", color: 0xf97316 }),
-  // Inerte : ni naissance, ni effet de météo. Sert de point de départ.
-  defineEssence({ id: "fixture", name: "Fixture", color: 0x94a3b8 }),
+  // Inerte : ni naissance, ni reproductibilité, ni effet de météo, insensible
+  // aux dégâts. Sert de point de départ.
+  defineEssence({
+    id: "fixture",
+    name: "Fixture",
+    color: 0x94a3b8,
+    initialState: { reproductionPoints: 0 },
+    modifierBehaviorIds: [FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID],
+  }),
   defineEssence({
     id: "mushroom",
     familyId: "mushroom",
@@ -32,7 +43,7 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     name: "Mushroom sprout",
     color: 0x8b4513,
     assignable: true,
-    initialState: { reproductionPoints: 7 },
+    initialState: { reproductionPoints: MUSHROOM_SPROUT_REPRODUCTION_POINTS },
     evolutionBehaviorIds: [FAMILY_BIRTH_BEHAVIOR_ID, "mushroom-sprout-birth"],
     weatherBehaviorIds: ["mushroom-cold-damage"],
   }),

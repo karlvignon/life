@@ -9,8 +9,11 @@ import type {
 import { CARD_COST } from "@/shared/cards/CardCost";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import type { EssenceCatalog } from "../../Plants/main";
-import { CardFactory, type BirthShapeResolver } from "../Factory/Card.factory";
-import type { Card } from "../Model/Card";
+import {
+  CardFactory,
+  type BirthShapeResolver,
+} from "../Definitions/CardFactory";
+import type { Card } from "../Definitions/Card";
 import type {
   CardId,
   EssenceFamily,

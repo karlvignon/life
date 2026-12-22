@@ -2,27 +2,34 @@ import {
   SelectedPlayerResource,
   TeamMembershipComponentType,
 } from "../../Core/Contracts/Player.contract";
+import {
+  createCellAttributeReader,
+  ModifierStoreResource,
+} from "../../Attributes/main";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
 import type { World } from "../../Core/ECS/World";
-import { DevSettingsResource } from "../../Core/Runtime/RuntimeResources";
+import { DevSettingsResource } from "../../Core/Contracts/DevSettings.contract";
 import {
   createCellGrowthReader,
   effectiveReproductionPoints,
-} from "../../Plants/Utilities/CellGrowth";
-import { GridPositionComponentType } from "../Components/GridPosition.component";
-import { LivingCellComponentType } from "../Components/LivingCell.component";
-import { ReproductionComponentType } from "../Components/Reproduction.component";
-import { GridResource } from "../Resources/Grid.resource";
+} from "../../Plants/main";
+import { GridPositionComponentType } from "../../Core/Contracts/Cell.contract";
+import { LivingCellTag } from "../../Core/Contracts/Cell.contract";
+import { ReproductionComponentType } from "../../Core/Contracts/Cell.contract";
 import { MapDebugOverlaysResource } from "../Resources/MapDebugOverlays.resource";
-import { MapRevisionResource } from "../Resources/MapRevision.resource";
-import { SpatialIndexResource } from "../Resources/SpatialIndex.resource";
 import type {
   ReproductibilityMapSnapshot,
   SeedRangeMapSnapshot,
 } from "../Types/Render.type";
 import { unpackIndex } from "../Types/Grid.type";
 import { collectSeedRangeCoverage } from "../Utilities/SeedRange";
+import {
+  CellGridResource,
+  CellRevisionResource,
+  CellSpatialResource,
+  OwnershipComponentType,
+} from "../../Core/Contracts/Cell.contract";
 
 /** Extrait les overlays de diagnostic activés dans les réglages de debug. */
 export class DebugOverlayExtractionSystem implements System {
@@ -30,9 +37,15 @@ export class DebugOverlayExtractionSystem implements System {
   readonly phase = SystemPhase.RenderExtraction;
   readonly reads = [
     DevSettingsResource,
-    MapRevisionResource,
-    GridResource,
+    CellRevisionResource,
+    CellGridResource,
     SelectedPlayerResource,
+    ModifierStoreResource,
+    CellSpatialResource,
+    GridPositionComponentType,
+    LivingCellTag,
+    OwnershipComponentType,
+    TeamMembershipComponentType,
   ] as const;
   readonly writes = [MapDebugOverlaysResource] as const;
 
@@ -40,13 +53,13 @@ export class DebugOverlayExtractionSystem implements System {
     const settings = world.resources.get(DevSettingsResource);
     const overlays = world.resources.get(MapDebugOverlaysResource);
     const teamId = settings.seedRangeMapEnabled ? selectedTeamId(world) : null;
-    const grid = world.resources.get(GridResource);
+    const grid = world.resources.get(CellGridResource);
     const sourceKey =
       settings.reproductibilityMapEnabled || teamId !== null
         ? [
             settings.reproductibilityMapEnabled,
             teamId,
-            world.resources.get(MapRevisionResource).current,
+            world.resources.get(CellRevisionResource).current,
             grid.width,
             grid.height,
           ].join(":")
@@ -74,24 +87,28 @@ function selectedTeamId(world: World): string | null {
 
 function extractReproductibility(world: World): ReproductibilityMapSnapshot {
   const growthOf = createCellGrowthReader(world);
+  const attributes = createCellAttributeReader(world);
   const livingCells = [];
-  for (const [entity, , position, reproduction] of world.query(
-    LivingCellComponentType,
+  for (const [entity, , position] of world.query(
+    LivingCellTag,
     GridPositionComponentType,
     ReproductionComponentType,
   )) {
     livingCells.push({
       x: position.x,
       y: position.y,
-      score: effectiveReproductionPoints(growthOf(entity), reproduction.points),
+      score: effectiveReproductionPoints(
+        growthOf(entity),
+        attributes.current(entity, "reproductionPoints"),
+      ),
     });
   }
   return { livingCells };
 }
 
 function extractSeedRange(world: World, teamId: string): SeedRangeMapSnapshot {
-  const grid = world.resources.get(GridResource);
-  const spatial = world.resources.get(SpatialIndexResource);
+  const grid = world.resources.get(CellGridResource);
+  const spatial = world.resources.get(CellSpatialResource);
   const coveredCells = [];
   for (const index of collectSeedRangeCoverage(world, teamId)) {
     if (spatial.hasCell(index)) continue;

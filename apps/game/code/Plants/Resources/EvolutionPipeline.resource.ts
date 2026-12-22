@@ -1,19 +1,16 @@
 import { defineResource } from "../../Core/ECS/ComponentType";
-import type { EntityId } from "../../Core/ECS/EntityId";
 import type { BehaviorInstance } from "../Components/BehaviorSet.component";
 import type {
-  AcceptedBirth,
   BirthCompetitionResult,
   EssenceGeneration,
   EvolutionSnapshot,
-} from "../Utilities/EvolutionAlgorithms";
+} from "../Behaviors/Evolution/EvolutionTypes";
 
-/** Données transitoires d'un pas de simulation, partagées par les systèmes Plants. */
+/**
+ * Données transitoires d'un pas de simulation, passées d'un système Plants au
+ * suivant. Quel cycle, et si le pas tourne : c'est `SimulationStepResource`.
+ */
 export class EvolutionPipeline {
-  /** Dernier cycle pour lequel un pas de simulation a été lancé. */
-  cycle = -1;
-  /** Vrai uniquement pendant la frame qui exécute le pas du cycle courant. */
-  stepActive = false;
   snapshot: EvolutionSnapshot | null = null;
   generations: ReadonlyArray<EssenceGeneration> = Object.freeze([]);
   competition: BirthCompetitionResult | null = null;
@@ -21,18 +18,12 @@ export class EvolutionPipeline {
     number,
     ReadonlyArray<Readonly<BehaviorInstance>>
   > = new Map();
-  acceptedBirths: ReadonlyMap<number, AcceptedBirth> = new Map();
-  /** Entités condamnées par l'évolution ou la météo, détruites par Lifecycle. */
-  dying: Set<EntityId> = new Set();
 
-  reset(cycle: number, snapshot: EvolutionSnapshot): void {
-    this.cycle = cycle;
+  reset(snapshot: EvolutionSnapshot): void {
     this.snapshot = snapshot;
     this.generations = Object.freeze([]);
     this.competition = null;
     this.inheritedBehaviors = new Map();
-    this.acceptedBirths = new Map();
-    this.dying = new Set();
   }
 }
 

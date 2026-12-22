@@ -1,8 +1,6 @@
+import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import { Container, Graphics, Text } from "pixi.js";
-import type {
-  ParentLayoutBounds,
-  StaminaSnapshot,
-} from "../Types/PlayerUi.type";
+import type { StaminaSnapshot } from "../Types/PlayerUi.type";
 
 const PANEL_PADDING = 10;
 const PANEL_MARGIN = 16;

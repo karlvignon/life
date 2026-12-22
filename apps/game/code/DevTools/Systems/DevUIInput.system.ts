@@ -1,95 +1,108 @@
+import type { WeatherOverride } from "@/shared/contracts/Weather";
+import { CardCommandQueueResource } from "../../Cards/main";
+import { DevSettingsResource } from "../../Core/Contracts/DevSettings.contract";
+import { SimulationControlEvents } from "../../Core/Contracts/Simulation.contract";
+import { WeatherSnapshotResource } from "../../Core/Contracts/Weather.contract";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
-import {
-  DevSettingsResource,
-  SimulationSpeedResource,
-  uiEvents,
-  UiEventsResource,
-} from "../../Core/Runtime/RuntimeResources";
-import { DevUIStateResource } from "../Resources/DevUIState.resource";
+import { SimulationSpeedResource } from "../../Core/Runtime/RuntimeResources";
+import { WeatherOverrideResource, WeatherUiEvents } from "../../Weather/main";
+import { DevUiEvents } from "../Resources/DevUiEvents.resource";
 import {
   MAX_OVERRIDE_DEGREES,
   MAX_OVERRIDE_WIND_STRENGTH,
   MIN_OVERRIDE_DEGREES,
   MIN_OVERRIDE_WIND_STRENGTH,
-  type DevUIEventMap,
 } from "../Types/DevUI.type";
+import {
+  denormalize,
+  editableWeatherOverride,
+} from "../Utilities/DevUIViewData";
 
 /**
- * Applique les intentions du panneau de debug aux réglages partagés
- * (`DevSettings`, vitesse de simulation). Les features lisent ces
- * ressources : aucune n'est notifiée directement.
+ * Traduit les intentions du panneau de debug. DevTools ne possède que les
+ * drapeaux d'affichage (`DevSettings`) ; tout le reste est une demande
+ * adressée au propriétaire : vitesse à Core, règles à Cards, override à
+ * Weather.
  */
 export class DevUIInputSystem implements System {
   readonly name = "dev-tools.ui-input";
   readonly phase = SystemPhase.Input;
-  readonly reads = [UiEventsResource] as const;
-  readonly writes = [
-    DevUIStateResource,
-    DevSettingsResource,
+  readonly reads = [
+    DevUiEvents.resource,
     SimulationSpeedResource,
+    WeatherOverrideResource,
+    WeatherSnapshotResource,
+  ] as const;
+  readonly writes = [
+    DevSettingsResource,
+    SimulationControlEvents.resource,
+    CardCommandQueueResource,
+    WeatherUiEvents.resource,
   ] as const;
 
   execute({ world }: Parameters<System["execute"]>[0]): void {
-    const events = uiEvents<DevUIEventMap>(world);
-    const state = world.resources.get(DevUIStateResource);
+    const events = DevUiEvents.of(world);
     const settings = world.resources.get(DevSettingsResource);
 
     for (const { normalized } of events.read("speed:change")) {
-      state.setSpeedFromNormalized(normalized);
-      world.resources.get(SimulationSpeedResource).stepsPerSecond =
-        state.getSpeed();
+      const { minimum, maximum } = world.resources.get(SimulationSpeedResource);
+      SimulationControlEvents.of(world).emit("simulation:set-speed", {
+        stepsPerSecond: denormalize(normalized, minimum, maximum),
+      });
     }
     for (const { disabled } of events.read("card-stamina-cost:toggle")) {
-      state.setCardStaminaCostsDisabled(disabled);
-      settings.cardStaminaCostsDisabled = disabled;
+      world.resources.get(CardCommandQueueResource).enqueue({
+        kind: "set-rules",
+        rules: { staminaCostsDisabled: disabled },
+      });
     }
     for (const { enabled } of events.read("reproductibility-map:toggle")) {
-      state.setReproductibilityMapEnabled(enabled);
       settings.reproductibilityMapEnabled = enabled;
     }
     for (const { enabled } of events.read("seed-range-map:toggle")) {
-      state.setSeedRangeMapEnabled(enabled);
       settings.seedRangeMapEnabled = enabled;
     }
     for (const { enabled } of events.read("team-colors:toggle")) {
-      state.setTeamColorsEnabled(enabled);
       settings.teamColorsEnabled = enabled;
     }
 
-    let overrideChanged = false;
+    // Les réglages de la frame s'appliquent à l'override affiché, puis
+    // partent en une seule demande.
+    let override: WeatherOverride | null = null;
+    const displayed = (): WeatherOverride =>
+      override ??
+      editableWeatherOverride(
+        world.resources.get(WeatherOverrideResource).value,
+        world.resources.get(WeatherSnapshotResource),
+      );
     for (const { enabled } of events.read("weather-override:toggle")) {
-      state.setWeatherOverrideEnabled(enabled);
-      overrideChanged = true;
+      override = { ...displayed(), enabled };
     }
     for (const { windStrength } of events.read(
       "weather-override:wind-change",
     )) {
-      state.setWindStrength(
-        denormalize(
+      override = {
+        ...displayed(),
+        windStrength: denormalize(
           windStrength,
           MIN_OVERRIDE_WIND_STRENGTH,
           MAX_OVERRIDE_WIND_STRENGTH,
         ),
-      );
-      overrideChanged = true;
+      };
     }
     for (const { degrees } of events.read("weather-override:degrees-change")) {
-      state.setDegrees(
-        denormalize(degrees, MIN_OVERRIDE_DEGREES, MAX_OVERRIDE_DEGREES),
-      );
-      overrideChanged = true;
+      override = {
+        ...displayed(),
+        degrees: denormalize(
+          degrees,
+          MIN_OVERRIDE_DEGREES,
+          MAX_OVERRIDE_DEGREES,
+        ),
+      };
     }
-    if (overrideChanged) {
-      settings.weatherOverride = Object.freeze({
-        enabled: state.isWeatherOverrideEnabled(),
-        windStrength: state.getWindStrength(),
-        degrees: state.getDegrees(),
-      });
+    if (override) {
+      WeatherUiEvents.of(world).emit("weather:override", { override });
     }
   }
-}
-
-function denormalize(normalized: number, min: number, max: number): number {
-  return min + Math.min(1, Math.max(0, normalized)) * (max - min);
 }

@@ -1,13 +1,12 @@
+import { BLIND_SEEDING_BEHAVIOR } from "../../contracts/Behavior";
 import type { CardDefinition } from "../Card.type";
 import { cardPattern } from "../CardPattern";
+import { seedRangeBehavior } from "../SeedRange";
 
 export const GAME_OF_LIFE_START_CARD = Object.freeze({
   id: "game-of-life:start",
   familyId: "game-of-life",
   pattern: cardPattern("x=1;y=1;cells=1"),
   label: "START",
-  behaviors: Object.freeze([
-    { type: "seed-range" as const, value: 4 },
-    { type: "blind-seeding" as const },
-  ]),
+  behaviors: Object.freeze([seedRangeBehavior(4), BLIND_SEEDING_BEHAVIOR]),
 }) satisfies CardDefinition;

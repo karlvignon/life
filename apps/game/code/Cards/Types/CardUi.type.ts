@@ -1,21 +1,20 @@
 import type { CardPowerId } from "@/shared/cards/CardPower";
-import type { BirthShapeId } from "@/shared/contracts/BirthShape";
 import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
 import type { EssenceDefinition } from "../../Plants/main";
 import type {
   CardId,
   EssenceFamilyId,
   EssenceId,
-} from "../../../../shared/cards/Card.type";
+} from "@/shared/cards/Card.type";
 import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
 
-export { BehaviorInheritanceScore } from "../../../../shared/cards/Card.type";
+export { BehaviorInheritanceScore } from "@/shared/cards/Card.type";
 
 export type {
   CardId,
   EssenceFamilyId,
   EssenceId,
-} from "../../../../shared/cards/Card.type";
+} from "@/shared/cards/Card.type";
 
 /** Famille d'essences proposée dans le sélecteur, avec son essence type. */
 export interface EssenceFamily {
@@ -28,10 +27,8 @@ export interface EssenceFamily {
   readonly assignableEssences: ReadonlyArray<Readonly<EssenceDefinition>>;
 }
 
-export type CellCreatorEventMap = {
+export type CardIntentMap = {
   "card:select": { cardId: CardId };
-  "essence:select": { essenceId: EssenceFamilyId };
-  "birth-shape:select": { familyId: EssenceFamilyId; shapeId: BirthShapeId };
   "card-creator:open": void;
   "card-creator:close": void;
   /** Famille des prochaines cellules posées dans le créateur. */
@@ -43,15 +40,9 @@ export type CellCreatorEventMap = {
   "card-creator:cell": { x: number; y: number };
   "card-creator:validate": void;
   [GAME_COMMANDS.rotatePlacementClockwise]: void;
-  "map:clear": void;
 };
 
-export type CardEvents = EventEmitter<CellCreatorEventMap>;
-
-export interface ParentLayoutBounds {
-  width: number;
-  height: number;
-}
+export type CardEvents = EventEmitter<CardIntentMap>;
 
 export interface CreateButtonsUiLayoutConfig {
   marginBottom?: number;

@@ -1,16 +1,24 @@
+import { PlantsBalanceResource } from "../../Plants/Resources/PlantsBalance.resource";
 import { packIndex } from "@/shared/contracts/Grid";
+import {
+  createCellAttributeReader,
+  ModifierStoreResource,
+} from "../../Attributes/main";
 import {
   CellGridResource,
   GridPositionComponentType,
-  LivingCellComponentType,
+  LivingCellTag,
   OwnershipComponentType,
   ReproductionComponentType,
   RotationComponentType,
-  SimulationCycleResource,
 } from "../../Core/Contracts/Cell.contract";
+import {
+  simulationStepActive,
+  SimulationStepResource,
+} from "../../Core/Contracts/Simulation.contract";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
-import { GameBalanceResource } from "../../Core/Runtime/RuntimeResources";
+import { PLANTS_SYSTEMS } from "../SystemNames";
 import { BehaviorSetComponentType } from "../Components/BehaviorSet.component";
 import { EssenceRefComponentType } from "../Components/EssenceRef.component";
 import { LifecycleStateComponentType } from "../Components/LifecycleState.component";
@@ -21,18 +29,23 @@ import {
   createCellGrowthReader,
   effectiveReproductionPoints,
 } from "../Utilities/CellGrowth";
-import { computeEvolutionGenerations } from "../Utilities/EvolutionAlgorithms";
+import { computeEvolutionGenerations } from "../Behaviors/Evolution/GenerationComputation";
 
+/**
+ * Ouvre le pas : fige l'état des cellules et calcule, essence par essence,
+ * la génération suivante. Les systèmes Plants qui suivent en partent.
+ */
 export class EvolutionSystem implements System {
-  readonly name = "plants.evolution";
+  readonly name = PLANTS_SYSTEMS.evolution;
   readonly phase = SystemPhase.Simulation;
+  readonly runIf = simulationStepActive;
   readonly reads = [
     CellGridResource,
-    SimulationCycleResource,
+    SimulationStepResource,
     EssenceCatalogResource,
     BehaviorCatalogResource,
-    GameBalanceResource,
-    LivingCellComponentType,
+    PlantsBalanceResource,
+    LivingCellTag,
     GridPositionComponentType,
     EssenceRefComponentType,
     ReproductionComponentType,
@@ -40,21 +53,19 @@ export class EvolutionSystem implements System {
     RotationComponentType,
     BehaviorSetComponentType,
     LifecycleStateComponentType,
+    ModifierStoreResource,
   ];
   readonly writes = [EvolutionPipelineResource];
 
   execute({ world }: Parameters<System["execute"]>[0]): void {
-    const cycle = world.resources.get(SimulationCycleResource).current;
+    const cycle = world.resources.get(SimulationStepResource).cycle;
     const pipeline = world.resources.get(EvolutionPipelineResource);
-    // Un pas de simulation s'exécute une seule fois par cycle : les frames
-    // intermédiaires désactivent tout le pipeline Plants.
-    pipeline.stepActive = cycle > 0 && pipeline.cycle !== cycle;
-    if (!pipeline.stepActive) return;
     const grid = world.resources.get(CellGridResource);
     const growthOf = createCellGrowthReader(world);
+    const attributes = createCellAttributeReader(world);
     const cells = [
       ...world.query(
-        LivingCellComponentType,
+        LivingCellTag,
         GridPositionComponentType,
         EssenceRefComponentType,
         ReproductionComponentType,
@@ -68,7 +79,7 @@ export class EvolutionSystem implements System {
         ,
         position,
         essence,
-        reproduction,
+        ,
         ownership,
         rotation,
         behaviorSet,
@@ -79,7 +90,7 @@ export class EvolutionSystem implements System {
         // Une cellule qui pousse ne peut payer aucune naissance.
         reproductionPoints: effectiveReproductionPoints(
           growthOf(entityId),
-          reproduction.points,
+          attributes.current(entityId, "reproductionPoints"),
         ),
         playerId: ownership.playerId,
         teamId: ownership.teamId,
@@ -92,10 +103,10 @@ export class EvolutionSystem implements System {
       cycle,
       cells: Object.freeze(cells),
     });
-    pipeline.reset(cycle, snapshot);
+    pipeline.reset(snapshot);
     // Sans données d'équilibrage (simulation isolée), les formes de naissance
     // de lancement s'appliquent.
-    const balance = world.resources.tryGet(GameBalanceResource);
+    const balance = world.resources.tryGet(PlantsBalanceResource);
     pipeline.generations = computeEvolutionGenerations(
       snapshot,
       world.resources.get(EssenceCatalogResource),

@@ -1,8 +1,6 @@
 import type { StaminaComponent } from "../../Core/Contracts/Player.contract";
-import {
-  DEFAULT_MAXIMUM_STAMINA,
-  type PlayerConfig,
-} from "../Types/PlayerUi.type";
+import { DEFAULT_MAXIMUM_STAMINA } from "../Definitions/PlayerBalance";
+import type { PlayerConfig } from "../Types/PlayerUi.type";
 
 /** Valide une configuration et produit le composant de stamina initial. */
 export function createStamina(config: PlayerConfig = {}): StaminaComponent {
@@ -21,21 +19,13 @@ export function createStamina(config: PlayerConfig = {}): StaminaComponent {
   return { current: Math.min(initial, maximum), maximum };
 }
 
-export function canSpendStamina(
+/** Règle pure : la réserve couvre-t-elle ce coût ? */
+export function canAfford(
   stamina: Readonly<StaminaComponent>,
   cost: number,
 ): boolean {
   validateAmount(cost, "stamina cost");
   return stamina.current >= cost;
-}
-
-export function trySpendStamina(
-  stamina: StaminaComponent,
-  cost: number,
-): boolean {
-  if (!canSpendStamina(stamina, cost)) return false;
-  stamina.current -= cost;
-  return true;
 }
 
 export function recoverStamina(

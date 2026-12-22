@@ -1,5 +1,5 @@
+import { lifeRatioOf } from "../Utilities/RenderState";
 import { describe, expect, it } from "vitest";
-import { lifeRatioOf } from "../Types/Render.type";
 import { lifeGaugeHeight, spentLifeColor } from "./LifeGauge";
 
 describe("lifeGaugeHeight", () => {

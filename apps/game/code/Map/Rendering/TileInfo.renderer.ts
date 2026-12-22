@@ -1,7 +1,8 @@
+import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import { Container, Graphics, Text } from "pixi.js";
+import type { ModifiableAttributeId } from "@/shared/contracts/Attribute";
 import type {
   HorizontalAlign,
-  ParentLayoutBounds,
   TileInfoUiLayoutConfig,
   VerticalAlign,
 } from "../Types/Map.type";
@@ -313,18 +314,45 @@ export class TileInfoRenderer extends Container {
   }
 }
 
-export function formatModifier(modifier: TileInfoModifierView): string {
-  const property = modifier.property === "degrees" ? "Temperature" : "Wind";
-  const value =
-    modifier.mode === "proportional"
-      ? formatSignedValue(modifier.value * 100, "%")
-      : formatSignedValue(
-          modifier.value,
-          modifier.property === "degrees" ? "°C" : "",
-        );
-  const mode = modifier.mode === "proportional" ? "PROP" : "ABS";
+/**
+ * Libellé et unité de chaque attribut qu'un modificateur peut viser. Un
+ * attribut `ratio` se lit en pourcentage : 0.5 s'affiche 50 %.
+ */
+const ATTRIBUTE_DISPLAY: Readonly<
+  Record<
+    ModifiableAttributeId,
+    { readonly label: string; readonly unit: string; readonly ratio?: true }
+  >
+> = {
+  degrees: { label: "Temperature", unit: "°C" },
+  windStrength: { label: "Wind", unit: "" },
+  maximumLife: { label: "Max life", unit: "" },
+  damageResistance: { label: "Damage resistance", unit: "%", ratio: true },
+  seedRange: { label: "Seed range", unit: "" },
+};
 
-  return `${property} ${value} ${mode} · ${modifier.sourceName} (${modifier.sourceX},${modifier.sourceY})`;
+/**
+ * Une ligne par modificateur : ce qu'il change, qui l'a posé, puis son nom et
+ * le temps qu'il lui reste quand un effet l'a posé pour une durée.
+ */
+export function formatModifier(modifier: TileInfoModifierView): string {
+  const { label, unit, ratio } = ATTRIBUTE_DISPLAY[modifier.attribute];
+  const value =
+    modifier.operation === "percent"
+      ? formatSignedValue(modifier.value * 100, "%")
+      : formatSignedValue(modifier.value * (ratio ? 100 : 1), unit);
+  const operation = modifier.operation === "percent" ? "PROP" : "ABS";
+  const parts = [
+    `${label} ${value} ${operation}`,
+    `${modifier.sourceName} (${modifier.sourceX},${modifier.sourceY})`,
+  ];
+  if (modifier.name !== null) parts.push(modifier.name);
+  if (modifier.remainingCycles !== null) {
+    parts.push(
+      `${modifier.remainingCycles} cycle${modifier.remainingCycles === 1 ? "" : "s"} left`,
+    );
+  }
+  return parts.join(" · ");
 }
 
 function formatSignedValue(value: number, unit: string): string {

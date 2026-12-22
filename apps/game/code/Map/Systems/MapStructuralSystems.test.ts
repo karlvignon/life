@@ -1,36 +1,39 @@
+import { MapFacts, MapUiEvents } from "../Resources/MapEvents.resource";
 import { describe, expect, it } from "vitest";
 import {
+  AttributeChangeLogResource,
+  InnateModifierSourceResource,
+  installAttributeResources,
+} from "../../Attributes/main";
+import {
+  BehaviorCatalogResource,
+  createBehaviorCatalog,
   createEssenceCatalog,
   EssenceCatalogResource,
+  EssenceRefComponentType,
+  PLANTS_INNATE_MODIFIER_SOURCE,
 } from "../../Plants/main";
+import {
+  CellChangeLogResource,
+  CellCommandGatewayResource,
+  CellRevisionResource,
+  CellSpatialResource,
+} from "../../Core/Contracts/Cell.contract";
 import { Scheduler } from "../../Core/ECS/Scheduler";
 import { World } from "../../Core/ECS/World";
-import { EssenceRefComponentType } from "../Components/EssenceRef.component";
-import { GridPositionComponentType } from "../Components/GridPosition.component";
-import { LivingCellComponentType } from "../Components/LivingCell.component";
-import { OwnershipComponentType } from "../Components/Ownership.component";
-import { MapChangeBufferResource } from "../Resources/MapChangeBuffer.resource";
-import { MapCommandQueueResource } from "../Resources/MapCommandQueue.resource";
-import { MapRevisionResource } from "../Resources/MapRevision.resource";
+import { GridPositionComponentType } from "../../Core/Contracts/Cell.contract";
+import { LivingCellTag } from "../../Core/Contracts/Cell.contract";
+import { OwnershipComponentType } from "../../Core/Contracts/Cell.contract";
 import { MapExtractionResource } from "../Resources/MapExtraction.resource";
-import { SpatialIndexResource } from "../Resources/SpatialIndex.resource";
 import { installMapResources } from "../Resources/installMapResources";
-import {
-  extractLivingCellSnapshot,
-  queueSpawnLivingCell,
-} from "../Storage/LivingCellStorage";
-import type { LivingCellData } from "../Types/LivingCell.type";
+import { validateLivingCellData } from "../Storage/LivingCellStorage";
+import { queueSpawnLivingCell } from "../Storage/LivingCellStorage";
+import { extractLivingCellSnapshot } from "../Testing/livingCellSnapshot";
+import type { LivingCellData } from "../../Core/Contracts/Cell.contract";
 import type { MapRenderUpdate } from "../Types/Render.type";
 import { ClearMapSystem } from "./ClearMap.system";
-import { DespawnCellSystem } from "./DespawnCell.system";
-import { PlacementSystem } from "./Placement.system";
-import { SpawnCellSystem } from "./SpawnCell.system";
+import { placeCells } from "../Storage/CellPlacement";
 import { MapExtractionSystem } from "./MapExtraction.system";
-import {
-  livingCellEntitiesByEssence,
-  livingCellEntitiesByTeam,
-  livingCellEntitiesInArea,
-} from "../Storage/LivingCellQueries";
 
 const CELL: LivingCellData = {
   x: 1,
@@ -42,38 +45,54 @@ const CELL: LivingCellData = {
   playerId: "player:1",
   teamId: "team:blue",
   rotationDegrees: 90,
-  behaviorIds: ["seed-range"],
+  behaviorIds: ["blind-seeding"],
 };
 
 function setup(width = 4, height = 4) {
   const world = new World();
+  installAttributeResources(world);
   installMapResources(world, width, height);
-  world.resources.add(EssenceCatalogResource, createEssenceCatalog());
+  // L'extraction lit la vie maximale courante : il lui faut les catalogues.
+  const behaviors = createBehaviorCatalog();
+  world.resources.add(BehaviorCatalogResource, behaviors);
+  world.resources.add(EssenceCatalogResource, createEssenceCatalog(behaviors));
+  world.resources.add(
+    InnateModifierSourceResource,
+    PLANTS_INNATE_MODIFIER_SOURCE,
+  );
   const scheduler = new Scheduler()
-    .addSystem(new SpawnCellSystem())
-    .addSystem(new DespawnCellSystem())
-    .addSystem(new PlacementSystem())
     .addSystem(new ClearMapSystem())
     .addSystem(new MapExtractionSystem());
-  return {
-    world,
-    scheduler,
-    queue: world.resources.get(MapCommandQueueResource),
-  };
+  return { world, scheduler };
+}
+
+/** Fait naître une cellule par le chemin de production : le gateway. */
+function spawnCell(world: World, cell: LivingCellData): void {
+  const commands = world.commands();
+  world.resources.get(CellCommandGatewayResource).spawn(world, commands, cell);
+  commands.flush();
+}
+
+function despawnCellAt(world: World, x: number, y: number): void {
+  const entity = world.resources.get(CellSpatialResource).getAt(x, y, 4)!;
+  const commands = world.commands();
+  world.resources
+    .get(CellCommandGatewayResource)
+    .despawn(world, commands, entity);
+  commands.flush();
 }
 
 describe("Map sparse structural systems", () => {
   it("creates exactly one composed entity for a living cell", () => {
-    const { world, scheduler, queue } = setup();
-    const commandId = queue.enqueue({ kind: "spawn-cell", cell: CELL });
+    const { world, scheduler } = setup();
+    spawnCell(world, CELL);
 
     scheduler.run(world);
 
-    expect(queue.getResult(commandId)).toEqual({ accepted: true });
-    const spatial = world.resources.get(SpatialIndexResource);
+    const spatial = world.resources.get(CellSpatialResource);
     expect(spatial.size).toBe(1);
     const entity = spatial.getAt(1, 1, 4)!;
-    expect(world.hasComponent(entity, LivingCellComponentType)).toBe(true);
+    expect(world.hasComponent(entity, LivingCellTag)).toBe(true);
     expect(world.requireComponent(entity, GridPositionComponentType)).toEqual({
       x: 1,
       y: 1,
@@ -85,11 +104,11 @@ describe("Map sparse structural systems", () => {
       entityId: entity,
       lifeId: "life:1",
       playerId: "player:1",
-      behaviorIds: ["seed-range"],
+      behaviorIds: ["blind-seeding"],
     });
-    expect(world.resources.get(MapRevisionResource).current).toBe(1);
+    expect(world.resources.get(CellRevisionResource).current).toBe(1);
     // Le tampon de changements est consommé par l'extraction de rendu.
-    expect(world.resources.get(MapChangeBufferResource).size).toBe(0);
+    expect(world.resources.get(CellChangeLogResource).size).toBe(0);
     expect(
       world.resources.get(MapExtractionResource).pendingUpdate,
     ).toMatchObject({ kind: "full", snapshot: { revision: 1 } });
@@ -105,16 +124,16 @@ describe("Map sparse structural systems", () => {
 
     commands.discard();
 
-    expect(world.resources.get(SpatialIndexResource).size).toBe(0);
-    expect([...world.query(LivingCellComponentType)]).toHaveLength(0);
+    expect(world.resources.get(CellSpatialResource).size).toBe(0);
+    expect([...world.query(LivingCellTag)]).toHaveLength(0);
   });
 
   it("rejects a complete placement when one cell conflicts", () => {
-    const { world, scheduler, queue } = setup();
-    queue.enqueue({ kind: "spawn-cell", cell: CELL });
+    const { world, scheduler } = setup();
+    spawnCell(world, CELL);
     scheduler.run(world);
-    const commandId = queue.enqueue({
-      kind: "place-cells",
+    const commands = world.commands();
+    const result = placeCells(world, commands, {
       cells: [
         { x: 0, y: 0 },
         { x: 1, y: 1 },
@@ -129,26 +148,26 @@ describe("Map sparse structural systems", () => {
       },
     });
 
-    scheduler.run(world);
+    commands.flush();
 
-    expect(queue.getResult(commandId)).toEqual({
+    expect(result).toEqual({
       accepted: false,
       reason: "essence-conflict",
     });
-    expect(world.resources.get(SpatialIndexResource).size).toBe(1);
+    expect(world.resources.get(CellSpatialResource).size).toBe(1);
     expect(
-      world.resources.get(SpatialIndexResource).getAt(0, 0, 4),
+      world.resources.get(CellSpatialResource).getAt(0, 0, 4),
     ).toBeUndefined();
   });
 
   it("updates ownership without replacing the entity or its life identity", () => {
-    const { world, scheduler, queue } = setup();
-    queue.enqueue({ kind: "spawn-cell", cell: CELL });
+    const { world, scheduler } = setup();
+    spawnCell(world, CELL);
     scheduler.run(world);
-    const entity = world.resources.get(SpatialIndexResource).getAt(1, 1, 4)!;
+    const entity = world.resources.get(CellSpatialResource).getAt(1, 1, 4)!;
     const lifeId = extractLivingCellSnapshot(world, entity).lifeId;
-    queue.enqueue({
-      kind: "place-cells",
+    const commands = world.commands();
+    placeCells(world, commands, {
       cells: [{ x: 1, y: 1 }],
       template: {
         essenceId: "flora",
@@ -159,10 +178,9 @@ describe("Map sparse structural systems", () => {
         teamId: "team:red",
       },
     });
+    commands.flush();
 
-    scheduler.run(world);
-
-    expect(world.resources.get(SpatialIndexResource).getAt(1, 1, 4)).toBe(
+    expect(world.resources.get(CellSpatialResource).getAt(1, 1, 4)).toBe(
       entity,
     );
     expect(world.requireComponent(entity, OwnershipComponentType)).toEqual({
@@ -173,47 +191,26 @@ describe("Map sparse structural systems", () => {
   });
 
   it("clears all living entities without materializing empty cells", () => {
-    const { world, scheduler, queue } = setup();
-    queue.enqueue({ kind: "spawn-cell", cell: CELL });
-    queue.enqueue({ kind: "spawn-cell", cell: { ...CELL, x: 2, y: 2 } });
+    const { world, scheduler } = setup();
+    spawnCell(world, CELL);
+    spawnCell(world, { ...CELL, x: 2, y: 2 });
     scheduler.run(world);
-    queue.enqueue({ kind: "clear-map" });
+    MapUiEvents.of(world).emit("map:clear", undefined);
 
-    scheduler.run(world);
-
-    expect(world.resources.get(SpatialIndexResource).size).toBe(0);
-    expect([...world.query(LivingCellComponentType)]).toHaveLength(0);
-  });
-
-  it("queries living entities by essence, team, and area", () => {
-    const { world, scheduler, queue } = setup();
-    queue.enqueue({ kind: "spawn-cell", cell: CELL });
-    queue.enqueue({
-      kind: "spawn-cell",
-      cell: {
-        ...CELL,
-        x: 3,
-        y: 3,
-        essenceId: "mushroom",
-        teamId: "team:red",
-      },
-    });
     scheduler.run(world);
 
-    expect(livingCellEntitiesByEssence(world, "flora")).toHaveLength(1);
-    expect(livingCellEntitiesByTeam(world, "team:red")).toHaveLength(1);
-    expect(
-      livingCellEntitiesInArea(world, { x: 0, y: 0, width: 2, height: 2 }),
-    ).toHaveLength(1);
+    expect(world.resources.get(CellSpatialResource).size).toBe(0);
+    expect([...world.query(LivingCellTag)]).toHaveLength(0);
+    expect(MapFacts.of(world).read("map:cleared")).toHaveLength(1);
   });
 
   it("extracts a full visual update first, then only deltas", () => {
-    const { world, scheduler, queue } = setup();
+    const { world, scheduler } = setup();
     const extraction = world.resources.get(MapExtractionResource);
     const floraColor = world.resources
       .get(EssenceCatalogResource)
       .get("flora").color;
-    queue.enqueue({ kind: "spawn-cell", cell: CELL });
+    spawnCell(world, CELL);
     scheduler.run(world);
 
     expect(extraction.pendingUpdate).toEqual({
@@ -241,8 +238,8 @@ describe("Map sparse structural systems", () => {
     scheduler.run(world);
     expect(extraction.pendingUpdate).toBeNull();
 
-    queue.enqueue({ kind: "despawn-cell", x: 1, y: 1 });
-    queue.enqueue({ kind: "spawn-cell", cell: { ...CELL, x: 2, y: 0 } });
+    despawnCellAt(world, 1, 1);
+    spawnCell(world, { ...CELL, x: 2, y: 0 });
     scheduler.run(world);
 
     const update = extraction.pendingUpdate as MapRenderUpdate | null;
@@ -260,6 +257,61 @@ describe("Map sparse structural systems", () => {
     expect(delta?.changedCells).toContainEqual(
       expect.objectContaining({ x: 1, y: 1, alive: false }),
     );
-    expect(world.resources.get(MapChangeBufferResource).size).toBe(0);
+    expect(world.resources.get(CellChangeLogResource).size).toBe(0);
+  });
+
+  it("redraws a cell whose displayed attributes changed, and only then", () => {
+    const { world, scheduler } = setup();
+    const extraction = world.resources.get(MapExtractionResource);
+    const changes = world.resources.get(AttributeChangeLogResource);
+    spawnCell(world, CELL);
+    scheduler.run(world);
+    extraction.pendingUpdate = null;
+    const entity = world.resources
+      .get(CellSpatialResource)
+      .getAt(CELL.x, CELL.y, 4);
+    if (entity === undefined) throw new Error("expected a cell");
+
+    // La reproductibilité ne se dessine pas sur la carte.
+    changes.mark(entity, "reproductionPoints");
+    scheduler.run(world);
+    expect(extraction.pendingUpdate).toBeNull();
+    expect(changes.size).toBe(0);
+
+    // Le rendu n'écrit rien : il relit la valeur courante de ce qui a changé.
+    for (const attribute of ["life", "maximumLife"] as const) {
+      changes.mark(entity, attribute);
+      scheduler.run(world);
+      const update = extraction.pendingUpdate as MapRenderUpdate | null;
+      expect(update?.kind === "delta" ? update.delta.changedCells : []).toEqual(
+        [expect.objectContaining({ x: CELL.x, y: CELL.y, alive: true })],
+      );
+      extraction.pendingUpdate = null;
+    }
+  });
+
+  it("refuses to create a cell outside the bounds of its attributes", () => {
+    const { world, scheduler } = setup();
+    const refused: ReadonlyArray<Partial<LivingCellData>> = [
+      { life: CELL.maximumLife + 1 },
+      { life: -1 },
+      { maximumLife: -1, life: -1 },
+      { reproductionPoints: -1 },
+    ];
+    for (const overrides of refused) {
+      expect(() => validateLivingCellData({ ...CELL, ...overrides })).toThrow(
+        RangeError,
+      );
+    }
+    expect(() =>
+      validateLivingCellData({ ...CELL, life: CELL.maximumLife }),
+    ).not.toThrow();
+
+    // La naissance est refusée : aucune cellule ne naît hors bornes.
+    expect(() =>
+      spawnCell(world, { ...CELL, life: CELL.maximumLife + 1 }),
+    ).toThrow(RangeError);
+    scheduler.run(world);
+    expect(world.resources.get(CellSpatialResource).size).toBe(0);
   });
 });

@@ -1,12 +1,10 @@
-import { Container } from "pixi.js";
-import type { GamePlatform, PlatformPointerPress } from "./Platform";
+import type { GamePlatform, HitTarget, PlatformPointerPress } from "./Platform";
 
 /** Plateforme pilotable par code : exécute le jeu sans navigateur. */
 export class FakePlatform implements GamePlatform {
-  readonly stage = new Container();
   pointer: { x: number; y: number } | null = null;
   /** Cible renvoyée par `hitTest` : simule un panneau sous le pointeur. */
-  pointerTarget: Container | null = null;
+  pointerTarget: HitTarget | null = null;
   fps = 60;
   private readonly heldKeys = new Set<string>();
   private readonly pointerHandlers = new Set<
@@ -35,7 +33,7 @@ export class FakePlatform implements GamePlatform {
     return this.pointer;
   }
 
-  hitTest(): Container | null {
+  hitTest(): HitTarget | null {
     return this.pointerTarget;
   }
 

@@ -39,10 +39,6 @@ export class PixiPlatform implements GamePlatform {
     window.addEventListener("blur", this.onWindowBlur);
   }
 
-  get stage(): Container {
-    return this.app.stage;
-  }
-
   getScreenSize(): { width: number; height: number } {
     return {
       width: this.app.screen.width,

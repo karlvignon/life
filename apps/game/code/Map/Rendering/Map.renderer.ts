@@ -45,19 +45,6 @@ export class MapRenderer extends Container {
     return this.overlayLayer;
   }
 
-  screenToGrid(
-    globalX: number,
-    globalY: number,
-  ): { x: number; y: number } | null {
-    const local = this.toLocal({ x: globalX, y: globalY });
-    const x = Math.floor(local.x / this.cellSize);
-    const y = Math.floor(local.y / this.cellSize);
-
-    return x >= 0 && y >= 0 && x < this.gridWidth && y < this.gridHeight
-      ? { x, y }
-      : null;
-  }
-
   applyUpdate(update: MapRenderUpdate): ReadonlyArray<ChunkCoord> {
     if (update.kind === "full") {
       return this.rebuildStructure(update.snapshot);

@@ -1,15 +1,21 @@
-import { selectedPlayer } from "../../Core/Contracts/Player.contract";
+import type { CardId } from "@/shared/cards/Card.type";
 import { defineComponent } from "../../Core/ECS/ComponentType";
-import type { World } from "../../Core/ECS/World";
-import type { CardHand } from "../Model/CardHand";
 
-/** Main de cartes portée par l'entité de chaque joueur. */
-export const CardHandComponentType = defineComponent<CardHand>("cards.hand");
-
-/** Main du joueur local qui signe les prochaines poses. */
-export function selectedPlayerHand(world: World): CardHand {
-  return world.requireComponent(
-    selectedPlayer(world).entity,
-    CardHandComponentType,
-  );
+/**
+ * Main de cartes portée par l'entité de chaque joueur. Donnée seule, et
+ * sérialisable : des identifiants, que le catalogue résout en cartes. Elle se
+ * lit et se modifie par les fonctions de `Utilities/CardHand`.
+ */
+export interface CardHandComponent {
+  /**
+   * Cartes réellement en main, dans l'ordre où le joueur les a reçues. Une
+   * carte n'y figure qu'une fois. La liste est remplacée à chaque changement,
+   * jamais modifiée en place.
+   */
+  cardIds: ReadonlyArray<CardId>;
+  /** Change à chaque ajout ou retrait. */
+  revision: number;
 }
+
+export const CardHandComponentType =
+  defineComponent<CardHandComponent>("cards.hand");

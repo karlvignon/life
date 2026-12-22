@@ -1,3 +1,4 @@
+import { clampAttribute } from "@/shared/contracts/Attribute";
 import type { EssenceId } from "@/shared/contracts/Essence";
 
 export interface InitialCellState {
@@ -23,6 +24,8 @@ export interface EssenceDefinition {
   readonly evolutionBehaviorIds: ReadonlyArray<string>;
   readonly weatherBehaviorIds: ReadonlyArray<string>;
   readonly lifecycleBehaviorIds: ReadonlyArray<string>;
+  /** Modificateurs permanents de la cellule, ex. réduction des dégâts. */
+  readonly modifierBehaviorIds: ReadonlyArray<string>;
 }
 
 export function defineEssence(
@@ -38,6 +41,7 @@ export function defineEssence(
     evolutionBehaviorIds?: ReadonlyArray<string>;
     weatherBehaviorIds?: ReadonlyArray<string>;
     lifecycleBehaviorIds?: ReadonlyArray<string>;
+    modifierBehaviorIds?: ReadonlyArray<string>;
   }>,
 ): Readonly<EssenceDefinition> {
   const definition: EssenceDefinition = {
@@ -56,12 +60,14 @@ export function defineEssence(
     evolutionBehaviorIds: [...(input.evolutionBehaviorIds ?? [])],
     weatherBehaviorIds: [...(input.weatherBehaviorIds ?? [])],
     lifecycleBehaviorIds: [...(input.lifecycleBehaviorIds ?? [])],
+    modifierBehaviorIds: [...(input.modifierBehaviorIds ?? [])],
   };
   validateEssenceDefinition(definition);
   Object.freeze(definition.initialState);
   Object.freeze(definition.evolutionBehaviorIds);
   Object.freeze(definition.weatherBehaviorIds);
   Object.freeze(definition.lifecycleBehaviorIds);
+  Object.freeze(definition.modifierBehaviorIds);
   return Object.freeze(definition);
 }
 
@@ -86,18 +92,25 @@ export function validateEssenceDefinition(definition: EssenceDefinition): void {
     throw new RangeError("reproduction cost must be non-negative and finite");
   }
   const state = definition.initialState;
-  if (
-    !Number.isFinite(state.life) ||
-    !Number.isFinite(state.maximumLife) ||
-    !Number.isFinite(state.reproductionPoints) ||
-    state.maximumLife < 0
-  ) {
-    throw new RangeError("initial cell state contains invalid values");
+  // Une cellule naît dans les bornes de ses attributs, vie comprise.
+  for (const attribute of [
+    "life",
+    "maximumLife",
+    "reproductionPoints",
+  ] as const) {
+    const value = state[attribute];
+    if (!Number.isFinite(value) || clampAttribute(attribute, value) !== value) {
+      throw new RangeError("initial cell state contains invalid values");
+    }
+  }
+  if (state.life > state.maximumLife) {
+    throw new RangeError("initial life must not exceed initial maximumLife");
   }
   for (const ids of [
     definition.evolutionBehaviorIds,
     definition.weatherBehaviorIds,
     definition.lifecycleBehaviorIds,
+    definition.modifierBehaviorIds,
   ]) {
     if (new Set(ids).size !== ids.length || ids.some((id) => !id.trim())) {
       throw new RangeError("behavior ids must be unique and non-empty");

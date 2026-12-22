@@ -11,22 +11,22 @@ export const DEFAULT_SEASONS: ReadonlyArray<SeasonWeatherSnapshot> =
   Object.freeze([
     {
       name: "Spring",
-      windStrenghRange: [5, 30],
+      windStrengthRange: [5, 30],
       degreeRange: [8, 20],
     },
     {
       name: "Summer",
-      windStrenghRange: [0, 20],
+      windStrengthRange: [0, 20],
       degreeRange: [20, 35],
     },
     {
       name: "Autumn",
-      windStrenghRange: [10, 40],
+      windStrengthRange: [10, 40],
       degreeRange: [5, 18],
     },
     {
       name: "Winter",
-      windStrenghRange: [15, 50],
+      windStrengthRange: [15, 50],
       degreeRange: [-10, 8],
     },
   ]);

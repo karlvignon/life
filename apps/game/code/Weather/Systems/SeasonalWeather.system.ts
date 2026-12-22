@@ -1,5 +1,8 @@
 import { SeasonStateResource } from "../../Core/Contracts/Season.contract";
+import { PreSimulationStage } from "../../Core/Contracts/Simulation.contract";
 import type { System } from "../../Core/ECS/System";
+import { SEASON_SYSTEMS } from "../../Season/main";
+import { WEATHER_SYSTEMS } from "../SystemNames";
 import { SystemPhase } from "../../Core/ECS/System";
 import {
   SeasonalWeatherResource,
@@ -9,10 +12,10 @@ import { computeSeasonalWeather } from "../Utilities/WeatherMath";
 
 /** Calcule la météo saisonnière une fois par cycle. */
 export class SeasonalWeatherSystem implements System {
-  readonly name = "weather.seasonal";
+  readonly name = WEATHER_SYSTEMS.seasonal;
   readonly phase = SystemPhase.PreSimulation;
-  /** Après la saison (-90), avant toute règle qui lit la météo. */
-  readonly priority = -80;
+  readonly priority = PreSimulationStage.Environment;
+  readonly after = [SEASON_SYSTEMS.progress] as const;
   readonly reads = [SeasonStateResource, WeatherConfigResource] as const;
   readonly writes = [SeasonalWeatherResource] as const;
 

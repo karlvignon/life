@@ -1,10 +1,16 @@
-import type { CellBehaviorDefinition } from "@/shared/contracts/Behavior";
+import type {
+  BehaviorDefinition,
+  CellBehaviorDefinition,
+} from "@/shared/contracts/Behavior";
+import { InnateModifierSourceResource } from "../Attributes/main";
+import { installSimulationStep } from "../Core/main";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
-import type { BehaviorDefinition } from "./Definitions/BehaviorDefinition";
+import { toBehaviorInstance } from "./Behaviors/toBehaviorInstance";
 import {
-  toBehaviorDefinition,
-  toBehaviorInstance,
-} from "./Definitions/behaviorDefinitionFactory";
+  PlantsBalance,
+  PlantsBalanceResource,
+  type PlantsBalanceConfig,
+} from "./Resources/PlantsBalance.resource";
 import { BUILTIN_BEHAVIOR_DEFINITIONS } from "./Definitions/catalogs/builtinBehaviors";
 import { BUILTIN_ESSENCE_DEFINITIONS } from "./Definitions/catalogs/builtinEssences";
 import {
@@ -26,12 +32,14 @@ import { GenerationMergeSystem } from "./Systems/GenerationMerge.system";
 import { GrowthSystem } from "./Systems/Growth.system";
 import { LifecycleSystem } from "./Systems/Lifecycle.system";
 import { WeatherEffectSystem } from "./Systems/WeatherEffect.system";
+import { PLANTS_INNATE_MODIFIER_SOURCE } from "./Behaviors/Modifiers/InnateModifiers";
 
 export interface PlantsFeatureOptions {
   readonly behaviorCatalog?: BehaviorCatalog;
   readonly essenceCatalog?: EssenceCatalog;
   /** Comportements déclarés par le contenu (cartes) à ajouter au catalogue. */
   readonly contentBehaviors?: ReadonlyArray<Readonly<CellBehaviorDefinition>>;
+  readonly balance?: PlantsBalanceConfig;
 }
 
 /**
@@ -47,9 +55,8 @@ export function createBehaviorCatalog(
       definition,
     ]),
   );
-  for (const input of contentBehaviors) {
-    const definition = toBehaviorDefinition(input);
-    if (definition) definitions.set(definition.id, definition);
+  for (const definition of contentBehaviors) {
+    definitions.set(definition.id, definition);
   }
   return new BehaviorCatalog([...definitions.values()]);
 }
@@ -72,7 +79,13 @@ export function registerPlantsFeature(
   runtime
     .addResource(BehaviorCatalogResource, behaviors)
     .addResource(EssenceCatalogResource, essences)
+    .addResource(PlantsBalanceResource, new PlantsBalance(options.balance))
     .addResource(EvolutionPipelineResource, new EvolutionPipeline())
+    .addResource(InnateModifierSourceResource, PLANTS_INNATE_MODIFIER_SOURCE);
+  // Le pas de simulation conditionne tout le pipeline : sans Core (test
+  // isolé), Plants installe la porte elle-même.
+  installSimulationStep(runtime);
+  runtime
     .addSystem(new EvolutionSystem())
     .addSystem(new GrowthSystem())
     .addSystem(new BirthCompetitionSystem())
@@ -84,28 +97,24 @@ export function registerPlantsFeature(
 
 export { BehaviorCatalog, BehaviorCatalogResource };
 export { EssenceCatalog, EssenceCatalogResource };
-export { EvolutionPipelineResource };
+export { PlantsBalanceResource, type PlantsBalanceConfig };
 export { toBehaviorInstance };
-export { EvolutionSystem } from "./Systems/Evolution.system";
-export { BirthCompetitionSystem } from "./Systems/BirthCompetition.system";
-export { BehaviorInheritanceSystem } from "./Systems/BehaviorInheritance.system";
-export { GenerationMergeSystem } from "./Systems/GenerationMerge.system";
-export { GrowthSystem } from "./Systems/Growth.system";
-export { LifecycleSystem } from "./Systems/Lifecycle.system";
-export { WeatherEffectSystem } from "./Systems/WeatherEffect.system";
-export type { BehaviorDefinition } from "./Definitions/BehaviorDefinition";
+export { PLANTS_INNATE_MODIFIER_SOURCE };
 export type { EssenceDefinition } from "./Definitions/EssenceDefinition";
-export {
-  createInitialCellState,
-  defineEssence,
-} from "./Definitions/EssenceDefinition";
 export { EssenceRefComponentType } from "./Components/EssenceRef.component";
 export {
   BehaviorSetComponentType,
-  createBehaviorSet,
   type BehaviorInstance,
 } from "./Components/BehaviorSet.component";
 export {
+  plantCellBehaviors,
+  plantCellComponents,
+} from "./Storage/plantCellComponents";
+export {
+  createCellGrowthReader,
+  effectiveReproductionPoints,
+} from "./Utilities/CellGrowth";
+export {
   LifecycleStateComponentType,
-  NewbornComponentType,
+  NewbornTag,
 } from "./Components/LifecycleState.component";

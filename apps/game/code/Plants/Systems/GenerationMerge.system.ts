@@ -1,44 +1,72 @@
 import {
+  AttributeChangeLogResource,
+  createEffectApplier,
+  type EffectContext,
+} from "../../Attributes/main";
+import {
   CellCommandGatewayResource,
   CellRevisionResource,
-  ReproductionComponentType,
 } from "../../Core/Contracts/Cell.contract";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
+import { PLANTS_SYSTEMS } from "../SystemNames";
+import { simulationStepActive } from "../../Core/Contracts/Simulation.contract";
+import { DyingTag } from "../Components/LifecycleState.component";
 import { createInitialCellState } from "../Definitions/EssenceDefinition";
 import { EssenceCatalogResource } from "../Resources/EssenceCatalog.resource";
 import { EvolutionPipelineResource } from "../Resources/EvolutionPipeline.resource";
-import { mergeGenerations } from "../Utilities/EvolutionAlgorithms";
+import { mergeGenerations } from "../Behaviors/Evolution/GenerationMerge";
+
+/** Coût payé par la cellule qui se reproduit : sans autre source qu'elle. */
+const REPRODUCTION: EffectContext = Object.freeze({ cause: "reproduction" });
 
 export class GenerationMergeSystem implements System {
-  readonly name = "plants.generation-merge";
+  readonly name = PLANTS_SYSTEMS.generationMerge;
   readonly phase = SystemPhase.Simulation;
-  readonly after = ["plants.behavior-inheritance"];
-  readonly reads = [
-    EvolutionPipelineResource,
-    EssenceCatalogResource,
+  readonly runIf = simulationStepActive;
+  readonly after = [PLANTS_SYSTEMS.behaviorInheritance] as const;
+  readonly reads = [EvolutionPipelineResource, EssenceCatalogResource];
+  readonly writes = [
+    // Vitalité, reproduction et modificateurs ne changent que par effets :
+    // la façade des effets le déclare pour eux.
+    AttributeChangeLogResource,
+    CellRevisionResource,
     CellCommandGatewayResource,
+    DyingTag,
   ];
-  readonly writes = [ReproductionComponentType, CellRevisionResource];
 
   execute({ world, commands }: Parameters<System["execute"]>[0]): void {
     const pipeline = world.resources.get(EvolutionPipelineResource);
-    if (!pipeline.stepActive || !pipeline.snapshot || !pipeline.competition)
-      return;
+    if (!pipeline.snapshot || !pipeline.competition) return;
     const gateway = world.resources.get(CellCommandGatewayResource);
     const essences = world.resources.get(EssenceCatalogResource);
     const next = mergeGenerations(
       pipeline.snapshot.cells,
       pipeline.generations,
-      pipeline.acceptedBirths,
+      pipeline.competition.acceptedBirths,
     );
+    const effects = createEffectApplier(world, commands);
+    const { width } = pipeline.snapshot.bounds;
     let stateChanged = false;
     for (const cell of pipeline.snapshot.cells) {
       const cost = pipeline.competition.reproductionCosts.get(cell.index) ?? 0;
       if (cost === 0 || !next.has(cell.index)) continue;
-      world.requireComponent(cell.entityId, ReproductionComponentType).points =
-        cell.reproductionPoints - cost;
-      stateChanged = true;
+      // Seule une cellule adulte paie : sa reproductibilité du snapshot est
+      // sa base. Le coût est un effet comme un autre.
+      const outcome = effects.apply(
+        {
+          type: "attribute:add",
+          attribute: "reproductionPoints",
+          value: -cost,
+        },
+        {
+          x: cell.index % width,
+          y: Math.floor(cell.index / width),
+          entity: cell.entityId,
+        },
+        REPRODUCTION,
+      );
+      if (outcome.applied) stateChanged = true;
     }
     if (stateChanged) {
       commands.defer(() =>
@@ -50,9 +78,9 @@ export class GenerationMergeSystem implements System {
     const occupied = new Set<number>();
     for (const cell of pipeline.snapshot.cells) {
       occupied.add(cell.index);
-      if (!next.has(cell.index)) pipeline.dying.add(cell.entityId);
+      if (!next.has(cell.index)) commands.addTag(cell.entityId, DyingTag);
     }
-    for (const [index, birth] of pipeline.acceptedBirths) {
+    for (const [index, birth] of pipeline.competition.acceptedBirths) {
       if (occupied.has(index)) continue;
       const definition = essences.get(birth.essenceId);
       const initial = createInitialCellState(definition);
@@ -72,7 +100,6 @@ export class GenerationMergeSystem implements System {
         teamId: birth.teamId,
         rotationDegrees: birth.rotationDegrees,
         behaviors: pipeline.inheritedBehaviors.get(index) ?? [],
-        lifecycleCause: "simulation",
       });
     }
   }

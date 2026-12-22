@@ -3,10 +3,16 @@ import {
   BIRTH_SHAPES,
   birthShapeBehaviorId,
 } from "@/shared/contracts/BirthShape";
-import type { BehaviorDefinition } from "../BehaviorDefinition";
+import {
+  BLIND_SEEDING_BEHAVIOR,
+  type BehaviorDefinition,
+} from "@/shared/contracts/Behavior";
 
 /** Naissance selon la forme de la famille pour la partie en cours. */
 export const FAMILY_BIRTH_BEHAVIOR_ID = "family-birth";
+
+/** Annule tous les dégâts subis : porté par les Fixtures. */
+export const FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID = "fixture-damage-immunity";
 
 export const BUILTIN_BEHAVIOR_DEFINITIONS: ReadonlyArray<BehaviorDefinition> = [
   {
@@ -51,18 +57,6 @@ export const BUILTIN_BEHAVIOR_DEFINITIONS: ReadonlyArray<BehaviorDefinition> = [
     id: "turning-mushroom-sequence-birth",
     kind: "evolution.relative-sequence",
     inheritableScore: 0,
-    stateBehaviorId: "relative-birth-sequence",
-  },
-  {
-    id: "relative-birth-sequence",
-    kind: "cell.relative-sequence",
-    inheritableScore: -1,
-    offsets: [
-      { x: 0, y: 1 },
-      { x: 1, y: 0 },
-      { x: 0, y: -1 },
-      { x: -1, y: 0 },
-    ],
   },
   {
     id: "mushroom-cold-damage",
@@ -85,12 +79,17 @@ export const BUILTIN_BEHAVIOR_DEFINITIONS: ReadonlyArray<BehaviorDefinition> = [
       type: "modifier:add" as const,
       target,
       key: "tree-neighbor-temperature",
-      property: "degrees" as const,
-      mode: "absolute" as const,
+      attribute: "degrees" as const,
+      operation: "add" as const,
       value: -2,
       lifetime: { type: "while-source-alive" as const },
     })),
   },
-  { id: "seed-range", kind: "cell.passive", inheritableScore: 0 },
-  { id: "blind-seeding", kind: "cell.passive", inheritableScore: 0 },
+  {
+    id: FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID,
+    kind: "cell.modifiers",
+    inheritableScore: 0,
+    modifiers: [{ attribute: "damageResistance", operation: "add", value: 1 }],
+  },
+  BLIND_SEEDING_BEHAVIOR,
 ];

@@ -5,9 +5,9 @@ import type {
 } from "@/shared/cards/Card.type";
 import type { CardPowerId } from "@/shared/cards/CardPower";
 import {
-  CUSTOM_CARD_GRID_SIZE,
   customCardCost,
   customCardIssues,
+  isInsideCustomCardGrid,
   type CustomCardCellDraft,
   type CustomCardDraft,
   type CustomCardIssue,
@@ -113,7 +113,12 @@ export class CardCreator {
    * la remplace sinon. Sans famille choisie, seul le retrait est possible.
    */
   toggleCell(x: number, y: number): void {
-    if (!this.opened || !isInsideGrid(x) || !isInsideGrid(y)) return;
+    if (
+      !this.opened ||
+      !isInsideCustomCardGrid(x) ||
+      !isInsideCustomCardGrid(y)
+    )
+      return;
     const key = `${x}:${y}`;
     const current = this.cellsByKey.get(key);
     const brush = this.brushAt(x, y);
@@ -152,14 +157,6 @@ function isSameCell(a: CustomCardCellDraft, b: CustomCardCellDraft): boolean {
     a.essenceId === b.essenceId &&
     aPowers.length === bPowers.length &&
     aPowers.every((powerId) => bPowers.includes(powerId))
-  );
-}
-
-function isInsideGrid(coordinate: number): boolean {
-  return (
-    Number.isSafeInteger(coordinate) &&
-    coordinate >= 0 &&
-    coordinate < CUSTOM_CARD_GRID_SIZE
   );
 }
 

@@ -1,0 +1,114 @@
+import { birthCardRulesText } from "@/shared/cards/BirthCard";
+import type { CardDefinition } from "@/shared/cards/Card.type";
+import { countCardPowers } from "@/shared/cards/CardCost";
+import { declaredSeedRange } from "@/shared/cards/SeedRange";
+import { BLIND_SEEDING_BEHAVIOR_ID } from "@/shared/contracts/Behavior";
+import {
+  defaultBirthShapeOf,
+  type BirthShapeId,
+} from "@/shared/contracts/BirthShape";
+import { toBehaviorInstance, type EssenceCatalog } from "../../Plants/main";
+import { Card } from "./Card";
+import type { EssenceFamily, EssenceFamilyId } from "../Types/CardUi.type";
+import { createBirthShapePattern } from "./BirthShapePattern";
+import { GridPattern } from "./GridPattern";
+
+/** Forme de naissance d'une famille pour la partie, ou undefined sans forme. */
+export type BirthShapeResolver = (
+  familyId: EssenceFamilyId,
+) => BirthShapeId | undefined;
+
+/** Résout une définition déclarative en carte prête à être utilisée. */
+export class CardFactory {
+  private readonly familiesById: ReadonlyMap<EssenceFamilyId, EssenceFamily>;
+  /** Essence type de chaque famille : aucune carte ne la paie. */
+  private readonly familyEssenceIds: ReadonlySet<string>;
+
+  constructor(
+    families: ReadonlyArray<EssenceFamily>,
+    private readonly essences: EssenceCatalog,
+    private readonly birthShapeOf: BirthShapeResolver = defaultBirthShapeOf,
+  ) {
+    const familiesById = new Map<EssenceFamilyId, EssenceFamily>();
+    for (const family of families) {
+      if (familiesById.has(family.id)) {
+        throw new RangeError(`Duplicate essence family: ${family.id}`);
+      }
+      familiesById.set(family.id, family);
+    }
+    this.familiesById = familiesById;
+    this.familyEssenceIds = new Set(families.map(({ essence }) => essence.id));
+  }
+
+  create(definition: CardDefinition): Card {
+    const family = this.familiesById.get(definition.familyId);
+    if (!family) {
+      throw new Error(`Unknown essence family: ${definition.familyId}`);
+    }
+
+    const birthShape = definition.followsBirthShape
+      ? this.birthShapeFor(definition)
+      : null;
+
+    return new Card({
+      id: definition.id,
+      familyId: definition.familyId,
+      label: definition.label,
+      rulesText: birthShape
+        ? birthCardRulesText(birthShape, family.label)
+        : (definition.rulesText ?? createDefaultRulesText(definition)),
+      flavorText: definition.flavorText,
+      patternAnnotations: definition.patternAnnotations,
+      pattern: birthShape
+        ? createBirthShapePattern(birthShape, family.essence)
+        : this.createGridPattern(definition, family),
+      familyEssence: family.essence,
+      freeEssenceIds: this.familyEssenceIds,
+      behaviors: (definition.behaviors ?? []).map(toBehaviorInstance),
+      powerCount: countCardPowers(
+        definition.behaviors,
+        definition.pattern?.cells,
+      ),
+      consumable: definition.consumable,
+      inStartingHand: definition.inStartingHand,
+    });
+  }
+
+  /**
+   * Une case sans essence porte celle de la famille de la carte ; les autres
+   * nomment la leur, y compris celle d'une autre famille.
+   */
+  private createGridPattern(
+    definition: CardDefinition,
+    family: EssenceFamily,
+  ): GridPattern {
+    if (!definition.pattern) {
+      throw new RangeError(`Card ${definition.id} has no pattern`);
+    }
+    return new GridPattern(definition.pattern, (essenceId) =>
+      essenceId === undefined ? family.essence : this.essences.get(essenceId),
+    );
+  }
+
+  /** Échoue dès la construction du catalogue pour une famille sans forme. */
+  private birthShapeFor({ familyId }: CardDefinition): BirthShapeId {
+    const shapeId = this.birthShapeOf(familyId);
+    if (!shapeId) throw new Error(`Family ${familyId} has no birth shape`);
+    return shapeId;
+  }
+}
+
+function createDefaultRulesText(definition: CardDefinition): string {
+  const seedRange = declaredSeedRange(definition.behaviors);
+  const canBlindSeed = definition.behaviors?.some(
+    (behavior) => behavior.id === BLIND_SEEDING_BEHAVIOR_ID,
+  );
+  const parts = ["Place ce motif sur la grille."];
+
+  if (seedRange !== null) parts.push(`Portée de semis : ${seedRange}.`);
+  if (canBlindSeed) {
+    parts.push("Peut être posé sans cellule alliée à proximité.");
+  }
+
+  return parts.join(" ");
+}

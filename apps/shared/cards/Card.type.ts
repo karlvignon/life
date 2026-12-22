@@ -1,9 +1,6 @@
 import type { EssenceId } from "../contracts/Essence";
-import type {
-  CellBehaviorDefinition,
-  CellMapEffectDefinition,
-  RelativeEffectTarget,
-} from "../contracts/Behavior";
+import type { CellBehaviorDefinition } from "../contracts/Behavior";
+import type { EffectTarget } from "../contracts/Effect";
 export { BehaviorInheritanceScore } from "../contracts/Behavior";
 
 /** @deprecated Importer EssenceId depuis Core/Contracts. */
@@ -89,5 +86,4 @@ export interface BirthCardDefinition extends CardDefinitionBase {
 export type CardDefinition = DrawnCardDefinition | BirthCardDefinition;
 
 export type CardBehaviorDefinition = CellBehaviorDefinition;
-export type RelativeCardEffectTarget = RelativeEffectTarget;
-export type CardMapEffectDefinition = CellMapEffectDefinition;
+export type CardEffectTarget = EffectTarget;

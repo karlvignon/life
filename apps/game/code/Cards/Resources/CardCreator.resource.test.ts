@@ -7,7 +7,7 @@ import {
 } from "@/shared/cards/CardPower";
 import { CUSTOM_CARD_GRID_SIZE } from "@/shared/cards/CustomCard";
 import { createEssenceCatalog } from "../../Plants/main";
-import { presentCardCreator } from "../Rendering/utils/presentCardCreator.dto";
+import { presentCardCreator } from "../Rendering/presentCardCreator";
 import { CardCatalog } from "./CardCatalog.resource";
 import { CardCreator } from "./CardCreator.resource";
 
@@ -314,6 +314,7 @@ describe("presentCardCreator", () => {
     expect(view.powers[0]).toMatchObject({
       label: POISON_POWER.label,
       glyph: POISON_POWER.glyph,
+      rulesText: POISON_POWER.rulesText,
     });
     // Chaque cellule montre la couleur de sa famille et ses propres pouvoirs.
     expect(view.cells).toEqual([
@@ -338,28 +339,18 @@ describe("presentCardCreator", () => {
     expect(presentCardCreator(creator, catalog).powers).toEqual([]);
   });
 
-  it("reserves the room of the largest family, whatever the one selected", () => {
+  it("reserves the essence room of the largest family, whatever the one selected", () => {
     const creator = openCreator();
-    const slots = () => {
-      const { essenceSlots, powerSlots } = presentCardCreator(creator, catalog);
-      return { essenceSlots, powerSlots };
-    };
-    const expected = {
-      essenceSlots: Math.max(
-        ...catalog.creatableFamilies.map(
-          ({ assignableEssences }) => 1 + assignableEssences.length,
-        ),
+    const slots = () => presentCardCreator(creator, catalog).essenceSlots;
+    const expected = Math.max(
+      ...catalog.creatableFamilies.map(
+        ({ assignableEssences }) => 1 + assignableEssences.length,
       ),
-      powerSlots: Math.max(
-        ...catalog.creatableFamilies.map(
-          ({ id }) => cardPowersOfFamily(id).length,
-        ),
-      ),
-    };
+    );
 
-    expect(slots()).toEqual(expected);
+    expect(slots()).toBe(expected);
     creator.selectFamily("tree");
-    expect(slots()).toEqual(expected);
+    expect(slots()).toBe(expected);
   });
 
   it("asks for a cell once the family is picked", () => {

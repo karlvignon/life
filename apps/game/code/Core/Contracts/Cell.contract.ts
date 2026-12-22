@@ -1,17 +1,40 @@
+import type { BehaviorInstance } from "@/shared/contracts/Behavior";
 import type { EssenceId } from "@/shared/contracts/Essence";
 import type { CellIndex, GridBounds } from "@/shared/contracts/Grid";
 import type { PlayerId } from "@/shared/contracts/Player";
 import type { TeamId } from "@/shared/contracts/Team";
-import type { WeatherSnapshot } from "@/shared/contracts/Weather";
-import { defineComponent, defineResource } from "../ECS/ComponentType";
+import {
+  defineComponent,
+  defineResource,
+  defineTag,
+} from "../ECS/ComponentType";
 import type { CommandBuffer } from "../ECS/CommandBuffer";
 import type { EntityId } from "../ECS/EntityId";
 import type { World } from "../ECS/World";
 
-export interface LivingCellComponent {
-  readonly alive: true;
-}
-
+/**
+ * Contrat de la cellule vivante, partagé par Map, Plants, Attributes et Cards.
+ * Core ne possède que les clés : le sens et l'écriture appartiennent aux
+ * features ci-dessous.
+ *
+ * | Clé                    | Propriétaire | Écrivain                                   |
+ * | ---------------------- | ------------ | ------------------------------------------ |
+ * | `LivingCellTag`        | Map          | gateway de cellule (naissance, mort)       |
+ * | `GridPosition`         | Map          | gateway, fixé à la naissance               |
+ * | `Ownership`            | Map          | gateway ; `placeCells` sur une case reprise |
+ * | `Rotation`             | Map          | gateway ; `placeCells` sur une case reprise |
+ * | `LifeIdentity`         | Map          | gateway, fixé à la naissance               |
+ * | `Vitality`             | Attributes   | applicateur d'effets (bases `life`…)       |
+ * | `Reproduction`         | Attributes   | applicateur d'effets (base `reproduction`) |
+ * | `CellGrid`             | Map          | fixé au lancement                          |
+ * | `CellSpatial`          | Map          | gateway                                    |
+ * | `CellCommandGateway`   | Map          | service : seul chemin de naissance et mort |
+ * | `CellRevision`         | Map          | signalement, toute règle qui change une cellule |
+ * | `CellChangeLog`        | Map          | signalement ; vidé par l'extraction de rendu |
+ *
+ * `lifeId` est l'identité stable d'une cellule ; `EntityId` n'est qu'un
+ * identifiant local au monde ECS.
+ */
 export interface GridPositionComponent {
   readonly x: number;
   readonly y: number;
@@ -39,8 +62,8 @@ export interface LifeIdentityComponent {
   readonly lifeId: string;
 }
 
-export const LivingCellComponentType =
-  defineComponent<LivingCellComponent>("core.living-cell");
+/** Marque une entité comme cellule vivante de la carte. */
+export const LivingCellTag = defineTag("core.living-cell");
 export const GridPositionComponentType =
   defineComponent<GridPositionComponent>("core.grid-position");
 export const OwnershipComponentType =
@@ -64,35 +87,9 @@ export interface LivingCellData {
   readonly playerId: PlayerId;
   readonly teamId: TeamId;
   readonly rotationDegrees?: number;
-  readonly behaviors?: ReadonlyArray<{
-    readonly behaviorId: string;
-    readonly inheritanceRemaining: number;
-    readonly state?: Readonly<Record<string, unknown>>;
-  }>;
+  readonly behaviors?: ReadonlyArray<Readonly<BehaviorInstance>>;
   readonly behaviorIds?: ReadonlyArray<string>;
   readonly lifeId?: string;
-  readonly lifecycleCause?: "placement" | "simulation" | "hook";
-}
-
-export interface LivingCellSnapshot extends Required<
-  Omit<
-    LivingCellData,
-    | "behaviors"
-    | "behaviorIds"
-    | "rotationDegrees"
-    | "lifeId"
-    | "lifecycleCause"
-  >
-> {
-  readonly entityId: EntityId;
-  readonly rotationDegrees: number;
-  readonly behaviorIds: ReadonlyArray<string>;
-  readonly behaviors: ReadonlyArray<{
-    readonly behaviorId: string;
-    readonly inheritanceRemaining: number;
-    readonly state?: Readonly<Record<string, unknown>>;
-  }>;
-  readonly lifeId: string;
 }
 
 export interface CellGridAccess extends GridBounds {
@@ -114,46 +111,9 @@ export interface CellCommandGateway {
   despawn(world: World, commands: CommandBuffer, entity: EntityId): boolean;
 }
 
-export interface SimulationCycleState {
-  current: number;
-}
-
 export interface CellRevision {
   readonly current: number;
   increment(): number;
-}
-
-export interface EnvironmentalModifierRecord {
-  readonly key: string;
-  readonly property: "degrees" | "windStrength";
-  readonly mode: "absolute" | "proportional";
-  readonly value: number;
-  readonly sourceLifeId: string;
-  /** Auteur du modificateur au moment de sa création, pour l'affichage. */
-  readonly sourceEssenceId: EssenceId;
-  readonly sourceX: number;
-  readonly sourceY: number;
-}
-
-/**
- * Modificateurs environnementaux adressés par coordonnées de case :
- * l'encodage interne reste un détail du module Map.
- */
-export interface CellModifierStore {
-  getAt(x: number, y: number): ReadonlyArray<EnvironmentalModifierRecord>;
-  addAt(
-    x: number,
-    y: number,
-    modifier: EnvironmentalModifierRecord,
-    options?: Readonly<{
-      expiresAfterCycle?: number | null;
-      sourceLifeId?: string;
-    }>,
-  ): void;
-  removeAt(x: number, y: number, key: string, sourceLifeId?: string): void;
-  removeSource(sourceLifeId: string): void;
-  expireBeforeCycle(currentCycle: number): void;
-  clear(): void;
 }
 
 /** Case dont l'apparence a changé : naissance, mort ou variation de vie. */
@@ -176,10 +136,6 @@ export interface CellChangeLog {
   clear(): void;
 }
 
-/** Comportements de cellule interprétés par les règles de semis. */
-export const SEED_RANGE_BEHAVIOR_ID = "seed-range";
-export const BLIND_SEEDING_BEHAVIOR_ID = "blind-seeding";
-
 export const CellGridResource =
   defineResource<CellGridAccess>("core.cell-grid");
 export const CellSpatialResource = defineResource<CellSpatialAccess>(
@@ -187,15 +143,6 @@ export const CellSpatialResource = defineResource<CellSpatialAccess>(
 );
 export const CellCommandGatewayResource = defineResource<CellCommandGateway>(
   "core.cell-command-gateway",
-);
-export const SimulationCycleResource = defineResource<SimulationCycleState>(
-  "core.simulation-cycle",
-);
-export const WeatherSnapshotResource = defineResource<WeatherSnapshot>(
-  "core.weather-snapshot",
-);
-export const CellModifierStoreResource = defineResource<CellModifierStore>(
-  "core.cell-modifier-store",
 );
 export const CellRevisionResource =
   defineResource<CellRevision>("core.cell-revision");

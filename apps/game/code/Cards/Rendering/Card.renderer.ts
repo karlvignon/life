@@ -5,11 +5,8 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
-import type { Card } from "../Model/Card";
-import {
-  transformToCardViewData,
-  type CardViewData,
-} from "./utils/presentCard.dto";
+import type { Card } from "../Definitions/Card";
+import { transformToCardViewData, type CardViewData } from "./presentCard";
 import type { CardEvents } from "../Types/CardUi.type";
 import type { CardId } from "../Types/CardUi.type";
 
@@ -115,15 +112,6 @@ export class CardRenderer extends Container {
     }
 
     this.active = active;
-    this.redrawChrome();
-  }
-
-  /** Reprend les données de la carte et redessine si elles ont changé. */
-  refresh(): void {
-    const data = transformToCardViewData(this.card);
-    if (JSON.stringify(data) === JSON.stringify(this.data)) return;
-    this.data = data;
-    this.rebuildContent();
     this.redrawChrome();
   }
 

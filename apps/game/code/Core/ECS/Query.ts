@@ -21,14 +21,21 @@ export class Query<
   constructor(
     private readonly source: QuerySource,
     private readonly types: TTypes,
+    private readonly excluded: readonly ComponentType<unknown>[] = [],
   ) {}
+
+  /** Écarte les entités qui portent l'un de ces composants ou tags. */
+  without(...types: readonly ComponentType<unknown>[]): Query<TTypes> {
+    return new Query(this.source, this.types, [...this.excluded, ...types]);
+  }
 
   *[Symbol.iterator](): IterableIterator<QueryRow<TTypes>> {
     this.source.beginQuery();
     try {
       for (const entity of this.source.queryEntities(this.types)) {
         if (
-          !this.types.every((type) => this.source.hasComponent(entity, type))
+          !this.types.every((type) => this.source.hasComponent(entity, type)) ||
+          this.excluded.some((type) => this.source.hasComponent(entity, type))
         ) {
           continue;
         }

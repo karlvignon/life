@@ -1,5 +1,6 @@
 import type { CardDefinition } from "../Card.type";
 import { cardPattern } from "../CardPattern";
+import { seedRangeBehavior } from "../SeedRange";
 
 export const MUSHROOM_HORIZONTAL_LINE_CARD = Object.freeze({
   id: "mushroom:horizontal-line",
@@ -8,5 +9,5 @@ export const MUSHROOM_HORIZONTAL_LINE_CARD = Object.freeze({
   label: "Horizontal line",
   rulesText:
     "Pose 3 Mushroom alignés. Ils suivent les règles de naissance en croix de leur essence.",
-  behaviors: Object.freeze([{ type: "seed-range" as const, value: 3 }]),
+  behaviors: Object.freeze([seedRangeBehavior(3)]),
 }) satisfies CardDefinition;

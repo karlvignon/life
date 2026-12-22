@@ -1,15 +1,10 @@
+import type { BehaviorInstance } from "@/shared/contracts/Behavior";
 import { defineComponent } from "../../Core/ECS/ComponentType";
 
-export interface BehaviorInstance {
-  readonly behaviorId: string;
-  readonly inheritanceRemaining: number;
-  readonly state?: Readonly<Record<string, unknown>>;
-}
+export type { BehaviorInstance };
 
 export interface BehaviorSetComponent {
   readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
-  /** Vue compatible, dérivée à la création et sérialisable. */
-  readonly behaviorIds: ReadonlyArray<string>;
 }
 
 export const BehaviorSetComponentType = defineComponent<BehaviorSetComponent>(
@@ -36,10 +31,7 @@ export function createBehaviorSet(
       state: behavior.state && Object.freeze({ ...behavior.state }),
     });
   });
-  return Object.freeze({
-    behaviors: Object.freeze(frozen),
-    behaviorIds: Object.freeze(frozen.map(({ behaviorId }) => behaviorId)),
-  });
+  return Object.freeze({ behaviors: Object.freeze(frozen) });
 }
 
 export function createBehaviorSetFromIds(

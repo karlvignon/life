@@ -1,19 +1,31 @@
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
-import { layoutUiLayer } from "../../Core/Rendering/UiLayer";
+import type { World } from "../../Core/ECS/World";
+import { layoutUiLayer } from "../../Core/view";
+import {
+  PlayerIdentityComponentType,
+  SelectedPlayerResource,
+} from "../../Core/Contracts/Player.contract";
 import {
   ControlsResource,
-  GameBalanceResource,
+  DeltaTimeResource,
   ScreenSizeResource,
 } from "../../Core/Runtime/RuntimeResources";
 import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
 import { MapViewportResource } from "../../Map/main";
-import {
-  CardHandComponentType,
-  selectedPlayerHand,
-} from "../Components/CardHand.component";
+import { CardHandComponentType } from "../Components/CardHand.component";
+import { CardCatalogResource } from "../Resources/CardCatalog.resource";
+import { CardFacts } from "../Resources/CardFacts.resource";
 import { CardSelectionResource } from "../Resources/CardSelection.resource";
-import { CardsViewResource } from "../Resources/CardsView.resource";
+import {
+  type CardsView,
+  CardsViewResource,
+} from "../Rendering/CardsView.resource";
+import {
+  describePlayRejection,
+  PLAY_NOTICE_DURATION_MS,
+} from "../Rendering/presentPlayRejection";
+import { selectedPlayerHand } from "../Utilities/CardHand";
 
 /** Synchronise la main affichée et l'aperçu de pose avec l'état du jeu. */
 export class CardsRenderSystem implements System {
@@ -21,11 +33,15 @@ export class CardsRenderSystem implements System {
   readonly phase = SystemPhase.Render;
   readonly reads = [
     CardHandComponentType,
+    CardCatalogResource,
     CardSelectionResource,
     ControlsResource,
-    GameBalanceResource,
     ScreenSizeResource,
     MapViewportResource,
+    CardFacts.resource,
+    DeltaTimeResource,
+    SelectedPlayerResource,
+    PlayerIdentityComponentType,
   ] as const;
   readonly writes = [CardsViewResource] as const;
 
@@ -50,23 +66,19 @@ export class CardsRenderSystem implements System {
     const handChanged =
       view.renderedHand !== hand || view.renderedHandRevision !== hand.revision;
     if (handChanged) {
-      view.cardSelector.setCards(hand.cards);
+      const catalog = world.resources.get(CardCatalogResource);
+      view.cardSelector.setCards(
+        hand.cardIds.flatMap((cardId) => catalog.getCard(cardId) ?? []),
+      );
       view.renderedHand = hand;
       view.renderedHandRevision = hand.revision;
-    }
-
-    const balance = world.resources.get(GameBalanceResource);
-    if (view.renderedBirthShapeRevision !== balance.birthShapeRevision) {
-      // Les cartes « Birth pattern » changent de motif, de texte et de coût.
-      view.cardSelector.refreshCards();
-      view.renderedBirthShapeRevision = balance.birthShapeRevision;
     }
 
     if (handChanged || view.renderedSelectionRevision !== selection.revision) {
       view.cardSelector.syncSelectedCard(selection.getSelectedCardId());
       view.cardSelector.syncRotation(
         selection.getPlacementRotation(),
-        selection.getSelectedPlaceable() !== null,
+        selection.getSelectedCardId() !== null,
       );
       view.renderedSelectionRevision = selection.revision;
       layoutNeeded = true;
@@ -78,9 +90,39 @@ export class CardsRenderSystem implements System {
       view.renderedScreenRevision = screen.revision;
     }
 
+    this.syncPlayNotice(world, view);
+
     view.preview.syncPreview(
-      selection.getPreviewPlaceable(),
+      selection.getPlacementPreview(),
       world.resources.get(MapViewportResource).cellSize,
     );
+  }
+
+  /**
+   * Un refus de pose du joueur local s'affiche quelques secondes ; une pose
+   * réussie l'efface. Le fait ne vit qu'une frame : la vue garde le message.
+   */
+  private syncPlayNotice(world: World, view: CardsView): void {
+    const facts = CardFacts.of(world);
+    const { playerId } = world.requireComponent(
+      world.resources.get(SelectedPlayerResource).entity,
+      PlayerIdentityComponentType,
+    );
+    const isLocal = (fact: { playerId: string }) => fact.playerId === playerId;
+    const refusal = facts.read("card:play-rejected").filter(isLocal).at(-1);
+    if (refusal) {
+      view.playNoticeRemainingMs = PLAY_NOTICE_DURATION_MS;
+      view.cardSelector.syncPlayNotice(describePlayRejection(refusal.reason));
+      return;
+    }
+    if (view.playNoticeRemainingMs <= 0) return;
+    view.playNoticeRemainingMs = facts.read("card:played").some(isLocal)
+      ? 0
+      : view.playNoticeRemainingMs -
+        world.resources.get(DeltaTimeResource).milliseconds;
+    if (view.playNoticeRemainingMs <= 0) {
+      view.playNoticeRemainingMs = 0;
+      view.cardSelector.syncPlayNotice(null);
+    }
   }
 }

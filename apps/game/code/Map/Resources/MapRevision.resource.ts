@@ -1,6 +1,6 @@
-import { CellRevisionResource } from "../../Core/Contracts/Cell.contract";
+import type { CellRevision } from "../../Core/Contracts/Cell.contract";
 
-export class MapRevision {
+export class MapRevision implements CellRevision {
   private value = 0;
 
   get current(): number {
@@ -11,5 +11,3 @@ export class MapRevision {
     return ++this.value;
   }
 }
-
-export const MapRevisionResource = CellRevisionResource;

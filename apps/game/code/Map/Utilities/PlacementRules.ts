@@ -1,12 +1,11 @@
-import { BLIND_SEEDING_BEHAVIOR_ID } from "../../Core/Contracts/Cell.contract";
+import type { PlacementCell, PlacementTemplate } from "../Types/Placement.type";
+import {
+  CellGridResource,
+  CellSpatialResource,
+} from "../../Core/Contracts/Cell.contract";
+import { BLIND_SEEDING_BEHAVIOR_ID } from "@/shared/contracts/Behavior";
+import { EssenceRefComponentType } from "../../Plants/main";
 import type { World } from "../../Core/ECS/World";
-import { EssenceRefComponentType } from "../Components/EssenceRef.component";
-import { GridResource } from "../Resources/Grid.resource";
-import type {
-  PlacementCell,
-  PlacementTemplate,
-} from "../Resources/MapCommandQueue.resource";
-import { SpatialIndexResource } from "../Resources/SpatialIndex.resource";
 import { packIndex } from "../Types/Grid.type";
 import { collectSeedRangeCoverage } from "./SeedRange";
 
@@ -15,6 +14,7 @@ export type PlacementRejection =
   | "duplicate-position"
   | "out-of-bounds"
   | "essence-conflict"
+  | "occupied-pending"
   | "missing-player"
   | "out-of-seed-range";
 
@@ -27,7 +27,8 @@ type Cells = ReadonlyArray<PlacementCell>;
 /**
  * Règle géométrique commune : chaque case est dans la grille, visée une seule
  * fois, et vide ou déjà occupée par l'essence qu'on y pose (`essenceId`, sauf
- * pour une case qui porte la sienne).
+ * pour une case qui porte la sienne). Une case prise par une pose de la même
+ * frame est refusée.
  */
 export function validatePlacement(
   world: World,
@@ -35,8 +36,8 @@ export function validatePlacement(
   essenceId: string,
 ): PlacementValidationResult {
   if (cells.length === 0) return reject("empty-placement");
-  const grid = world.resources.get(GridResource);
-  const spatial = world.resources.get(SpatialIndexResource);
+  const grid = world.resources.get(CellGridResource);
+  const spatial = world.resources.get(CellSpatialResource);
   const visited = new Set<number>();
 
   for (const cell of cells) {
@@ -46,11 +47,12 @@ export function validatePlacement(
     if (visited.has(index)) return reject("duplicate-position");
     visited.add(index);
     const occupant = spatial.getByIndex(index);
-    if (
-      occupant !== undefined &&
-      world.requireComponent(occupant, EssenceRefComponentType).essenceId !==
-        (cell.essenceId ?? essenceId)
-    ) {
+    if (occupant === undefined) continue;
+    // Une case réservée par une pose de la même frame : sa cellule n'existe
+    // pas encore, on ne peut ni la lire ni la recouvrir.
+    const occupying = world.getComponent(occupant, EssenceRefComponentType);
+    if (!occupying) return reject("occupied-pending");
+    if (occupying.essenceId !== (cell.essenceId ?? essenceId)) {
       return reject("essence-conflict");
     }
   }
@@ -71,7 +73,7 @@ export function validateSeeding(
   if (!placement.accepted) return placement;
   if (hasBlindSeeding(template)) return placement;
 
-  const grid = world.resources.get(GridResource);
+  const grid = world.resources.get(CellGridResource);
   const coverage = collectSeedRangeCoverage(world, template.teamId);
   return cells.every(({ x, y }) => coverage.has(packIndex(x, y, grid.width)))
     ? placement

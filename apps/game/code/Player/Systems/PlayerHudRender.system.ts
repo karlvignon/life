@@ -5,7 +5,7 @@ import {
 } from "../../Core/Contracts/Player.contract";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
-import { layoutUiLayer } from "../../Core/Rendering/UiLayer";
+import { layoutUiLayer } from "../../Core/view";
 import { ScreenSizeResource } from "../../Core/Runtime/RuntimeResources";
 import { PlayerHudViewResource } from "../Resources/PlayerHudView.resource";
 

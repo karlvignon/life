@@ -1,38 +1,36 @@
+import { CardUiEvents } from "../Resources/CardUiEvents.resource";
 import { cardPowersOfFamily } from "@/shared/cards/CardPower";
-import { createCustomCard } from "@/shared/cards/CustomCard";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
-import {
-  uiEvents,
-  UiEventsResource,
-} from "../../Core/Runtime/RuntimeResources";
-import {
-  CardHandComponentType,
-  selectedPlayerHand,
-} from "../Components/CardHand.component";
-import {
-  CardCatalogResource,
-  type CardCatalog,
-} from "../Resources/CardCatalog.resource";
+import { CardCatalogResource } from "../Resources/CardCatalog.resource";
+import { CardCommandQueueResource } from "../Resources/CardCommandQueue.resource";
+import { CARDS_SYSTEMS } from "../SystemNames";
 import { CardCreatorResource } from "../Resources/CardCreator.resource";
-import type { CellCreatorEventMap } from "../Types/CardUi.type";
+import {
+  PlayerIdentityComponentType,
+  selectedPlayer,
+  SelectedPlayerResource,
+  TeamMembershipComponentType,
+} from "../../Core/Contracts/Player.contract";
 
 /**
- * Applique les gestes du joueur dans le créateur de carte. À la validation,
- * la carte rejoint le catalogue puis la main du joueur actif.
+ * Applique les gestes du joueur dans le créateur de carte : un brouillon,
+ * état d'interface. À la validation, il part en commande `create-card`.
  */
 export class CardCreatorInputSystem implements System {
-  readonly name = "cards.creator-input";
+  readonly name = CARDS_SYSTEMS.creatorInput;
   readonly phase = SystemPhase.Input;
-  readonly reads = [UiEventsResource] as const;
-  readonly writes = [
-    CardCreatorResource,
+  readonly reads = [
+    CardUiEvents.resource,
     CardCatalogResource,
-    CardHandComponentType,
+    PlayerIdentityComponentType,
+    SelectedPlayerResource,
+    TeamMembershipComponentType,
   ] as const;
+  readonly writes = [CardCreatorResource, CardCommandQueueResource] as const;
 
   execute({ world }: Parameters<System["execute"]>[0]): void {
-    const events = uiEvents<CellCreatorEventMap>(world);
+    const events = CardUiEvents.of(world);
     const creator = world.resources.get(CardCreatorResource);
     const catalog = world.resources.get(CardCatalogResource);
 
@@ -76,26 +74,16 @@ export class CardCreatorInputSystem implements System {
       creator.isOpen &&
       creator.issues.length === 0
     ) {
-      const number = nextCustomCardNumber(catalog);
-      const card = catalog.addCard(
-        createCustomCard(
-          creator.toDraft(customCardId(number), `Custom ${number}`),
-        ),
-      );
-      selectedPlayerHand(world).add(card);
+      // Cards recrée la carte depuis ses cellules : identifiant et coût ne
+      // viennent pas d'ici.
+      world.resources.get(CardCommandQueueResource).enqueue({
+        kind: "create-card",
+        playerId: selectedPlayer(world).playerId,
+        cells: creator.cells,
+      });
       creator.close();
     }
 
     if (events.read("card-creator:close").length > 0) creator.close();
   }
-}
-
-function customCardId(number: number): string {
-  return `custom:${number}`;
-}
-
-function nextCustomCardNumber(catalog: CardCatalog): number {
-  let number = 1;
-  while (catalog.getCard(customCardId(number))) number++;
-  return number;
 }

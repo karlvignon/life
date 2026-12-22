@@ -1,5 +1,6 @@
 import type { CardDefinition } from "../Card.type";
 import { DUPLICATION_POWER, POISON_POWER } from "../CardPower";
+import { seedRangeBehavior } from "../SeedRange";
 
 /** Fleur de la rangée : Duplication et Poison. */
 const ROW_POWERS = [DUPLICATION_POWER, POISON_POWER];
@@ -46,6 +47,6 @@ export const TOXIC_BLOOM_CARD = Object.freeze({
   label: "ToxicBloom",
   rulesText: `Les 3 fleurs de la rangée portent ${DUPLICATION_POWER.label} et ${POISON_POWER.label} (${DUPLICATION_POWER.glyph}${POISON_POWER.glyph}), celle du dessous ${POISON_POWER.label} (${POISON_POWER.glyph}).`,
   patternAnnotations: Object.freeze(CELLS.map(({ annotation }) => annotation)),
-  behaviors: Object.freeze([{ type: "seed-range" as const, value: 3 }]),
+  behaviors: Object.freeze([seedRangeBehavior(3)]),
   inStartingHand: true,
 }) satisfies CardDefinition;

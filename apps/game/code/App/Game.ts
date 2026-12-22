@@ -2,7 +2,8 @@ import type { Application, Ticker } from "pixi.js";
 import { PixiPlatform } from "../Core/Infrastructure/PixiPlatform";
 import { GameRuntime } from "../Core/Runtime/GameRuntime";
 import type { GameConfig } from "./GameConfig";
-import { registerGameFeatures } from "./registerGameFeatures";
+import { registerGamePresentation } from "./registerGamePresentation";
+import { registerGameSimulation } from "./registerGameSimulation";
 
 export type { GameConfig } from "./GameConfig";
 
@@ -19,7 +20,8 @@ export class Game {
     config: GameConfig = {},
   ) {
     this.platform = new PixiPlatform(app);
-    registerGameFeatures(this.runtime, this.platform, config);
+    registerGameSimulation(this.runtime, this.platform, config);
+    registerGamePresentation(this.runtime, app.stage, config);
     this.app.ticker.add(this.onTick);
   }
 

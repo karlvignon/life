@@ -1,5 +1,8 @@
+import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
+import type { MapIntentMap } from "../../Map/main";
+import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import { Container, Graphics } from "pixi.js";
-import type { Card } from "../Model/Card";
+import type { Card } from "../Definitions/Card";
 import {
   CARD_VIEW_HEIGHT,
   CARD_VIEW_WIDTH,
@@ -8,13 +11,13 @@ import {
 import type { CardEvents } from "../Types/CardUi.type";
 import { ButtonRenderer } from "./Button.renderer";
 import { ClearButtonRenderer } from "./ClearButton.renderer";
+import { PlayNoticeRenderer } from "./PlayNotice.renderer";
 import { RotationControlRenderer } from "./RotationControl.renderer";
-import type { PlaceableRotation } from "../Model/Placeable";
+import type { CellRotation } from "@/shared/contracts/Grid";
 import {
   DEFAULT_CREATE_BUTTONS_UI_LAYOUT,
   type CardId,
   type CreateButtonsUiLayoutConfig,
-  type ParentLayoutBounds,
 } from "../Types/CardUi.type";
 
 const HORIZONTAL_MARGIN = 12;
@@ -28,6 +31,7 @@ const CONTROLS_HAND_GAP = 10;
 const CONTROLS_MARGIN = 12;
 const HAND_SHELF_HEIGHT = 28;
 const CREATE_CARD_ACCENT = 0x22c55e;
+const PLAY_NOTICE_HAND_GAP = 34;
 
 export interface CardHandLayout {
   readonly scale: number;
@@ -55,6 +59,7 @@ export class CardSelectorRenderer extends Container {
   private readonly createCardButton: ButtonRenderer;
   private readonly rotationControl: RotationControlRenderer;
   private readonly clearButton: ClearButtonRenderer;
+  private readonly playNotice = new PlayNoticeRenderer();
   private readonly layoutConfig: CreateButtonsUiLayoutConfig;
   private readonly events: CardEvents;
   private parentBounds: ParentLayoutBounds = { width: 0, height: 0 };
@@ -65,6 +70,7 @@ export class CardSelectorRenderer extends Container {
 
   constructor(
     events: CardEvents,
+    mapEvents: EventEmitter<MapIntentMap>,
     rotationShortcutLabel: string,
     layoutConfig: CreateButtonsUiLayoutConfig = DEFAULT_CREATE_BUTTONS_UI_LAYOUT,
   ) {
@@ -80,7 +86,7 @@ export class CardSelectorRenderer extends Container {
       events,
       rotationShortcutLabel,
     );
-    this.clearButton = new ClearButtonRenderer(events);
+    this.clearButton = new ClearButtonRenderer(mapEvents);
     this.layoutConfig = {
       ...DEFAULT_CREATE_BUTTONS_UI_LAYOUT,
       ...layoutConfig,
@@ -94,7 +100,12 @@ export class CardSelectorRenderer extends Container {
       this.rotationControl,
       this.clearButton,
     );
-    this.addChild(this.handShelf, this.handLayer, this.controlsGroup);
+    this.addChild(
+      this.handShelf,
+      this.handLayer,
+      this.controlsGroup,
+      this.playNotice,
+    );
   }
 
   /** Remplace les cartes affichées par celles de la main, dans son ordre. */
@@ -111,6 +122,12 @@ export class CardSelectorRenderer extends Container {
     this.layoutControls();
   }
 
+  /** Montre pourquoi la dernière carte n'a pas été jouée ; `null` l'efface. */
+  syncPlayNotice(message: string | null): void {
+    this.playNotice.show(message);
+    this.layoutPlayNotice();
+  }
+
   syncSelectedCard(selectedCardId: CardId | null): void {
     for (const cardView of this.cardViews) {
       cardView.setActive(cardView.getCardId() === selectedCardId);
@@ -118,12 +135,7 @@ export class CardSelectorRenderer extends Container {
     this.layoutCards();
   }
 
-  /** Redessine les cartes dont le contenu a changé depuis leur création. */
-  refreshCards(): void {
-    for (const cardView of this.cardViews) cardView.refresh();
-  }
-
-  syncRotation(rotation: PlaceableRotation, enabled: boolean): void {
+  syncRotation(rotation: CellRotation, enabled: boolean): void {
     this.rotationControl.setState(rotation, enabled);
   }
 
@@ -138,6 +150,7 @@ export class CardSelectorRenderer extends Container {
     };
     this.layoutCards();
     this.layoutControls();
+    this.layoutPlayNotice();
   }
 
   private layoutCards(): void {
@@ -214,6 +227,26 @@ export class CardSelectorRenderer extends Container {
     );
     const preferredY = handLayout.baseY - controlsHeight - CONTROLS_HAND_GAP;
     this.controlsGroup.position.set(x, Math.max(CONTROLS_MARGIN, preferredY));
+  }
+
+  /** Centré au-dessus de la main, là où le joueur regarde ses cartes. */
+  private layoutPlayNotice(): void {
+    const handLayout = computeCardHandLayout(
+      this.parentBounds,
+      this.cardViews.length,
+      {
+        horizontalMargin: HORIZONTAL_MARGIN,
+        marginBottom: this.layoutConfig.marginBottom,
+        cardGap: this.layoutConfig.buttonGap,
+      },
+    );
+    this.playNotice.position.set(
+      Math.max(0, (this.parentBounds.width - this.playNotice.width) / 2),
+      Math.max(
+        0,
+        handLayout.baseY - this.playNotice.height - PLAY_NOTICE_HAND_GAP,
+      ),
+    );
   }
 
   private redrawHandShelf(layout: CardHandLayout, cardCount: number): void {

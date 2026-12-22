@@ -1,8 +1,8 @@
+import { PlantsBalanceResource } from "../../Plants/Resources/PlantsBalance.resource";
 import { growthAge, growthRatio, isGrown } from "@/shared/contracts/Growth";
-import { SimulationCycleResource } from "../../Core/Contracts/Cell.contract";
+import { SimulationStepResource } from "../../Core/Contracts/Simulation.contract";
 import type { EntityId } from "../../Core/ECS/EntityId";
 import type { World } from "../../Core/ECS/World";
-import { GameBalanceResource } from "../../Core/Runtime/RuntimeResources";
 import { EssenceRefComponentType } from "../Components/EssenceRef.component";
 import { LifecycleStateComponentType } from "../Components/LifecycleState.component";
 import { EssenceCatalogResource } from "../Resources/EssenceCatalog.resource";
@@ -15,7 +15,10 @@ export interface CellGrowth {
   readonly growthCycles: number;
   /** Part de la taille adulte atteinte, dans ]0, 1]. */
   readonly ratio: number;
-  /** Faux tant qu'elle pousse : sa reproductibilité vaut alors 0. */
+  /**
+   * Faux tant qu'elle pousse : sa reproductibilité vaut alors 0 et ses
+   * comportements sont sans effet.
+   */
   readonly grown: boolean;
 }
 
@@ -33,10 +36,10 @@ const GROWN: CellGrowth = Object.freeze({
 export function createCellGrowthReader(
   world: World,
 ): (entity: EntityId) => CellGrowth {
-  const balance = world.resources.tryGet(GameBalanceResource);
+  const balance = world.resources.tryGet(PlantsBalanceResource);
   if (!balance) return () => GROWN;
   const essences = world.resources.get(EssenceCatalogResource);
-  const cycle = world.resources.tryGet(SimulationCycleResource)?.current ?? 0;
+  const cycle = world.resources.tryGet(SimulationStepResource)?.cycle ?? 0;
 
   return (entity) => {
     const lifecycle = world.getComponent(entity, LifecycleStateComponentType);
@@ -54,6 +57,15 @@ export function createCellGrowthReader(
       grown: isGrown(age, growthCycles),
     };
   };
+}
+
+/**
+ * Vrai quand les comportements de la cellule (effets de naissance, de cycle
+ * et de mort, modificateurs innés dont la portée de semis) agissent : jamais
+ * tant qu'elle pousse.
+ */
+export function behaviorsActive(growth: CellGrowth): boolean {
+  return growth.grown;
 }
 
 /** Reproductibilité effective : nulle tant que la cellule pousse. */

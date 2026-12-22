@@ -1,6 +1,6 @@
 import type { System } from "../ECS/System";
 import { SystemPhase } from "../ECS/System";
-import { isInsideUiLayer } from "../Rendering/UiLayer";
+import { isInsideUiLayer } from "../Runtime/UiLayers";
 import {
   FrameStatsResource,
   InputStateResource,

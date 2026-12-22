@@ -1,59 +1,38 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { GameClock } from "./GameClock.resource";
 
-describe("GameCycle", () => {
-  let gameCycle: GameClock;
+describe("GameClock", () => {
+  let clock: GameClock;
 
   beforeEach(() => {
-    gameCycle = new GameClock();
+    clock = new GameClock();
   });
 
-  it("starts at cycle 0", () => {
-    expect(gameCycle.getCurrentCycle()).toBe(0);
+  it("produces due steps from elapsed simulation time", () => {
+    expect(clock.consumeDueSteps(249, 4, 10)).toBe(0);
+    expect(clock.consumeDueSteps(1, 4, 10)).toBe(1);
+    expect(clock.consumeDueSteps(500, 4, 10)).toBe(2);
   });
 
-  it("advances and returns the new cycle", () => {
-    expect(gameCycle.advance()).toBe(1);
-    expect(gameCycle.advance()).toBe(2);
-    expect(gameCycle.getCurrentCycle()).toBe(2);
+  it("produces at most one step per call by default", () => {
+    expect(clock.consumeDueSteps(1_000, 4)).toBe(1);
   });
 
-  it("resets to 0", () => {
-    gameCycle.advance();
-    gameCycle.advance();
-    gameCycle.reset();
-
-    expect(gameCycle.getCurrentCycle()).toBe(0);
+  it("caps catch-up work and drops the delay beyond one step", () => {
+    expect(clock.consumeDueSteps(10_000, 10, 3)).toBe(3);
+    expect(clock.consumeDueSteps(0, 10, 3)).toBe(1);
+    expect(clock.consumeDueSteps(0, 10, 3)).toBe(0);
   });
 
-  it("produces due cycles from elapsed simulation time", () => {
-    expect(gameCycle.consumeDueCycles(249, 4)).toEqual([]);
-    expect(gameCycle.consumeDueCycles(1, 4)).toEqual([1]);
-    expect(gameCycle.consumeDueCycles(500, 4)).toEqual([2, 3]);
-  });
-
-  it("caps catch-up work per frame", () => {
-    expect(gameCycle.consumeDueCycles(10_000, 10, 3)).toEqual([1, 2, 3]);
-    expect(gameCycle.getCurrentCycle()).toBe(3);
-    expect(gameCycle.consumeDueCycles(0, 10, 3)).toEqual([4]);
-  });
-
-  it("does not accumulate cycles while paused", () => {
-    expect(gameCycle.consumeDueCycles(10_000, 0)).toEqual([]);
-    expect(gameCycle.consumeDueCycles(99, 10)).toEqual([]);
-    expect(gameCycle.consumeDueCycles(1, 10)).toEqual([1]);
+  it("does not accumulate steps while paused", () => {
+    expect(clock.consumeDueSteps(10_000, 0)).toBe(0);
+    expect(clock.consumeDueSteps(99, 10)).toBe(0);
+    expect(clock.consumeDueSteps(1, 10)).toBe(1);
   });
 
   it("validates simulation timing inputs", () => {
-    expect(() => gameCycle.consumeDueCycles(-1, 1)).toThrow(RangeError);
-    expect(() => gameCycle.consumeDueCycles(1, -1)).toThrow(RangeError);
-    expect(() => gameCycle.consumeDueCycles(1, 1, 0)).toThrow(RangeError);
-  });
-
-  it("throws when exceeding Number.MAX_SAFE_INTEGER", () => {
-    (gameCycle as unknown as { currentCycle: number }).currentCycle =
-      Number.MAX_SAFE_INTEGER;
-
-    expect(() => gameCycle.advance()).toThrow(RangeError);
+    expect(() => clock.consumeDueSteps(-1, 1)).toThrow(RangeError);
+    expect(() => clock.consumeDueSteps(1, -1)).toThrow(RangeError);
+    expect(() => clock.consumeDueSteps(1, 1, 0)).toThrow(RangeError);
   });
 });

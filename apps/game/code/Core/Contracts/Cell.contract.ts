@@ -1,8 +1,8 @@
-import type { BehaviorInstance } from "@/server/src/content/behaviors";
-import type { EssenceId } from "@/server/src/content/essences";
-import type { CellIndex, GridBounds } from "@/server/src/content/grid";
-import type { PlayerId } from "@/server/src/content/players";
-import type { TeamId } from "@/server/src/content/teams";
+import type { BehaviorInstance } from "@/shared/content/behaviors";
+import type { EssenceId } from "@/shared/content/essences";
+import type { CellIndex, GridBounds } from "@/shared/content/grid";
+import type { PlayerId } from "@/shared/content/players";
+import type { TeamId } from "@/shared/content/teams";
 import {
   defineComponent,
   defineResource,

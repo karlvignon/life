@@ -1,30 +1,30 @@
 import { randomUUID } from "node:crypto";
 import { Room, validate, type Client } from "@colyseus/core";
 import { StateView } from "@colyseus/schema";
-import type { ErrorCode } from "../contracts/errors";
-import type { CardSaveResult, ServerEvents } from "../contracts/events";
-import { ClearMapDto } from "../contracts/messages/clearMap.message";
-import { CreateCardDto } from "../contracts/messages/createCard.message";
-import { DiscardCardDto } from "../contracts/messages/discardCard.message";
-import { JoinMatchDto } from "../contracts/messages/joinMatch.message";
-import { PlayCardDto } from "../contracts/messages/playCard.message";
-import { SetCardRulesDto } from "../contracts/messages/setCardRules.message";
-import { SetSpeedDto } from "../contracts/messages/setSpeed.message";
-import { SetWeatherOverrideDto } from "../contracts/messages/setWeatherOverride.message";
-import { StartMatchDto } from "../contracts/messages/startMatch.message";
-import { TakeSeatDto } from "../contracts/messages/takeSeat.message";
-import { RECONNECTION_SECONDS } from "../contracts/rooms";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import type { CardSaveResult, ServerEvents } from "@/shared/contracts/events";
+import { ClearMapDto } from "@/shared/contracts/messages/clearMap.message";
+import { CreateCardDto } from "@/shared/contracts/messages/createCard.message";
+import { DiscardCardDto } from "@/shared/contracts/messages/discardCard.message";
+import { JoinMatchDto } from "@/shared/contracts/messages/joinMatch.message";
+import { PlayCardDto } from "@/shared/contracts/messages/playCard.message";
+import { SetCardRulesDto } from "@/shared/contracts/messages/setCardRules.message";
+import { SetSpeedDto } from "@/shared/contracts/messages/setSpeed.message";
+import { SetWeatherOverrideDto } from "@/shared/contracts/messages/setWeatherOverride.message";
+import { StartMatchDto } from "@/shared/contracts/messages/startMatch.message";
+import { TakeSeatDto } from "@/shared/contracts/messages/takeSeat.message";
+import { RECONNECTION_SECONDS } from "@/shared/contracts/rooms";
 import {
   readyToStart,
   type LobbyPhase,
   type LobbyStatus,
-} from "../content/lobby";
-import type { CustomCardDraft } from "../content/cards/CustomCard";
-import type { Deck } from "../content/deck";
-import { seatCount, type LobbyConfig } from "../content/lobbyConfig";
+} from "@/shared/content/lobby";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import type { Deck } from "@/shared/content/deck";
+import { seatCount, type LobbyConfig } from "@/shared/content/lobbyConfig";
 import { GameEngine } from "../engine/engine";
 import type { Command } from "../engine/types";
-import { MatchSchema } from "../schema/MatchSchema";
+import { MatchSchema } from "@/shared/schema/MatchSchema";
 import { loadAccountCards } from "../services/account/deck.service";
 import type { Services } from "../services/services";
 import { authenticated, type ClientAuth } from "./authenticated";

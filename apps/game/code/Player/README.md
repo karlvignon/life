@@ -9,7 +9,7 @@ Le client n'a aucune règle de stamina. La dépense et la récupération sont
 dans le moteur du serveur : `apps/server/src/engine/player/stamina.ts` et
 `apps/server/src/engine/systems/stamina.system.ts` (voir
 `apps/server/README.md`). Les valeurs d'équilibrage sont dans
-`apps/server/src/content/playerBalance.ts`.
+`apps/shared/content/playerBalance.ts`.
 
 ## Portes
 
@@ -50,7 +50,7 @@ l'arrivée (`SessionWelcome`, `apps/game/code/Net/Types/Protocol.type.ts`).
   `welcomeOf` (`apps/game/code/Net/Utilities/MatchFrames.ts`).
 - Sans `players`, l'effectif se déduit d'une forme (`RosterShape` :
   `teamCount` équipes de `playersPerTeam` joueurs ; deux équipes de deux par
-  défaut). `createRoster` (`apps/server/src/content/roster.ts`) nomme les
+  défaut). `createRoster` (`apps/shared/content/roster.ts`) nomme les
   joueurs `player-1`…`player-N`, dans l'ordre des places, équipe par équipe.
 - Les équipes viennent de la forme dans les deux cas, sauf si `teams` les
   donne : d'abord une palette nommée, puis des équipes numérotées
@@ -103,7 +103,7 @@ Aucun en cours de partie. Les entités des joueurs sont créées par
 
 ## Dépendances
 
-Core, et le contenu du serveur (`apps/server/src/content/` : `roster.ts`,
+Core, et le contenu partagé (`apps/shared/content/` : `roster.ts`,
 `playerBalance.ts`, `players.ts`, `teams.ts`).
 
 ## Autorité

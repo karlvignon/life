@@ -153,5 +153,5 @@ room ne l'accepte que d'un serveur de développement.
 ## Dépendances
 
 Aucune feature. Core lit les valeurs par défaut de
-`apps/server/src/content/simulationSpeed.ts` ; ses contrats lisent des types
-de `apps/server/src/content/`.
+`apps/shared/content/simulationSpeed.ts` ; ses contrats lisent des types
+de `apps/shared/content/`.

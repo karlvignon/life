@@ -1,4 +1,4 @@
-import type { PlayerId } from "@/server/src/content/players";
+import type { PlayerId } from "@/shared/content/players";
 import {
   PlayerIndexResource,
   StaminaComponentType,

@@ -2,42 +2,42 @@ import { describe, expect, it, vi } from "vitest";
 import {
   CARD_DEFINITIONS,
   ESSENCE_DEFINITIONS,
-} from "@/server/src/content/cards/Card.catalog";
-import type { CardDefinition } from "@/server/src/content/cards/Card.type";
-import { CARD_COST, cellCost } from "@/server/src/content/cards/CardCost";
-import { cardPattern } from "@/server/src/content/cards/CardPattern";
+} from "@/shared/content/cards/Card.catalog";
+import type { CardDefinition } from "@/shared/content/cards/Card.type";
+import { CARD_COST, cellCost } from "@/shared/content/cards/CardCost";
+import { cardPattern } from "@/shared/content/cards/CardPattern";
 import {
   DUPLICATION_POWER,
   POISON_POWER,
-} from "@/server/src/content/cards/CardPower";
+} from "@/shared/content/cards/CardPower";
 import {
   createCustomCard,
   customCardCost,
   type CustomCardCellDraft,
   type CustomCardDraft,
-} from "@/server/src/content/cards/CustomCard";
+} from "@/shared/content/cards/CustomCard";
 import {
   declaredSeedRange,
   seedRangeBehavior,
-} from "@/server/src/content/cards/SeedRange";
+} from "@/shared/content/cards/SeedRange";
 import {
   BIRTH_SHAPES,
   DEFAULT_FAMILY_BIRTH_SHAPE,
   defaultBirthShapeOf,
   layoutBirthShape,
   type BirthShapeId,
-} from "@/server/src/content/birthShapes";
+} from "@/shared/content/birthShapes";
 import { createBehaviorCatalog, createEssenceCatalog } from "../../Plants/main";
 import { CardCatalog } from "./CardCatalog.resource";
 
 // Un test de règles : ses propres cartes et son propre barème. Ceux du jeu
 // sont vérifiés dans `Card.catalog.test.ts`.
 vi.mock(
-  "@/server/src/content/cards/CardCostTable",
-  () => import("@/server/src/content/Testing/ruleCardCosts"),
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
 );
-vi.mock("@/server/src/content/cards/Card.catalog", async (original) =>
-  (await import("@/server/src/content/Testing/ruleCards")).withRuleCards(
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
     await original(),
   ),
 );

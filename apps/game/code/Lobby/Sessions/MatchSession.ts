@@ -1,11 +1,11 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
-import type { PlayerId } from "@/server/src/content/players";
-import type { ServerEvents } from "@/server/src/contracts/events";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { PlayerId } from "@/shared/content/players";
+import type { ServerEvents } from "@/shared/contracts/events";
 import type {
   ClientMessageName,
   ClientMessages,
-} from "@/server/src/contracts/messages";
-import type { MatchSchema } from "@/server/src/schema/MatchSchema";
+} from "@/shared/contracts/messages";
+import type { MatchSchema } from "@/shared/schema/MatchSchema";
 import type {
   GameCommand,
   GameFact,

@@ -1,5 +1,5 @@
 import { Decoder, Encoder, StateView } from "@colyseus/schema";
-import { MatchSchema, type PlayerSchema } from "../../../schema/MatchSchema";
+import { MatchSchema, type PlayerSchema } from "@/shared/schema/MatchSchema";
 
 /** Un client, tel que Colyseus le servirait : ce qu'il a décodé jusqu'ici. */
 export interface LinkedClient {

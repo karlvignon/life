@@ -1,4 +1,4 @@
-import type { ErrorCode } from "@/server/src/contracts/errors";
+import type { ErrorCode } from "@/shared/contracts/errors";
 
 /** Durée d'affichage d'un refus, en millisecondes de temps réel. */
 export const PLAY_NOTICE_DURATION_MS = 2_500;

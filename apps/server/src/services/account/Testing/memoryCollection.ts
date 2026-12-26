@@ -1,5 +1,5 @@
-import type { CustomCardDraft } from "../../../content/cards/CustomCard";
-import { COLLECTION_SIZE } from "../../../content/deck";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { COLLECTION_SIZE } from "@/shared/content/deck";
 import { savePlan, type CollectionService } from "../collection.service";
 
 /**

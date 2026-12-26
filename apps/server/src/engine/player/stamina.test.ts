@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLUE_TEAM_ID } from "../../content/roster";
+import { BLUE_TEAM_ID } from "@/shared/content/roster";
 import { createPlayer } from "./player";
 import { canAfford, recoverStamina, spendStamina } from "./stamina";
 

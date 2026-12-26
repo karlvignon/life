@@ -1,4 +1,4 @@
-import type { PlayerId } from "@/server/src/content/players";
+import type { PlayerId } from "@/shared/content/players";
 import {
   ControlledPlayersResource,
   PlayerIndexResource,
@@ -6,12 +6,12 @@ import {
   TeamCatalogResource,
 } from "../Core/Contracts/Player.contract";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
-import type { TeamConfig } from "@/server/src/content/roster";
+import type { TeamConfig } from "@/shared/content/roster";
 import {
   createRoster,
   createTeamCatalog,
   type RosterShape,
-} from "@/server/src/content/roster";
+} from "@/shared/content/roster";
 import { spawnPlayers } from "./Storage/PlayerRoster";
 import type { PlayerConfig, RosterPlayerConfig } from "./Types/PlayerUi.type";
 import { PlayerUiEvents } from "./Resources/PlayerUiEvents.resource";
@@ -47,9 +47,9 @@ export function installPlayerState(
 }
 
 export type { PlayerConfig } from "./Types/PlayerUi.type";
-export type { PlayerBalanceConfig } from "@/server/src/content/playerBalance";
+export type { PlayerBalanceConfig } from "@/shared/content/playerBalance";
 export { applyPlayers, type PlayerReplica } from "./Storage/PlayerReplication";
-export type { RosterShape, TeamConfig } from "@/server/src/content/roster";
+export type { RosterShape, TeamConfig } from "@/shared/content/roster";
 
 export interface PlayerClientConfig {
   /**

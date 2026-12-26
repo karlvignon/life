@@ -1,5 +1,5 @@
 import { defineResource } from "../../Core/ECS/ComponentType";
-import type { TeamId } from "@/server/src/content/teams";
+import type { TeamId } from "@/shared/content/teams";
 import type { MapRenderUpdate } from "../Types/Render.type";
 
 /** État de la grille tel que le renderer l'a reçu en dernier. */

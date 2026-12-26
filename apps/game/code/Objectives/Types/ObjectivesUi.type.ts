@@ -1,4 +1,4 @@
-import type { TeamId } from "@/server/src/content/teams";
+import type { TeamId } from "@/shared/content/teams";
 
 /** Points d'une équipe : la somme de ceux de ses joueurs. */
 export interface TeamScoreLine {

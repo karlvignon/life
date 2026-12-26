@@ -1,10 +1,10 @@
 import type {
   BehaviorDefinition,
   BehaviorState,
-} from "../../../content/behaviors";
-import type { CellOffset } from "../../../content/grid";
-import type { BehaviorInstance } from "../../../content/behaviors";
-import type { BehaviorCatalog } from "../../../content/catalogs/BehaviorCatalog";
+} from "@/shared/content/behaviors";
+import type { CellOffset } from "@/shared/content/grid";
+import type { BehaviorInstance } from "@/shared/content/behaviors";
+import type { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
 
 /**
  * Suite de naissances (`cell.relative-sequence`). La suite elle-même est une

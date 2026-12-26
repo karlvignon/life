@@ -1,9 +1,9 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
+import type { CardId } from "@/shared/content/cards/Card.type";
 import {
   createCustomCard,
   type CustomCardDraft,
-} from "@/server/src/content/cards/CustomCard";
-import type { PlayerId } from "@/server/src/content/players";
+} from "@/shared/content/cards/CustomCard";
+import type { PlayerId } from "@/shared/content/players";
 import { PlayerIndexResource } from "../../Core/Contracts/Player.contract";
 import type { World } from "../../Core/ECS/World";
 import { CardHandComponentType } from "../Components/CardHand.component";

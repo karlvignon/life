@@ -1,7 +1,7 @@
 import type {
   WeatherOverride,
   WeatherSnapshot,
-} from "@/server/src/content/weather";
+} from "@/shared/content/weather";
 import { WeatherSnapshotResource } from "../../Core/Contracts/Weather.contract";
 import type { World } from "../../Core/ECS/World";
 import { WeatherOverrideResource } from "../Resources/WeatherOverride.resource";

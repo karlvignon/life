@@ -1,10 +1,10 @@
-import type { CellBehaviorDefinition } from "@/server/src/content/behaviors";
-import { createBehaviorCatalog } from "@/server/src/content/catalogs/BehaviorCatalog";
-import { createEssenceCatalog } from "@/server/src/content/catalogs/EssenceCatalog";
+import type { CellBehaviorDefinition } from "@/shared/content/behaviors";
+import { createBehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
+import { createEssenceCatalog } from "@/shared/content/catalogs/EssenceCatalog";
 import { InnateModifierSourceResource } from "../Attributes/main";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
 import { PLANTS_INNATE_MODIFIER_SOURCE } from "./Behaviors/Modifiers/InnateModifiers";
-import { toBehaviorInstance } from "@/server/src/content/behaviorInstances";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
 import {
   BehaviorCatalog,
   BehaviorCatalogResource,

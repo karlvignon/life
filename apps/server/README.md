@@ -68,21 +68,28 @@ B ouvre cette adresse. La page parle au serveur de la machine qui la sert
 L'organisation suit `docs/ARCHITECTURE.md` ; les écarts propres à ce jeu y
 sont consignés (section « Application à Life »).
 
-| Dossier         | Rôle                                                                                                                                                                 |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`      | lit l'environnement et écoute                                                                                                                                        |
-| `app.config.ts` | déclare le serveur Colyseus : routes de compte, salles                                                                                                               |
-| `migrate.ts`    | `npm run db:migrate`                                                                                                                                                 |
-| `contracts/`    | ce que le client et le serveur s'échangent : un message zod par action (`messages/`, table dans `messages.ts`), événements, codes de refus, noms des salles, comptes |
-| `content/`      | données de jeu statiques et règles de calcul pures, lues aussi par le client (cartes, essences, comportements, équilibrage, réglages et vue d'un lobby)              |
-| `engine/`       | les règles du jeu en TypeScript pur : `GameEngine.step(dtMs, commands)`. Ni Colyseus, ni horloge, ni hasard non semé                                                 |
-| `schema/`       | `MatchSchema` : l'état qu'un client reçoit (salle, puis partie)                                                                                                      |
-| `rooms/`        | Colyseus : `MatchRoom`, places et politique (`lobby/`), projection du moteur dans le Schema (`sync/`), rythme du pas. Aucune règle de jeu                            |
-| `services/`     | ce qui survit aux parties : base Postgres (`db/`), comptes, jetons, cartes créées et decks (`account/`)                                                              |
-| `http/`         | routes hors partie : compte (`/auth/register`, `/auth/login`, `/auth/userdata`), collection et deck (`/collection`, `/collection/deck`, `/collection/remove-card`)   |
+| Dossier         | Rôle                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `index.ts`      | lit l'environnement et écoute                                                                                                                                      |
+| `app.config.ts` | déclare le serveur Colyseus : routes de compte, salles                                                                                                             |
+| `migrate.ts`    | `npm run db:migrate`                                                                                                                                               |
+| `engine/`       | les règles du jeu en TypeScript pur : `GameEngine.step(dtMs, commands)`. Ni Colyseus, ni horloge, ni hasard non semé                                               |
+| `rooms/`        | Colyseus : `MatchRoom`, places et politique (`lobby/`), projection du moteur dans le Schema (`sync/`), rythme du pas. Aucune règle de jeu                          |
+| `services/`     | ce qui survit aux parties : base Postgres (`db/`), comptes, jetons, cartes créées et decks (`account/`)                                                            |
+| `http/`         | routes hors partie : compte (`/auth/register`, `/auth/login`, `/auth/userdata`), collection et deck (`/collection`, `/collection/deck`, `/collection/remove-card`) |
 
-Le client n'importe du serveur que `contracts/`, `content/` et le type de
-`schema/`. Le serveur n'importe jamais `apps/game`.
+Trois couches de l'architecture ne sont pas ici mais dans `apps/shared`,
+parce que le client les lit aussi (`@/shared/...`) :
+
+| Dossier                  | Rôle                                                                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/shared/contracts/` | ce que le client et le serveur s'échangent : un message zod par action (`messages/`, table dans `messages.ts`), événements, codes de refus, noms des salles, comptes |
+| `apps/shared/content/`   | données de jeu statiques et règles de calcul pures (cartes, essences, comportements, équilibrage, réglages et vue d'un lobby)                                        |
+| `apps/shared/schema/`    | `MatchSchema` : l'état qu'un client reçoit (salle, puis partie)                                                                                                      |
+
+Le client n'importe rien de `apps/server`, et le serveur rien de
+`apps/game` : ce que les deux lisent est dans `apps/shared`, qui n'importe
+aucun des deux.
 
 Deux documents décrivent les règles des plantes, à côté du code qui les
 applique : `engine/plants/LIFECYCLE.md` (naissance, croissance, mort) et
@@ -114,8 +121,8 @@ liste des salles (salle `MATCH_LIST_ROOM`).
 | retour              | le même compte retrouve son joueur, par reconnexion ou en rejoignant la salle depuis la liste ; un autre compte est refusé                                                                                                                                                     |
 | plus personne       | la salle se ferme                                                                                                                                                                                                                                                              |
 
-Tout l'état voyage dans le Schema (`schema/MatchSchema.ts`) : phase,
-configuration et places, puis horloge, météo, joueurs, cellules,
+Tout l'état voyage dans le Schema (`apps/shared/schema/MatchSchema.ts`) :
+phase, configuration et places, puis horloge, météo, joueurs, cellules,
 modificateurs et cartes créées. La main d'un joueur n'est visible que de lui
 (`StateView`). Phase, configuration et places sont aussi publiées en
 métadonnées, pour la liste des lobbies.
@@ -127,11 +134,12 @@ lieu de créer une salle ; le client du jeu ne s'en sert pas.
 
 ## Deck et collection
 
-Un compte garde les cartes qu'il a créées (sa collection, `COLLECTION_SIZE`
-au plus) et un deck : les cartes avec lesquelles il commence une partie
+Un compte garde les cartes qu'il a créées (sa collection, `COLLECTION_SIZE` au
+plus) et un deck : les cartes avec lesquelles il commence une partie
 (`DECK_SIZE` au plus), prises parmi celles du jeu et les siennes. Les règles
-sont dans `content/deck.ts`, que le client lit aussi : valeurs, validité
-d'un deck (`deckIssues`), deck par défaut (les cartes `inStartingHand`).
+sont dans `apps/shared/content/deck.ts`, que le client lit aussi : valeurs,
+validité d'un deck (`deckIssues`), deck par défaut (les cartes
+`inStartingHand`).
 
 | Quoi                         | Où                                                               |
 | ---------------------------- | ---------------------------------------------------------------- |
@@ -145,7 +153,8 @@ en sort, et s'il n'en reste aucune c'est le deck par défaut.
 
 ## Déroulement d'une partie
 
-Une partie commence avec ses fixtures posées (`content/fixtures.ts`) :
+Une partie commence avec ses fixtures posées
+(`apps/shared/content/fixtures.ts`) :
 
 - un **spawn** par joueur, à lui : sa portée de semis accueille ses premières
   cartes. La carte Spawn reste au catalogue mais n'est plus donnée ;
@@ -153,13 +162,14 @@ Une partie commence avec ses fixtures posées (`content/fixtures.ts`) :
   protégés des dégâts comme un spawn.
 
 Leurs cases viennent de fonctions de placement injectées par le lobby :
-`fixtureSetupOf(config)` (`content/lobbyConfig.ts`) en donne une par type de
-fixture (`FixturePlacement`, `content/matchLayout.ts`). Une fonction reçoit
-ce qu'il lui faut pour choisir (`PlacementRequest` : combien, la grille, les
-cases déjà prises, l'aléa) ; la carte s'y ajoutera. Le moteur ne tire aucun
-aléa : il reçoit des positions (`MatchLayout`). Deux placements existent :
-`scatterPlacement` (des cases tirées au hasard, celui d'un lobby sans
-preset) et `fixedPlacement` (des cases écrites d'avance, celui d'un preset).
+`fixtureSetupOf(config)` (`apps/shared/content/lobbyConfig.ts`) en donne une
+par type de fixture (`FixturePlacement`,
+`apps/shared/content/matchLayout.ts`). Une fonction reçoit ce qu'il lui faut
+pour choisir (`PlacementRequest` : combien, la grille, les cases déjà prises,
+l'aléa) ; la carte s'y ajoutera. Le moteur ne tire aucun aléa : il reçoit des
+positions (`MatchLayout`). Deux placements existent : `scatterPlacement` (des
+cases tirées au hasard, celui d'un lobby sans preset) et `fixedPlacement` (des
+cases écrites d'avance, celui d'un preset).
 
 Un sacred-tree se **capture**. Son comportement `cell.capturable` porte sa
 condition (`surrounded` : ses huit voisines à un même joueur pendant
@@ -174,8 +184,8 @@ Systèmes : `engine/systems/capture.system.ts`, `score.system.ts`,
 
 ## Ajouter un réglage de lobby
 
-1. Une ligne dans `LOBBY_CONFIG_FIELDS` (`content/lobbyConfig.ts`) : libellé,
-   bornes, défaut, pas.
+1. Une ligne dans `LOBBY_CONFIG_FIELDS`
+   (`apps/shared/content/lobbyConfig.ts`) : libellé, bornes, défaut, pas.
 2. Sa traduction en règle de partie dans `matchSettingsOf`, au même endroit.
 
 Le serveur le valide (`resolveLobbyConfig` relit chaque champ et le borne),
@@ -184,14 +194,14 @@ l'affiche dans son onglet « Custom », sans autre changement.
 
 ## Presets de lobby
 
-Un preset (`LobbyPreset`, `content/lobbyPresets/`) crée un lobby tout fait :
-ses réglages (`settings`, le défaut pour ceux qu'il ne dit pas) et les cases
-de ses fixtures (`fixtures`). Le réglage `preset` d'un lobby le choisit :
-0 pour aucun (le lobby suit ses propres réglages, l'onglet « Custom » du
-formulaire dev), n pour le n-ième de `LOBBY_PRESETS`. Un preset décide le
-lobby en entier : `resolveLobbyConfig` ignore les autres réglages demandés
-avec lui, et `fixtureSetupOf` rend ses fixtures. Comme tout réglage, il
-n'est accordé que par un serveur de dev.
+Un preset (`LobbyPreset`, `apps/shared/content/lobbyPresets/`) crée un lobby
+tout fait : ses réglages (`settings`, le défaut pour ceux qu'il ne dit pas) et
+les cases de ses fixtures (`fixtures`). Le réglage `preset` d'un lobby le
+choisit : 0 pour aucun (le lobby suit ses propres réglages, l'onglet
+« Custom » du formulaire dev), n pour le n-ième de `LOBBY_PRESETS`. Un preset
+décide le lobby en entier : `resolveLobbyConfig` ignore les autres réglages
+demandés avec lui, et `fixtureSetupOf` rend ses fixtures. Comme tout réglage,
+il n'est accordé que par un serveur de dev.
 
 | Preset | Carte    | Joueurs | Spawns             | Sacred-trees            |
 | ------ | -------- | ------- | ------------------ | ----------------------- |
@@ -199,11 +209,11 @@ n'est accordé que par un serveur de dev.
 
 Ajouter un preset :
 
-1. Un fichier `content/lobbyPresets/<nom>.preset.ts`. Pour une carte dessinée
-   à la main, `fixedMapPreset` suffit : taille, cases des spawns (dans
-   l'ordre des places), cases des sacred-trees ; il en déduit les équipes et
-   le nombre d'arbres. Un preset d'une autre nature écrit son `LobbyPreset`
-   lui-même, avec ses propres `FixturePlacement`.
+1. Un fichier `apps/shared/content/lobbyPresets/<nom>.preset.ts`. Pour une
+   carte dessinée à la main, `fixedMapPreset` suffit : taille, cases des
+   spawns (dans l'ordre des places), cases des sacred-trees ; il en déduit les
+   équipes et le nombre d'arbres. Un preset d'une autre nature écrit son
+   `LobbyPreset` lui-même, avec ses propres `FixturePlacement`.
 2. Sa ligne **à la fin** de `LOBBY_PRESETS` (`lobbyPresets.ts`) : le réglage
    `preset` est un rang dans cette liste.
 
@@ -213,17 +223,17 @@ leurs bornes, fixtures posables sur sa carte).
 
 ## Ajouter une action de joueur
 
-1. Son Dto dans `contracts/messages/<action>.message.ts`, et sa ligne dans
-   `contracts/messages.ts`.
+1. Son Dto dans `apps/shared/contracts/messages/<action>.message.ts`, et sa
+   ligne dans `apps/shared/contracts/messages.ts`.
 2. Sa commande dans `engine/commands/<action>.ts` : vérifier, puis modifier.
-3. Ses refus dans `contracts/errors.ts`, son événement dans
-   `contracts/events.ts` s'il y en a un.
+3. Ses refus dans `apps/shared/contracts/errors.ts`, son événement dans
+   `apps/shared/contracts/events.ts` s'il y en a un.
 4. Son branchement dans `rooms/MatchRoom.ts`.
 
 ## Tests
 
-- `content/`, `contracts/`, `engine/`, `rooms/lobby/`, `ServerEnv.test.ts` :
-  purs, sans réseau.
+- `apps/shared/content/`, `apps/shared/contracts/`, `engine/`,
+  `rooms/lobby/`, `ServerEnv.test.ts` : purs, sans réseau.
 - `engine/Testing/reference.test.ts` : quatre parties scriptées rejouées pas
   à pas et comparées à leur trace enregistrée (`engine/Testing/reference/`).
   Une trace qui change est un changement de règle : s'il est voulu,

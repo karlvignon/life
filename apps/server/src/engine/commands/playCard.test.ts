@@ -2,11 +2,11 @@ import { describe, expect, it, test, vi } from "vitest";
 import {
   SPORE_TRAIL_BEHAVIOR,
   SPORE_TRAIL_CARD,
-} from "../../content/cards/Flora/spore-trail.card";
-import { NO_GROWTH_CYCLES } from "../../content/growth";
-import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
-import { SPORE_TRAIL_RANGE } from "../../content/spores";
-import { projectCard } from "../../content/cards/CardPlacement";
+} from "@/shared/content/cards/Flora/spore-trail.card";
+import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
+import { SPORE_TRAIL_RANGE } from "@/shared/content/spores";
+import { projectCard } from "@/shared/content/cards/CardPlacement";
 import { cellAt, dropSpore, indexOf, isInside, sporeAt } from "../board/board";
 import { seedCoverage } from "../cards/seeding";
 import { matchContent } from "../content";
@@ -24,11 +24,11 @@ import type { Command } from "../types";
 
 // Un test de règles : ses propres cartes et son propre barème.
 vi.mock(
-  "../../content/cards/CardCostTable",
-  () => import("../../content/Testing/ruleCardCosts"),
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
 );
-vi.mock("../../content/cards/Card.catalog", async (original) =>
-  (await import("../../content/Testing/ruleCards")).withRuleCards(
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
     await original(),
   ),
 );

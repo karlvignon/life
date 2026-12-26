@@ -1,4 +1,4 @@
-import type { WeatherOverride } from "@/server/src/content/weather";
+import type { WeatherOverride } from "@/shared/content/weather";
 import { CardCommandQueueResource } from "../../Cards/main";
 import { DevSettingsResource } from "../../Core/Contracts/DevSettings.contract";
 import { SessionRequestsResource } from "../../Core/Runtime/ClientResources";

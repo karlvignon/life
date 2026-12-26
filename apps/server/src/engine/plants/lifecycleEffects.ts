@@ -1,10 +1,10 @@
-import type { EffectDefinition } from "../../content/effects";
-import type { EssenceId } from "../../content/essences";
-import { rotateOffset } from "../../content/grid";
+import type { EffectDefinition } from "@/shared/content/effects";
+import type { EssenceId } from "@/shared/content/essences";
+import { rotateOffset } from "@/shared/content/grid";
 import type {
   BehaviorDefinition,
   BehaviorInstance,
-} from "../../content/behaviors";
+} from "@/shared/content/behaviors";
 import type { AttributeEffect } from "../attributes/effects";
 
 export type LifecycleHookPhase = "birth" | "cycle" | "death";

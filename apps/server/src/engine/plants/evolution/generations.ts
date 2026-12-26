@@ -1,4 +1,4 @@
-import { birthShapeBehaviorId } from "../../../content/birthShapes";
+import { birthShapeBehaviorId } from "@/shared/content/birthShapes";
 import {
   forEachMooreNeighborIndex,
   isInBounds,
@@ -7,14 +7,14 @@ import {
   unpackIndex,
   type CellIndex,
   type GridBounds,
-} from "../../../content/grid";
-import type { BehaviorCatalog } from "../../../content/catalogs/BehaviorCatalog";
-import type { EssenceCatalog } from "../../../content/catalogs/EssenceCatalog";
+} from "@/shared/content/grid";
+import type { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
+import type { EssenceCatalog } from "@/shared/content/catalogs/EssenceCatalog";
 import type {
   BehaviorDefinition,
   LifeLikeBehaviorDefinition,
   PatternBirthBehaviorDefinition,
-} from "../../../content/behaviors";
+} from "@/shared/content/behaviors";
 import {
   DEFAULT_EVOLUTION_RULES,
   type EssenceGeneration,

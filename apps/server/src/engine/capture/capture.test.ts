@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { CaptureCondition } from "../../content/behaviors";
-import { NEUTRAL_PLAYER_ID } from "../../content/players";
-import { RED_TEAM_ID } from "../../content/roster";
-import { NEUTRAL_TEAM_ID } from "../../content/teams";
+import type { CaptureCondition } from "@/shared/content/behaviors";
+import { NEUTRAL_PLAYER_ID } from "@/shared/content/players";
+import { RED_TEAM_ID } from "@/shared/content/roster";
+import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
 import { removeCell } from "../board/board";
 import {
   BLUE_PLAYER,

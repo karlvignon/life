@@ -12,11 +12,11 @@ import { SERVICE_COVERAGE } from "./serviceCoverage";
 
 // Un test de règles : ses propres cartes et son propre barème.
 vi.mock(
-  "@/server/src/content/cards/CardCostTable",
-  () => import("@/server/src/content/Testing/ruleCardCosts"),
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
 );
-vi.mock("@/server/src/content/cards/Card.catalog", async (original) =>
-  (await import("@/server/src/content/Testing/ruleCards")).withRuleCards(
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
     await original(),
   ),
 );

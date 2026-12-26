@@ -10,8 +10,8 @@ import {
   CellRevisionResource,
   CellSpatialResource,
 } from "../../Core/Contracts/Cell.contract";
-import type { TeamId } from "@/server/src/content/teams";
-import type { AttributeId } from "@/server/src/content/attributes";
+import type { TeamId } from "@/shared/content/teams";
+import type { AttributeId } from "@/shared/content/attributes";
 import {
   AttributeChangeLogResource,
   type CellAttributeReader,

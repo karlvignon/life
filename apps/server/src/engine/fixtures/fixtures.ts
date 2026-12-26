@@ -1,14 +1,14 @@
-import { toBehaviorInstance } from "../../content/behaviorInstances";
-import { createInitialCellState } from "../../content/essenceDefinitions";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
+import { createInitialCellState } from "@/shared/content/essenceDefinitions";
 import {
   SACRED_TREE_FIXTURE,
   SPAWN_FIXTURE,
   type FixtureDefinition,
-} from "../../content/fixtures";
-import type { CellIndex } from "../../content/grid";
-import type { MatchLayout } from "../../content/matchLayout";
-import { NEUTRAL_PLAYER_ID, type PlayerId } from "../../content/players";
-import { NEUTRAL_TEAM_ID, type TeamId } from "../../content/teams";
+} from "@/shared/content/fixtures";
+import type { CellIndex } from "@/shared/content/grid";
+import type { MatchLayout } from "@/shared/content/matchLayout";
+import { NEUTRAL_PLAYER_ID, type PlayerId } from "@/shared/content/players";
+import { NEUTRAL_TEAM_ID, type TeamId } from "@/shared/content/teams";
 import {
   createCell,
   indexOf,

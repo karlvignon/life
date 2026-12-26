@@ -1,4 +1,4 @@
-import { SIMULATION_TICK_MS } from "../content/simulationSpeed";
+import { SIMULATION_TICK_MS } from "@/shared/content/simulationSpeed";
 
 /** Pas rattrapés au plus en un appel ; le retard au-delà est abandonné. */
 export const MAX_CATCH_UP_TICKS = 5;

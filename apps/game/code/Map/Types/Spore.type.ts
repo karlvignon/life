@@ -1,6 +1,6 @@
-import type { CellIndex } from "@/server/src/content/grid";
-import type { PlayerId } from "@/server/src/content/players";
-import type { TeamId } from "@/server/src/content/teams";
+import type { CellIndex } from "@/shared/content/grid";
+import type { PlayerId } from "@/shared/content/players";
+import type { TeamId } from "@/shared/content/teams";
 
 /**
  * Un spore de la carte, tel que l'autorité l'envoie : sa case, et le joueur

@@ -1,6 +1,6 @@
-import type { BehaviorDefinition } from "../../content/behaviors";
-import { createInitialCellState } from "../../content/essenceDefinitions";
-import type { CellIndex } from "../../content/grid";
+import type { BehaviorDefinition } from "@/shared/content/behaviors";
+import { createInitialCellState } from "@/shared/content/essenceDefinitions";
+import type { CellIndex } from "@/shared/content/grid";
 import {
   applyEffect,
   applyModifierChange,

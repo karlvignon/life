@@ -1,4 +1,4 @@
-import type { CardId } from "../../content/cards/Card.type";
+import type { CardId } from "@/shared/content/cards/Card.type";
 import type { PlayerState } from "./player";
 
 export function isInHand(

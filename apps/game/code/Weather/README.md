@@ -87,6 +87,6 @@ Aucun : Weather n'a pas d'entité.
 
 ## Dépendances
 
-Core, Season et les types de `apps/server/src/content/weather.ts`.
+Core, Season et les types de `apps/shared/content/weather.ts`.
 `installWeatherState` lit `SeasonStateResource` : Season s'enregistre avant,
 sinon l'appel échoue avec un message qui le dit.

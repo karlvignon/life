@@ -1,4 +1,4 @@
-import type { WeatherSnapshot } from "@/server/src/content/weather";
+import type { WeatherSnapshot } from "@/shared/content/weather";
 import { defineResource } from "../ECS/ComponentType";
 
 /**

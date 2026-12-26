@@ -1,4 +1,4 @@
-import type { PlayerId } from "@/server/src/content/players";
+import type { PlayerId } from "@/shared/content/players";
 import type { GameRulesConfig } from "./GameRules";
 import type { CoreClientConfig } from "../Core/main";
 import type { DevOptions } from "../DevTools/main";

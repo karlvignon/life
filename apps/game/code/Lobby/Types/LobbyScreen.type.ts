@@ -1,5 +1,5 @@
-import type { LobbyView } from "@/server/src/content/lobby";
-import type { PlayerId } from "@/server/src/content/players";
+import type { LobbyView } from "@/shared/content/lobby";
+import type { PlayerId } from "@/shared/content/players";
 import type { LobbyMembership } from "./Matchmaker.type";
 
 /** Ce que l'écran d'avant-partie doit montrer. */

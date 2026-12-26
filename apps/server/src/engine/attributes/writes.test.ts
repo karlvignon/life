@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ATTRIBUTES } from "../../content/attributes";
+import { ATTRIBUTES } from "@/shared/content/attributes";
 import {
   innateModifiers,
   type CellModifiersBehaviorDefinition,
-} from "../../content/behaviors";
-import { BUILTIN_BEHAVIOR_DEFINITIONS } from "../../content/catalogs/builtinBehaviors";
-import { BUILTIN_ESSENCE_DEFINITIONS } from "../../content/catalogs/builtinEssences";
-import { resolveDamage, splitDamage } from "../../content/effects";
-import { aggregateAttribute } from "../../content/modifiers";
+} from "@/shared/content/behaviors";
+import { BUILTIN_BEHAVIOR_DEFINITIONS } from "@/shared/content/catalogs/builtinBehaviors";
+import { BUILTIN_ESSENCE_DEFINITIONS } from "@/shared/content/catalogs/builtinEssences";
+import { resolveDamage, splitDamage } from "@/shared/content/effects";
+import { aggregateAttribute } from "@/shared/content/modifiers";
 import { indexOf, type CellSeed, type CellState } from "../board/board";
 import type { GameEngine } from "../engine";
 import { createTestEngineWith, spawnCells } from "../Testing/fixtures";

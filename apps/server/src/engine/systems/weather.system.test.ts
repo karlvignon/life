@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SEASONS } from "../../content/seasons";
-import type { WeatherOverride, WeatherRange } from "../../content/weather";
-import { SetWeatherOverrideDto } from "../../contracts/messages/setWeatherOverride.message";
+import { DEFAULT_SEASONS } from "@/shared/content/seasons";
+import type { WeatherOverride, WeatherRange } from "@/shared/content/weather";
+import { SetWeatherOverrideDto } from "@/shared/contracts/messages/setWeatherOverride.message";
 import {
   BLUE_PLAYER,
   createTestEngine,

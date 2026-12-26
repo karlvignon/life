@@ -86,7 +86,7 @@ l'occupante meurt d'abord, effets de mort compris, puis la nouvelle naît.
 
 Une famille peut avoir une durée de pousse (`growthCycles`, réglée au
 lancement). Tant qu'une cellule pousse (`./growth.ts`, sur les règles de
-`apps/server/src/content/growth.ts`) :
+`apps/shared/content/growth.ts`) :
 
 - sa reproductibilité effective vaut 0 : elle ne paie aucune naissance ;
 - ses comportements sont sans effet : pas de `onCycle` ni de `onDeath`, et
@@ -180,10 +180,10 @@ case) et appartient à l'équipe de la plante qui l'a déposé. Il n'a ni vie ni
 comportement. Une case porte une cellule ou un spore, jamais les deux :
 `dropSpore` refuse une case occupée, et `insertCell` efface le spore de la
 case où une cellule arrive, quelle que soit son équipe (`../board/board.ts`).
-Ses valeurs sont dans `apps/server/src/content/spores.ts`.
+Ses valeurs sont dans `apps/shared/content/spores.ts`.
 
 - **Dépôt.** L'effet `drop-spore` d'un `onDeath` (pouvoir Spore,
-  `apps/server/src/content/cards/CardPower.ts`) laisse un spore sur chaque
+  `apps/shared/content/cards/CardPower.ts`) laisse un spore sur chaque
   case visée qui est dans la grille, sans cellule et sans naissance en
   attente. Un spore déjà là est remplacé : le dernier déposé l'emporte. Comme
   tout effet de mort, il n'a pas lieu si la plante meurt avant sa taille
@@ -203,7 +203,7 @@ Ses valeurs sont dans `apps/server/src/content/spores.ts`.
 - **Qui fait germer.** Seulement une cellule dont l'origine est admise
   (`SPORE_GERMINATING_ORIGINS`) : par défaut `card`, la plante qu'un joueur a
   posée. Chaque cellule garde son origine toute sa vie (`CellState.origin`,
-  `apps/server/src/content/cellOrigins.ts`) : `card`, `evolution`, `effect`
+  `apps/shared/content/cellOrigins.ts`) : `card`, `evolution`, `effect`
   (`spawn-essence`), `spore` ou `fixture`. Une carte ne se joue jamais sur
   une cellule vivante : aucune ne change d'origine en cours de vie. L'origine
   reste dans le moteur : elle n'est pas répliquée.
@@ -308,7 +308,7 @@ jeu n'écrit un attribut elle-même : `life`, `maximumLife` et
 Un effet instantané écrit une base, une fois. Un modificateur ne touche
 jamais la base : la valeur courante d'un attribut vaut
 `(base + Σ add) × (1 + Σ percent)`, bornée par sa définition
-(`apps/server/src/content/attributes.ts`, `apps/server/src/content/modifiers.ts`). Elle ne dépend pas de l'ordre de pose.
+(`apps/shared/content/attributes.ts`, `apps/shared/content/modifiers.ts`). Elle ne dépend pas de l'ordre de pose.
 `life` et `reproductionPoints` sont des ressources : elles ne reçoivent que des
 effets instantanés, leur valeur courante est leur base.
 
@@ -336,7 +336,7 @@ autres modificateurs `guard` de la case ne comptent pas.
 - Seul un coup porté par une cellule se détourne. Un effet sans cellule
   source (météo) frappe sa cible en entier.
 - La part détournée se répartit entre les gardiens au prorata de ce que
-  chacun apporte (`splitDamage`, `apps/server/src/content/effects.ts`). La
+  chacun apporte (`splitDamage`, `apps/shared/content/effects.ts`). La
   somme des parts vaut le coup.
 - Chaque part est réduite par la `damageResistance` de celle qui la reçoit :
   un gardien résistant encaisse mieux la sienne.

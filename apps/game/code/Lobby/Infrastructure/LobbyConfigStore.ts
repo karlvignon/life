@@ -1,7 +1,7 @@
 import {
   boundLobbyConfig,
   type LobbyConfig,
-} from "@/server/src/content/lobbyConfig";
+} from "@/shared/content/lobbyConfig";
 
 const STORAGE_KEY = "life.lobby-config";
 

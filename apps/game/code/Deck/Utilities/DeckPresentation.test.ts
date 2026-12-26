@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { cellCost } from "@/server/src/content/cards/CardCost";
+import { cellCost } from "@/shared/content/cards/CardCost";
 import {
   customCardCost,
   type CustomCardDraft,
-} from "@/server/src/content/cards/CustomCard";
+} from "@/shared/content/cards/CustomCard";
 import {
   BUILT_IN_CARDS,
   COLLECTION_SIZE,
   DECK_SIZE,
   DEFAULT_DECK,
-} from "@/server/src/content/deck";
-import { createMatchContent } from "@/server/src/content/matchContent";
+} from "@/shared/content/deck";
+import { createMatchContent } from "@/shared/content/matchContent";
 import type { DeckScreenState } from "../Types/DeckScreen.type";
 import { presentDeck } from "./DeckPresentation";
 

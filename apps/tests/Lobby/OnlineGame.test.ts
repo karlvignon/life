@@ -18,23 +18,17 @@ import {
   DEFAULT_LOBBY_CONFIG,
   seatCount,
   type LobbyConfig,
-} from "@/server/src/content/lobbyConfig";
+} from "@/shared/content/lobbyConfig";
 import {
   readyToStart,
   seatIndexOf,
   type LobbyView,
-} from "@/server/src/content/lobby";
-import {
-  SACRED_TREE_FIXTURE,
-  SPAWN_FIXTURE,
-} from "@/server/src/content/fixtures";
-import type { CellOffset } from "@/server/src/content/grid";
-import {
-  cardFootprint,
-  roomForCard,
-} from "@/server/src/content/Testing/cardRoom";
-import { lifeSequenceOf } from "@/server/src/content/lives";
-import type { ErrorCode } from "@/server/src/contracts/errors";
+} from "@/shared/content/lobby";
+import { SACRED_TREE_FIXTURE, SPAWN_FIXTURE } from "@/shared/content/fixtures";
+import type { CellOffset } from "@/shared/content/grid";
+import { cardFootprint, roomForCard } from "@/shared/content/Testing/cardRoom";
+import { lifeSequenceOf } from "@/shared/content/lives";
+import type { ErrorCode } from "@/shared/contracts/errors";
 import {
   createCell,
   dropSpore,
@@ -43,7 +37,7 @@ import {
   removeSpore,
 } from "@/server/src/engine/board/board";
 import type { MatchState } from "@/server/src/engine/types";
-import { CELL_ATTRIBUTE_PRECISION } from "@/server/src/schema/MatchSchema";
+import { CELL_ATTRIBUTE_PRECISION } from "@/shared/schema/MatchSchema";
 import type { CellRecord } from "@/game/code/Core/Contracts/Cell.contract";
 import type { GameCommand, GameFact } from "@/game/code/Net/main";
 import {
@@ -54,11 +48,11 @@ import {
 
 // Un test de règles : ses propres cartes et son propre barème.
 vi.mock(
-  "@/server/src/content/cards/CardCostTable",
-  () => import("@/server/src/content/Testing/ruleCardCosts"),
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
 );
-vi.mock("@/server/src/content/cards/Card.catalog", async (original) =>
-  (await import("@/server/src/content/Testing/ruleCards")).withRuleCards(
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
     await original(),
   ),
 );

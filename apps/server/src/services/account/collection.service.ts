@@ -1,7 +1,7 @@
 import { and, asc, count, eq, inArray } from "drizzle-orm";
-import { cardSignature } from "../../content/cards/CardSignature";
-import type { CustomCardDraft } from "../../content/cards/CustomCard";
-import { COLLECTION_SIZE } from "../../content/deck";
+import { cardSignature } from "@/shared/content/cards/CardSignature";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { COLLECTION_SIZE } from "@/shared/content/deck";
 import type { Database } from "../db/client";
 import { accounts, createdCards } from "../db/tables";
 import { isAccountId } from "./account.service";

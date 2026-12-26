@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
-import type { CardId } from "../../content/cards/Card.type";
-import type { CustomCardDraft } from "../../content/cards/CustomCard";
-import { resolveDeck, type Deck } from "../../content/deck";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { resolveDeck, type Deck } from "@/shared/content/deck";
 import type { Database } from "../db/client";
 import { decks } from "../db/tables";
 import { isAccountId } from "./account.service";

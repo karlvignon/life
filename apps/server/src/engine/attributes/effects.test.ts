@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type {
   ActiveModifierEntry,
   ActiveModifierRecord,
-} from "../../content/activeModifiers";
-import { ATTRIBUTES } from "../../content/attributes";
-import { splitDamage } from "../../content/effects";
+} from "@/shared/content/activeModifiers";
+import { ATTRIBUTES } from "@/shared/content/attributes";
+import { splitDamage } from "@/shared/content/effects";
 import { cellAt, indexOf, type CellSeed, type CellState } from "../board/board";
 import { createTestEngine, spawnCells, stepOnce } from "../Testing/fixtures";
 import type { MatchState } from "../types";

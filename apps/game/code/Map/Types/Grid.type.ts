@@ -3,5 +3,5 @@ export type {
   CellOffset,
   CellRotation,
   GridBounds,
-} from "@/server/src/content/grid";
-export { isInBounds, packIndex, unpackIndex } from "@/server/src/content/grid";
+} from "@/shared/content/grid";
+export { isInBounds, packIndex, unpackIndex } from "@/shared/content/grid";

@@ -1,9 +1,9 @@
-import type { AttributeId, TileAttributeId } from "../../content/attributes";
-import { innateModifiers } from "../../content/behaviors";
+import type { AttributeId, TileAttributeId } from "@/shared/content/attributes";
+import { innateModifiers } from "@/shared/content/behaviors";
 import {
   aggregateAttribute,
   type ModifierDefinition,
-} from "../../content/modifiers";
+} from "@/shared/content/modifiers";
 import type { CellState } from "../board/board";
 import { matchContent } from "../content";
 import { isAdult } from "../plants/growth";

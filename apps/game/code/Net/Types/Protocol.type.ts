@@ -1,7 +1,7 @@
-import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
-import type { PlayerId } from "@/server/src/content/players";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import type { PlayerId } from "@/shared/content/players";
 import type { GameRulesConfig } from "../../App/main";
-import type { WeatherOverride } from "@/server/src/content/weather";
+import type { WeatherOverride } from "@/shared/content/weather";
 import type { ModifierChanges } from "../../Attributes/main";
 import type { CardCommand, CardFactMap, CardsReplica } from "../../Cards/main";
 import type { CellChanges } from "../../Core/Contracts/Cell.contract";

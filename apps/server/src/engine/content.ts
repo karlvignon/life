@@ -1,5 +1,8 @@
-import { createCustomCard } from "../content/cards/CustomCard";
-import { createMatchContent, type MatchContent } from "../content/matchContent";
+import { createCustomCard } from "@/shared/content/cards/CustomCard";
+import {
+  createMatchContent,
+  type MatchContent,
+} from "@/shared/content/matchContent";
 import type { CardsState } from "./cards/cards";
 import type { MatchRules } from "./rules";
 

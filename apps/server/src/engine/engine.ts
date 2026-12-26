@@ -1,6 +1,6 @@
-import type { CellIndex } from "../content/grid";
-import type { MatchLayout } from "../content/matchLayout";
-import type { PlayerId } from "../content/players";
+import type { CellIndex } from "@/shared/content/grid";
+import type { MatchLayout } from "@/shared/content/matchLayout";
+import type { PlayerId } from "@/shared/content/players";
 import { createAttributes } from "./attributes/modifiers";
 import { createBoard } from "./board/board";
 import { createCards } from "./cards/cards";

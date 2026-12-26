@@ -24,7 +24,7 @@ import {
   TeamCatalogResource,
   TeamMembershipComponentType,
 } from "../../Core/Contracts/Player.contract";
-import { NEUTRAL_TEAM_ID } from "@/server/src/content/teams";
+import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
 import { World } from "../../Core/ECS/World";
 import { GridPositionComponentType } from "../../Core/Contracts/Cell.contract";
 import { LivingCellTag } from "../../Core/Contracts/Cell.contract";

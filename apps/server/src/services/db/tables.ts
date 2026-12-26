@@ -7,7 +7,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { CustomCardDraft } from "../../content/cards/CustomCard";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 
 /**
  * Tables Postgres. Les migrations de `./migrations` en sont dérivées :

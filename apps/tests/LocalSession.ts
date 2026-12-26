@@ -3,19 +3,19 @@ import {
   MatchSession,
 } from "@/game/code/Lobby/Sessions/MatchSession";
 import type { GameSession } from "@/game/code/Net/main";
-import { emptySeats } from "@/server/src/content/lobby";
+import { emptySeats } from "@/shared/content/lobby";
 import {
   matchSettingsOf,
   resolveLobbyConfig,
   type LobbyConfig,
-} from "@/server/src/content/lobbyConfig";
-import type { MatchLayout } from "@/server/src/content/matchLayout";
-import type { PlayerId } from "@/server/src/content/players";
-import { playerIdOf } from "@/server/src/content/roster";
+} from "@/shared/content/lobbyConfig";
+import type { MatchLayout } from "@/shared/content/matchLayout";
+import type { PlayerId } from "@/shared/content/players";
+import { playerIdOf } from "@/shared/content/roster";
 import type {
   ClientMessageName,
   ClientMessages,
-} from "@/server/src/contracts/messages";
+} from "@/shared/contracts/messages";
 import { GameEngine } from "@/server/src/engine/engine";
 import type { PlayerSeed } from "@/server/src/engine/player/player";
 import type { MatchConfig } from "@/server/src/engine/rules";
@@ -23,7 +23,7 @@ import type { Command, StepResult } from "@/server/src/engine/types";
 import { FixedTimestep } from "@/server/src/rooms/FixedTimestep";
 import { syncLobby } from "@/server/src/rooms/sync/lobby.sync";
 import { syncMatch } from "@/server/src/rooms/sync/match.sync";
-import { MatchSchema } from "@/server/src/schema/MatchSchema";
+import { MatchSchema } from "@/shared/schema/MatchSchema";
 import type {
   GameCommand,
   ReplicationFrame,

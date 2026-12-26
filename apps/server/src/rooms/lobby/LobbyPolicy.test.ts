@@ -4,9 +4,9 @@ import {
   LOBBY_CONFIG_FIELDS,
   matchSettingsOf,
   presetChoiceOf,
-} from "../../content/lobbyConfig";
-import { RACE_PRESET } from "../../content/lobbyPresets/race.preset";
-import { isInBounds } from "../../content/grid";
+} from "@/shared/content/lobbyConfig";
+import { RACE_PRESET } from "@/shared/content/lobbyPresets/race.preset";
+import { isInBounds } from "@/shared/content/grid";
 import { createLobbyPolicy } from "./LobbyPolicy";
 
 /**

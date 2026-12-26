@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {
   FormationHealDefinition,
   LifecycleEffectsDefinition,
-} from "../../content/behaviors";
+} from "@/shared/content/behaviors";
 import {
   collectHookEffects,
   isLifecycleDefinition,

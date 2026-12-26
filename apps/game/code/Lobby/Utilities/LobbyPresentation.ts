@@ -1,5 +1,5 @@
-import { readyToStart, type SeatView } from "@/server/src/content/lobby";
-import type { PlayerId } from "@/server/src/content/players";
+import { readyToStart, type SeatView } from "@/shared/content/lobby";
+import type { PlayerId } from "@/shared/content/players";
 import type { LobbyScreenState } from "../Types/LobbyScreen.type";
 
 /** `you` : la place de ce client ; `away` : son joueur a perdu la connexion. */

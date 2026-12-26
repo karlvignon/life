@@ -1,7 +1,7 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
-import type { CustomCardCellDraft } from "@/server/src/content/cards/CustomCard";
-import type { CellOffset, CellRotation } from "@/server/src/content/grid";
-import type { PlayerId } from "@/server/src/content/players";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { CustomCardCellDraft } from "@/shared/content/cards/CustomCard";
+import type { CellOffset, CellRotation } from "@/shared/content/grid";
+import type { PlayerId } from "@/shared/content/players";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import type { CardRules } from "./CardRules.resource";
 

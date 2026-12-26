@@ -9,7 +9,7 @@ points et vainqueur sont dans le moteur du serveur : l'état dans
 `apps/server/src/engine/objectives/objectives.ts`, les systèmes dans
 `apps/server/src/engine/systems/capture.system.ts`, `score.system.ts` et
 `victory.system.ts`. Ce que vaut un sacred-tree est dans
-`apps/server/src/content/fixtures.ts`.
+`apps/shared/content/fixtures.ts`.
 
 ## Où vit quoi
 
@@ -94,5 +94,5 @@ Aucun.
 ## Dépendances
 
 Core (joueurs, équipes et joueur actif par
-`apps/game/code/Core/Contracts/Player.contract.ts`), et le contenu du
-serveur (`apps/server/src/content/` : `players.ts`, `teams.ts`).
+`apps/game/code/Core/Contracts/Player.contract.ts`), et le contenu
+partagé (`apps/shared/content/` : `players.ts`, `teams.ts`).

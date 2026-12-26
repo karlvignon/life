@@ -64,5 +64,5 @@ export {
   DEFAULT_GRID_HEIGHT,
   DEFAULT_GRID_WIDTH,
   type MapGridConfig,
-} from "@/server/src/content/mapGrid";
+} from "@/shared/content/mapGrid";
 export { MAP_SYSTEMS } from "./SystemNames";

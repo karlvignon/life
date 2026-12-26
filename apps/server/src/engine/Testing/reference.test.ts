@@ -9,11 +9,11 @@ import {
 
 // Un test de règles : ses propres cartes et son propre barème.
 vi.mock(
-  "../../content/cards/CardCostTable",
-  () => import("../../content/Testing/ruleCardCosts"),
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
 );
-vi.mock("../../content/cards/Card.catalog", async (original) =>
-  (await import("../../content/Testing/ruleCards")).withRuleCards(
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
     await original(),
   ),
 );

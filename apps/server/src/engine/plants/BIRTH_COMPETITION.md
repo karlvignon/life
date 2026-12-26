@@ -170,7 +170,7 @@ proposition gagnante.
 
 ## Fichiers responsables
 
-- `apps/server/src/content/essenceDefinitions.ts` : famille, priorité et
+- `apps/shared/content/essenceDefinitions.ts` : famille, priorité et
   comportements d'évolution d'une essence ;
 - `evolution/generations.ts` : groupes famille/équipe et propositions de
   chaque essence ;

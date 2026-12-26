@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { seedRangeBehavior } from "@/server/src/content/cards/SeedRange";
+import { seedRangeBehavior } from "@/shared/content/cards/SeedRange";
 import {
   BLIND_SEEDING_BEHAVIOR,
   type CellBehaviorDefinition,
-} from "@/server/src/content/behaviors";
+} from "@/shared/content/behaviors";
 import { createBehaviorSet } from "../Components/BehaviorSet.component";
 import { createBehaviorCatalog } from "../main";
-import { toBehaviorInstance } from "@/server/src/content/behaviorInstances";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
 
 const SEQUENCE = {
   kind: "cell.relative-sequence",

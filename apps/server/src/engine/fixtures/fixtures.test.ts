@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { toBehaviorInstance } from "../../content/behaviorInstances";
-import { FIXTURE_SPAWN_CARD } from "../../content/cards/Fixture/spawn.card";
-import { STARTING_SEED_RANGE_VALUE } from "../../content/cards/SeedRange";
-import { resolveDamage } from "../../content/effects";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
+import { FIXTURE_SPAWN_CARD } from "@/shared/content/cards/Fixture/spawn.card";
+import { STARTING_SEED_RANGE_VALUE } from "@/shared/content/cards/SeedRange";
+import { resolveDamage } from "@/shared/content/effects";
 import {
   SACRED_TREE_ESSENCE_ID,
   SACRED_TREE_FIXTURE,
   SPAWN_FIXTURE,
-} from "../../content/fixtures";
-import type { MatchLayout } from "../../content/matchLayout";
-import { NEUTRAL_PLAYER_ID } from "../../content/players";
-import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
-import { NEUTRAL_TEAM_ID } from "../../content/teams";
+} from "@/shared/content/fixtures";
+import type { MatchLayout } from "@/shared/content/matchLayout";
+import { NEUTRAL_PLAYER_ID } from "@/shared/content/players";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
+import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
 import { currentAttribute } from "../attributes/current";
 import { applyHit } from "../attributes/writes";
 import { cellAt, indexOf } from "../board/board";

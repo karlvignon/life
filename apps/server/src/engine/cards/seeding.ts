@@ -1,9 +1,9 @@
 import {
   BLIND_SEEDING_BEHAVIOR_ID,
   type BehaviorInstance,
-} from "../../content/behaviors";
-import type { CellIndex } from "../../content/grid";
-import type { TeamId } from "../../content/teams";
+} from "@/shared/content/behaviors";
+import type { CellIndex } from "@/shared/content/grid";
+import type { TeamId } from "@/shared/content/teams";
 import { currentAttribute } from "../attributes/current";
 import { indexOf } from "../board/board";
 import type { MatchState } from "../types";

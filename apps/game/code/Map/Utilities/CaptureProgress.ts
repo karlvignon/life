@@ -1,7 +1,7 @@
 import type {
   BehaviorDefinition,
   BehaviorInstance,
-} from "@/server/src/content/behaviors";
+} from "@/shared/content/behaviors";
 import type { TileInfoCaptureView } from "../Types/TileInfo.type";
 
 /**

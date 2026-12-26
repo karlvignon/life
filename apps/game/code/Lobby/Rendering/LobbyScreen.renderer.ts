@@ -1,5 +1,5 @@
 import { Container, Graphics, Text, type TextStyleOptions } from "pixi.js";
-import type { LobbyConfig } from "@/server/src/content/lobbyConfig";
+import type { LobbyConfig } from "@/shared/content/lobbyConfig";
 import type { LobbyScreenState } from "../Types/LobbyScreen.type";
 import { presentBrowser } from "../Utilities/LobbyBrowserPresentation";
 import {

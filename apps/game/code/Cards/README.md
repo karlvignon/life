@@ -5,8 +5,8 @@ répliquée, la sélection, l'aperçu de pose, le créateur de carte et les
 commandes qui partent vers le serveur.
 
 Le client n'a aucune règle de carte. Le contenu (définitions, pouvoirs, coût,
-brouillon de carte créée) est dans `apps/server/src/content/cards/`, que le
-client lit tel quel (`@/server/src/content/cards/...`). Ce qu'une commande a
+brouillon de carte créée) est dans `apps/shared/content/cards/`, que le
+client lit tel quel (`@/shared/content/cards/...`). Ce qu'une commande a
 le droit de faire se décide dans le moteur du serveur
 (`apps/server/src/engine/commands/` : `playCard.ts`, `createCard.ts`,
 `setCardRules.ts` ; voir `apps/server/README.md`).
@@ -48,10 +48,10 @@ Une main est privée : le client ne reçoit que celle de son joueur
 | `CardUiEvents`                                                     | intentions des widgets (`CardIntentMap`) | l'interface ; lues par les systèmes d'entrée                              |
 | `CardsViewResource`, `CardCreatorViewResource` (dans `Rendering/`) | poignées Pixi                            | `cards.render`, `cards.creator-render`                                    |
 
-Une carte (`apps/server/src/content/cards/Card.ts`) est immuable une fois
+Une carte (`apps/shared/content/cards/Card.ts`) est immuable une fois
 résolue : motif, texte et coût sont fixés à la construction du catalogue. Le
 coût n'est jamais déclaré : il se calcule depuis le contenu
-(`apps/server/src/content/cards/CardCost.ts`).
+(`apps/shared/content/cards/CardCost.ts`).
 
 ## Commandes
 
@@ -70,10 +70,10 @@ sérialisable : identifiants et coordonnées, rien de calculé par l'émetteur.
 vide la file à chaque frame ; la session
 (`apps/game/code/Lobby/Sessions/MatchSession.ts`) fait de chaque commande un
 message (`playCard`, `createCard`, `discardCard`, `setCardRules`, table dans
-`apps/server/src/contracts/messages.ts`).
+`apps/shared/contracts/messages.ts`).
 
 Le serveur répond à l'émetteur seul (`cardPlayed`, `cardCreated`,
-`cardSaved`, `commandRejected`, dans `apps/server/src/contracts/events.ts`). La session en
+`cardSaved`, `commandRejected`, dans `apps/shared/contracts/events.ts`). La session en
 fait des faits, joints à la trame suivante et republiés dans `CardFacts` :
 
 | Fait                    | Données                        | Lu par         |
@@ -86,7 +86,7 @@ fait des faits, joints à la trame suivante et republiés dans `CardFacts` :
 | `card:discard-rejected` | `playerId`, `cardId`, `reason` | `cards.render` |
 
 `reason` est le code de refus du serveur (`ErrorCode`,
-`apps/server/src/contracts/errors.ts`).
+`apps/shared/contracts/errors.ts`).
 
 ### Jouer une carte
 
@@ -94,7 +94,7 @@ fait des faits, joints à la trame suivante et republiés dans `CardFacts` :
 carte, où et dans quel sens. La case visée est celle du clic.
 
 L'aperçu affiché et la pose du serveur partent de la même projection,
-`projectCard` (`apps/server/src/content/cards/CardPlacement.ts`, réexportée
+`projectCard` (`apps/shared/content/cards/CardPlacement.ts`, réexportée
 par `Utilities/CardPlacement.ts`) : ce qui est montré est ce qui sera posé.
 
 Un refus du joueur local (pose, création, retrait) s'affiche au-dessus de sa
@@ -107,7 +107,7 @@ aussi (`describeCardSave`, `Rendering/presentCardSave.ts`).
 
 `CardCreatorResource` tient le brouillon. Ses défauts et son coût se
 calculent avec `customCardIssues` et `customCardCost`
-(`apps/server/src/content/cards/CustomCard.ts`), que le serveur applique à
+(`apps/shared/content/cards/CustomCard.ts`), que le serveur applique à
 son tour : `cards.creator-input` n'envoie qu'un dessin sans défaut. La
 commande ne porte que les cellules ; l'identifiant et le coût viennent du
 serveur.
@@ -192,8 +192,8 @@ Core (ECS, contrôles, calques, contrats des joueurs et des cellules dans
 `apps/game/code/Core/Contracts/`), Plants (essences et formes de naissance,
 pour résoudre le catalogue), Map (survol, viewport, calque d'aperçu, fait
 `map:cleared`, intention `map:clear` du bouton qui vide la carte), et le
-contenu du serveur (`apps/server/src/content/cards/`,
-`apps/server/src/contracts/errors.ts`). Les joueurs se lisent par le contrat
+contenu partagé (`apps/shared/content/cards/`,
+`apps/shared/contracts/errors.ts`). Les joueurs se lisent par le contrat
 de Core, sans importer Player.
 
 ## Autorité

@@ -28,7 +28,7 @@ import {
 import { describeCardSave } from "../Rendering/presentCardSave";
 import { isOwnCard } from "../Utilities/CardHand";
 import { selectedPlayerHand } from "../Utilities/SelectedHand";
-import { cardDraftCells } from "@/server/src/content/cards/CustomCard";
+import { cardDraftCells } from "@/shared/content/cards/CustomCard";
 
 /** Synchronise la main affichée et l'aperçu de pose avec l'état du jeu. */
 export class CardsRenderSystem implements System {

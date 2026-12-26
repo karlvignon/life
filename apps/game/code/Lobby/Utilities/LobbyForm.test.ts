@@ -8,9 +8,9 @@ import {
   resolveLobbyConfig,
   seatCount,
   type LobbyConfig,
-} from "@/server/src/content/lobbyConfig";
-import { LOBBY_PRESETS } from "@/server/src/content/lobbyPresets/lobbyPresets";
-import { RACE_PRESET } from "@/server/src/content/lobbyPresets/race.preset";
+} from "@/shared/content/lobbyConfig";
+import { LOBBY_PRESETS } from "@/shared/content/lobbyPresets/lobbyPresets";
+import { RACE_PRESET } from "@/shared/content/lobbyPresets/race.preset";
 import {
   CUSTOM_LOBBY_LABEL,
   lobbyFormRows,

@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { packIndex } from "../../../content/grid";
-import { BehaviorCatalog } from "../../../content/catalogs/BehaviorCatalog";
-import { EssenceCatalog } from "../../../content/catalogs/EssenceCatalog";
-import { BUILTIN_BEHAVIOR_DEFINITIONS } from "../../../content/catalogs/builtinBehaviors";
-import { BUILTIN_ESSENCE_DEFINITIONS } from "../../../content/catalogs/builtinEssences";
+import { packIndex } from "@/shared/content/grid";
+import { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
+import { EssenceCatalog } from "@/shared/content/catalogs/EssenceCatalog";
+import { BUILTIN_BEHAVIOR_DEFINITIONS } from "@/shared/content/catalogs/builtinBehaviors";
+import { BUILTIN_ESSENCE_DEFINITIONS } from "@/shared/content/catalogs/builtinEssences";
 import {
   BIRTH_SHAPES,
   birthShapeBehaviorId,
   DEFAULT_FAMILY_BIRTH_SHAPE,
   type BirthFamilyId,
   type BirthShapeId,
-} from "../../../content/birthShapes";
+} from "@/shared/content/birthShapes";
 import { inheritBehaviorSet } from "./inheritance";
 import { resolveBirthCompetition } from "./competition";
 import type { EssenceGeneration, EvolutionCellSnapshot } from "./types";

@@ -1,7 +1,7 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
-import type { PlayerId } from "@/server/src/content/players";
-import type { ErrorCode } from "@/server/src/contracts/errors";
-import type { CardSaveResult } from "@/server/src/contracts/events";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { PlayerId } from "@/shared/content/players";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import type { CardSaveResult } from "@/shared/contracts/events";
 import { defineFrameEvents } from "../../Core/Events/FrameEvents";
 
 /**

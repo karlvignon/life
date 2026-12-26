@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { SPORE_POWER } from "../../content/cards/CardPower";
-import { CELL_ORIGINS } from "../../content/cellOrigins";
-import { createInitialCellState } from "../../content/essenceDefinitions";
-import { NO_GROWTH_CYCLES } from "../../content/growth";
-import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
+import { SPORE_POWER } from "@/shared/content/cards/CardPower";
+import { CELL_ORIGINS } from "@/shared/content/cellOrigins";
+import { createInitialCellState } from "@/shared/content/essenceDefinitions";
+import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
 import {
   SPORE_DROP_OFFSETS,
   SPORE_GERMINATING_ORIGINS,
   SPORE_GERMINATION_NEIGHBORS,
-} from "../../content/spores";
-import { toBehaviorInstance } from "../../content/behaviorInstances";
-import type { CellBehaviorDefinition } from "../../content/behaviors";
+} from "@/shared/content/spores";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
+import type { CellBehaviorDefinition } from "@/shared/content/behaviors";
 import { cellAt, dropSpore, indexOf, sporeAt } from "../board/board";
 import { matchContent } from "../content";
 import type { GameEngine } from "../engine";

@@ -1,7 +1,7 @@
-import type { CellIndex } from "../../../content/grid";
-import type { PlayerId } from "../../../content/players";
-import type { TeamId } from "../../../content/teams";
-import type { EssenceCatalog } from "../../../content/catalogs/EssenceCatalog";
+import type { CellIndex } from "@/shared/content/grid";
+import type { PlayerId } from "@/shared/content/players";
+import type { TeamId } from "@/shared/content/teams";
+import type { EssenceCatalog } from "@/shared/content/catalogs/EssenceCatalog";
 import type {
   AcceptedBirth,
   BirthCompetitionResult,

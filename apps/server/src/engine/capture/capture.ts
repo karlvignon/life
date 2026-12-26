@@ -1,9 +1,9 @@
 import type {
   BehaviorInstance,
   CaptureCondition,
-} from "../../content/behaviors";
-import { forEachMooreNeighborIndex } from "../../content/grid";
-import { NEUTRAL_PLAYER_ID, type PlayerId } from "../../content/players";
+} from "@/shared/content/behaviors";
+import { forEachMooreNeighborIndex } from "@/shared/content/grid";
+import { NEUTRAL_PLAYER_ID, type PlayerId } from "@/shared/content/players";
 import { indexOf, type BoardState, type CellState } from "../board/board";
 
 /** Nombre de voisines d'une case qui n'est pas au bord de la grille. */

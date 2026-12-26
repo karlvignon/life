@@ -1,8 +1,8 @@
 import type {
   CollectionDto,
   CollectionErrorCode,
-} from "@/server/src/contracts/collection";
-import type { CardId } from "@/server/src/content/cards/Card.type";
+} from "@/shared/contracts/collection";
+import type { CardId } from "@/shared/content/cards/Card.type";
 
 /** Les cartes créées d'un compte et son deck, tels que le serveur les garde. */
 export type Collection = CollectionDto;

@@ -1,12 +1,12 @@
 import {
   defaultBirthShapeOf,
   type BirthShapeId,
-} from "../../../content/birthShapes";
-import type { EssenceId } from "../../../content/essences";
-import type { CellIndex, GridBounds } from "../../../content/grid";
-import type { PlayerId } from "../../../content/players";
-import type { TeamId } from "../../../content/teams";
-import type { BehaviorInstance } from "../../../content/behaviors";
+} from "@/shared/content/birthShapes";
+import type { EssenceId } from "@/shared/content/essences";
+import type { CellIndex, GridBounds } from "@/shared/content/grid";
+import type { PlayerId } from "@/shared/content/players";
+import type { TeamId } from "@/shared/content/teams";
+import type { BehaviorInstance } from "@/shared/content/behaviors";
 
 /**
  * Données échangées entre les étapes d'un pas d'évolution : instantané des

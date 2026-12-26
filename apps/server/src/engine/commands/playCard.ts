@@ -1,5 +1,5 @@
-import type { BehaviorInstance } from "../../content/behaviors";
-import { projectCard } from "../../content/cards/CardPlacement";
+import type { BehaviorInstance } from "@/shared/content/behaviors";
+import { projectCard } from "@/shared/content/cards/CardPlacement";
 import {
   cellSeedIssue,
   createCell,

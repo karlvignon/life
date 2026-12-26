@@ -1,25 +1,25 @@
-import type { CellBehaviorDefinition } from "../content/behaviors";
-import type { BirthShapeAssignments } from "../content/birthShapes";
-import type { CardId } from "../content/cards/Card.type";
-import type { GrowthCyclesByFamily } from "../content/growth";
+import type { CellBehaviorDefinition } from "@/shared/content/behaviors";
+import type { BirthShapeAssignments } from "@/shared/content/birthShapes";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { GrowthCyclesByFamily } from "@/shared/content/growth";
 import {
   DEFAULT_GRID_HEIGHT,
   DEFAULT_GRID_WIDTH,
   type MapGridConfig,
-} from "../content/mapGrid";
+} from "@/shared/content/mapGrid";
 import {
   createPlayerBalance,
   type PlayerBalanceConfig,
-} from "../content/playerBalance";
-import type { PlantsBalanceConfig } from "../content/plantsBalance";
+} from "@/shared/content/playerBalance";
+import type { PlantsBalanceConfig } from "@/shared/content/plantsBalance";
 import {
   createTeams,
   DEFAULT_ROSTER_SHAPE,
   type RosterShape,
   type TeamConfig,
-} from "../content/roster";
-import type { SeasonConfig } from "../content/seasons";
-import type { SimulationSpeedConfig } from "../content/simulationSpeed";
+} from "@/shared/content/roster";
+import type { SeasonConfig } from "@/shared/content/seasons";
+import type { SimulationSpeedConfig } from "@/shared/content/simulationSpeed";
 import type { CardRules } from "./cards/cards";
 import { resolveSpeedBounds, type SpeedBounds } from "./clock/clock";
 import type { VictoryRules } from "./objectives/objectives";

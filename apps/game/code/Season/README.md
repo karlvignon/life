@@ -26,11 +26,11 @@ Season soit enregistrée avant ; aucun système du client ne la lit ensuite.
 
 Le calendrier (`Resources/SeasonCalendar.resource.ts`) est immuable. Les
 saisons par défaut et leur durée sont dans
-`apps/server/src/content/seasons.ts` ; une partie peut fournir les siennes
+`apps/shared/content/seasons.ts` ; une partie peut fournir les siennes
 (`SeasonConfig`), que le client reçoit avec les règles de la partie
 (`GameRulesConfig.season`, `apps/game/code/App/GameRules.ts`). Chaque saison
 porte ses plages de vent et de température (`SeasonWeatherSnapshot`,
-`apps/server/src/content/weather.ts`).
+`apps/shared/content/weather.ts`).
 
 ## API publique (`main.ts`)
 
@@ -65,4 +65,4 @@ qu'une et rien ne la requête.
 
 ## Dépendances
 
-Core, et `apps/server/src/content/` (`seasons.ts`, types de `weather.ts`).
+Core, et `apps/shared/content/` (`seasons.ts`, types de `weather.ts`).

@@ -2,12 +2,12 @@ import type {
   SeasonWeatherSnapshot,
   WeatherRange,
   WeatherTransition,
-} from "@/server/src/content/weather";
+} from "@/shared/content/weather";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import {
   DEFAULT_SEASON_DURATION_IN_CYCLES,
   DEFAULT_SEASONS,
-} from "@/server/src/content/seasons";
+} from "@/shared/content/seasons";
 
 function assertValidCycle(cycle: number): void {
   if (!Number.isSafeInteger(cycle) || cycle < 0) {

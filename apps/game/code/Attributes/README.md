@@ -5,7 +5,7 @@ modificateurs reçus de l'autorité, et le calcul de la valeur courante que le
 rendu affiche. Le client n'applique aucun effet : son monde est une réplique.
 
 Le vocabulaire et les calculs purs (table des attributs, agrégation, effets,
-calcul des dégâts, validation) sont dans `apps/server/src/content/`
+calcul des dégâts, validation) sont dans `apps/shared/content/`
 (`attributes.ts`, `modifiers.ts`, `effects.ts`, `activeModifiers.ts`), lus par
 le serveur comme par le client.
 
@@ -63,7 +63,7 @@ façade pour tout ce qui est touché derrière elles (voir
 
 `(base + Σ add) × (1 + Σ percent)`, bornée par la définition de l'attribut.
 L'ordre des modificateurs ne change rien. Le calcul est `aggregateAttribute`
-(`apps/server/src/content/modifiers.ts`), la fonction dont se sert aussi le
+(`apps/shared/content/modifiers.ts`), la fonction dont se sert aussi le
 moteur du serveur : le client affiche la valeur que l'autorité applique.
 
 `Utilities/CellAttributes.ts` lui donne :
@@ -107,7 +107,7 @@ entité : il écrit dans le magasin et dans des composants déjà posés.
 
 ## Dépendances
 
-Core et le contenu du serveur (`apps/server/src/content/`) seulement (règle
+Core et le contenu partagé (`apps/shared/content/`) seulement (règle
 ESLint dans `eslint.config.mjs`). Ce que les autres features savent d'une
 cellule lui arrive par le port `InnateModifierSource`.
 

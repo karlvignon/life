@@ -2,7 +2,7 @@ import {
   behaviorsActive,
   cellGrowth,
   type CellGrowth,
-} from "../../content/growth";
+} from "@/shared/content/growth";
 import type { CellState } from "../board/board";
 import { matchContent } from "../content";
 import type { MatchState } from "../types";

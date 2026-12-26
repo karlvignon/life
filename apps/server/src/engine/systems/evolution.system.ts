@@ -1,5 +1,5 @@
-import { createInitialCellState } from "../../content/essenceDefinitions";
-import { effectiveReproductionPoints } from "../../content/growth";
+import { createInitialCellState } from "@/shared/content/essenceDefinitions";
+import { effectiveReproductionPoints } from "@/shared/content/growth";
 import { applyEffect } from "../attributes/effects";
 import { currentAttribute } from "../attributes/current";
 import { createCell, indexOf, insertCell } from "../board/board";

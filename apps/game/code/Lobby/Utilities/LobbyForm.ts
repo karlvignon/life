@@ -6,8 +6,8 @@ import {
   seatCount,
   type LobbyConfig,
   type LobbyConfigKey,
-} from "@/server/src/content/lobbyConfig";
-import { LOBBY_PRESETS } from "@/server/src/content/lobbyPresets/lobbyPresets";
+} from "@/shared/content/lobbyConfig";
+import { LOBBY_PRESETS } from "@/shared/content/lobbyPresets/lobbyPresets";
 
 /** Onglet du lobby sans preset : il se règle réglage par réglage. */
 export const CUSTOM_LOBBY_LABEL = "Custom";

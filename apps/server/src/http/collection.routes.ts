@@ -1,12 +1,12 @@
 import { createEndpoint } from "@colyseus/core";
-import { AUTH_ERROR } from "../contracts/account";
+import { AUTH_ERROR } from "@/shared/contracts/account";
 import {
   COLLECTION_ERROR,
   RemoveCardDto,
   SaveDeckDto,
   type CollectionDto,
-} from "../contracts/collection";
-import { deckIssues } from "../content/deck";
+} from "@/shared/contracts/collection";
+import { deckIssues } from "@/shared/content/deck";
 import { loadAccountCards } from "../services/account/deck.service";
 import type { Services } from "../services/services";
 

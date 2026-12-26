@@ -1,5 +1,5 @@
-import { SACRED_TREE_ESSENCE_ID } from "../../content/fixtures";
-import type { TeamId } from "../../content/teams";
+import { SACRED_TREE_ESSENCE_ID } from "@/shared/content/fixtures";
+import type { TeamId } from "@/shared/content/teams";
 import { isOver } from "../objectives/objectives";
 import type { MatchState } from "../types";
 

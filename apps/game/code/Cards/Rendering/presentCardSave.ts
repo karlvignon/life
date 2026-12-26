@@ -1,4 +1,4 @@
-import type { CardSaveResult } from "@/server/src/contracts/events";
+import type { CardSaveResult } from "@/shared/contracts/events";
 
 /** Ce que le joueur lit du sort d'une carte qu'il a demandé de garder. */
 export interface CardSaveNotice {

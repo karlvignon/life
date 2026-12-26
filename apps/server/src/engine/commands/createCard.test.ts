@@ -1,11 +1,11 @@
 import { describe, expect, it, test } from "vitest";
-import type { ErrorCode } from "../../contracts/errors";
-import { CARD_COST, cellCost } from "../../content/cards/CardCost";
-import { CARD_POWERS } from "../../content/cards/CardPower";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import { CARD_COST, cellCost } from "@/shared/content/cards/CardCost";
+import { CARD_POWERS } from "@/shared/content/cards/CardPower";
 import {
   CUSTOM_CARD_GRID_SIZE,
   customCardCost,
-} from "../../content/cards/CustomCard";
+} from "@/shared/content/cards/CustomCard";
 import { matchContent } from "../content";
 import { removeFromHand } from "../player/hand";
 import {

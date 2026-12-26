@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LOBBY_CONFIG,
   type LobbyConfig,
-} from "@/server/src/content/lobbyConfig";
+} from "@/shared/content/lobbyConfig";
 import {
   emptySeats,
   type LobbyPhase,
   type SeatView,
-} from "@/server/src/content/lobby";
+} from "@/shared/content/lobby";
 import type { LobbyMembership } from "../Types/Matchmaker.type";
 import { fitSeatLabel, presentLobby } from "./LobbyPresentation";
 

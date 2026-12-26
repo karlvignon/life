@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SEASONS, type SeasonConfig } from "../../content/seasons";
+import { DEFAULT_SEASONS, type SeasonConfig } from "@/shared/content/seasons";
 import { createMatchState, GameEngine } from "../engine";
 import {
   createTestEngine,

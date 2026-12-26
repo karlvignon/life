@@ -1,10 +1,10 @@
-import type { CellOffset, CellRotation } from "@/server/src/content/grid";
+import type { CellOffset, CellRotation } from "@/shared/content/grid";
 import { defineResource } from "../../Core/ECS/ComponentType";
-import type { Card } from "@/server/src/content/cards/Card";
+import type { Card } from "@/shared/content/cards/Card";
 import type {
   CardId,
   EssenceFamily,
-} from "@/server/src/content/cards/CardCatalog.type";
+} from "@/shared/content/cards/CardCatalog.type";
 import { projectCard, type PlacementPreview } from "../Utilities/CardPlacement";
 
 /**

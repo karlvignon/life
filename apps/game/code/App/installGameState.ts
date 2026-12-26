@@ -1,10 +1,10 @@
 import {
   CARD_DEFINITIONS,
   DEFAULT_CARD_SEED_RANGE_VALUE,
-} from "@/server/src/content/cards/Card.catalog";
-import { CARD_POWERS } from "@/server/src/content/cards/CardPower";
-import { createCustomCard } from "@/server/src/content/cards/CustomCard";
-import { seedRangeBehavior } from "@/server/src/content/cards/SeedRange";
+} from "@/shared/content/cards/Card.catalog";
+import { CARD_POWERS } from "@/shared/content/cards/CardPower";
+import { createCustomCard } from "@/shared/content/cards/CustomCard";
+import { seedRangeBehavior } from "@/shared/content/cards/SeedRange";
 import { installAttributeState } from "../Attributes/main";
 import { installCardsState } from "../Cards/main";
 import { installCoreState } from "../Core/main";

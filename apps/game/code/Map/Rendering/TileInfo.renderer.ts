@@ -1,6 +1,6 @@
 import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import { Container, Graphics, Text } from "pixi.js";
-import type { ModifiableAttributeId } from "@/server/src/content/attributes";
+import type { ModifiableAttributeId } from "@/shared/content/attributes";
 import type {
   HorizontalAlign,
   TileInfoUiLayoutConfig,

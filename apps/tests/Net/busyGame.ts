@@ -1,6 +1,6 @@
-import { CARD_DEFINITIONS } from "@/server/src/content/cards/Card.catalog";
-import { SELECTABLE_ESSENCE_FAMILY_IDS } from "@/server/src/content/cards/CardCatalog";
-import { playerIdOf } from "@/server/src/content/roster";
+import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
+import { SELECTABLE_ESSENCE_FAMILY_IDS } from "@/shared/content/cards/CardCatalog";
+import { playerIdOf } from "@/shared/content/roster";
 import type { GameCommand } from "@/game/code/Net/main";
 import type { LocalSessionOptions } from "../LocalSession";
 

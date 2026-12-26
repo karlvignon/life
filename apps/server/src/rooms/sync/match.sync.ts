@@ -1,13 +1,13 @@
-import { encodeBehaviorInstances } from "../../content/behaviorInstances";
-import type { BehaviorInstance } from "../../content/behaviors";
-import type { CustomCardDraft } from "../../content/cards/CustomCard";
-import { packIndex, type CellIndex } from "../../content/grid";
-import { lifeSequenceOf } from "../../content/lives";
+import { encodeBehaviorInstances } from "@/shared/content/behaviorInstances";
+import type { BehaviorInstance } from "@/shared/content/behaviors";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { packIndex, type CellIndex } from "@/shared/content/grid";
+import { lifeSequenceOf } from "@/shared/content/lives";
 import {
   NEUTRAL_OWNER_RANK,
   NEUTRAL_PLAYER_ID,
   type PlayerId,
-} from "../../content/players";
+} from "@/shared/content/players";
 import { pointsOf } from "../../engine/objectives/objectives";
 import type { MatchState, StepResult } from "../../engine/types";
 import {
@@ -18,7 +18,7 @@ import {
   PlayerSchema,
   SporeSchema,
   type MatchSchema,
-} from "../../schema/MatchSchema";
+} from "@/shared/schema/MatchSchema";
 
 /** Ce qu'un pas a touché : `syncMatch` ne recopie que cela. */
 export type MatchChanges = Pick<

@@ -94,7 +94,7 @@ monde ECS du client : il ne sort jamais du processus.
 | `MapViewportResource`, `HoveredGridCellResource`, `screenToGrid`                                                                      | traduire un pointeur en case                                                  |
 | `MapCameraResource`, `MapExtractionResource`, `TileInfoExtractionResource`, `SeedRangeExtractionResource`, `MapDebugOverlaysResource` | caméra et extractions, lues par les tests de boucle complète                  |
 | `MapConfig`, `MapViewConfig`                                                                                                          | taille d'une case, placement de l'infobulle                                   |
-| `MapGridConfig`, `DEFAULT_GRID_WIDTH`, `DEFAULT_GRID_HEIGHT`                                                                          | dimensions de la carte, réexportées de `apps/server/src/content/mapGrid.ts`   |
+| `MapGridConfig`, `DEFAULT_GRID_WIDTH`, `DEFAULT_GRID_HEIGHT`                                                                          | dimensions de la carte, réexportées de `apps/shared/content/mapGrid.ts`       |
 | `MAP_SYSTEMS`                                                                                                                         | `gridLayout`, `hoverInput`, `sporesExtraction` : s'ordonner par rapport à eux |
 | `installMapResources`                                                                                                                 | état de la carte et état du joueur local d'un coup, pour un test              |
 
@@ -112,7 +112,7 @@ Elles sont dans le moteur du serveur, et ne sont pas redécrites ici :
 | portée de semis                     | `apps/server/src/engine/cards/seeding.ts`                                                                                                          |
 | pose d'un motif par une carte       | `apps/server/src/engine/commands/playCard.ts`                                                                                                      |
 | vider la carte                      | `apps/server/src/engine/commands/clearMap.ts`                                                                                                      |
-| spores : dépôt et germination       | `apps/server/src/engine/systems/spore.system.ts`, `apps/server/src/content/spores.ts`                                                              |
+| spores : dépôt et germination       | `apps/server/src/engine/systems/spore.system.ts`, `apps/shared/content/spores.ts`                                                                  |
 | vie, mort et naissance des cellules | [`LIFECYCLE.md`](../../../server/src/engine/plants/LIFECYCLE.md), [`BIRTH_COMPETITION.md`](../../../server/src/engine/plants/BIRTH_COMPETITION.md) |
 
 Le client n'en garde que la couverture de la portée de semis d'une équipe
@@ -178,6 +178,6 @@ recréée ; une case occupée par une autre identité est vidée puis repeuplée
 
 Core, Attributes (lecture des attributs, bases d'une cellule, journal des
 changements), Plants (composition de la cellule, catalogue d'essences,
-croissance) et le contenu du serveur (`apps/server/src/content/`). Map ne
+croissance) et le contenu partagé (`apps/shared/content/`). Map ne
 connaît ni Cards ni Player : le joueur sélectionné se lit par le contrat de
 Core.

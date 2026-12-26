@@ -1,6 +1,6 @@
 import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import { Container, Graphics, Text } from "pixi.js";
-import type { WeatherValues } from "@/server/src/content/weather";
+import type { WeatherValues } from "@/shared/content/weather";
 import type {
   WeatherPanelLayoutConfig,
   HorizontalAlign,

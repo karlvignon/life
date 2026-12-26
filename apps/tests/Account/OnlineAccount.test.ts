@@ -5,8 +5,8 @@ import {
   AUTH_ERROR,
   DISPLAY_NAME_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
-} from "@/server/src/contracts/account";
-import { DEFAULT_LOBBY_CONFIG } from "@/server/src/content/lobbyConfig";
+} from "@/shared/contracts/account";
+import { DEFAULT_LOBBY_CONFIG } from "@/shared/content/lobbyConfig";
 import {
   startTestServer,
   type TestServer,

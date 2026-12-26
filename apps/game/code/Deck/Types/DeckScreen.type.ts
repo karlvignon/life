@@ -1,4 +1,4 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
+import type { CardId } from "@/shared/content/cards/Card.type";
 import type { Collection } from "./Collections.type";
 
 /** Ce que l'écran de composition du deck doit montrer. */

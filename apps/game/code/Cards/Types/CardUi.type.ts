@@ -1,10 +1,10 @@
-import type { CardPowerId } from "@/server/src/content/cards/CardPower";
+import type { CardPowerId } from "@/shared/content/cards/CardPower";
 import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
 import type {
   CardId,
   EssenceFamilyId,
   EssenceId,
-} from "@/server/src/content/cards/Card.type";
+} from "@/shared/content/cards/Card.type";
 import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
 
 export type CardIntentMap = {

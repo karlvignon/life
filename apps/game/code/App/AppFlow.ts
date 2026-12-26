@@ -1,7 +1,7 @@
-import type { LobbyConfig } from "@/server/src/content/lobbyConfig";
-import { AUTH_ERROR } from "@/server/src/contracts/account";
-import { COLLECTION_ERROR } from "@/server/src/contracts/collection";
-import type { CardId } from "@/server/src/content/cards/Card.type";
+import type { LobbyConfig } from "@/shared/content/lobbyConfig";
+import { AUTH_ERROR } from "@/shared/contracts/account";
+import { COLLECTION_ERROR } from "@/shared/contracts/collection";
+import type { CardId } from "@/shared/content/cards/Card.type";
 import type {
   Account,
   AccountOutcome,

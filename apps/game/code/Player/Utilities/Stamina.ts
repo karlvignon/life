@@ -1,5 +1,5 @@
 import type { StaminaComponent } from "../../Core/Contracts/Player.contract";
-import { DEFAULT_MAXIMUM_STAMINA } from "@/server/src/content/playerBalance";
+import { DEFAULT_MAXIMUM_STAMINA } from "@/shared/content/playerBalance";
 import type { PlayerConfig } from "../Types/PlayerUi.type";
 
 /** Valide une configuration et produit le composant de stamina initial. */

@@ -1,11 +1,11 @@
-import { clampAttribute } from "../../content/attributes";
-import type { BehaviorInstance } from "../../content/behaviors";
-import type { CellOrigin } from "../../content/cellOrigins";
-import type { EssenceId } from "../../content/essences";
-import { packIndex, type CellIndex } from "../../content/grid";
-import { lifeIdOf } from "../../content/lives";
-import type { PlayerId } from "../../content/players";
-import type { TeamId } from "../../content/teams";
+import { clampAttribute } from "@/shared/content/attributes";
+import type { BehaviorInstance } from "@/shared/content/behaviors";
+import type { CellOrigin } from "@/shared/content/cellOrigins";
+import type { EssenceId } from "@/shared/content/essences";
+import { packIndex, type CellIndex } from "@/shared/content/grid";
+import { lifeIdOf } from "@/shared/content/lives";
+import type { PlayerId } from "@/shared/content/players";
+import type { TeamId } from "@/shared/content/teams";
 
 /**
  * Cellule vivante. `lifeId` identifie une vie, pas une case : une cellule qui

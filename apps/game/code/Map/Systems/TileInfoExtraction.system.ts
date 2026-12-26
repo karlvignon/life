@@ -12,7 +12,7 @@ import {
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
 import type { World } from "../../Core/ECS/World";
-import { NEUTRAL_PLAYER_ID } from "@/server/src/content/players";
+import { NEUTRAL_PLAYER_ID } from "@/shared/content/players";
 import {
   BehaviorCatalogResource,
   BehaviorSetComponentType,

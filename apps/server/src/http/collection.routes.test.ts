@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { COLLECTION_ERROR, SAVE_DECK_MAX_CARDS } from "../contracts/collection";
-import type { CustomCardDraft } from "../content/cards/CustomCard";
-import { BUILT_IN_CARDS, DECK_SIZE, DEFAULT_DECK } from "../content/deck";
+import {
+  COLLECTION_ERROR,
+  SAVE_DECK_MAX_CARDS,
+} from "@/shared/contracts/collection";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { BUILT_IN_CARDS, DECK_SIZE, DEFAULT_DECK } from "@/shared/content/deck";
 import { startTestServer, type TestServer } from "../rooms/Testing/testServer";
 
 let server: TestServer;

@@ -1,21 +1,21 @@
-import type { Card } from "@/server/src/content/cards/Card";
-import type { CardId } from "@/server/src/content/cards/Card.type";
+import type { Card } from "@/shared/content/cards/Card";
+import type { CardId } from "@/shared/content/cards/Card.type";
 import {
   createCustomCard,
   customCardCost,
   type CustomCardDraft,
-} from "@/server/src/content/cards/CustomCard";
+} from "@/shared/content/cards/CustomCard";
 import {
   BUILT_IN_CARDS,
   COLLECTION_SIZE,
   DECK_SIZE,
   deckIssues,
   type DeckIssue,
-} from "@/server/src/content/deck";
+} from "@/shared/content/deck";
 import {
   createMatchContent,
   type MatchContent,
-} from "@/server/src/content/matchContent";
+} from "@/shared/content/matchContent";
 import type { DeckScreenState } from "../Types/DeckScreen.type";
 import { sameDeck } from "./DeckEditing";
 

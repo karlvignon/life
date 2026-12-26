@@ -60,34 +60,34 @@ import { WeatherUiEvents } from "@/game/code/Weather/main";
 import {
   DEFAULT_FAMILY_BIRTH_SHAPE,
   layoutBirthShape,
-} from "@/server/src/content/birthShapes";
+} from "@/shared/content/birthShapes";
 import {
   CARD_DEFINITIONS,
   DEFAULT_CARD_SEED_RANGE_VALUE,
-} from "@/server/src/content/cards/Card.catalog";
-import { SELECTABLE_ESSENCE_FAMILY_IDS } from "@/server/src/content/cards/CardCatalog";
-import { CARD_COST, cellCost } from "@/server/src/content/cards/CardCost";
+} from "@/shared/content/cards/Card.catalog";
+import { SELECTABLE_ESSENCE_FAMILY_IDS } from "@/shared/content/cards/CardCatalog";
+import { CARD_COST, cellCost } from "@/shared/content/cards/CardCost";
 import {
   CARD_POWERS,
   DUPLICATION_POWER,
   EXPLOSIVE_DAMAGE,
   POISON_DAMAGE,
   POISON_POWER,
-} from "@/server/src/content/cards/CardPower";
-import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
-import { COLD_DAMAGE } from "@/server/src/content/catalogs/builtinBehaviors";
-import { FAMILY_LIFE } from "@/server/src/content/essences";
-import { FIXTURE_SPAWN_CARD } from "@/server/src/content/cards/Fixture/spawn.card";
-import { TURNING_MUSHROOM_CARD } from "@/server/src/content/cards/Mushroom/turning-mushroom.card";
+} from "@/shared/content/cards/CardPower";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { COLD_DAMAGE } from "@/shared/content/catalogs/builtinBehaviors";
+import { FAMILY_LIFE } from "@/shared/content/essences";
+import { FIXTURE_SPAWN_CARD } from "@/shared/content/cards/Fixture/spawn.card";
+import { TURNING_MUSHROOM_CARD } from "@/shared/content/cards/Mushroom/turning-mushroom.card";
 import {
   declaredSeedRange,
   seedRangeBehavior,
-} from "@/server/src/content/cards/SeedRange";
-import { NO_GROWTH_CYCLES } from "@/server/src/content/growth";
+} from "@/shared/content/cards/SeedRange";
+import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
 import {
   SIMULATION_TICK_MS,
   SIMULATION_TICK_RATE,
-} from "@/server/src/content/simulationSpeed";
+} from "@/shared/content/simulationSpeed";
 import type { PlayerSeed } from "@/server/src/engine/player/player";
 import { computeSeasonalWeather } from "@/server/src/engine/weather/weather";
 import { LocalSession, type LocalSessionOptions } from "../LocalSession";
@@ -95,11 +95,11 @@ import { SERVICE_COVERAGE } from "./serviceCoverage";
 
 // Un test de règles : ses propres cartes et son propre barème.
 vi.mock(
-  "@/server/src/content/cards/CardCostTable",
-  () => import("@/server/src/content/Testing/ruleCardCosts"),
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
 );
-vi.mock("@/server/src/content/cards/Card.catalog", async (original) =>
-  (await import("@/server/src/content/Testing/ruleCards")).withRuleCards(
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
     await original(),
   ),
 );

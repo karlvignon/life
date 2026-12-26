@@ -2,10 +2,10 @@ import type {
   ActiveModifierEntry,
   ActiveModifierRecord,
   ModifierPlacement,
-} from "../../content/activeModifiers";
-import { isCellAttributeId } from "../../content/attributes";
-import type { EffectDefinition } from "../../content/effects";
-import type { EssenceId } from "../../content/essences";
+} from "@/shared/content/activeModifiers";
+import { isCellAttributeId } from "@/shared/content/attributes";
+import type { EffectDefinition } from "@/shared/content/effects";
+import type { EssenceId } from "@/shared/content/essences";
 import { isInside, touchCell, type CellState } from "../board/board";
 import type { MatchState } from "../types";
 import {

@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const appsRoot = join(repositoryRoot, "apps");
-// Les sources des deux paquets : un cycle peut passer de l'un à l'autre.
+// Les sources des paquets : un cycle peut passer de l'un à l'autre.
 const sourceRoot = appsRoot;
-const sourceFiles = ["game/code", "server/src"]
+const sourceFiles = ["game/code", "server/src", "shared"]
   .map((root) => join(appsRoot, root))
   .filter((root) => existsSync(root))
   .flatMap(collectTypeScriptFiles)
@@ -94,6 +94,7 @@ function resolveImports(file) {
 function collectTypeScriptFiles(directory) {
   const files = [];
   for (const entry of readdirSync(directory).sort()) {
+    if (entry === "node_modules") continue;
     const path = join(directory, entry);
     if (statSync(path).isDirectory())
       files.push(...collectTypeScriptFiles(path));

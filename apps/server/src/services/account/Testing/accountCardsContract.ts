@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CustomCardDraft } from "../../../content/cards/CustomCard";
-import { COLLECTION_SIZE, DEFAULT_DECK } from "../../../content/deck";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { COLLECTION_SIZE, DEFAULT_DECK } from "@/shared/content/deck";
 import type { Stores } from "../../services";
 import { loadAccountCards } from "../deck.service";
 import { freshEmail } from "./accountServiceContract";

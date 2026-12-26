@@ -1,11 +1,11 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
-import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 import type { CardRules } from "../Cards/main";
-import type { SimulationSpeedConfig } from "@/server/src/content/simulationSpeed";
+import type { SimulationSpeedConfig } from "@/shared/content/simulationSpeed";
 import type { MapGridConfig } from "../Map/main";
 import type { VictoryConfig } from "../Objectives/main";
 import type { PlantsBalanceConfig } from "../Plants/main";
-import type { RosterPlayerConfig } from "@/server/src/content/roster";
+import type { RosterPlayerConfig } from "@/shared/content/roster";
 import type {
   PlayerBalanceConfig,
   PlayerConfig,

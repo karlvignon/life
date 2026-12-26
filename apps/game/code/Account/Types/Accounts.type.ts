@@ -1,4 +1,4 @@
-import type { AccountDto, AuthErrorCode } from "@/server/src/contracts/account";
+import type { AccountDto, AuthErrorCode } from "@/shared/contracts/account";
 
 /** Le compte du joueur, tel que le serveur le lui montre. */
 export type Account = AccountDto;

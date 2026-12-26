@@ -1,7 +1,4 @@
-import type {
-  CardDefinition,
-  CardId,
-} from "@/server/src/content/cards/Card.type";
+import type { CardDefinition, CardId } from "@/shared/content/cards/Card.type";
 import { PlayerIdentityComponentType } from "../Core/Contracts/Player.contract";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
 import { EssenceCatalogResource, PlantsBalanceResource } from "../Plants/main";
@@ -128,7 +125,7 @@ export {
 } from "./Storage/CardReplication";
 export { CARDS_SYSTEMS } from "./SystemNames";
 export type { CardCatalogOptions };
-export type { CardId } from "@/server/src/content/cards/Card.type";
+export type { CardId } from "@/shared/content/cards/Card.type";
 
 /**
  * Part cliente des cartes : la carte sélectionnée, le brouillon du créateur

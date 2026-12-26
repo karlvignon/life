@@ -1,25 +1,32 @@
 import { Client, type Room } from "@colyseus/sdk";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ErrorCode } from "../contracts/errors";
-import type { ServerEventName, ServerEvents } from "../contracts/events";
-import type { ClientMessages } from "../contracts/messages";
-import { MATCH_LIST_ROOM, MATCH_ROOM } from "../contracts/rooms";
-import type { CustomCardDraft } from "../content/cards/CustomCard";
-import { BUILT_IN_CARDS, COLLECTION_SIZE, DEFAULT_DECK } from "../content/deck";
-import { SACRED_TREE_ESSENCE_ID, SPAWN_FIXTURE } from "../content/fixtures";
-import { unpackIndex, type CellOffset } from "../content/grid";
-import type { LobbyStatus } from "../content/lobby";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import type { ServerEventName, ServerEvents } from "@/shared/contracts/events";
+import type { ClientMessages } from "@/shared/contracts/messages";
+import { MATCH_LIST_ROOM, MATCH_ROOM } from "@/shared/contracts/rooms";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import {
+  BUILT_IN_CARDS,
+  COLLECTION_SIZE,
+  DEFAULT_DECK,
+} from "@/shared/content/deck";
+import {
+  SACRED_TREE_ESSENCE_ID,
+  SPAWN_FIXTURE,
+} from "@/shared/content/fixtures";
+import { unpackIndex, type CellOffset } from "@/shared/content/grid";
+import type { LobbyStatus } from "@/shared/content/lobby";
 import {
   DEFAULT_LOBBY_CONFIG,
   HOSTED_SIMULATION_SPEED,
   presetChoiceOf,
   seatCount,
   type LobbyConfig,
-} from "../content/lobbyConfig";
-import { roomForCard } from "../content/Testing/cardRoom";
-import { RACE_PRESET } from "../content/lobbyPresets/race.preset";
-import { NEUTRAL_OWNER_RANK } from "../content/players";
-import type { MatchSchema } from "../schema/MatchSchema";
+} from "@/shared/content/lobbyConfig";
+import { roomForCard } from "@/shared/content/Testing/cardRoom";
+import { RACE_PRESET } from "@/shared/content/lobbyPresets/race.preset";
+import { NEUTRAL_OWNER_RANK } from "@/shared/content/players";
+import type { MatchSchema } from "@/shared/schema/MatchSchema";
 import { startTestServer, type TestServer } from "./Testing/testServer";
 
 /** Petite carte : la room n'a pas besoin de plus pour être observée. */

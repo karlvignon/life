@@ -1,4 +1,4 @@
-import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 import { defineResource } from "../../Core/ECS/ComponentType";
 
 /**

@@ -12,7 +12,7 @@ import {
   DEFAULT_MIN_SPEED,
   DEFAULT_SPEED,
   type SimulationSpeedConfig,
-} from "@/server/src/content/simulationSpeed";
+} from "@/shared/content/simulationSpeed";
 import {
   createDevSettings,
   DevSettingsResource,

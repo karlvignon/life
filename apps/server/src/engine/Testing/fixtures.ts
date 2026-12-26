@@ -1,12 +1,12 @@
 import { expect } from "vitest";
-import type { ErrorCode } from "../../contracts/errors";
-import type { CellBehaviorDefinition } from "../../content/behaviors";
-import { NO_GROWTH_CYCLES } from "../../content/growth";
-import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import type { CellBehaviorDefinition } from "@/shared/content/behaviors";
+import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
 import {
   SIMULATION_TICK_MS,
   SIMULATION_TICK_RATE,
-} from "../../content/simulationSpeed";
+} from "@/shared/content/simulationSpeed";
 import {
   cellAt,
   createCell,

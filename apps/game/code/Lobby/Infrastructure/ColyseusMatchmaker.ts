@@ -4,22 +4,22 @@ import {
   readAuthErrorCode,
   type AccountDto,
   type SignedInDto,
-} from "@/server/src/contracts/account";
+} from "@/shared/contracts/account";
 import {
   COLLECTION_ERROR,
   type CollectionDto,
   type CollectionErrorCode,
-} from "@/server/src/contracts/collection";
-import type { ServerEventName } from "@/server/src/contracts/events";
-import type { JoinMatchDto } from "@/server/src/contracts/messages/joinMatch.message";
-import { MATCH_LIST_ROOM, MATCH_ROOM } from "@/server/src/contracts/rooms";
+} from "@/shared/contracts/collection";
+import type { ServerEventName } from "@/shared/contracts/events";
+import type { JoinMatchDto } from "@/shared/contracts/messages/joinMatch.message";
+import { MATCH_LIST_ROOM, MATCH_ROOM } from "@/shared/contracts/rooms";
 import type {
   LobbyPhase,
   LobbyStatus,
   LobbyView,
-} from "@/server/src/content/lobby";
-import type { PlayerId } from "@/server/src/content/players";
-import type { MatchSchema } from "@/server/src/schema/MatchSchema";
+} from "@/shared/content/lobby";
+import type { PlayerId } from "@/shared/content/players";
+import type { MatchSchema } from "@/shared/schema/MatchSchema";
 import type { AccountOutcome, Accounts } from "../../Account/main";
 import type { CollectionOutcome, Collections } from "../../Deck/main";
 import { lobbyConfigOf, type GameSession } from "../../Net/main";

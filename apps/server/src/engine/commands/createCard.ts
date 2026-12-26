@@ -1,4 +1,4 @@
-import type { CustomCardDraft } from "../../content/cards/CustomCard";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 import { createdCardRefusal, registerCreatedCard } from "../cards/created";
 import { addOwnCard, isInHand, isOwnCard } from "../player/hand";
 import type { Command, CommandResult, MatchState } from "../types";

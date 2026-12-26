@@ -1,4 +1,4 @@
-import type { MapGridConfig } from "@/server/src/content/mapGrid";
+import type { MapGridConfig } from "@/shared/content/mapGrid";
 
 export type HorizontalAlign = "start" | "center" | "end";
 export type VerticalAlign = "start" | "center" | "end";

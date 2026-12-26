@@ -4,7 +4,7 @@ import {
   AUTH_ERROR,
   DISPLAY_NAME_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
-} from "../contracts/account";
+} from "@/shared/contracts/account";
 
 let server: TestServer;
 

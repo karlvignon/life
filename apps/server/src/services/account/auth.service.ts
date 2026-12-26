@@ -3,7 +3,7 @@ import {
   AUTH_ERROR,
   readDisplayName,
   type AuthErrorCode,
-} from "../../contracts/account";
+} from "@/shared/contracts/account";
 import type { Account, AccountService } from "./account.service";
 
 /** Durée de vie d'un jeton : au-delà, le joueur se reconnecte. */

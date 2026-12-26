@@ -2,8 +2,8 @@ import type {
   CardId,
   EssenceFamilyId,
   EssenceId,
-} from "@/server/src/content/cards/Card.type";
-import type { CardPowerId } from "@/server/src/content/cards/CardPower";
+} from "@/shared/content/cards/Card.type";
+import type { CardPowerId } from "@/shared/content/cards/CardPower";
 import {
   customCardCost,
   customCardIssues,
@@ -11,7 +11,7 @@ import {
   type CustomCardCellDraft,
   type CustomCardDraft,
   type CustomCardIssue,
-} from "@/server/src/content/cards/CustomCard";
+} from "@/shared/content/cards/CustomCard";
 import { defineResource } from "../../Core/ECS/ComponentType";
 
 /** Carte de la main dont le créateur repart. */

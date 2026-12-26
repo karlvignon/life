@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   BLIND_SEEDING_BEHAVIOR_ID,
   type BehaviorInstance,
-} from "../../content/behaviors";
-import { seedRangeBehavior } from "../../content/cards/SeedRange";
-import { DEFAULT_FAMILY_GROWTH_CYCLES } from "../../content/growth";
-import { RED_TEAM_ID, BLUE_TEAM_ID } from "../../content/roster";
+} from "@/shared/content/behaviors";
+import { seedRangeBehavior } from "@/shared/content/cards/SeedRange";
+import { DEFAULT_FAMILY_GROWTH_CYCLES } from "@/shared/content/growth";
+import { RED_TEAM_ID, BLUE_TEAM_ID } from "@/shared/content/roster";
 import {
   createTestEngineWith,
   RED_PLAYER,

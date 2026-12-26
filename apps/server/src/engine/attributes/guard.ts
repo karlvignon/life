@@ -1,5 +1,5 @@
-import type { ActiveModifierRecord } from "../../content/activeModifiers";
-import { aggregateAttribute } from "../../content/modifiers";
+import type { ActiveModifierRecord } from "@/shared/content/activeModifiers";
+import { aggregateAttribute } from "@/shared/content/modifiers";
 import { cellAt, type CellState } from "../board/board";
 import type { MatchState } from "../types";
 import { modifiersAt } from "./modifiers";

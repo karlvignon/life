@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {
   ActiveModifierEntry,
   ActiveModifierRecord,
-} from "@/server/src/content/activeModifiers";
+} from "@/shared/content/activeModifiers";
 import { ModifierStore } from "./ModifierStore.resource";
 
 const record = (

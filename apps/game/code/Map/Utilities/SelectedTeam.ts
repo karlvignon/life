@@ -3,7 +3,7 @@ import {
   TeamMembershipComponentType,
 } from "../../Core/Contracts/Player.contract";
 import type { World } from "../../Core/ECS/World";
-import type { TeamId } from "@/server/src/content/teams";
+import type { TeamId } from "@/shared/content/teams";
 
 /** Équipe du joueur local actif ; null tant qu'aucun n'est sélectionné. */
 export function selectedTeamId(world: World): TeamId | null {

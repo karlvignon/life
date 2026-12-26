@@ -3,8 +3,8 @@ import {
   freeSeatCount,
   seatIndexOf,
   type LobbyView,
-} from "@/server/src/content/lobby";
-import type { PlayerId } from "@/server/src/content/players";
+} from "@/shared/content/lobby";
+import type { PlayerId } from "@/shared/content/players";
 import {
   presentTeams,
   type SeatChoice,

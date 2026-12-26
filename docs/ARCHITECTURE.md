@@ -653,6 +653,7 @@ Une partie commence avec ses fixtures déjà posées, au hasard : un spawn par j
 
 | Sujet | Gabarit | Life |
 |---|---|---|
+| Contrats, contenu et Schema | `contracts/`, `content/` et `schema/` dans `src/` du serveur | dans le paquet `apps/shared`, que le serveur et le client importent par `@/shared/…` (`apps/shared/contracts/`, `apps/shared/content/`, `apps/shared/schema/`). Les couches gardent leur nom et leurs dépendances (section 6) : dans ce document, `contracts/…`, `content/…` et `schema/…` se lisent depuis `apps/shared`, les autres depuis `apps/server/src` |
 | Joueurs | 2 par partie | `teamCount` × `playersPerTeam`, réglés par le lobby |
 | Domaines du moteur | `player/`, `board/` | aussi `clock/`, `season/`, `weather/`, `cards/`, `attributes/`, `plants/`, `fixtures/`, `capture/`, `objectives/` |
 | Ordre du pas | systèmes, puis commandes | `clock`, `season`, `weather`, `stamina`, `modifierExpiration` ; commandes dans l'ordre d'arrivée ; `growth`, `evolution`, `weatherEffects`, `spore`, `lifecycle` ; `capture`, `score`, `victory` |
@@ -692,7 +693,7 @@ Une partie commence avec ses fixtures déjà posées, au hasard : un spawn par j
 
 - `playerId` est l'`accountId`. L'équipe et la place d'un joueur sont des données, remises à `GameEngine.addPlayer`.
 - Une règle de calcul que le client affiche aussi (coût d'une carte, validité d'un dessin, projection d'un motif, agrégation d'un attribut, croissance) est une fonction pure de `content/`. Il n'en existe pas de copie côté client.
-- Le client n'importe du serveur que `contracts/`, `content/` et le type de `schema/`.
+- Le client n'importe rien de `apps/server`, et le serveur rien de `apps/game`. Ce que les deux lisent est dans `apps/shared` (`contracts/`, `content/`, et `schema/` dont le client ne prend que le type), qui n'importe aucun des deux.
 - Une valeur d'équilibrage se change à un seul endroit de `content/` ; les tests en dérivent leurs attentes.
 - `life`, `maximumLife` et `reproductionPoints` d'une cellule ne s'écrivent que dans `engine/attributes/writes.ts`.
 - Un coup passe par `applyHit` (`engine/attributes/writes.ts`), en trois étapes : détourner (attribut de case `guard`), atténuer (`damageResistance`), appliquer. Seul un coup porté par une cellule se détourne, vers les cellules de la même équipe qui gardent la case (`engine/attributes/guard.ts`) ; un coup du monde (météo) ne se détourne pas. Une règle qui protège une cellule pose un modificateur, elle n'ajoute pas d'étape.
@@ -716,4 +717,4 @@ Une partie commence avec ses fixtures déjà posées, au hasard : un spawn par j
 - Une partie en cours dont un joueur est parti n'est pas verrouillée, pour que son compte puisse la rejoindre par son identifiant. Un `joinOrCreate` d'un autre compte pourrait la choisir et être refusé au lieu de créer une room ; le client du jeu ne s'en sert pas.
 - Le client recalcule deux règles que le moteur a déjà, contre la règle « pas de copie côté client » : la portée de semis qu'il dessine (`Map/Utilities/SeedRange.ts`, à côté de `engine/cards/seeding.ts`) et la saison d'un cycle (`Season/Resources/SeasonCalendar.resource.ts`, à côté de `engine/season/season.ts`).
 
-Ces frontières sont vérifiées par ESLint : `life/server-layers` (tableau de la section 6), `life/package-boundaries` (ce que le client peut lire) et les interdits de R8 dans `engine/`.
+Ces frontières sont vérifiées par ESLint : `life/server-layers` (tableau de la section 6), `life/package-boundaries` (`apps/shared` ne lit que lui-même, le serveur et le client le lisent sans se lire l'un l'autre) et les interdits de R8 dans `engine/`.

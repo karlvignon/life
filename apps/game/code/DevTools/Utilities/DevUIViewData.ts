@@ -1,7 +1,4 @@
-import type {
-  WeatherOverride,
-  WeatherValues,
-} from "@/server/src/content/weather";
+import type { WeatherOverride, WeatherValues } from "@/shared/content/weather";
 import {
   MAX_OVERRIDE_DEGREES,
   MAX_OVERRIDE_WIND_STRENGTH,

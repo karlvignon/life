@@ -11,17 +11,13 @@ import {
   startTestServer,
   type TestServer,
 } from "@/server/src/rooms/Testing/testServer";
-import { COLLECTION_ERROR } from "@/server/src/contracts/collection";
-import {
-  BUILT_IN_CARDS,
-  DECK_SIZE,
-  DEFAULT_DECK,
-} from "@/server/src/content/deck";
-import { readyToStart } from "@/server/src/content/lobby";
+import { COLLECTION_ERROR } from "@/shared/contracts/collection";
+import { BUILT_IN_CARDS, DECK_SIZE, DEFAULT_DECK } from "@/shared/content/deck";
+import { readyToStart } from "@/shared/content/lobby";
 import {
   DEFAULT_LOBBY_CONFIG,
   type LobbyConfig,
-} from "@/server/src/content/lobbyConfig";
+} from "@/shared/content/lobbyConfig";
 import { worldStateOf } from "../Net/worldState";
 
 const SOLO: LobbyConfig = {

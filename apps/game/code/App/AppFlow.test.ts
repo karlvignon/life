@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LOBBY_CONFIG } from "@/server/src/content/lobbyConfig";
-import { AUTH_ERROR } from "@/server/src/contracts/account";
-import { emptySeats, type LobbyView } from "@/server/src/content/lobby";
-import { COLLECTION_ERROR } from "@/server/src/contracts/collection";
-import {
-  BUILT_IN_CARDS,
-  DECK_SIZE,
-  DEFAULT_DECK,
-} from "@/server/src/content/deck";
+import { DEFAULT_LOBBY_CONFIG } from "@/shared/content/lobbyConfig";
+import { AUTH_ERROR } from "@/shared/contracts/account";
+import { emptySeats, type LobbyView } from "@/shared/content/lobby";
+import { COLLECTION_ERROR } from "@/shared/contracts/collection";
+import { BUILT_IN_CARDS, DECK_SIZE, DEFAULT_DECK } from "@/shared/content/deck";
 import type { Account, Accounts } from "../Account/main";
 import type {
   Collection,

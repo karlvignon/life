@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LifecycleEffectsDefinition } from "../../content/behaviors";
+import type { LifecycleEffectsDefinition } from "@/shared/content/behaviors";
 import { modifiersAt } from "../attributes/modifiers";
 import { indexOf } from "../board/board";
 import type { GameEngine } from "../engine";

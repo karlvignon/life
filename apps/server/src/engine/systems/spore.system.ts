@@ -1,7 +1,7 @@
 import {
   SPORE_GERMINATING_ORIGINS,
   SPORE_GERMINATION_NEIGHBORS,
-} from "../../content/spores";
+} from "@/shared/content/spores";
 import {
   createCell,
   indexOf,

@@ -1,7 +1,7 @@
 import { JWT } from "@colyseus/auth";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccountService } from "./account.service";
-import { AUTH_ERROR } from "../../contracts/account";
+import { AUTH_ERROR } from "@/shared/contracts/account";
 import { createAuthService } from "./auth.service";
 import { memoryAccounts } from "./Testing/memoryAccounts";
 

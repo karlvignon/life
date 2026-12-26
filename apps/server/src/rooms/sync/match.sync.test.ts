@@ -1,24 +1,27 @@
 import { describe, expect, it, vi } from "vitest";
-import { toBehaviorInstance } from "../../content/behaviorInstances";
-import { CARD_POWERS, SPORE_POWER } from "../../content/cards/CardPower";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
+import { CARD_POWERS, SPORE_POWER } from "@/shared/content/cards/CardPower";
 import {
   SACRED_TREE_CAPTURE_BEHAVIOR,
   SACRED_TREE_CAPTURE_CYCLES,
   SACRED_TREE_ESSENCE_ID,
   SACRED_TREE_POINTS,
-} from "../../content/fixtures";
-import type { MatchLayout } from "../../content/matchLayout";
-import { NEUTRAL_OWNER_RANK, NEUTRAL_PLAYER_ID } from "../../content/players";
-import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
-import { NEUTRAL_TEAM_ID } from "../../content/teams";
-import { SIMULATION_TICK_MS } from "../../content/simulationSpeed";
-import { NO_GROWTH_CYCLES } from "../../content/growth";
+} from "@/shared/content/fixtures";
+import type { MatchLayout } from "@/shared/content/matchLayout";
+import {
+  NEUTRAL_OWNER_RANK,
+  NEUTRAL_PLAYER_ID,
+} from "@/shared/content/players";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
+import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
+import { SIMULATION_TICK_MS } from "@/shared/content/simulationSpeed";
+import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
 import {
   SPORE_DROP_OFFSETS,
   SPORE_DROP_RANGE,
   SPORE_GERMINATING_ORIGINS,
   SPORE_GERMINATION_NEIGHBORS,
-} from "../../content/spores";
+} from "@/shared/content/spores";
 import { dropSpore, indexOf } from "../../engine/board/board";
 import { GameEngine } from "../../engine/engine";
 import {
@@ -35,18 +38,18 @@ import type { Command, StepResult } from "../../engine/types";
 import {
   CELL_ATTRIBUTE_PRECISION,
   MatchSchema,
-} from "../../schema/MatchSchema";
+} from "@/shared/schema/MatchSchema";
 import { syncMatch } from "./match.sync";
 import { readEngine, readSchema } from "./Testing/readMatch";
 import { createSchemaLink } from "./Testing/schemaLink";
 
 // Un test de règles : ses propres cartes et son propre barème.
 vi.mock(
-  "../../content/cards/CardCostTable",
-  () => import("../../content/Testing/ruleCardCosts"),
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
 );
-vi.mock("../../content/cards/Card.catalog", async (original) =>
-  (await import("../../content/Testing/ruleCards")).withRuleCards(
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
     await original(),
   ),
 );

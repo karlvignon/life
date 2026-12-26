@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ErrorCode } from "../../contracts/errors";
+import type { ErrorCode } from "@/shared/contracts/errors";
 import {
   BLUE_PLAYER,
   createTestEngine,

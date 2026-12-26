@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CardSaveResult } from "@/server/src/contracts/events";
+import type { CardSaveResult } from "@/shared/contracts/events";
 import { describeCardSave } from "./presentCardSave";
 
 describe("describeCardSave", () => {

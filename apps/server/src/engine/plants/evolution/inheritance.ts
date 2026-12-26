@@ -1,6 +1,6 @@
-import type { CellIndex } from "../../../content/grid";
-import type { BehaviorInstance } from "../../../content/behaviors";
-import type { BehaviorCatalog } from "../../../content/catalogs/BehaviorCatalog";
+import type { CellIndex } from "@/shared/content/grid";
+import type { BehaviorInstance } from "@/shared/content/behaviors";
+import type { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
 import type { EvolutionCellSnapshot } from "./types";
 import { inheritBehaviorState } from "./relativeSequence";
 

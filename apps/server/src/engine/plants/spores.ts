@@ -1,4 +1,4 @@
-import { createInitialCellState } from "../../content/essenceDefinitions";
+import { createInitialCellState } from "@/shared/content/essenceDefinitions";
 import type { CellSeed, CellState } from "../board/board";
 import { matchContent } from "../content";
 import type { MatchState } from "../types";

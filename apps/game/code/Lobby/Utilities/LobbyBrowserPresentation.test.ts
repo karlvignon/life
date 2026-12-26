@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LOBBY_CONFIG } from "@/server/src/content/lobbyConfig";
+import { DEFAULT_LOBBY_CONFIG } from "@/shared/content/lobbyConfig";
 import {
   emptySeats,
   type LobbyPhase,
   type LobbyView,
-} from "@/server/src/content/lobby";
+} from "@/shared/content/lobby";
 import { LOBBIES_PER_PAGE, presentBrowser } from "./LobbyBrowserPresentation";
 
 const CONFIG = { ...DEFAULT_LOBBY_CONFIG, teamCount: 2, playersPerTeam: 1 };

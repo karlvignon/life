@@ -1,4 +1,4 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
+import type { CardId } from "@/shared/content/cards/Card.type";
 import type { CardHandComponent } from "../Components/CardHand.component";
 
 /** Main de départ : une carte donnée deux fois n'y figure qu'une fois. */

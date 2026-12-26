@@ -1,5 +1,5 @@
-import type { ActiveModifierEntry } from "@/server/src/content/activeModifiers";
-import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
+import type { ActiveModifierEntry } from "@/shared/content/activeModifiers";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 import { pointsOf } from "@/server/src/engine/objectives/objectives";
 import type { MatchState } from "@/server/src/engine/types";
 import { ModifierStoreResource } from "@/game/code/Attributes/main";

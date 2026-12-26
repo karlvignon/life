@@ -1,6 +1,6 @@
 import { CardUiEvents } from "../Resources/CardUiEvents.resource";
-import { cardPowersOfFamily } from "@/server/src/content/cards/CardPower";
-import { cardDraftCells } from "@/server/src/content/cards/CustomCard";
+import { cardPowersOfFamily } from "@/shared/content/cards/CardPower";
+import { cardDraftCells } from "@/shared/content/cards/CustomCard";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
 import { CardCatalogResource } from "../Resources/CardCatalog.resource";

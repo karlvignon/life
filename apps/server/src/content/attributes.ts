@@ -27,8 +27,13 @@ export interface AttributeDefinition {
  *   calcul des dégâts (`resolveDamage`) est le seul à la lire.
  * - `seedRange` est le rayon dans lequel la cellule sème : 0 sans
  *   modificateur, et une cellule de portée nulle ne sème pas.
+ * - `guard` est la part d'un coup détournée de la cellule qui occupe la case
+ *   vers celles qui la gardent : 0 sans modificateur. Son maximum laisse
+ *   toujours une part du coup à la cible. Le partage d'un coup
+ *   (`splitDamage`) est le seul à la lire.
  *
- * `damageResistance` et `seedRange` n'ont pas de base stockée : elle vaut 0.
+ * `damageResistance`, `seedRange` et `guard` n'ont pas de base stockée :
+ * elle vaut 0. La base de `degrees` et de `windStrength` est la météo.
  */
 export const ATTRIBUTES = Object.freeze({
   life: { scope: "cell", resource: true, minimum: 0 },
@@ -38,6 +43,7 @@ export const ATTRIBUTES = Object.freeze({
   seedRange: { scope: "cell", minimum: 0 },
   degrees: { scope: "tile" },
   windStrength: { scope: "tile" },
+  guard: { scope: "tile", minimum: 0, maximum: 0.8 },
 } as const satisfies Record<string, AttributeDefinition>);
 
 export type AttributeId = keyof typeof ATTRIBUTES;

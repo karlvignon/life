@@ -94,6 +94,41 @@ export function resolveDamage(
   return Math.max(0, amount) * Math.max(0, 1 - damageResistance);
 }
 
+/** Ce qu'un coup laisse à sa cible, et ce que chaque gardien en prend. */
+export interface DamageSplit {
+  /** Part du coup qui reste à la cible, avant sa résistance. */
+  readonly kept: number;
+  /** Part de chaque gardien, dans l'ordre des poids, avant sa résistance. */
+  readonly redirected: ReadonlyArray<number>;
+}
+
+/**
+ * Partage unique d'un coup entre sa cible et ceux qui la gardent.
+ *
+ * `guard` est la part détournée (valeur courante de l'attribut sur la case
+ * de la cible) ; elle se répartit entre les gardiens au prorata de leur
+ * `weight`, ce que chacun apporte à cette garde. Rien n'est détourné sans
+ * gardien de poids positif. La somme des parts vaut toujours le coup.
+ */
+export function splitDamage(
+  amount: number,
+  guard: number,
+  weights: ReadonlyArray<number>,
+): DamageSplit {
+  const hit = Math.max(0, amount);
+  const shares = weights.map((weight) => Math.max(0, weight));
+  const total = shares.reduce((sum, weight) => sum + weight, 0);
+  const diverted = hit * Math.min(1, Math.max(0, guard));
+  if (total === 0 || diverted === 0) {
+    return { kept: hit, redirected: weights.map(() => 0) };
+  }
+  const redirected = shares.map((weight) => (diverted * weight) / total);
+  return {
+    kept: hit - redirected.reduce((sum, part) => sum + part, 0),
+    redirected,
+  };
+}
+
 /**
  * Bornes d'un effet. Une carte créée par un joueur arrive du client : rien
  * de ce qu'elle déclare n'est accepté hors de ces limites.

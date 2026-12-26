@@ -6,13 +6,19 @@ import {
 } from "../../content/behaviors";
 import { BUILTIN_BEHAVIOR_DEFINITIONS } from "../../content/catalogs/builtinBehaviors";
 import { BUILTIN_ESSENCE_DEFINITIONS } from "../../content/catalogs/builtinEssences";
-import { resolveDamage } from "../../content/effects";
+import { resolveDamage, splitDamage } from "../../content/effects";
 import { aggregateAttribute } from "../../content/modifiers";
 import { indexOf, type CellSeed, type CellState } from "../board/board";
 import type { GameEngine } from "../engine";
 import { createTestEngineWith, spawnCells } from "../Testing/fixtures";
-import { addCellModifier } from "./modifiers";
-import { addToBase, applyDamage, applyHeal, settleCell } from "./writes";
+import { addCellModifier, addTileModifier } from "./modifiers";
+import {
+  addToBase,
+  applyDamage,
+  applyHeal,
+  applyHit,
+  settleCell,
+} from "./writes";
 
 const WIDTH = 5;
 const LIFE = 60;
@@ -214,5 +220,134 @@ describe("attribute writes", () => {
     expect(board.touched.has(indexOf(board, untouched.x, untouched.y))).toBe(
       false,
     );
+  });
+});
+
+/** `guardian` garde la case de `cell` : il y pose cette part de `guard`. */
+function guards(
+  engine: GameEngine,
+  guardian: Readonly<CellState>,
+  cell: Readonly<CellState>,
+  value: number,
+): void {
+  addTileModifier(engine.state.attributes, cell.x, cell.y, {
+    key: "guardian",
+    attribute: "guard",
+    operation: "add",
+    value,
+    sourceLifeId: guardian.lifeId,
+    sourceEssenceId: guardian.essenceId,
+    sourceX: guardian.x,
+    sourceY: guardian.y,
+  });
+}
+
+describe("applyHit", () => {
+  const HIT = 40;
+  const SHARE = ATTRIBUTES.guard.maximum / 4;
+
+  it("strikes an unguarded cell like a plain hit", () => {
+    const engine = createEngine();
+    const cell = spawn(engine);
+
+    expect(applyHit(engine.state, cell, HIT, "cell")).toEqual([
+      { cell, damage: HIT },
+    ]);
+    expect(cell.life).toBe(LIFE - HIT);
+  });
+
+  it("diverts the guarded share of a cell's hit to the guardian", () => {
+    const engine = createEngine();
+    const cell = spawn(engine);
+    const guardian = spawn(engine, { x: 2, y: 1 });
+    guards(engine, guardian, cell, SHARE);
+    const { kept, redirected } = splitDamage(HIT, SHARE, [SHARE]);
+
+    expect(applyHit(engine.state, cell, HIT, "cell")).toEqual([
+      { cell, damage: kept },
+      { cell: guardian, damage: redirected[0] },
+    ]);
+    expect(cell.life).toBe(LIFE - kept);
+    expect(guardian.life).toBe(LIFE - redirected[0]!);
+    // Rien ne se perd en route : le coup est entièrement distribué.
+    expect(kept + redirected[0]!).toBeCloseTo(HIT);
+    expect(redirected[0]).toBeGreaterThan(0);
+  });
+
+  it("leaves a hit of the world whole: the weather is not diverted", () => {
+    const engine = createEngine();
+    const cell = spawn(engine);
+    const guardian = spawn(engine, { x: 2, y: 1 });
+    guards(engine, guardian, cell, SHARE);
+
+    expect(applyHit(engine.state, cell, HIT, "world")).toEqual([
+      { cell, damage: HIT },
+    ]);
+    expect(cell.life).toBe(LIFE - HIT);
+    expect(guardian.life).toBe(LIFE);
+  });
+
+  it("reduces each part by the resistance of the cell that receives it", () => {
+    const engine = createEngine();
+    const cell = spawn(engine);
+    const armoured = spawn(engine, { x: 2, y: 1 }, HALF_ARMOUR);
+    const immune = spawn(engine, { x: 3, y: 3, essenceId: "fixture" });
+    const plain = spawn(engine, { x: 3, y: 2 });
+    guards(engine, armoured, cell, SHARE);
+    guards(engine, plain, immune, SHARE);
+    const { kept, redirected } = splitDamage(HIT, SHARE, [SHARE]);
+
+    // Gardien cuirassé : sa part est réduite, celle de la cible ne l'est pas.
+    expect(applyHit(engine.state, cell, HIT, "cell")).toEqual([
+      { cell, damage: kept },
+      { cell: armoured, damage: resolveDamage(redirected[0]!, 0.5) },
+    ]);
+    // Cible résistante : le gardien prend sa part entière.
+    expect(applyHit(engine.state, immune, HIT, "cell")).toEqual([
+      { cell: immune, damage: resolveDamage(kept, FIXTURE_RESISTANCE) },
+      { cell: plain, damage: redirected[0] },
+    ]);
+  });
+
+  it("shares the diverted part between guardians, capped by the attribute", () => {
+    const engine = createEngine();
+    const cell = spawn(engine);
+    const strong = spawn(engine, { x: 2, y: 1 });
+    const weak = spawn(engine, { x: 0, y: 1 });
+    const cap = ATTRIBUTES.guard.maximum;
+    const weights = [cap, cap / 4];
+    guards(engine, strong, cell, weights[0]!);
+    guards(engine, weak, cell, weights[1]!);
+    const { kept, redirected } = splitDamage(HIT, cap, weights);
+
+    const taken = applyHit(engine.state, cell, HIT, "cell");
+
+    expect(taken.map(({ cell: struck }) => struck)).toEqual([
+      cell,
+      strong,
+      weak,
+    ]);
+    expect(taken[0]!.damage).toBeCloseTo(kept);
+    expect(taken[1]!.damage).toBeCloseTo(redirected[0]!);
+    expect(taken[2]!.damage).toBeCloseTo(redirected[1]!);
+    // Même sur-gardée, la cible garde sa part du coup.
+    expect(kept).toBeCloseTo(HIT * (1 - Math.min(1, cap)));
+    expect(redirected[0]! / redirected[1]!).toBeCloseTo(4);
+  });
+
+  it("never diverts a diverted part again", () => {
+    const engine = createEngine();
+    const cell = spawn(engine);
+    const guardian = spawn(engine, { x: 2, y: 1 });
+    const second = spawn(engine, { x: 3, y: 1 });
+    guards(engine, guardian, cell, SHARE);
+    // Les deux gardiens se gardent l'un l'autre.
+    guards(engine, second, guardian, SHARE);
+    guards(engine, guardian, second, SHARE);
+    const { redirected } = splitDamage(HIT, SHARE, [SHARE]);
+
+    expect(applyHit(engine.state, cell, HIT, "cell")).toHaveLength(2);
+    expect(guardian.life).toBe(LIFE - redirected[0]!);
+    expect(second.life).toBe(LIFE);
   });
 });

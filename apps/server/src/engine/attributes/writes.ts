@@ -2,10 +2,11 @@ import {
   clampAttribute,
   type StoredCellAttributeId,
 } from "../../content/attributes";
-import { resolveDamage } from "../../content/effects";
+import { resolveDamage, splitDamage } from "../../content/effects";
 import { indexOf, touchCell, type CellState } from "../board/board";
 import type { MatchState } from "../types";
 import { currentAttribute } from "./current";
+import { guardOf, NO_GUARD } from "./guard";
 
 /**
  * Seul chemin d'écriture des attributs de cellule : aucun autre fichier du
@@ -22,8 +23,58 @@ import { currentAttribute } from "./current";
  */
 
 /**
- * Inflige un coup : réduit par `damageResistance`, puis retiré à `life`.
- * Retourne les dégâts retenus contre la cellule, 0 s'il est absorbé.
+ * D'où vient un coup : d'une cellule (effet d'un comportement) ou du monde
+ * (météo). Seul un coup porté par une cellule se détourne vers un gardien.
+ */
+export type HitOrigin = "cell" | "world";
+
+/** Ce qu'un coup a retiré à une cellule. */
+export interface DamageTaken {
+  readonly cell: CellState;
+  /** Dégâts retenus contre elle, 0 si sa part est absorbée. */
+  readonly damage: number;
+}
+
+/**
+ * Porte un coup à une cellule, en trois étapes :
+ *
+ * 1. détourner : la part gardée du coup (`guard` de sa case) passe à ceux
+ *    qui la gardent (`guardOf`), au prorata de ce que chacun apporte ;
+ * 2. atténuer : chaque part est réduite par la `damageResistance` de celle
+ *    qui la reçoit ;
+ * 3. appliquer : ce qu'il en reste est retiré à sa vie.
+ *
+ * Une part détournée ne l'est pas une seconde fois : deux gardiens voisins
+ * ne se renvoient pas un coup.
+ *
+ * Retourne ce que chaque cellule a perdu : la cible d'abord, puis ses
+ * gardiens. Aucune mort n'est décidée ici.
+ */
+export function applyHit(
+  state: MatchState,
+  cell: CellState,
+  amount: number,
+  origin: HitOrigin,
+): ReadonlyArray<DamageTaken> {
+  const guard = origin === "cell" ? guardOf(state, cell) : NO_GUARD;
+  const { kept, redirected } = splitDamage(
+    amount,
+    guard.share,
+    guard.guardians.map(({ weight }) => weight),
+  );
+  return [
+    { cell, damage: applyDamage(state, cell, kept) },
+    ...guard.guardians.map((guardian, rank) => ({
+      cell: guardian.cell,
+      damage: applyDamage(state, guardian.cell, redirected[rank]!),
+    })),
+  ];
+}
+
+/**
+ * Inflige sa part d'un coup à une cellule : réduite par `damageResistance`,
+ * puis retirée à `life`. Retourne les dégâts retenus contre elle, 0 si elle
+ * est absorbée.
  */
 export function applyDamage(
   state: MatchState,

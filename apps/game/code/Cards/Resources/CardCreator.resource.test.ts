@@ -334,9 +334,14 @@ describe("presentCardCreator", () => {
       },
     ]);
 
-    // Une famille sans pouvoir n'en propose aucun.
+    // Changer de famille change les pouvoirs proposés : aucun n'est encore porté.
     creator.selectFamily("tree");
-    expect(presentCardCreator(creator, catalog).powers).toEqual([]);
+    expect(
+      presentCardCreator(creator, catalog).powers.map(({ id, active }) => [
+        id,
+        active,
+      ]),
+    ).toEqual(cardPowersOfFamily("tree").map(({ id }) => [id, false]));
   });
 
   it("reserves the essence room of the largest family, whatever the one selected", () => {

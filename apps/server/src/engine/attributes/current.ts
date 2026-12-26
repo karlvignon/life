@@ -23,7 +23,7 @@ import { modifiersAt, modifiersOfCell } from "./modifiers";
  *
  * Une ressource (`life`, `reproductionPoints`) ne reçoit aucun modificateur :
  * sa valeur courante est sa base. La base d'un attribut de case est la météo
- * en vigueur.
+ * en vigueur, ou 0 pour celui qu'elle ne porte pas (`guard`).
  */
 export function currentAttribute(
   state: MatchState,
@@ -47,6 +47,7 @@ export function currentAttribute(
       return aggregateAttribute(attribute, 0, cellModifiers(state, cell));
     case "degrees":
     case "windStrength":
+    case "guard":
       return currentTileAttribute(state, cell.x, cell.y, attribute);
   }
 }
@@ -60,7 +61,8 @@ export function currentTileAttribute(
 ): number {
   return aggregateAttribute(
     attribute,
-    state.weather.snapshot[attribute],
+    // Seule la météo donne une base à une case.
+    attribute === "guard" ? 0 : state.weather.snapshot[attribute],
     modifiersAt(state.attributes, x, y),
   );
 }

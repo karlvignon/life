@@ -97,11 +97,16 @@ export function createCellAttributeReader(world: World): CellAttributeReader {
         return 0;
       case "degrees":
       case "windStrength":
-        return (
-          world.resources.tryGet(WeatherSnapshotResource)?.[attribute] ?? 0
-        );
+      case "guard":
+        return tileBaseOf(attribute);
     }
   };
+
+  /** Seule la météo donne une base à une case. */
+  const tileBaseOf = (attribute: TileAttributeId): number =>
+    attribute === "guard"
+      ? 0
+      : (world.resources.tryGet(WeatherSnapshotResource)?.[attribute] ?? 0);
 
   return {
     current: (entity, attribute) =>
@@ -113,11 +118,7 @@ export function createCellAttributeReader(world: World): CellAttributeReader {
           )
         : baseOf(entity, attribute),
     currentAt: (x, y, attribute) =>
-      aggregateAttribute(
-        attribute,
-        world.resources.tryGet(WeatherSnapshotResource)?.[attribute] ?? 0,
-        store.getAt(x, y),
-      ),
+      aggregateAttribute(attribute, tileBaseOf(attribute), store.getAt(x, y)),
     innateOf,
     modifiersOf,
   };

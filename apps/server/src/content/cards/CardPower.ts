@@ -48,6 +48,8 @@ const DUPLICATION_GENERATIONS = 2;
 const HEAL_PERIOD_IN_CYCLES = 10;
 const HEAL_AMOUNT = 5;
 const VITALITY_REPRODUCTION_BONUS = 5;
+/** Part d'un coup que le gardien prend à la place de chaque voisine. */
+const GUARDIAN_SHARE = 0.5;
 /** Champignons qui, avec le porteur, encadrent la cellule soignée. */
 const HEAL_REQUIRED_NEIGHBORS: ReadonlyArray<CardEffectTarget> = Object.freeze([
   Object.freeze({ x: -1, y: -1 }),
@@ -166,6 +168,32 @@ export const VITALITY_POWER: CardPowerDefinition = Object.freeze({
   }),
 });
 
+export const GUARDIAN_POWER: CardPowerDefinition = Object.freeze({
+  id: "guardian",
+  label: "Guardian",
+  glyph: "G",
+  rulesText: `Garde — prend sur lui ${GUARDIAN_SHARE * 100} % des dégâts que les cellules infligent à ses alliées des ${MOORE_NEIGHBORS.length} cases voisines.`,
+  familyIds: Object.freeze(["tree"]),
+  behavior: Object.freeze({
+    kind: "lifecycle.effects" as const,
+    id: "guardian-tree-birth",
+    inheritableScore: BehaviorInheritanceScore.NONE,
+    onBirth: Object.freeze(
+      MOORE_NEIGHBORS.map((target) =>
+        Object.freeze({
+          type: "modifier:add" as const,
+          target,
+          key: "guardian",
+          attribute: "guard" as const,
+          operation: "add" as const,
+          value: GUARDIAN_SHARE,
+          lifetime: Object.freeze({ type: "while-source-alive" as const }),
+        }),
+      ),
+    ),
+  }),
+});
+
 /** Tous les pouvoirs du jeu, dans l'ordre où le créateur de carte les propose. */
 export const CARD_POWERS: ReadonlyArray<CardPowerDefinition> = Object.freeze([
   POISON_POWER,
@@ -173,6 +201,7 @@ export const CARD_POWERS: ReadonlyArray<CardPowerDefinition> = Object.freeze([
   DUPLICATION_POWER,
   HEAL_POWER,
   VITALITY_POWER,
+  GUARDIAN_POWER,
 ]);
 
 export function getCardPower(

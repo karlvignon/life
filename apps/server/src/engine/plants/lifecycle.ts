@@ -149,6 +149,8 @@ export function createLifecycleResolution(
       pending.push({ kind: "modifier", change: outcome.change });
     }
     if (outcome.lethal && cell) kill(cell);
+    // Les gardiens que le coup a vidés meurent après celle qu'ils gardaient.
+    for (const guardian of outcome.collateral ?? []) kill(guardian);
   };
 
   const resolveSpawn = (

@@ -161,6 +161,7 @@ describe("CardCatalog", () => {
       "tree:cell",
       "tree:five-cell-cross",
       "tree:tree-birth",
+      "tree:guardian-tree",
     ]);
     expect(catalog.getFamily("tree")?.essence.id).toBe("tree");
   });

@@ -1,8 +1,10 @@
+import { ATTRIBUTES } from "../attributes";
 import { CARD_DEFINITIONS } from "./Card.catalog";
 import {
   CARD_POWERS,
   DUPLICATION_POWER,
   EXPLOSIVE_POWER,
+  GUARDIAN_POWER,
   HEAL_POWER,
   POISON_POWER,
   VITALITY_POWER,
@@ -88,11 +90,30 @@ describe("card rules text", () => {
     );
   });
 
+  it("states the share and reach of the guard", () => {
+    const effects = lifecycleBehavior(GUARDIAN_POWER).onBirth ?? [];
+    const shares = effects.flatMap((effect) =>
+      "value" in effect ? [effect.value as number] : [],
+    );
+
+    expect(shares).toHaveLength(effects.length);
+    expect(shares.every((share) => share === shares[0])).toBe(true);
+    expect(GUARDIAN_POWER.rulesText).toContain(
+      `${shares[0]! * 100} % des dégâts`,
+    );
+    // La part annoncée est celle qui joue : elle tient sous le plafond.
+    expect(shares[0]).toBeLessThanOrEqual(ATTRIBUTES.guard.maximum);
+    expect(GUARDIAN_POWER.rulesText).toContain(
+      `des ${effects.length} cases voisines`,
+    );
+  });
+
   it("covers every power of the game", () => {
     expect(CARD_POWERS.map(({ id }) => id).sort()).toEqual(
       [
         DUPLICATION_POWER,
         EXPLOSIVE_POWER,
+        GUARDIAN_POWER,
         HEAL_POWER,
         POISON_POWER,
         VITALITY_POWER,

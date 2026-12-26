@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { CARD_COST } from "../content/cards/CardCost";
+import { GUARDIAN_POWER } from "../content/cards/CardPower";
+import { GUARDIAN_TREE_CARD } from "../content/cards/Tree/guardian-tree.card";
+import { DEFAULT_FAMILY_GROWTH_CYCLES } from "../content/growth";
 import { DEFAULT_MAXIMUM_STAMINA } from "../content/playerBalance";
 import { BLUE_TEAM_ID, RED_TEAM_ID } from "../content/roster";
 import { SIMULATION_TICK_MS } from "../content/simulationSpeed";
@@ -231,6 +235,58 @@ describe("GameEngine.step", () => {
     expect(first.board.cells.size).toBeGreaterThan(4);
     expect(first.board.lifeSequence).toBeGreaterThan(first.board.cells.size);
     expect(run()).toEqual(first);
+  });
+
+  it("plants a guardian tree, which guards the tiles around it once grown", () => {
+    const engine = createTestEngine({
+      size: 20,
+      initialHand: ["fixture:spawn", GUARDIAN_TREE_CARD.id],
+      gameData: { growthCycles: DEFAULT_FAMILY_GROWTH_CYCLES },
+    });
+    const { state } = engine;
+    const player = state.players.get(BLUE_PLAYER)!;
+    const guardedTiles = () =>
+      [...state.attributes.modifiers.values()].filter(
+        ({ modifier }) => modifier.attribute === "guard",
+      );
+    stepWithoutCycle(engine, [play(BLUE_PLAYER, "fixture:spawn", 4, 4)]);
+    const before = player.stamina;
+
+    const { rejections } = stepWithoutCycle(engine, [
+      play(BLUE_PLAYER, GUARDIAN_TREE_CARD.id, 7, 5),
+    ]);
+
+    expect(rejections).toEqual([]);
+    const tree = [...state.board.cells.values()].find(
+      ({ essenceId }) => essenceId === "tree",
+    )!;
+    expect(tree.behaviors.map(({ behaviorId }) => behaviorId)).toContain(
+      GUARDIAN_POWER.behavior.id,
+    );
+    // Une cellule et un pouvoir : le coût se déduit du barème.
+    expect(before - player.stamina).toBe(CARD_COST.cell + CARD_COST.power);
+
+    // Tant qu'il pousse, il ne garde rien.
+    const growth = DEFAULT_FAMILY_GROWTH_CYCLES.tree!;
+    expect(growth).toBeGreaterThan(0);
+    for (let cycle = 0; cycle < growth; cycle++) {
+      expect(guardedTiles()).toEqual([]);
+      stepOnce(engine);
+    }
+
+    const guard = guardedTiles();
+    const behavior = GUARDIAN_POWER.behavior;
+    if (behavior.kind !== "lifecycle.effects") throw new Error("not a hook");
+    expect(guard).toHaveLength(behavior.onBirth!.length);
+    expect(
+      guard.every(
+        ({ modifier, target }) =>
+          modifier.sourceLifeId === tree.lifeId &&
+          target.kind === "tile" &&
+          Math.max(Math.abs(target.x - tree.x), Math.abs(target.y - tree.y)) ===
+            1,
+      ),
+    ).toBe(true);
   });
 
   it("keeps a state made of plain data, empty of step leftovers", () => {

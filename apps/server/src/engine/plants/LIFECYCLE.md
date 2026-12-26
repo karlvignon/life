@@ -161,7 +161,8 @@ ses condamnées. Chaque cellule non condamnée applique les répercussions mét�
 définies par son essence (`./weatherEffects.ts`). Les modificateurs présents
 sur sa case transforment d'abord les valeurs météo (`degrees`,
 `windStrength`), puis l'essence en tire un effet `damage` ou `heal`, appliqué
-comme n'importe quel autre effet.
+comme n'importe quel autre effet. Il n'a pas de cellule source : un coup de
+la météo ne se détourne pas vers un gardien (voir « Garde »).
 
 Une cellule que cet effet laisse sans vie est condamnée à son tour.
 
@@ -232,18 +233,19 @@ reproduction décrivent leurs conséquences de la même façon.
 Tout effet sur un attribut passe par un point d'entrée unique, `applyEffect`
 (`../attributes/effects.ts`), avec la case visée, la cellule qui l'occupe et,
 s'il y en a une, la cellule source. Il rend un `EffectOutcome` : appliqué ou
-non, ampleur réelle, létal ou non, et le modificateur à poser ou à retirer. Aucune règle de
+non, ampleur réelle, létal ou non, les gardiens que le coup a laissés sans
+vie (`collateral`), et le modificateur à poser ou à retirer. Aucune règle de
 jeu n'écrit un attribut elle-même : `life`, `maximumLife` et
 `reproductionPoints` ne s'écrivent que dans `../attributes/writes.ts`.
 
-| Effet             | Nature     | Résultat                                                                                                                                                                                                                                            |
-| ----------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spawn-essence`   | monde      | crée une cellule si la cible est vide, ou la remplace si la collision vaut `replace`; l'option `inheritSourceBehaviors` transmet les behaviors héritables de la source                                                                              |
-| `damage`          | instantané | retire à `life` le montant réduit par la `damageResistance` courante de la cible (`resolveDamage` : 1 annule, 0.5 divise par deux)                                                                                                                  |
-| `heal`            | instantané | rend de la vie sans dépasser `maximumLife` courant                                                                                                                                                                                                  |
-| `attribute:add`   | instantané | ajoute une valeur à la base de `life`, `maximumLife` ou `reproductionPoints`, dans les bornes de l'attribut                                                                                                                                         |
-| `modifier:add`    | à durée    | pose un modificateur : sur la case visée pour un attribut de case (`degrees`, `windStrength`), même vide ; sur la cellule qui l'occupe pour un attribut de cellule (`maximumLife`, `damageResistance`, `seedRange`), sans suite si la case est vide |
-| `modifier:remove` | à durée    | retire les modificateurs de ce nom sur la case visée et sur sa cellule                                                                                                                                                                              |
+| Effet             | Nature     | Résultat                                                                                                                                                                                                                                                     |
+| ----------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `spawn-essence`   | monde      | crée une cellule si la cible est vide, ou la remplace si la collision vaut `replace`; l'option `inheritSourceBehaviors` transmet les behaviors héritables de la source                                                                                       |
+| `damage`          | instantané | porte un coup (`applyHit`) : la part gardée passe aux gardiens de la cible, puis chaque part est réduite par la `damageResistance` courante de celle qui la reçoit (`resolveDamage` : 1 annule, 0.5 divise par deux) et retirée à sa `life`                  |
+| `heal`            | instantané | rend de la vie sans dépasser `maximumLife` courant                                                                                                                                                                                                           |
+| `attribute:add`   | instantané | ajoute une valeur à la base de `life`, `maximumLife` ou `reproductionPoints`, dans les bornes de l'attribut                                                                                                                                                  |
+| `modifier:add`    | à durée    | pose un modificateur : sur la case visée pour un attribut de case (`degrees`, `windStrength`, `guard`), même vide ; sur la cellule qui l'occupe pour un attribut de cellule (`maximumLife`, `damageResistance`, `seedRange`), sans suite si la case est vide |
+| `modifier:remove` | à durée    | retire les modificateurs de ce nom sur la case visée et sur sa cellule                                                                                                                                                                                       |
 
 Un effet instantané écrit une base, une fois. Un modificateur ne touche
 jamais la base : la valeur courante d'un attribut vaut
@@ -255,6 +257,35 @@ effets instantanés, leur valeur courante est leur base.
 Les effets instantanés s'appliquent tout de suite. La pose et le retrait d'un
 modificateur sont différés à la fin de la résolution : un modificateur posé
 pendant un pas agit à partir du suivant.
+
+### Garde
+
+Un coup suit toujours les trois mêmes étapes (`applyHit`,
+`../attributes/writes.ts`) : détourner, atténuer, appliquer.
+
+`guard` est un attribut de case, de base 0 : la part d'un coup détournée de
+la cellule qui occupe la case, plafonnée par sa définition
+(`ATTRIBUTES.guard.maximum`). Garder une case, c'est y poser un modificateur
+`guard` par un effet `modifier:add` ordinaire ; aucun comportement n'est
+propre à la garde. Le pouvoir de carte `Guardian` le fait sur les cases
+voisines, à la taille adulte.
+
+Qui encaisse à la place de la cible se lit dans ces modificateurs
+(`guardOf`, `../attributes/guard.ts`) : leur auteur, s'il est encore sur sa
+case, en vie, de la même équipe que la cible, et que ce n'est pas elle. Les
+autres modificateurs `guard` de la case ne comptent pas.
+
+- Seul un coup porté par une cellule se détourne. Un effet sans cellule
+  source (météo) frappe sa cible en entier.
+- La part détournée se répartit entre les gardiens au prorata de ce que
+  chacun apporte (`splitDamage`, `apps/server/src/content/effects.ts`). La
+  somme des parts vaut le coup.
+- Chaque part est réduite par la `damageResistance` de celle qui la reçoit :
+  un gardien résistant encaisse mieux la sienne.
+- Une part détournée ne l'est pas une seconde fois : deux gardiens voisins
+  ne se renvoient pas un coup.
+- Un gardien que sa part laisse sans vie meurt dans la même cascade, hooks
+  de mort compris ; sa garde tombe avec lui à la fin de la résolution.
 
 ### Durée, empilement, retrait
 

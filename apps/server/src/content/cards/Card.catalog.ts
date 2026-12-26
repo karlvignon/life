@@ -39,6 +39,7 @@ import { TREE_START_CARD } from "./Tree/start.card";
 import { TREE_CELL_CARD } from "./Tree/cell.card";
 import { TREE_FIVE_CELL_CROSS_CARD } from "./Tree/five-cell-cross.card";
 import { TREE_BIRTH_CARD } from "./Tree/tree-birth.card";
+import { GUARDIAN_TREE_CARD } from "./Tree/guardian-tree.card";
 
 export const ESSENCE_DEFINITIONS: ReadonlyArray<EssenceCatalogEntry> =
   Object.freeze([
@@ -100,4 +101,5 @@ export const CARD_DEFINITIONS: ReadonlyArray<CardDefinition> = Object.freeze([
   TREE_CELL_CARD,
   TREE_FIVE_CELL_CROSS_CARD,
   TREE_BIRTH_CARD,
+  GUARDIAN_TREE_CARD,
 ]);

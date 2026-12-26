@@ -689,6 +689,7 @@ Life n'est pas le jeu de monstres de l'exemple : des équipes posent des cellule
 - Le client n'importe du serveur que `contracts/`, `content/` et le type de `schema/`.
 - Une valeur d'équilibrage se change à un seul endroit de `content/` ; les tests en dérivent leurs attentes.
 - `life`, `maximumLife` et `reproductionPoints` d'une cellule ne s'écrivent que dans `engine/attributes/writes.ts`.
+- Un coup passe par `applyHit` (`engine/attributes/writes.ts`), en trois étapes : détourner (attribut de case `guard`), atténuer (`damageResistance`), appliquer. Seul un coup porté par une cellule se détourne, vers les cellules de la même équipe qui gardent la case (`engine/attributes/guard.ts`) ; un coup du monde (météo) ne se détourne pas. Une règle qui protège une cellule pose un modificateur, elle n'ajoute pas d'étape.
 - L'évolution d'un cycle est un seul système (`evolutionSystem`) : générations, compétition des naissances, héritage et fusion sont ses étapes, des fonctions pures de `engine/plants/evolution/`. Rien ne passe d'un système à l'autre hors de l'état.
 - `state.plants.condemned` est le seul état de passage d'un pas : les cellules condamnées par l'évolution puis par la météo, que `lifecycleSystem` fait mourir et vide. Il est vide entre deux pas.
 - Deux commandes du même pas s'exécutent l'une après l'autre : la seconde voit ce que la première a changé.

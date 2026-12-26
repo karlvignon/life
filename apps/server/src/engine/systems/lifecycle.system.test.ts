@@ -3,8 +3,12 @@ import type {
   CellBehaviorDefinition,
   LifecycleEffectsDefinition,
 } from "../../content/behaviors";
+import { ATTRIBUTES } from "../../content/attributes";
+import { GUARDIAN_POWER } from "../../content/cards/CardPower";
 import { BUILTIN_BEHAVIOR_DEFINITIONS } from "../../content/catalogs/builtinBehaviors";
+import { splitDamage } from "../../content/effects";
 import { createInitialCellState } from "../../content/essenceDefinitions";
+import { RED_TEAM_ID } from "../../content/roster";
 import { modifiersAt } from "../attributes/modifiers";
 import { indexOf } from "../board/board";
 import { matchContent } from "../content";
@@ -14,6 +18,7 @@ import {
   createTestEngineWith,
   lifeAt,
   livingPositions,
+  RED_PLAYER,
   spawnCells,
   stepOnce,
   stepWithoutCycle,
@@ -29,6 +34,40 @@ const TREE_AURA = (
 
 /** Vie des cellules que pose `spawnCells`. */
 const FULL_LIFE = 100;
+
+/** Ce que porte une cellule gardienne, et la part qu'elle pose autour d'elle. */
+const GUARDIAN = [
+  { behaviorId: GUARDIAN_POWER.behavior.id, inheritanceRemaining: 0 },
+];
+const GUARD_SHARE = (() => {
+  const [effect] = (GUARDIAN_POWER.behavior as LifecycleEffectsDefinition)
+    .onBirth!;
+  if (effect?.type !== "modifier:add") throw new Error("unexpected guard");
+  return effect.value;
+})();
+/** Part d'un coup qu'il détourne à lui seul : sa garde, sous le plafond. */
+const GUARDED = Math.min(GUARD_SHARE, ATTRIBUTES.guard.maximum);
+/** Coup du frappeur des tests de garde : une cellule pleine y survit deux fois. */
+const STRIKE = 40;
+/** Frappe à chaque cycle la case à sa droite. */
+const STRIKER: CellBehaviorDefinition = {
+  id: "test-striker",
+  kind: "lifecycle.effects",
+  inheritableScore: 0,
+  onCycle: {
+    every: 1,
+    effects: [{ type: "damage", target: { x: 1, y: 0 }, amount: STRIKE }],
+  },
+};
+const STRIKES = [{ behaviorId: STRIKER.id, inheritanceRemaining: 0 }];
+const RED = { playerId: RED_PLAYER, teamId: RED_TEAM_ID };
+
+/** Parts de `guard` posées sur la case. */
+function guardAt(engine: GameEngine, x: number, y: number): number[] {
+  return modifiersAt(engine.state.attributes, x, y)
+    .filter(({ attribute }) => attribute === "guard")
+    .map(({ value }) => value);
+}
 
 /** Vie d'une cellule de cette essence à sa naissance. */
 function birthLife(engine: GameEngine, essenceId: string): number {
@@ -287,6 +326,87 @@ describe("lifecycleSystem", () => {
 
     // (0,3) est tué par le retour de flamme de (1,3) ; (5,3) est hors portée.
     expect(livingPositions(engine)).toEqual(["5,3"]);
+  });
+
+  it("makes a guardian take its share of the hits its neighbouring allies receive", () => {
+    const engine = createTestEngineWith([STRIKER]);
+    const { kept, redirected } = splitDamage(STRIKE, GUARDED, [GUARDED]);
+    spawnCells(engine, [{ x: 3, y: 3, behaviors: GUARDIAN }]);
+
+    stepOnce(engine);
+
+    // La garde couvre les cases voisines, occupées ou non, pas la sienne.
+    expect(guardAt(engine, 2, 2)).toEqual([GUARD_SHARE]);
+    expect(guardAt(engine, 4, 4)).toEqual([GUARD_SHARE]);
+    expect(guardAt(engine, 3, 3)).toEqual([]);
+    expect(guardAt(engine, 1, 1)).toEqual([]);
+
+    // Une alliée née après la garde est couverte comme les autres.
+    spawnCells(engine, [
+      { x: 2, y: 2 },
+      { x: 4, y: 4, ...RED },
+      // Frappent (2,2) et (4,4), toutes deux voisines du gardien.
+      { x: 1, y: 2, behaviors: STRIKES, ...RED },
+      { x: 3, y: 4, behaviors: STRIKES, ...RED },
+    ]);
+    stepOnce(engine);
+
+    expect(redirected[0]).toBeGreaterThan(0);
+    expect(lifeAt(engine, 2, 2)).toBe(FULL_LIFE - kept);
+    expect(lifeAt(engine, 3, 3)).toBe(FULL_LIFE - redirected[0]!);
+    // L'adversaire d'une case gardée encaisse seul.
+    expect(lifeAt(engine, 4, 4)).toBe(FULL_LIFE - STRIKE);
+  });
+
+  it("kills a guardian its share leaves lifeless, and frees the cells it guarded", () => {
+    const engine = createTestEngineWith([
+      STRIKER,
+      {
+        id: "test-last-word",
+        kind: "lifecycle.effects",
+        inheritableScore: 0,
+        onDeath: [
+          {
+            type: "modifier:add",
+            target: { x: 0, y: 1 },
+            key: "tombstone",
+            attribute: "degrees",
+            operation: "add",
+            value: 1,
+            lifetime: { type: "permanent" },
+          },
+        ],
+      },
+    ]);
+    const { kept, redirected } = splitDamage(STRIKE, GUARDED, [GUARDED]);
+    spawnCells(engine, [
+      {
+        x: 3,
+        y: 3,
+        // Sa première part l'achève.
+        life: redirected[0]!,
+        behaviors: [
+          ...GUARDIAN,
+          { behaviorId: "test-last-word", inheritanceRemaining: 0 },
+        ],
+      },
+      { x: 2, y: 2 },
+    ]);
+    stepOnce(engine);
+    expect(guardAt(engine, 2, 2)).toEqual([GUARD_SHARE]);
+
+    spawnCells(engine, [{ x: 1, y: 2, behaviors: STRIKES, ...RED }]);
+    stepOnce(engine);
+
+    // Le gardien meurt du coup porté à sa voisine, crochets de mort compris.
+    expect(livingPositions(engine)).toEqual(["1,2", "2,2"]);
+    expect(modifierKeys(engine)).toEqual(["tombstone"]);
+    expect(lifeAt(engine, 2, 2)).toBe(FULL_LIFE - kept);
+
+    // Plus personne ne s'interpose : sa garde est tombée avec lui.
+    expect(guardAt(engine, 2, 2)).toEqual([]);
+    stepOnce(engine);
+    expect(lifeAt(engine, 2, 2)).toBe(FULL_LIFE - kept - STRIKE);
   });
 
   it("lets a hook replace a living cell and limits inherited behaviors", () => {

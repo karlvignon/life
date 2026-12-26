@@ -329,6 +329,7 @@ const ATTRIBUTE_DISPLAY: Readonly<
   maximumLife: { label: "Max life", unit: "" },
   damageResistance: { label: "Damage resistance", unit: "%", ratio: true },
   seedRange: { label: "Seed range", unit: "" },
+  guard: { label: "Guard", unit: "%", ratio: true },
 };
 
 /**

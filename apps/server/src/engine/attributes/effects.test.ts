@@ -3,8 +3,11 @@ import type {
   ActiveModifierEntry,
   ActiveModifierRecord,
 } from "../../content/activeModifiers";
+import { ATTRIBUTES } from "../../content/attributes";
+import { splitDamage } from "../../content/effects";
 import { cellAt, indexOf, type CellSeed, type CellState } from "../board/board";
 import { createTestEngine, spawnCells, stepOnce } from "../Testing/fixtures";
+import type { MatchState } from "../types";
 import {
   applyEffect,
   applyModifierChange,
@@ -86,6 +89,27 @@ function setup() {
   };
 }
 
+/** Part d'un coup que le gardien des tests détourne : sous le plafond. */
+const GUARD = ATTRIBUTES.guard.maximum / 2;
+
+/** `guardian` garde la case de `cell`. */
+function guards(
+  state: MatchState,
+  guardian: Readonly<CellState>,
+  cell: Readonly<CellState>,
+): void {
+  addTileModifier(state.attributes, cell.x, cell.y, {
+    key: "guardian",
+    attribute: "guard",
+    operation: "add",
+    value: GUARD,
+    sourceLifeId: guardian.lifeId,
+    sourceEssenceId: guardian.essenceId,
+    sourceX: guardian.x,
+    sourceY: guardian.y,
+  });
+}
+
 const maximumLife = (
   operation: "add" | "percent",
   value: number,
@@ -122,6 +146,60 @@ describe("applyEffect", () => {
     ).toMatchObject({ applied: true, magnitude: 100, lethal: true });
     expect(cell.life).toBe(0);
     expect(cellAt(state.board, 1, 1)).toBe(cell);
+  });
+
+  it("diverts a cell's hit to the guardian, and reports the guardian it leaves lifeless", () => {
+    const { state, spawn, apply, siteOf } = setup();
+    const light = splitDamage(8, GUARD, [GUARD]);
+    const heavy = splitDamage(20, GUARD, [GUARD]);
+    // Il survit à sa première part, pas à la seconde.
+    const life = light.redirected[0]! + heavy.redirected[0]! / 2;
+    const cell = spawn();
+    const guardian = spawn({ x: 2, y: 1, life });
+    guards(state, guardian, cell);
+
+    // Le monde frappe : personne ne s'interpose.
+    expect(
+      apply({ type: "damage", amount: 4 }, siteOf(cell), THE_WORLD),
+    ).toEqual({ applied: true, magnitude: 4, lethal: false });
+    expect(guardian.life).toBe(life);
+
+    // Une cellule frappe : le gardien prend sa part, et y survit.
+    expect(apply({ type: "damage", amount: 8 }, siteOf(cell), SOURCE)).toEqual({
+      applied: true,
+      magnitude: light.kept,
+      lethal: false,
+    });
+    expect(guardian.life).toBe(life - light.redirected[0]!);
+    expect(guardian.life).toBeGreaterThan(0);
+
+    // Sa part l'achève : sa mort revient à l'appelant, comme celle de la cible.
+    expect(apply({ type: "damage", amount: 20 }, siteOf(cell), SOURCE)).toEqual(
+      {
+        applied: true,
+        magnitude: heavy.kept,
+        lethal: false,
+        collateral: [guardian],
+      },
+    );
+    expect(guardian.life).toBe(0);
+    expect(cellAt(state.board, guardian.x, guardian.y)).toBe(guardian);
+    expect(cell.life).toBe(60 - 4 - light.kept - heavy.kept);
+  });
+
+  it("counts a hit only the guardian felt as applied", () => {
+    const { state, spawn, apply, siteOf } = setup();
+    const immune = spawn({ x: 3, y: 3, essenceId: "fixture" });
+    const guardian = spawn({ x: 2, y: 3 });
+    guards(state, guardian, immune);
+    const { redirected } = splitDamage(20, GUARD, [GUARD]);
+
+    expect(
+      apply({ type: "damage", amount: 20 }, siteOf(immune, 3, 3), SOURCE),
+    ).toEqual({ applied: true, magnitude: 0, lethal: false });
+    expect(immune.life).toBe(60);
+    expect(redirected[0]).toBeGreaterThan(0);
+    expect(guardian.life).toBe(60 - redirected[0]!);
   });
 
   it("changes nothing on an absorbed hit, an empty tile or outside the grid", () => {

@@ -3,6 +3,7 @@ import type {
   DegreeDamageBehaviorDefinition,
   LifecycleEffectsDefinition,
 } from "../../content/behaviors";
+import { GUARDIAN_POWER } from "../../content/cards/CardPower";
 import {
   BUILTIN_BEHAVIOR_DEFINITIONS,
   FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID,
@@ -79,6 +80,32 @@ describe("weatherEffectsSystem", () => {
     openCycle(engine, COLD.every);
     for (let i = 0; i < 2; i++) stepWithoutCycle(engine);
     expect(lifeAt(engine, 2, 2)).toBe(FULL_LIFE - COLD.lifeLoss);
+  });
+
+  it("never diverts weather damage to a guardian", () => {
+    const engine = createTestEngine();
+    forceDegrees(engine, FREEZING);
+    spawnCells(engine, [
+      { x: 2, y: 2, essenceId: "mushroom" },
+      {
+        x: 3,
+        y: 3,
+        behaviors: [
+          { behaviorId: GUARDIAN_POWER.behavior.id, inheritanceRemaining: 0 },
+        ],
+      },
+    ]);
+    stepWithoutCycle(engine);
+    expect(
+      modifiersAt(engine.state.attributes, 2, 2).map(
+        ({ attribute }) => attribute,
+      ),
+    ).toEqual(["guard"]);
+
+    openCycle(engine, COLD.every);
+
+    expect(lifeAt(engine, 2, 2)).toBe(FULL_LIFE - COLD.lifeLoss);
+    expect(lifeAt(engine, 3, 3)).toBe(FULL_LIFE);
   });
 
   it("applies deterministic weather rules through component deltas", () => {

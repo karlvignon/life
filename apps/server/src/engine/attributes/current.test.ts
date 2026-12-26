@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActiveModifierRecord } from "../../content/activeModifiers";
+import { ATTRIBUTES } from "../../content/attributes";
 import {
   innateModifiers,
   type BehaviorDefinition,
@@ -203,6 +204,35 @@ describe("attribute reads", () => {
         ({ attribute }) => attribute === "degrees",
       ),
     ).toHaveLength(1);
+  });
+
+  it("reads the guard of a tile from its modifiers alone, capped by the attribute", () => {
+    const engine = createEngine();
+    const { state } = engine;
+    const cap = ATTRIBUTES.guard.maximum;
+    setWeather(engine, { degrees: 20, windStrength: 8 });
+    const here = spawn(engine, { x: 1, y: 1 });
+
+    // La météo ne garde personne.
+    expect(currentTileAttribute(state, 1, 1, "guard")).toBe(0);
+    expect(currentAttribute(state, here, "guard")).toBe(0);
+
+    addTileModifier(
+      state.attributes,
+      1,
+      1,
+      tileModifier({ attribute: "guard", operation: "add", value: cap / 2 }),
+    );
+    expect(currentAttribute(state, here, "guard")).toBe(cap / 2);
+
+    addTileModifier(
+      state.attributes,
+      1,
+      1,
+      tileModifier({ attribute: "guard", operation: "add", value: cap }),
+    );
+    expect(currentTileAttribute(state, 1, 1, "guard")).toBe(cap);
+    expect(currentTileAttribute(state, 2, 2, "guard")).toBe(0);
   });
 
   it("gives the same tile value whatever the order the modifiers were added in", () => {

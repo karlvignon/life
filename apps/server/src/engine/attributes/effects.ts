@@ -17,7 +17,7 @@ import {
   removeExpired,
   removeTileModifier,
 } from "./modifiers";
-import { addToBase, applyDamage, applyHeal, settleCell } from "./writes";
+import { addToBase, applyHeal, applyHit, settleCell } from "./writes";
 
 type WithoutTarget<TEffect> = TEffect extends unknown
   ? Omit<TEffect, "target">
@@ -57,6 +57,11 @@ export interface EffectOutcome {
   readonly magnitude: number;
   /** La cellule visée n'a plus de vie : à la règle de mort de l'appelant. */
   readonly lethal: boolean;
+  /**
+   * Autres cellules que l'effet a laissées sans vie : les gardiens qui ont
+   * pris une part du coup. À la règle de mort de l'appelant, elles aussi.
+   */
+  readonly collateral?: ReadonlyArray<CellState>;
   /**
    * Pose ou retrait de modificateur que l'effet demande. L'appelant décide
    * quand il vaut (`applyModifierChange`) : pendant un pas, à la fin de la
@@ -103,7 +108,8 @@ const NOTHING: EffectOutcome = Object.freeze({
  * l'appelant les applique quand sa résolution se termine.
  *
  * `source` est la cellule qui applique l'effet ; absente quand il vient du
- * monde (météo, coût d'une naissance).
+ * monde (météo, coût d'une naissance). Un coup du monde ne se détourne pas
+ * vers un gardien : seul celui d'une cellule le fait (`applyHit`).
  */
 export function applyEffect(
   state: MatchState,
@@ -115,13 +121,28 @@ export function applyEffect(
   const { cell } = site;
 
   switch (effect.type) {
-    case "damage":
+    case "damage": {
+      if (!cell) return NOTHING;
+      const [taken, ...guards] = applyHit(
+        state,
+        cell,
+        effect.amount,
+        source ? "cell" : "world",
+      );
+      const struck = guards.filter(({ damage }) => damage > 0);
+      const collateral = struck
+        .filter((guard) => guard.cell.life <= 0)
+        .map((guard) => guard.cell);
+      return {
+        ...instant(cell, taken!.damage > 0, taken!.damage),
+        // Un coup entièrement pris par les gardiens a quand même agi.
+        applied: taken!.damage > 0 || struck.length > 0,
+        ...(collateral.length > 0 && { collateral }),
+      };
+    }
     case "heal": {
       if (!cell) return NOTHING;
-      const magnitude =
-        effect.type === "damage"
-          ? applyDamage(state, cell, effect.amount)
-          : applyHeal(state, cell, effect.amount);
+      const magnitude = applyHeal(state, cell, effect.amount);
       return instant(cell, magnitude > 0, magnitude);
     }
     case "attribute:add": {

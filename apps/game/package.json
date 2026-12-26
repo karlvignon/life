@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && vite build",
     "dev": "vite",
+    "dev:lan": "vite --host",
     "test": "vitest run"
   },
   "dependencies": {

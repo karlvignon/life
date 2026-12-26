@@ -8,6 +8,8 @@ export interface DevOptions {
 }
 
 export type DevUIEventMap = {
+  /** Ouvrir le panneau, ou le replier sous son en-tête. */
+  "panel:toggle": { open: boolean };
   "speed:change": { normalized: number };
   "card-stamina-cost:toggle": { disabled: boolean };
   "reproductibility-map:toggle": { enabled: boolean };

@@ -1,6 +1,7 @@
 import { Container, FederatedPointerEvent, Graphics, Text } from "pixi.js";
 import type { DevEvents } from "../Types/DevUI.type";
 import type { DevUIViewData } from "../Utilities/DevUIViewData";
+import { advanceFold, foldAmount } from "./PanelFold";
 
 const PANEL_PADDING = 8;
 const PANEL_BACKGROUND = 0x111827;
@@ -13,9 +14,24 @@ const PANEL_WIDTH = 224;
 const CONTROL_WIDTH = PANEL_WIDTH - PANEL_PADDING * 2;
 const CHECKBOX_SIZE = 16;
 const LEAVE_BUTTON_HEIGHT = 26;
+const HEADER_HEIGHT = 28;
+
+/**
+ * Panneau de debug : un en-tête toujours visible, et sous lui un corps qui
+ * se déplie et se replie en glissant. Replié, le corps n'est ni dessiné ni
+ * cliquable : il ne reste que l'en-tête.
+ */
 
 export class DevUIRenderer extends Container {
   private readonly background: Graphics;
+  private readonly header = new Container();
+  private readonly chevron = new Graphics();
+  private readonly headerRule = new Graphics();
+  /** Tout ce qui se replie ; découpé par `bodyMask` pendant le pliage. */
+  private readonly body = new Container();
+  private readonly bodyMask = new Graphics();
+  /** Avancement du pliage ; `NaN` tant que rien n'est dessiné. */
+  private fold = Number.NaN;
   private readonly statsText: Text;
   private readonly separator = new Graphics();
   private readonly weatherTitle: Text;
@@ -144,6 +160,22 @@ export class DevUIRenderer extends Container {
       this.leaveLabel,
     );
 
+    const title = new Text({
+      text: "Dev tools",
+      style: {
+        fill: TEXT_COLOR,
+        fontFamily: "monospace",
+        fontSize: 13,
+        fontWeight: "bold",
+      },
+    });
+    title.anchor.set(0, 0.5);
+    title.position.set(PANEL_PADDING + 16, HEADER_HEIGHT / 2);
+    // Pointe à droite replié, vers le bas déplié.
+    this.chevron.poly([-3, -5, 4, 0, -3, 5]).fill(TEXT_COLOR);
+    this.chevron.position.set(PANEL_PADDING + 5, HEADER_HEIGHT / 2);
+    this.header.addChild(this.chevron, title);
+
     this.statsText.position.set(PANEL_PADDING, PANEL_PADDING);
     this.overrideLabel.position.set(CHECKBOX_SIZE + 7, 0);
     this.overrideToggle.addChild(
@@ -175,8 +207,16 @@ export class DevUIRenderer extends Container {
       this.teamColorsCheckmark,
       this.teamColorsLabel,
     );
+    this.body.position.set(0, HEADER_HEIGHT);
+    this.body.mask = this.bodyMask;
     this.addChild(
       this.background,
+      this.header,
+      this.headerRule,
+      this.body,
+      this.bodyMask,
+    );
+    this.body.addChild(
       this.statsText,
       this.separator,
       this.weatherTitle,
@@ -195,11 +235,18 @@ export class DevUIRenderer extends Container {
     this.position.set(12, 12);
     this.bindEvents();
     this.layout();
-    this.drawBackground();
+    this.drawFold();
   }
 
-  sync(view: DevUIViewData): void {
+  /**
+   * Montre cette vue. `dtMs`, le temps écoulé depuis la frame précédente,
+   * fait glisser le panneau vers l'état demandé (`view.open`).
+   */
+  sync(view: DevUIViewData, dtMs: number): void {
     this.view = view;
+    this.fold = advanceFold(this.fold, view.open, dtMs);
+    // Replié ou en train de l'être, plus rien du corps ne se clique.
+    this.body.eventMode = view.open ? "passive" : "none";
     const text = [
       `FPS: ${view.fps}`,
       `Render CPU: ${view.averageRenderTimeMs.toFixed(2)} ms`,
@@ -231,7 +278,7 @@ export class DevUIRenderer extends Container {
       `${view.degrees.value.toFixed(1)} °C`,
       enabled,
     );
-    this.drawBackground();
+    this.drawFold();
   }
 
   destroy(): void {
@@ -240,6 +287,13 @@ export class DevUIRenderer extends Container {
   }
 
   private bindEvents(): void {
+    this.header.eventMode = "static";
+    this.header.cursor = "pointer";
+    this.header.hitArea = {
+      contains: (x: number, y: number) =>
+        x >= 0 && x <= PANEL_WIDTH && y >= 0 && y <= HEADER_HEIGHT,
+    };
+    this.header.on("pointerdown", this.onTogglePanel);
     this.overrideToggle.eventMode = "static";
     this.overrideToggle.cursor = "pointer";
     this.overrideToggle.hitArea = {
@@ -284,6 +338,7 @@ export class DevUIRenderer extends Container {
   }
 
   private unbindEvents(): void {
+    this.header.off("pointerdown", this.onTogglePanel);
     this.overrideToggle.off("pointerdown", this.onToggleOverride);
     this.cardCostToggle.off("pointerdown", this.onToggleCardCost);
     this.reproductibilityMapToggle.off(
@@ -294,6 +349,14 @@ export class DevUIRenderer extends Container {
     this.teamColorsToggle.off("pointerdown", this.onToggleTeamColors);
     this.leaveButton.off("pointerdown", this.onLeaveGame);
   }
+
+  private readonly onTogglePanel = (): void => {
+    if (!this.view) {
+      return;
+    }
+
+    this.events.emit("panel:toggle", { open: !this.view.open });
+  };
 
   private readonly onLeaveGame = (): void => {
     this.events.emit("game:leave", {});
@@ -418,12 +481,32 @@ export class DevUIRenderer extends Container {
     );
   }
 
-  private drawBackground(): void {
-    const height = this.leaveButton.y + LEAVE_BUTTON_HEIGHT + PANEL_PADDING;
+  /**
+   * Dessine le panneau à son pliage du moment : le cadre suit la hauteur
+   * dépliée, le corps s'efface en se repliant, la flèche tourne.
+   */
+  private drawFold(): void {
+    const amount = Number.isFinite(this.fold) ? foldAmount(this.fold) : 1;
+    const bodyHeight = this.leaveButton.y + LEAVE_BUTTON_HEIGHT + PANEL_PADDING;
+    const shown = bodyHeight * amount;
+
+    this.body.visible = amount > 0;
+    this.body.alpha = amount;
+    this.bodyMask.clear();
+    if (shown > 0) {
+      this.bodyMask.rect(0, HEADER_HEIGHT, PANEL_WIDTH, shown).fill(0xffffff);
+    }
+    this.chevron.rotation = (amount * Math.PI) / 2;
+    this.headerRule.clear();
+    if (amount > 0) {
+      this.headerRule
+        .rect(PANEL_PADDING, HEADER_HEIGHT, CONTROL_WIDTH, 1)
+        .fill({ color: PANEL_BORDER, alpha: amount });
+    }
 
     this.background.clear();
     this.background
-      .roundRect(0, 0, PANEL_WIDTH, height, 6)
+      .roundRect(0, 0, PANEL_WIDTH, HEADER_HEIGHT + shown, 6)
       .fill(PANEL_BACKGROUND)
       .stroke({ width: 1, color: PANEL_BORDER });
   }

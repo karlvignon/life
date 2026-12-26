@@ -9,6 +9,7 @@ import { SystemPhase } from "../../Core/ECS/System";
 import { SimulationSpeedResource } from "../../Core/Runtime/RuntimeResources";
 import { WeatherOverrideResource, WeatherUiEvents } from "../../Weather/main";
 import { DevUiEvents } from "../Resources/DevUiEvents.resource";
+import { DevUIPanelStateResource } from "../Resources/DevUIPanelState.resource";
 import {
   MAX_OVERRIDE_DEGREES,
   MAX_OVERRIDE_WIND_STRENGTH,
@@ -22,7 +23,8 @@ import {
 
 /**
  * Traduit les intentions du panneau de debug. DevTools ne possède que les
- * drapeaux d'affichage (`DevSettings`) ; tout le reste est une demande
+ * drapeaux d'affichage (`DevSettings`) et l'état de son panneau, ouvert ou
+ * replié ; tout le reste est une demande
  * adressée au propriétaire : vitesse à Core, règles à Cards, override à
  * Weather, départ de la partie à l'application.
  */
@@ -36,6 +38,7 @@ export class DevUIInputSystem implements System {
     WeatherSnapshotResource,
   ] as const;
   readonly writes = [
+    DevUIPanelStateResource,
     DevSettingsResource,
     SessionRequestsResource,
     SimulationControlEvents.resource,
@@ -47,6 +50,9 @@ export class DevUIInputSystem implements System {
     const events = DevUiEvents.of(world);
     const settings = world.resources.get(DevSettingsResource);
 
+    for (const { open } of events.read("panel:toggle")) {
+      world.resources.get(DevUIPanelStateResource).open = open;
+    }
     for (const { normalized } of events.read("speed:change")) {
       const { minimum, maximum } = world.resources.get(SimulationSpeedResource);
       SimulationControlEvents.of(world).emit("simulation:set-speed", {

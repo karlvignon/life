@@ -13,6 +13,7 @@ import {
   DevUIMetrics,
   DevUIMetricsResource,
 } from "@/game/code/DevTools/Resources/DevUIMetrics.resource";
+import { DevUIPanelStateResource } from "@/game/code/DevTools/Resources/DevUIPanelState.resource";
 import { DevUIViewDataResource } from "@/game/code/DevTools/Resources/DevUIViewData.resource";
 import {
   DevUIExtractionSystem,
@@ -55,6 +56,7 @@ function setup(devSettings: Partial<DevSettings> = {}) {
   const metrics = new DevUIMetrics();
   const events = DevUiEvents.install(world);
   runtime
+    .addResource(DevUIPanelStateResource, { open: true })
     .addResource(DevUIMetricsResource, metrics)
     .addResource(DevUIViewDataResource, extractDevUI(world, metrics))
     .addSystem(new DevUIInputSystem())
@@ -94,6 +96,20 @@ describe("DevUIInputSystem", () => {
     expect(settings).toEqual(before);
     expect(speed.stepsPerSecond).toBe(SPEED.initialSpeed);
     expect(override()).toBeNull();
+    expect(session.sent).toEqual([]);
+  });
+
+  it("folds and reopens its panel, without asking the game anything", () => {
+    const { events, frame, session, view } = setup();
+    expect(view().open).toBe(true);
+
+    events.emit("panel:toggle", { open: false });
+    frame();
+    expect(view().open).toBe(false);
+
+    events.emit("panel:toggle", { open: true });
+    frame();
+    expect(view().open).toBe(true);
     expect(session.sent).toEqual([]);
   });
 

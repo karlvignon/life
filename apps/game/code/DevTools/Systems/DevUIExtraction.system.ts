@@ -11,6 +11,7 @@ import {
   DevUIMetricsResource,
   type DevUIMetrics,
 } from "../Resources/DevUIMetrics.resource";
+import { DevUIPanelStateResource } from "../Resources/DevUIPanelState.resource";
 import { DevUIViewDataResource } from "../Resources/DevUIViewData.resource";
 import { presentDevUI, type DevUIViewData } from "../Utilities/DevUIViewData";
 
@@ -28,6 +29,7 @@ export class DevUIExtractionSystem implements System {
     WeatherOverrideResource,
     CardRulesResource,
     DevSettingsResource,
+    DevUIPanelStateResource,
   ] as const;
   readonly writes = [DevUIMetricsResource, DevUIViewDataResource] as const;
 
@@ -45,6 +47,7 @@ export function extractDevUI(
   metrics: DevUIMetrics,
 ): DevUIViewData {
   return presentDevUI({
+    open: world.resources.get(DevUIPanelStateResource).open,
     fps: metrics.getFps(),
     averageRenderTimeMs: metrics.getAverageRenderTimeMs(),
     speed: world.resources.get(SimulationSpeedResource),

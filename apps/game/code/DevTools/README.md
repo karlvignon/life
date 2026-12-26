@@ -19,6 +19,7 @@ donnés depuis la racine du dépôt.
 | État                         | Rôle                                  | Écrivain                                   |
 | ---------------------------- | ------------------------------------- | ------------------------------------------ |
 | `DevSettingsResource` (Core) | drapeaux d'affichage de debug         | `dev-tools.ui-input`                       |
+| `DevUIPanelStateResource`    | panneau ouvert ou replié              | `dev-tools.ui-input`                       |
 | `DevUIMetricsResource`       | FPS et temps de rendu lissés          | `dev-tools.ui-extraction`                  |
 | `DevUIViewDataResource`      | ce que le panneau affiche cette frame | `dev-tools.ui-extraction`                  |
 | `DevUIViewResource`          | poignées Pixi du panneau              | `dev-tools.ui-render`                      |
@@ -32,6 +33,22 @@ n'en a aucun.
 Core) : Map la lit sans dépendre de DevTools, et sans DevTools elle garde sa
 valeur de lancement.
 
+## Ouvrir et replier le panneau
+
+Le panneau a un en-tête toujours visible ; un clic dessus le replie ou le
+rouvre. Il est ouvert au lancement.
+
+- Le clic émet `panel:toggle`. `dev-tools.ui-input` écrit
+  `DevUIPanelStateResource` (`Resources/DevUIPanelState.resource.ts`), et la
+  vue extraite le porte (`DevUIViewData.open`).
+- Le glissement n'appartient qu'au rendu : `DevUIRenderer.sync(view, dtMs)`
+  fait avancer le pliage vers l'état demandé, du temps écoulé depuis la frame
+  précédente (`Rendering/PanelFold.ts`). `PANEL_FOLD_MS` est sa durée, seul
+  réglage de l'animation ; le mouvement part et arrive en douceur
+  (`foldAmount`), et un clic en cours de route repart d'où il en est.
+- Replié, ou en train de l'être, le corps ne reçoit plus aucun clic : il ne
+  reste que l'en-tête, et la carte dessous redevient cliquable.
+
 ## Une seule source par réglage
 
 Le panneau ne garde aucune copie d'un réglage. Chaque case et chaque curseur
@@ -44,6 +61,7 @@ et un clic n'est qu'une demande :
 | override météo        | Weather       | `WeatherOverrideResource` | `WeatherUiEvents`                         | `weather-override` |
 | cartes sans stamina   | Cards         | `CardRulesResource`       | `CardCommandQueueResource` (`set-rules`)  | `set-rules`        |
 | drapeaux d'affichage  | DevTools      | `DevSettingsResource`     | écriture directe (il en est propriétaire) | —                  |
+| panneau ouvert        | DevTools      | `DevUIPanelStateResource` | écriture directe (il en est propriétaire) | —                  |
 | quitter la partie     | l'application | —                         | `SessionRequestsResource.leave`           | —                  |
 
 Les trois premiers réglages appartiennent à l'autorité. Le panneau les lit
@@ -70,11 +88,11 @@ main à l'écran des lobbies.
 
 ## Systèmes et ordre
 
-| Système                   | Phase            | Rôle                                                 |
-| ------------------------- | ---------------- | ---------------------------------------------------- |
-| `dev-tools.ui-input`      | Input            | traduit les intentions du panneau en demandes        |
-| `dev-tools.ui-extraction` | RenderExtraction | lisse les mesures, dérive la vue immuable            |
-| `dev-tools.ui-render`     | Render           | dessine la vue ; ne lit ni n'écrit aucun état de jeu |
+| Système                   | Phase            | Rôle                                                       |
+| ------------------------- | ---------------- | ---------------------------------------------------------- |
+| `dev-tools.ui-input`      | Input            | traduit les intentions du panneau en demandes              |
+| `dev-tools.ui-extraction` | RenderExtraction | lisse les mesures, dérive la vue immuable                  |
+| `dev-tools.ui-render`     | Render           | dessine la vue, fait glisser le pliage ; aucun état de jeu |
 
 Les trois tournent chez le client seulement. Les demandes partent en phase
 Input ; `net.command-uplink` les met en partance en PreSimulation, l'autorité

@@ -18,6 +18,7 @@ const DEGREES_SPAN = MAX_OVERRIDE_DEGREES - MIN_OVERRIDE_DEGREES;
 
 function sources(overrides: Partial<DevUISources> = {}): DevUISources {
   return {
+    open: true,
     fps: 60,
     averageRenderTimeMs: 1.5,
     speed: { stepsPerSecond: 1, minimum: 0, maximum: 10 },
@@ -30,6 +31,11 @@ function sources(overrides: Partial<DevUISources> = {}): DevUISources {
 }
 
 describe("presentDevUI", () => {
+  it("shows the panel open or folded, as its state says", () => {
+    expect(presentDevUI(sources()).open).toBe(true);
+    expect(presentDevUI(sources({ open: false })).open).toBe(false);
+  });
+
   it("shows every toggle as its owner holds it", () => {
     expect(presentDevUI(sources())).toMatchObject({
       cardStaminaCostsDisabled: false,

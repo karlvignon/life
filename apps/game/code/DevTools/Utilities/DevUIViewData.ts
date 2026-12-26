@@ -21,6 +21,8 @@ export interface DevUISliderView {
  * d'un réglage.
  */
 export interface DevUIViewData {
+  /** Faux : le panneau est replié sous son en-tête. */
+  readonly open: boolean;
   readonly fps: number;
   readonly averageRenderTimeMs: number;
   readonly speed: DevUISliderView;
@@ -34,6 +36,7 @@ export interface DevUIViewData {
 }
 
 export interface DevUISources {
+  readonly open: boolean;
   readonly fps: number;
   readonly averageRenderTimeMs: number;
   readonly speed: {
@@ -63,6 +66,7 @@ export function presentDevUI(sources: DevUISources): DevUIViewData {
     speed.maximum,
   );
   return Object.freeze({
+    open: sources.open,
     fps: sources.fps,
     averageRenderTimeMs: sources.averageRenderTimeMs,
     speed: {

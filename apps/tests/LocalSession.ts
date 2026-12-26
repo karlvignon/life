@@ -9,6 +9,7 @@ import {
   resolveLobbyConfig,
   type LobbyConfig,
 } from "@/server/src/content/lobbyConfig";
+import type { MatchLayout } from "@/server/src/content/matchLayout";
 import type { PlayerId } from "@/server/src/content/players";
 import { playerIdOf } from "@/server/src/content/roster";
 import type {
@@ -45,6 +46,12 @@ export interface LocalSessionOptions {
   readonly seeds?: Readonly<
     Record<PlayerId, Omit<PlayerSeed, "teamId" | "label">>
   >;
+  /**
+   * Fixtures de départ : le spawn de chaque joueur et les sacred-trees. En
+   * ligne, la room fait tirer leurs cases ; ici le test les choisit. Absent :
+   * la carte commence vide.
+   */
+  readonly layout?: MatchLayout;
 }
 
 /**
@@ -76,6 +83,7 @@ export class LocalSession implements GameSession {
     config: requested,
     match = {},
     seeds = {},
+    layout,
   }: LocalSessionOptions = {}) {
     const config = resolveLobbyConfig(requested);
     this.engine = new GameEngine({ ...matchSettingsOf(config), ...match });
@@ -93,6 +101,7 @@ export class LocalSession implements GameSession {
         label: seat.label,
       });
     }
+    if (layout) this.engine.placeFixtures(layout);
     this.playerIds = seats.map((seat) => seat.playerId);
     this.sender = this.playerIds[0]!;
     syncLobby({ phase: "playing", config, seats }, this.schema);

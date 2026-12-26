@@ -207,10 +207,6 @@ describe("GameEngine.step", () => {
 
   it("goes through the same states when given the same commands at the same steps", () => {
     const script: Record<number, Command[]> = {
-      1: [
-        play(BLUE_PLAYER, "fixture:spawn", 3, 3),
-        play(RED_PLAYER, "fixture:spawn", 9, 6),
-      ],
       2: [
         play(BLUE_PLAYER, "flora:flora-birth", 2, 1),
         play(RED_PLAYER, "mushroom:mushroom-birth", 9, 8),
@@ -225,6 +221,13 @@ describe("GameEngine.step", () => {
       });
       engine.addPlayer(BLUE_PLAYER, { teamId: BLUE_TEAM_ID });
       engine.addPlayer(RED_PLAYER, { teamId: RED_TEAM_ID });
+      engine.placeFixtures({
+        spawns: [
+          { playerId: BLUE_PLAYER, x: 4, y: 4 },
+          { playerId: RED_PLAYER, x: 10, y: 7 },
+        ],
+        sacredTrees: [{ x: 13, y: 9 }],
+      });
       for (let tick = 1; tick <= 60; tick++) {
         engine.step(SIMULATION_TICK_MS, script[tick] ?? []);
       }

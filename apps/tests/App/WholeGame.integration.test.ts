@@ -72,6 +72,7 @@ import {
   POISON_POWER,
 } from "@/server/src/content/cards/CardPower";
 import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
+import { FIXTURE_SPAWN_CARD } from "@/server/src/content/cards/Fixture/spawn.card";
 import { TURNING_MUSHROOM_CARD } from "@/server/src/content/cards/Mushroom/turning-mushroom.card";
 import {
   declaredSeedRange,
@@ -128,6 +129,18 @@ const CUSTOM_CARD_SEED_RANGE_ID = seedRangeBehavior(
 const FULL_HAND = CARD_DEFINITIONS.filter(({ familyId }) =>
   SELECTABLE_ESSENCE_FAMILY_IDS.includes(familyId),
 ).map(({ id }) => id);
+
+/** Main qu'une partie donne à chaque joueur, sans réglage. */
+const STARTING_HAND = CARD_DEFINITIONS.filter(
+  ({ inStartingHand }) => inStartingHand,
+).map(({ id }) => id);
+
+/**
+ * Main d'un joueur qui doit encore poser son spawn. Une partie lancée par le
+ * lobby le pose pour lui : la carte n'est plus donnée, mais elle se joue
+ * toujours.
+ */
+const OPENING_HAND = [FIXTURE_SPAWN_CARD.id, ...STARTING_HAND];
 
 /** Ordonnanceurs des parties du test en cours, contrôlés à sa fin. */
 const recordedSchedulers: RecordingScheduler[] = [];
@@ -976,8 +989,8 @@ describe("a whole game without a renderer", () => {
     }
   });
 
-  it("plays the toxic bloom from the starting hand, each flower with its own powers", () => {
-    const game = createGame({ initialHand: undefined });
+  it("plays the toxic bloom of the starting hand, each flower with its own powers", () => {
+    const game = createGame({ initialHand: OPENING_HAND });
     const duplication = DUPLICATION_POWER.behavior.id;
     const poison = POISON_POWER.behavior.id;
     const seedRange = seedRangeIdOf("flora:toxic-bloom");
@@ -1019,18 +1032,17 @@ describe("a whole game without a renderer", () => {
     }
   });
 
-  it("deals each player the spawn card, a birth pattern card per family and the toxic bloom", () => {
+  it("deals each player a birth pattern card per family and the toxic bloom, not the spawn card", () => {
     const game = createGame({ initialHand: undefined });
-    const startingCards = [
-      "fixture:spawn",
+
+    expect(STARTING_HAND).toEqual([
       "mushroom:mushroom-birth",
       "flora:flora-birth",
       "flora:toxic-bloom",
       "tree:tree-birth",
-    ];
-
+    ]);
     for (const playerId of [DEFAULT_PLAYER_ID, THIRD_LOCAL_PLAYER_ID]) {
-      expect(game.hand(playerId).cardIds).toEqual(startingCards);
+      expect(game.hand(playerId).cardIds).toEqual(STARTING_HAND);
     }
     // Chaque joueur a sa propre main.
     expect(game.hand(THIRD_LOCAL_PLAYER_ID)).not.toBe(game.hand());
@@ -1043,7 +1055,7 @@ describe("a whole game without a renderer", () => {
   });
 
   it("uses up the spawn card once placed, and opens the map to the other cards", () => {
-    const game = createGame({ initialHand: undefined });
+    const game = createGame({ initialHand: OPENING_HAND });
     const spawnCost = game.costOf("fixture:spawn");
     expect(spawnCost).toBe(CARD_COST.cell);
 
@@ -1079,7 +1091,7 @@ describe("a whole game without a renderer", () => {
 
   it("keeps the spawn card in hand when its placement is refused", () => {
     const game = createGame({
-      initialHand: undefined,
+      initialHand: OPENING_HAND,
       player: { initialStamina: 0 },
     });
     game.selectCard("fixture:spawn");
@@ -1102,7 +1114,7 @@ describe("a whole game without a renderer", () => {
   });
 
   it("places a single-use card only once for two clicks in the same frame", () => {
-    const game = createGame({ initialHand: undefined });
+    const game = createGame({ initialHand: OPENING_HAND });
     game.selectCard("fixture:spawn");
 
     for (const x of [5, 10]) {

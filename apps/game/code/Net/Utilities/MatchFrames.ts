@@ -9,10 +9,14 @@ import {
   resolveLobbyConfig,
   type LobbyConfig,
 } from "@/server/src/content/lobbyConfig";
-import type { PlayerId } from "@/server/src/content/players";
+import {
+  NEUTRAL_OWNER_RANK,
+  NEUTRAL_PLAYER_ID,
+  type PlayerId,
+} from "@/server/src/content/players";
 import type { RosterPlayerConfig } from "@/server/src/content/roster";
 import { SIMULATION_TICK_MS } from "@/server/src/content/simulationSpeed";
-import type { TeamId } from "@/server/src/content/teams";
+import { NEUTRAL_TEAM_ID, type TeamId } from "@/server/src/content/teams";
 import type { SeasonName } from "@/server/src/content/weather";
 import type {
   CellSchema,
@@ -115,6 +119,11 @@ function sessionStateOf(state: MatchSchema): SessionState {
       stepsPerSecond: state.clock.stepsPerSecond,
     },
     players: players.map(([playerId, { stamina }]) => ({ playerId, stamina })),
+    objectives: {
+      points: players.map(([playerId, { points }]) => ({ playerId, points })),
+      // Vide tant que la partie se joue.
+      winnerTeamId: state.winnerTeamId || null,
+    },
     cards: {
       // Une main est privée : seule celle que ce client a reçue est là.
       hands: players.flatMap(([playerId, { hand }]) =>
@@ -210,13 +219,18 @@ function widthOf(state: MatchSchema): number {
 /**
  * Lecteur des cellules de cet état. Une cellule désigne son joueur par son
  * rang, et sa case par sa clé : l'identité et l'équipe du joueur, comme sa
- * position, s'en déduisent.
+ * position, s'en déduisent. Le rang neutre est celui d'une cellule que
+ * personne ne tient (un sacred-tree pas encore capturé).
  */
 function cellReader(
   state: MatchSchema,
 ): (cell: CellSchema, key: string) => CellRecord {
   const width = widthOf(state);
   const owners: { playerId: PlayerId; teamId: TeamId }[] = [];
+  owners[NEUTRAL_OWNER_RANK] = {
+    playerId: NEUTRAL_PLAYER_ID,
+    teamId: NEUTRAL_TEAM_ID,
+  };
   state.players.forEach((player, playerId) => {
     owners[player.rank] = { playerId, teamId: player.teamId };
   });

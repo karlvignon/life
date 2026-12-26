@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { BLIND_SEEDING_BEHAVIOR_ID } from "./behaviors";
 import { CARD_DEFINITIONS } from "./cards/Card.catalog";
+import { FIXTURE_SPAWN_CARD } from "./cards/Fixture/spawn.card";
 import type { CustomCardDraft } from "./cards/CustomCard";
 import {
   BUILT_IN_CARDS,
   COLLECTION_SIZE,
   DECK_SIZE,
   DEFAULT_DECK,
-  deckHasOpener,
   deckIssues,
   resolveDeck,
 } from "./deck";
@@ -25,11 +24,18 @@ const builtIn = BUILT_IN_CARDS.map(({ id }) => id);
 const full = builtIn.slice(0, DECK_SIZE);
 
 describe("built-in cards", () => {
-  it("are the cards a match lets its players play", () => {
+  it("are the cards a match lets its players play, fixtures aside", () => {
+    const playable = createMatchContent().cards.cards;
+
     expect(builtIn).toEqual(
-      createMatchContent().cards.cards.map(({ id }) => id),
+      playable
+        .filter(({ familyId }) => familyId !== FIXTURE_SPAWN_CARD.familyId)
+        .map(({ id }) => id),
     );
     expect(builtIn.length).toBeGreaterThan(DECK_SIZE);
+    // Le spawn de chacun est posé par la partie : sa carte n'est à personne.
+    expect(playable.map(({ id }) => id)).toContain(FIXTURE_SPAWN_CARD.id);
+    expect(builtIn).not.toContain(FIXTURE_SPAWN_CARD.id);
   });
 });
 
@@ -41,7 +47,7 @@ describe("default deck", () => {
       ),
     );
     expect(deckIssues(DEFAULT_DECK, [])).toEqual([]);
-    expect(deckHasOpener(DEFAULT_DECK)).toBe(true);
+    expect(DEFAULT_DECK).not.toContain(FIXTURE_SPAWN_CARD.id);
   });
 });
 
@@ -120,28 +126,16 @@ describe("resolveDeck", () => {
     });
   });
 
+  it("drops a spawn card kept from before the match placed the spawns", () => {
+    expect(deckIssues([FIXTURE_SPAWN_CARD.id], [])).toEqual(["unknown-card"]);
+    expect(
+      resolveDeck([FIXTURE_SPAWN_CARD.id, builtIn[0]!], []).cardIds,
+    ).toEqual([builtIn[0]]);
+  });
+
   it("never gives more cards than a deck holds, nor the same card twice", () => {
     const saved = [builtIn[0]!, ...builtIn, ...builtIn];
     expect(resolveDeck(saved, []).cardIds).toEqual(full);
-  });
-});
-
-describe("deckHasOpener", () => {
-  it("tells whether a card of the deck can be played away from any ally", () => {
-    const openers = createMatchContent()
-      .cards.cards.filter(({ behaviors }) =>
-        behaviors.some(
-          ({ behaviorId }) => behaviorId === BLIND_SEEDING_BEHAVIOR_ID,
-        ),
-      )
-      .map(({ id }) => id);
-    const others = builtIn.filter((id) => !openers.includes(id));
-    expect(openers.length).toBeGreaterThan(0);
-    expect(others.length).toBeGreaterThan(0);
-
-    expect(deckHasOpener([others[0]!, openers[0]!])).toBe(true);
-    expect(deckHasOpener(others)).toBe(false);
-    expect(deckHasOpener([OWN.id])).toBe(false);
   });
 });
 

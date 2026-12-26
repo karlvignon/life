@@ -1,5 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { formatModifier } from "./TileInfo.renderer";
+import { formatModifier, formatOwnership } from "./TileInfo.renderer";
+
+describe("TileInfoRenderer ownership formatting", () => {
+  it("names the owner of a cell", () => {
+    expect(formatOwnership({ playerId: "player-1", capture: null })).toBe(
+      "OWNER  player-1",
+    );
+  });
+
+  it("says a cell nobody holds is neutral", () => {
+    expect(formatOwnership({ playerId: null, capture: null })).toBe(
+      "OWNER  Neutral",
+    );
+  });
+
+  it("adds the capture of a cell that can be captured", () => {
+    expect(
+      formatOwnership({
+        playerId: null,
+        capture: { cycles: 0, required: 10, playerId: null },
+      }),
+    ).toBe("OWNER  Neutral\nCAPTURE  0/10");
+    expect(
+      formatOwnership({
+        playerId: "player-1",
+        capture: { cycles: 3, required: 10, playerId: "player-2" },
+      }),
+    ).toBe("OWNER  player-1\nCAPTURE  3/10 · player-2");
+  });
+});
 
 describe("TileInfoRenderer modifier formatting", () => {
   // Modificateur inné : ni nom, ni échéance.

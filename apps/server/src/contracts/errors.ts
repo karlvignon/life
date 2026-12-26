@@ -8,6 +8,8 @@ export const ERROR_CODES = [
   "PLAYER_NOT_FOUND",
   /** Commande de réglage, hors d'un serveur de développement. */
   "NOT_ALLOWED",
+  /** La partie a un vainqueur : plus rien ne s'y joue. */
+  "MATCH_ENDED",
 
   // playCard
   "CARD_NOT_IN_HAND",

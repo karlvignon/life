@@ -24,7 +24,18 @@ import {
   seatIndexOf,
   type LobbyView,
 } from "@/server/src/content/lobby";
+import {
+  SACRED_TREE_FIXTURE,
+  SPAWN_FIXTURE,
+} from "@/server/src/content/fixtures";
+import type { CellOffset } from "@/server/src/content/grid";
+import {
+  cardFootprint,
+  roomForCard,
+} from "@/server/src/content/Testing/cardRoom";
+import { lifeSequenceOf } from "@/server/src/content/lives";
 import type { ErrorCode } from "@/server/src/contracts/errors";
+import type { MatchState } from "@/server/src/engine/types";
 import { CELL_ATTRIBUTE_PRECISION } from "@/server/src/schema/MatchSchema";
 import type { CellRecord } from "@/game/code/Core/Contracts/Cell.contract";
 import type { GameCommand, GameFact } from "@/game/code/Net/main";
@@ -34,20 +45,23 @@ import {
   type ComparableGame,
 } from "../Net/worldState";
 
-const SMALL = {
-  gridWidth: 12,
-  gridHeight: 12,
-  staminaRecoveryPerCycle: DEFAULT_LOBBY_CONFIG.staminaRecoveryPerCycle,
-};
+const SMALL = { ...DEFAULT_LOBBY_CONFIG, gridWidth: 12, gridHeight: 12 };
 const SOLO: LobbyConfig = { ...SMALL, teamCount: 1, playersPerTeam: 1 };
 const DUEL: LobbyConfig = { ...SMALL, teamCount: 2, playersPerTeam: 1 };
+/** Fixtures qu'une partie de ces réglages pose au lancement, par essence. */
+const startingFixtures = (config: LobbyConfig) =>
+  [
+    ...Array.from({ length: seatCount(config) }, () => SPAWN_FIXTURE.essenceId),
+    ...Array.from(
+      { length: config.sacredTreeCount },
+      () => SACRED_TREE_FIXTURE.essenceId,
+    ),
+  ].sort();
 const CELLS = [
   { x: 1, y: 1, familyId: "mushroom" },
   { x: 2, y: 1, familyId: "mushroom" },
 ];
 
-/** La carte de départ : elle se pose n'importe où, et ouvre une portée de semis. */
-const SPAWN = "fixture:spawn";
 const birth = (
   playerId: string,
   cardId: string,
@@ -60,8 +74,34 @@ const birth = (
   origin: { x, y },
   rotation: 0,
 });
-const spawn = (playerId: string, x: number, y: number) =>
-  birth(playerId, SPAWN, x, y);
+
+/** Le spawn que la partie a posé pour ce joueur. */
+const spawnOf = (match: MatchState, playerId: string) =>
+  [...match.board.cells.values()].find(
+    (cell) =>
+      cell.playerId === playerId && cell.essenceId === SPAWN_FIXTURE.essenceId,
+  );
+
+/**
+ * De quoi jouer des cartes dans une partie dont les fixtures sont posées au
+ * hasard : chaque carte va près du spawn de son joueur, sur des cases
+ * libres, sans mordre sur celles des cartes déjà demandées.
+ */
+function cardPlanner(match: () => MatchState) {
+  const reserved: CellOffset[] = [];
+  return (playerId: string, cardId: string): GameCommand => {
+    const { board } = match();
+    const near = spawnOf(match(), playerId);
+    if (!near) throw new Error(`no spawn for ${playerId}`);
+    const origin = roomForCard(cardId, {
+      near,
+      taken: [...board.cells.values(), ...reserved],
+      grid: board,
+    });
+    reserved.push(...cardFootprint(cardId, origin));
+    return birth(playerId, cardId, origin.x, origin.y);
+  };
+}
 
 const ATTRIBUTES = ["life", "maximumLife", "reproductionPoints"] as const;
 const withoutAttributes = (cell: CellRecord) =>
@@ -255,12 +295,16 @@ describe("online game", () => {
 
   it("gives two clients the game the server runs", async () => {
     const { url, matchOf } = await serve();
-    // Assez de place pour que deux équipes poussent côte à côte.
-    const a = track(
-      await (
-        await newPlayer(url)
-      ).create({ ...DUEL, gridWidth: 20, gridHeight: 15 }),
-    );
+    // Assez de place pour que deux équipes poussent côte à côte. Il faudrait
+    // tenir tous les sacred-trees pour gagner : la partie ne finit pas ici.
+    const config: LobbyConfig = {
+      ...DUEL,
+      gridWidth: 20,
+      gridHeight: 15,
+      sacredTreesToWin: DUEL.sacredTreeCount,
+    };
+    const fixtures = startingFixtures(config);
+    const a = track(await (await newPlayer(url)).create(config));
     const b = await joinFirst(url);
     await launch(a);
     const [sessionA, sessionB] = await Promise.all([started(a), started(b)]);
@@ -283,21 +327,27 @@ describe("online game", () => {
     // Une partie qui bouge : vite, une carte créée, des cellules qui vivent.
     sessionA.send({ kind: "set-speed", stepsPerSecond: 20 });
     sessionA.send({ kind: "create-card", playerId: playerA!, cells: CELLS });
-    sessionA.send(spawn(playerA!, 6, 5));
-    sessionB.send(spawn(playerB!, 11, 7));
+    // La partie commence avec ses fixtures : un spawn par joueur, et les
+    // sacred-trees, qui ne sont à personne.
     await until(
-      () => frame() && shown(clientA).cells.length === 2,
-      "both starting cells",
+      () => frame() && shown(clientA).cells.length === fixtures.length,
+      "the starting fixtures",
     );
-    // Chacun sème dans la portée que sa cellule de départ vient d'ouvrir.
-    sessionA.send(birth(playerA!, "flora:flora-birth", 4, 2));
-    sessionB.send(birth(playerB!, "mushroom:mushroom-birth", 12, 9));
+    expect(
+      shown(clientA)
+        .cells.map(({ essenceId }) => essenceId)
+        .sort(),
+    ).toEqual(fixtures);
+    // Chacun sème dans la portée de son spawn.
+    const place = cardPlanner(() => matchOf(roomId)!);
+    sessionA.send(place(playerA!, "flora:flora-birth"));
+    sessionB.send(place(playerB!, "mushroom:mushroom-birth"));
     // Adultes, les arbres refroidissent leurs voisines : des modificateurs.
-    sessionB.send(birth(playerB!, "tree:tree-birth", 13, 4));
+    sessionB.send(place(playerB!, "tree:tree-birth"));
     await until(
       () =>
         frame() &&
-        shown(clientA).cells.length > 6 &&
+        shown(clientA).cells.length > fixtures.length + 6 &&
         shown(clientA).modifiers.length > 0,
       "a living game on the first client",
     );
@@ -351,30 +401,40 @@ describe("online game", () => {
     };
 
     const lively = await settle(sessionB);
-    expect(lively.cells.length).toBeGreaterThan(6);
+    expect(lively.cells.length).toBeGreaterThan(fixtures.length + 6);
     expect(lively.modifiers.length).toBeGreaterThan(0);
     expect(lively.createdCards).toHaveLength(1);
     expectShown(lively);
 
-    // Puis tout disparaît d'un coup : rien ne reste chez les clients.
+    // Puis tout disparaît d'un coup : il ne reste chez les clients que les
+    // fixtures, reposées comme au lancement.
+    const lastLife = matchOf(roomId)!.board.lifeSequence;
     sessionA.send({ kind: "clear-map" });
     await until(
-      () => frame() && matchOf(roomId)!.board.cells.size === 0,
+      () =>
+        frame() &&
+        [...matchOf(roomId)!.board.cells.values()].every(
+          ({ lifeId }) => lifeSequenceOf(lifeId) > lastLife,
+        ),
       "the map to be cleared",
     );
     const cleared = await settle(sessionA);
-    expect(cleared.cells).toEqual([]);
+    expect(cleared.cells.map(({ essenceId }) => essenceId).sort()).toEqual(
+      fixtures,
+    );
     expect(cleared.modifiers).toEqual([]);
     expectShown(cleared);
   });
 
   it("tells a client why its card was not played", async () => {
-    const { url } = await serve();
+    const { url, matchOf } = await serve();
     const lobby = track(await (await newPlayer(url)).create(SOLO));
     await launch(lobby);
     const session = await started(lobby);
     const client = play(session);
     const [player] = session.welcome.controlledPlayers;
+    const place = cardPlanner(() => matchOf(lobby.membership!.view.roomId)!);
+    const played = "flora:flora-birth";
     const facts: GameFact[] = [];
     const frame = () => {
       for (const { facts: told } of session.drainFrames()) {
@@ -391,7 +451,7 @@ describe("online game", () => {
       origin: { x: 2, y: 2 },
       rotation: 0,
     });
-    session.send(spawn(player!, 3, 3));
+    session.send(place(player!, played));
 
     await until(() => frame() && facts.length >= 2, "both answers");
     expect(facts).toEqual([
@@ -403,7 +463,7 @@ describe("online game", () => {
           reason: "CARD_NOT_IN_HAND" satisfies ErrorCode,
         },
       },
-      { type: "card:played", payload: { playerId: player, cardId: SPAWN } },
+      { type: "card:played", payload: { playerId: player, cardId: played } },
     ]);
   });
 
@@ -419,12 +479,19 @@ describe("online game", () => {
     await launch(host);
     const before = await started(first);
     const [player] = before.welcome.controlledPlayers;
-    before.send(spawn(player!, 6, 6));
     const seen = play(before);
-    await until(
-      () => (seen.frame(16), worldStateOf(seen.runtime.world).cells.length > 0),
-      "its cells",
-    );
+    const fixtures = startingFixtures(DUEL);
+    /** Les fixtures de la partie, une fois toutes arrivées chez ce client. */
+    const shownBy = async (client: GameClient, what: string) => {
+      const cells = () => worldStateOf(client.runtime.world).cells;
+      await until(
+        () => (client.frame(16), cells().length === fixtures.length),
+        what,
+      );
+      return cells();
+    };
+    const left = await shownBy(seen, "the starting fixtures");
+    expect(left.filter((cell) => cell.playerId === player)).toHaveLength(1);
 
     await first.leave();
     await until(
@@ -439,29 +506,21 @@ describe("online game", () => {
     const after = await started(back);
 
     expect(after.welcome.controlledPlayers).toEqual([player]);
-    const client = play(after);
-    await until(
-      () => (
-        client.frame(16),
-        worldStateOf(client.runtime.world).cells.length > 0
-      ),
-      "the game where it left it",
+    // Personne n'a joué : la carte est celle qu'il a quittée.
+    expect(await shownBy(play(after), "the game where it left it")).toEqual(
+      left,
     );
-    expect(
-      worldStateOf(client.runtime.world).cells.every(
-        (cell) => cell.playerId === player,
-      ),
-    ).toBe(true);
   });
 
   it("shows the game again after a short network cut", async () => {
     const { url, drop, sessionsOf, matchOf } = await serve();
     const store = memoryReconnectionStore();
     const joinedAt = Date.now();
+    // Sans sacred-tree : la partie tourne longtemps ici, et ne doit pas finir.
     const lobby = track(
       await (
         await newPlayer(url, store)
-      ).create({ ...SOLO, gridWidth: 20, gridHeight: 15 }),
+      ).create({ ...SOLO, gridWidth: 20, gridHeight: 15, sacredTreeCount: 0 }),
     );
     await launch(lobby);
     const session = await started(lobby);
@@ -477,13 +536,13 @@ describe("online game", () => {
     let lost = false;
     lobby.onClose(() => (lost = true));
     session.send({ kind: "set-speed", stepsPerSecond: 20 });
-    session.send(spawn(player!, 6, 5));
     await until(
       () => frame() && shown().cells.length === 1,
       "the starting cell",
     );
-    session.send(birth(player!, "flora:flora-birth", 4, 2));
-    session.send(birth(player!, "tree:tree-birth", 8, 3));
+    const place = cardPlanner(() => matchOf(roomId)!);
+    session.send(place(player!, "flora:flora-birth"));
+    session.send(place(player!, "tree:tree-birth"));
     await until(() => frame() && shown().cells.length > 6, "a living game");
 
     // Le SDK ne revient de lui-même que dans une room tenue assez longtemps.

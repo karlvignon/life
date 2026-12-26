@@ -8,11 +8,13 @@ import type { SetSpeedDto } from "../contracts/messages/setSpeed.message";
 import type { SetWeatherOverrideDto } from "../contracts/messages/setWeatherOverride.message";
 import type { CardId } from "../content/cards/Card.type";
 import type { CellIndex } from "../content/grid";
+import type { MatchLayout } from "../content/matchLayout";
 import type { PlayerId } from "../content/players";
 import type { AttributesState } from "./attributes/modifiers";
 import type { BoardState } from "./board/board";
 import type { CardsState } from "./cards/cards";
 import type { ClockState } from "./clock/clock";
+import type { ObjectivesState } from "./objectives/objectives";
 import type { PlantsState } from "./plants/plants";
 import type { PlayerState } from "./player/player";
 import type { MatchRules } from "./rules";
@@ -37,6 +39,12 @@ export interface MatchState {
   board: BoardState;
   attributes: AttributesState;
   plants: PlantsState;
+  objectives: ObjectivesState;
+  /**
+   * Disposition de départ, une fois ses fixtures posées (`placeFixtures`) ;
+   * `null` pour une partie sans fixture. Vider la carte y ramène.
+   */
+  layout: MatchLayout | null;
 }
 
 /**

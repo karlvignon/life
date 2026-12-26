@@ -647,13 +647,15 @@ Les sections 1 à 12 sont le gabarit. Celle-ci consigne ce que le jeu en fait, e
 
 Life n'est pas le jeu de monstres de l'exemple : des équipes posent des cellules par des cartes, les cellules naissent, grandissent et meurent d'un cycle à l'autre, sous une météo qui suit les saisons. Un joueur peut dessiner ses propres cartes. Il n'y a pas de pioche.
 
+Une partie commence avec ses fixtures déjà posées, au hasard : un spawn par joueur, d'où il sème ses premières cellules, et des sacred-trees qui ne sont à personne. Un sacred-tree se capture en l'encerclant ; l'équipe qui en tient assez gagne, et la partie se fige.
+
 ### Écarts retenus
 
 | Sujet | Gabarit | Life |
 |---|---|---|
 | Joueurs | 2 par partie | `teamCount` × `playersPerTeam`, réglés par le lobby |
-| Domaines du moteur | `player/`, `board/` | aussi `clock/`, `season/`, `weather/`, `cards/`, `attributes/`, `plants/` |
-| Ordre du pas | systèmes, puis commandes | `clock`, `season`, `weather`, `stamina`, `modifierExpiration` ; commandes dans l'ordre d'arrivée ; `growth`, `evolution`, `weatherEffects`, `lifecycle` |
+| Domaines du moteur | `player/`, `board/` | aussi `clock/`, `season/`, `weather/`, `cards/`, `attributes/`, `plants/`, `fixtures/`, `capture/`, `objectives/` |
+| Ordre du pas | systèmes, puis commandes | `clock`, `season`, `weather`, `stamina`, `modifierExpiration` ; commandes dans l'ordre d'arrivée ; `growth`, `evolution`, `weatherEffects`, `lifecycle` ; `capture`, `score`, `victory` |
 | Système d'un cycle | tourne à chaque tick | tourne à chaque pas et se garde lui-même : `if (!state.clock.cycleOpened) return;` |
 | Résultat du pas | `{ rejections, events }` | plus `touchedCells` et `touchedModifiers` : ce que `syncMatch` doit recopier, vidé à chaque pas |
 | Projection | `syncMatch(state, target)` relit tout | `syncMatch(state, target, changes)` ne relit que les cases et modificateurs touchés par le pas ; sans `changes`, tout (lancement) |
@@ -667,6 +669,9 @@ Life n'est pas le jeu de monstres de l'exemple : des équipes posent des cellule
 | Places | non défini | désignées par leur rang, tenues par un compte. En attente, une place quittée est rendue ; en partie, elle reste à son compte, qui seul peut y revenir. Une seconde connexion du même compte est refusée |
 | Messages | un fichier par action | plus `contracts/messages.ts` : la table nom → Dto, que le client et la room lisent |
 | Commande avant la partie | non défini | refusée avec `PLAYER_NOT_FOUND` |
+| Fixtures de départ | non défini | `content/fixtures.ts` les définit (spawn, sacred-tree). Leurs cases sont tirées hors du moteur (R8) : `fixtureSetupOf(config)` (`content/lobbyConfig.ts`) donne une fonction de placement par type de fixture (`FixturePlacement`, `content/matchLayout.ts`), `LobbyPolicy.layoutFor` les appelle avec l'aléa de la room (`planMatchLayout`), et `MatchRoom.start` remet le résultat, une donnée (`MatchLayout`), à `GameEngine.placeFixtures` |
+| Cellule sans joueur | non défini | `NEUTRAL_PLAYER_ID` et `NEUTRAL_TEAM_ID` (`content/players.ts`, `content/teams.ts`) ; dans le Schema, `owner = NEUTRAL_OWNER_RANK` |
+| Fin de partie | hors périmètre | `victorySystem` nomme l'équipe gagnante (`state.objectives.winnerTeamId`) ; dès lors `step` ne fait plus avancer le temps et refuse chaque commande avec `MATCH_ENDED`. La room reste en phase `playing` : le vainqueur est un champ de l'état (`MatchSchema.winnerTeamId`, vide tant que la partie se joue), qu'un client qui revient retrouve. Le résultat n'est pas enregistré |
 | Identifiant d'une carte créée | non défini | `custom:<uuid>`, fourni par la room (R8) : unique entre les parties |
 | Vue d'un lobby | non défini | `content/lobby.ts` (`LobbyView`, `SeatView`, `canEnter`, `readyToStart`) et `matchSettingsOf` (`content/lobbyConfig.ts`), seule traduction d'un réglage de lobby en règle de partie |
 | Client | lit le Schema | le lit par `Net/Utilities/MatchFrames.ts` et `Lobby/Sessions/MatchSession.ts`, qui le traduisent en trames pour sa réplique ECS ; les clés touchées viennent des changements bruts du décodeur |
@@ -696,6 +701,11 @@ Life n'est pas le jeu de monstres de l'exemple : des équipes posent des cellule
 - L'état du moteur est une donnée simple, jamais gelée (`Object.freeze`) : `structuredClone` le recopie tel quel, et seul le moteur l'écrit. Ce qui en sort vers les clients passe par `syncMatch`.
 - `MatchConfig.extraBehaviors` ajoute des comportements au catalogue d'une partie. Seuls les tests s'en servent aujourd'hui.
 - `sessionId` ne sort pas de `MatchRoom` : places, moteur et Schema ne connaissent que le compte.
+- Une cellule capturable porte sa propre condition : un comportement `cell.capturable` (`content/behaviors.ts`) dit ce qu'il faut (`CaptureCondition`, une variante par condition) et quels comportements la capture lui accorde (`grants`). `captureSystem` fait avancer la progression, gardée dans l'instance du comportement, et change le propriétaire ; une cellule capturée se recapture.
+- « Capturé » veut dire « appartient à un joueur ». Les points (`cell.score`, recomptés à chaque pas par `scoreSystem`) et le décompte de la victoire se déduisent du plateau : rien n'est ajouté ni retiré à la main, une recapture ou une carte vidée les remet d'elles-mêmes d'aplomb.
+- La victoire se compte par équipe : les sacred-trees que tiennent ses joueurs, contre `rules.victory.sacredTrees` (réglage `sacredTreesToWin` du lobby, borné par `sacredTreeCount`). Sans sacred-tree, la partie n'a pas de fin.
+- La carte Spawn reste au catalogue, mais n'est plus donnée ni proposée aux decks (`BUILT_IN_CARDS`) : le spawn est posé au lancement.
+- `clearMap` repose les fixtures de départ (`state.layout`) : sans spawn, plus rien ne pourrait se poser.
 
 ### Limites connues
 

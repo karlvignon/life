@@ -4,6 +4,7 @@ import type { GameRuntime } from "../Core/Runtime/GameRuntime";
 import { registerCoreView } from "../Core/view";
 import { registerDevTools } from "../DevTools/view";
 import { registerMapView } from "../Map/view";
+import { registerObjectivesHud } from "../Objectives/view";
 import { registerPlayerHud } from "../Player/view";
 import { registerWeatherPanel } from "../Weather/view";
 import type { GameConfig } from "./GameConfig";
@@ -22,6 +23,8 @@ export function registerGamePresentation(
   registerWeatherPanel(runtime, config.weatherPanel);
   registerPlayerHud(runtime);
   registerCardsView(runtime);
+  // Après la main : le bandeau de fin de partie passe au-dessus d'elle.
+  registerObjectivesHud(runtime);
   if (config.devOptions?.display.devUi) registerDevTools(runtime);
   // En dernier : la modale passe au-dessus de tous les autres panneaux.
   registerCardCreatorView(runtime);

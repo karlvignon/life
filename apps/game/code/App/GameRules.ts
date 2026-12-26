@@ -3,6 +3,7 @@ import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
 import type { CardRules } from "../Cards/main";
 import type { SimulationSpeedConfig } from "@/server/src/content/simulationSpeed";
 import type { MapGridConfig } from "../Map/main";
+import type { VictoryConfig } from "../Objectives/main";
 import type { PlantsBalanceConfig } from "../Plants/main";
 import type { RosterPlayerConfig } from "@/server/src/content/roster";
 import type {
@@ -43,9 +44,15 @@ export interface GameRulesConfig {
   customCards?: ReadonlyArray<CustomCardDraft>;
   /**
    * Cartes en main de chaque joueur au lancement ; par défaut, celles que
-   * leur définition marque `inStartingHand` (Spawn, Birth pattern, ToxicBloom).
+   * leur définition marque `inStartingHand` (Birth pattern, ToxicBloom). Le
+   * spawn n'en est pas : il est déjà posé quand la partie se lance.
    */
   initialHand?: ReadonlyArray<CardId>;
   /** Règles de partie des cartes au lancement ; coûts normaux par défaut. */
   cardRules?: Partial<CardRules>;
+  /**
+   * Objectif de la partie : le nombre de sacred-trees qu'une équipe doit
+   * tenir pour gagner. Absent : la partie n'a pas de fin.
+   */
+  victory?: VictoryConfig;
 }

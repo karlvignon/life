@@ -7,6 +7,7 @@ import type {
   VerticalAlign,
 } from "../Types/Map.type";
 import type {
+  TileInfoCellView,
   TileInfoModifierView,
   TileInfoView,
 } from "../Types/TileInfo.type";
@@ -156,7 +157,7 @@ export class TileInfoRenderer extends Container {
         maximumLife > 0 ? Math.max(0, Math.min(1, life / maximumLife)) : 0;
 
       this.lifeValue.text = `${life} / ${maximumLife}`;
-      this.ownerText.text = `OWNER  ${cell.playerId}`;
+      this.ownerText.text = formatOwnership(cell);
       this.ownerText.visible = true;
       this.setLifeElementsVisible(true);
       this.drawLifeBar(lifeRatio, accentColor);
@@ -312,6 +313,22 @@ export class TileInfoRenderer extends Container {
       PANEL_PADDING
     );
   }
+}
+
+/**
+ * Qui tient la cellule et, si elle se capture, où en est sa capture : une
+ * ligne chacun.
+ */
+export function formatOwnership({
+  playerId,
+  capture,
+}: Pick<TileInfoCellView, "playerId" | "capture">): string {
+  const owner = `OWNER  ${playerId ?? "Neutral"}`;
+  if (!capture) return owner;
+  const progress = `CAPTURE  ${capture.cycles}/${capture.required}`;
+  return capture.playerId === null
+    ? `${owner}\n${progress}`
+    : `${owner}\n${progress} · ${capture.playerId}`;
 }
 
 /**

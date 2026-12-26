@@ -5,7 +5,9 @@ import {
   LOBBY_CONFIG_FIELDS,
   LOBBY_CONFIG_KEYS,
   matchSettingsOf,
+  fixtureSetupOf,
   resolveLobbyConfig,
+  sacredTreesToWinOf,
   seatCount,
 } from "./lobbyConfig";
 
@@ -77,6 +79,42 @@ describe("match settings of a lobby", () => {
       roster: { teamCount: 3, playersPerTeam: 1 },
       map: { gridWidth: config.gridWidth, gridHeight: config.gridHeight },
       gameData: { staminaRecoveryPerCycle: 7 },
+      victory: { sacredTrees: config.sacredTreesToWin },
     });
+  });
+
+  it("never asks for more sacred trees than the map has", () => {
+    const few = resolveLobbyConfig({ sacredTreeCount: 2, sacredTreesToWin: 5 });
+    const none = resolveLobbyConfig({ sacredTreeCount: 0 });
+
+    expect(sacredTreesToWinOf(DEFAULT_LOBBY_CONFIG)).toBe(
+      DEFAULT_LOBBY_CONFIG.sacredTreesToWin,
+    );
+    expect(sacredTreesToWinOf(few)).toBe(few.sacredTreeCount);
+    expect(matchSettingsOf(none).victory.sacredTrees).toBe(0);
+  });
+
+  it("stays plain data: the client reads it too", () => {
+    const settings = matchSettingsOf(DEFAULT_LOBBY_CONFIG);
+
+    expect(structuredClone(settings)).toEqual(settings);
+  });
+});
+
+describe("fixture setup of a lobby", () => {
+  it("plants as many sacred trees as the lobby asks for", () => {
+    const config = resolveLobbyConfig({ sacredTreeCount: 5 });
+
+    expect(fixtureSetupOf(config).sacredTrees.count).toBe(5);
+    expect(fixtureSetupOf(DEFAULT_LOBBY_CONFIG).sacredTrees.count).toBe(
+      DEFAULT_LOBBY_CONFIG.sacredTreeCount,
+    );
+  });
+
+  it("carries the functions that choose where the fixtures go", () => {
+    const setup = fixtureSetupOf(DEFAULT_LOBBY_CONFIG);
+
+    expect(setup.spawns.place).toBeTypeOf("function");
+    expect(setup.sacredTrees.place).toBeTypeOf("function");
   });
 });

@@ -23,6 +23,7 @@ import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
 import { SimulationSpeedResource } from "../../Core/Runtime/RuntimeResources";
 import { MapFacts } from "../../Map/main";
+import { ObjectivesResource } from "../../Objectives/main";
 import { WeatherOverrideResource } from "../../Weather/main";
 import { ReplicationInboxResource } from "../Resources/ReplicationInbox.resource";
 import { applyFrame } from "../Storage/Snapshot";
@@ -50,6 +51,7 @@ export class ReplicationApplySystem implements System {
     SimulationStepResource,
     SimulationSpeedResource,
     StaminaComponentType,
+    ObjectivesResource,
     CardHandComponentType,
     CardRulesResource,
     CardCatalogResource,

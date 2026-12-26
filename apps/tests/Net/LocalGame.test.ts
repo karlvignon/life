@@ -2,7 +2,22 @@ import { describe, expect, it } from "vitest";
 import { GameClient } from "@/game/code/App/GameClient";
 import { FakePlatform } from "@/game/code/Core/Runtime/FakePlatform";
 import { appliedTick } from "@/game/code/Net/main";
+import {
+  SACRED_TREE_CAPTURE_BEHAVIOR,
+  SACRED_TREE_CAPTURE_CYCLES,
+  SACRED_TREE_FIXTURE,
+  SACRED_TREE_GRANTED_BEHAVIORS,
+  SACRED_TREE_POINTS,
+} from "@/server/src/content/fixtures";
+import { NEUTRAL_PLAYER_ID } from "@/server/src/content/players";
+import {
+  BLUE_TEAM_ID,
+  playerIdOf,
+  RED_TEAM_ID,
+} from "@/server/src/content/roster";
+import { NEUTRAL_TEAM_ID } from "@/server/src/content/teams";
 import type { ErrorCode } from "@/server/src/contracts/errors";
+import { surround } from "@/server/src/engine/Testing/fixtures";
 import type { GameFact, ReplicationFrame } from "@/game/code/Net/main";
 import { LocalSession } from "../LocalSession";
 import { BUSY_GAME, BUSY_SCRIPT, BUSY_SCRIPT_TICKS } from "./busyGame";
@@ -178,5 +193,135 @@ describe("local game — the replica of a client", () => {
     client.frame(session.tickMs / 4);
 
     expect(session.frames).toHaveLength(before);
+  });
+});
+
+describe("local game — sacred trees", () => {
+  const [BLUE, RED] = [playerIdOf(1), playerIdOf(2)];
+  const TREES = [
+    { x: 4, y: 4 },
+    { x: 8, y: 8 },
+  ];
+  const CYCLES = SACRED_TREE_CAPTURE_CYCLES;
+
+  /** Un duel sur une petite carte : deux sacred-trees, à tenir tous les deux. */
+  function duel() {
+    return open(
+      new RecordedSession({
+        config: {
+          gridWidth: 13,
+          gridHeight: 13,
+          teamCount: 2,
+          playersPerTeam: 1,
+          sacredTreeCount: TREES.length,
+          sacredTreesToWin: TREES.length,
+        },
+        // Un cycle par pas.
+        match: { simulation: { initialSpeed: 20, minSpeed: 0, maxSpeed: 20 } },
+        layout: {
+          spawns: [
+            { playerId: BLUE, x: 1, y: 1 },
+            { playerId: RED, x: 11, y: 11 },
+          ],
+          sacredTrees: TREES,
+        },
+      }),
+    );
+  }
+
+  /** Le client tel qu'il montre la partie, après ce nombre de pas. */
+  function after(
+    { session, client, world }: ReturnType<typeof duel>,
+    steps = 0,
+  ) {
+    for (let step = 0; step < steps; step += 1) client.frame(session.tickMs);
+    const shown = worldStateOf(world);
+    expect(shown).toEqual(matchStateOf(session.engine.state));
+    return {
+      ...shown,
+      treeAt: ({ x, y }: { x: number; y: number }) =>
+        shown.cells.find((cell) => cell.x === x && cell.y === y)!,
+    };
+  }
+
+  it("starts with a spawn for each player and trees nobody holds", () => {
+    const game = duel();
+    game.client.frame(0);
+
+    const shown = after(game);
+
+    expect(shown.cells.filter((cell) => cell.playerId === BLUE)).toHaveLength(
+      1,
+    );
+    expect(shown.cells.filter((cell) => cell.playerId === RED)).toHaveLength(1);
+    for (const tree of TREES) {
+      expect(shown.treeAt(tree)).toMatchObject({
+        essenceId: SACRED_TREE_FIXTURE.essenceId,
+        playerId: NEUTRAL_PLAYER_ID,
+        teamId: NEUTRAL_TEAM_ID,
+      });
+    }
+    expect(shown.points).toEqual({ [BLUE]: 0, [RED]: 0 });
+    expect(shown.winnerTeamId).toBeNull();
+  });
+
+  it("shows the capture of a tree, its point, and the team that wins", () => {
+    const game = duel();
+    const { session } = game;
+    const [first, second] = TREES as [(typeof TREES)[0], (typeof TREES)[0]];
+    const blue = { playerId: BLUE, teamId: BLUE_TEAM_ID };
+    game.client.frame(0);
+
+    // Encerclé : la capture avance d'un cycle à chaque cycle.
+    surround(session.engine, first.x, first.y, blue);
+    const capturing = after(game, CYCLES - 1).treeAt(first);
+    expect(capturing.playerId).toBe(NEUTRAL_PLAYER_ID);
+    expect(capturing.behaviors).toEqual([
+      expect.objectContaining({
+        behaviorId: SACRED_TREE_CAPTURE_BEHAVIOR.id,
+        state: { kind: "capture-progress", playerId: BLUE, cycles: CYCLES - 1 },
+      }),
+    ]);
+
+    // Capturé : il est à ce joueur, avec ce que la capture lui accorde.
+    const captured = after(game, 1);
+    expect(captured.treeAt(first)).toMatchObject(blue);
+    expect(
+      captured.treeAt(first).behaviors.map(({ behaviorId }) => behaviorId),
+    ).toEqual([
+      SACRED_TREE_CAPTURE_BEHAVIOR.id,
+      ...SACRED_TREE_GRANTED_BEHAVIORS.map(({ id }) => id),
+    ]);
+    expect(captured.points).toEqual({ [BLUE]: SACRED_TREE_POINTS, [RED]: 0 });
+    expect(captured.winnerTeamId).toBeNull();
+
+    // Le second arbre : l'équipe tient ce qu'il faut, la partie est gagnée.
+    surround(session.engine, second.x, second.y, blue);
+    const won = after(game, CYCLES);
+    expect(won.points).toEqual({
+      [BLUE]: SACRED_TREE_POINTS * TREES.length,
+      [RED]: 0,
+    });
+    expect(won.winnerTeamId).toBe(BLUE_TEAM_ID);
+    expect(won.winnerTeamId).not.toBe(RED_TEAM_ID);
+
+    // Figée : le temps ne passe plus, et plus rien ne se joue.
+    session.send({
+      kind: "play-card",
+      playerId: RED,
+      cardId: "flora:flora-birth",
+      origin: { x: 9, y: 9 },
+      rotation: 0,
+    });
+    const frozen = after(game, 3);
+    expect(frozen.clock.cycle).toBe(won.clock.cycle);
+    expect(session.facts.at(-1)).toEqual({
+      type: "card:play-rejected",
+      payload: {
+        playerId: RED,
+        cardId: "flora:flora-birth",
+        reason: "MATCH_ENDED" satisfies ErrorCode,
+      },
+    });
   });
 });

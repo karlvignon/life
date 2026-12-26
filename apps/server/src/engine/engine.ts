@@ -1,4 +1,5 @@
 import type { CellIndex } from "../content/grid";
+import type { MatchLayout } from "../content/matchLayout";
 import type { PlayerId } from "../content/players";
 import { createAttributes } from "./attributes/modifiers";
 import { createBoard } from "./board/board";
@@ -12,17 +13,22 @@ import { setCardRules } from "./commands/setCardRules";
 import { setSpeed } from "./commands/setSpeed";
 import { setWeatherOverride } from "./commands/setWeatherOverride";
 import { matchContent } from "./content";
+import { placeStartingFixtures } from "./fixtures/fixtures";
+import { createObjectives, isOver } from "./objectives/objectives";
 import { createPlants } from "./plants/plants";
 import { createPlayer, type PlayerSeed } from "./player/player";
 import { resolveMatchRules, type MatchConfig } from "./rules";
 import { createSeason } from "./season/season";
+import { captureSystem } from "./systems/capture.system";
 import { clockSystem } from "./systems/clock.system";
 import { evolutionSystem } from "./systems/evolution.system";
 import { growthSystem } from "./systems/growth.system";
 import { lifecycleSystem } from "./systems/lifecycle.system";
 import { modifierExpirationSystem } from "./systems/modifierExpiration.system";
+import { scoreSystem } from "./systems/score.system";
 import { seasonSystem } from "./systems/season.system";
 import { staminaSystem } from "./systems/stamina.system";
+import { victorySystem } from "./systems/victory.system";
 import { weatherSystem } from "./systems/weather.system";
 import { weatherEffectsSystem } from "./systems/weatherEffects.system";
 import type {
@@ -50,6 +56,8 @@ export function createMatchState(config: MatchConfig = {}): MatchState {
     board: createBoard(rules.grid.width, rules.grid.height),
     attributes: createAttributes(),
     plants: createPlants(),
+    objectives: createObjectives(),
+    layout: null,
   };
 }
 
@@ -103,6 +111,15 @@ export class GameEngine {
   }
 
   /**
+   * Pose les fixtures de départ : le spawn de chaque joueur et les
+   * sacred-trees. À appeler une fois les joueurs entrés, avant le premier
+   * pas, avec la disposition que la room a fait choisir (`planMatchLayout`).
+   */
+  placeFixtures(layout: MatchLayout): void {
+    placeStartingFixtures(this.state, layout);
+  }
+
+  /**
    * Avance d'un pas. Ordre :
    *
    * 1. l'horloge, qui ouvre au plus un cycle ;
@@ -110,12 +127,30 @@ export class GameEngine {
    * 3. l'entretien du cycle : stamina, modificateurs échus ;
    * 4. les commandes, dans leur ordre d'arrivée : chacune voit la précédente ;
    * 5. la simulation du cycle : pousse, génération suivante, météo ;
-   * 6. le cycle de vie et la règle de mort, à chaque pas.
+   * 6. le cycle de vie et la règle de mort, à chaque pas ;
+   * 7. les objectifs : captures du cycle, points, puis vainqueur.
    *
-   * Les étapes 3 et 5 ne tournent que le pas où un cycle s'ouvre.
+   * Les étapes 3 et 5 ne tournent que le pas où un cycle s'ouvre, les
+   * captures et le vainqueur aussi.
+   *
+   * Une partie gagnée est figée : le temps n'y passe plus, et chaque
+   * commande est refusée avec `MATCH_ENDED`.
    */
   step(dtMs: number, commands: ReadonlyArray<Command>): StepResult {
     const { state } = this;
+    if (isOver(state.objectives)) {
+      state.tick += 1;
+      return {
+        rejections: commands.map(({ playerId, commandId }) => ({
+          playerId,
+          commandId,
+          code: "MATCH_ENDED",
+        })),
+        events: [],
+        touchedCells: drain(state.board.touched),
+        touchedModifiers: drain(state.attributes.touched),
+      };
+    }
 
     clockSystem(state, dtMs);
     seasonSystem(state);
@@ -142,6 +177,9 @@ export class GameEngine {
     evolutionSystem(state);
     weatherEffectsSystem(state);
     lifecycleSystem(state);
+    captureSystem(state);
+    scoreSystem(state);
+    victorySystem(state);
 
     state.tick += 1;
     return {

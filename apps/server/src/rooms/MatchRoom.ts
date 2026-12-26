@@ -54,9 +54,11 @@ type Intent = Command extends infer TCommand
  * lancée, les places sont à leurs joueurs : le joueur d'un compte, c'est ce
  * compte, et lui seul peut y revenir.
  *
- * Chaque joueur commence avec le deck de son compte, lu à son entrée. Une
- * carte qu'il crée en partie est gardée pour son compte après le pas qui l'a
- * acceptée : la partie n'attend jamais la base (R7).
+ * Au lancement, chaque joueur a son spawn posé et les sacred-trees sont en
+ * place, là où la politique de la room le décide. Chaque joueur commence
+ * avec le deck de son compte, lu à son entrée. Une carte qu'il crée en
+ * partie est gardée pour son compte après le pas qui l'a acceptée : la
+ * partie n'attend jamais la base (R7).
  */
 export abstract class MatchRoom extends Room<{
   state: MatchSchema;
@@ -250,6 +252,13 @@ export abstract class MatchRoom extends Room<{
         cards: deck?.createdCards,
       });
     }
+    // Chacun part d'un spawn déjà posé, et les sacred-trees sont en place.
+    engine.placeFixtures(
+      this.policy.layoutFor(
+        this.config,
+        this.seats.view.map(({ playerId }) => playerId),
+      ),
+    );
     this.engine = engine;
     this.phase = "playing";
     syncMatch(engine.state, this.state);

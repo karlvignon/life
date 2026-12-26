@@ -6,6 +6,8 @@ import type { ClientMessages } from "../contracts/messages";
 import { MATCH_LIST_ROOM, MATCH_ROOM } from "../contracts/rooms";
 import type { CustomCardDraft } from "../content/cards/CustomCard";
 import { BUILT_IN_CARDS, COLLECTION_SIZE, DEFAULT_DECK } from "../content/deck";
+import { SACRED_TREE_ESSENCE_ID, SPAWN_FIXTURE } from "../content/fixtures";
+import { unpackIndex, type CellOffset } from "../content/grid";
 import type { LobbyStatus } from "../content/lobby";
 import {
   DEFAULT_LOBBY_CONFIG,
@@ -13,11 +15,14 @@ import {
   seatCount,
   type LobbyConfig,
 } from "../content/lobbyConfig";
+import { roomForCard } from "../content/Testing/cardRoom";
+import { NEUTRAL_OWNER_RANK } from "../content/players";
 import type { MatchSchema } from "../schema/MatchSchema";
 import { startTestServer, type TestServer } from "./Testing/testServer";
 
 /** Petite carte : la room n'a pas besoin de plus pour être observée. */
 const SMALL = {
+  ...DEFAULT_LOBBY_CONFIG,
   gridWidth: 12,
   gridHeight: 12,
   staminaRecoveryPerCycle: DEFAULT_LOBBY_CONFIG.staminaRecoveryPerCycle + 1,
@@ -172,6 +177,38 @@ async function running(...seats: Seat[]): Promise<void> {
       ),
     "the game to run",
   );
+}
+
+/** Cases des cellules que ce client voit, avec leur essence et leur joueur. */
+function cellsOf({ state }: Seat) {
+  const width = state.config.get("gridWidth")!;
+  return [...state.cells.entries()].map(([key, cell]) => ({
+    ...unpackIndex(Number(key), width),
+    essenceId: cell.essenceId,
+    owner: cell.owner,
+  }));
+}
+
+/** Le spawn que la partie a posé pour le joueur de ce client. */
+function spawnOf(of: Seat): CellOffset {
+  const rank = of.state.players.get(of.accountId)!.rank;
+  const spawn = cellsOf(of).find(
+    (cell) => cell.owner === rank && cell.essenceId === SPAWN_FIXTURE.essenceId,
+  );
+  if (!spawn) throw new Error("this player has no spawn");
+  return spawn;
+}
+
+/** Où ce joueur peut poser cette carte : près de son spawn, sur du libre. */
+function roomFor(of: Seat, cardId: string): CellOffset {
+  return roomForCard(cardId, {
+    near: spawnOf(of),
+    taken: cellsOf(of),
+    grid: {
+      width: of.state.config.get("gridWidth")!,
+      height: of.state.config.get("gridHeight")!,
+    },
+  });
 }
 
 /** Laisse au serveur le temps d'un aller-retour et de quelques pas. */
@@ -505,6 +542,36 @@ describe("MatchRoom — playing", () => {
     }
   });
 
+  it("starts with a spawn for each player, and the sacred trees of its lobby", async () => {
+    await serve(true);
+    const a = await create({ ...DUEL, sacredTreeCount: 4 });
+    const b = await quickJoin();
+    await launch(a);
+    await running(a, b);
+
+    for (const client of [a, b]) {
+      const cells = cellsOf(client);
+      const spawns = cells.filter(
+        ({ essenceId }) => essenceId === SPAWN_FIXTURE.essenceId,
+      );
+      const trees = cells.filter(
+        ({ essenceId }) => essenceId === SACRED_TREE_ESSENCE_ID,
+      );
+      // Un spawn par joueur, à lui ; les arbres ne sont à personne.
+      expect(spawns.map(({ owner }) => owner).sort()).toEqual([0, 1]);
+      expect(trees).toHaveLength(4);
+      expect(trees.map(({ owner }) => owner)).toEqual(
+        trees.map(() => NEUTRAL_OWNER_RANK),
+      );
+      expect(cells).toHaveLength(spawns.length + trees.length);
+      expect(spawnOf(a)).not.toEqual(spawnOf(b));
+    }
+    // Personne n'a la carte Spawn : la partie a posé le sien à chacun.
+    expect(handOf(a)).toEqual(DEFAULT_DECK);
+    expect(a.state.winnerTeamId).toBe("");
+    expect(a.state.players.get(a.accountId)!.points).toBe(0);
+  });
+
   it("makes each account the player of its seat", async () => {
     await serve(true);
     const ada = await visitor("Ada");
@@ -630,26 +697,52 @@ describe("MatchRoom — commands", () => {
     await running(a, b);
     await until(() => handOf(b).length > 0, "a hand");
     const commandId = nextCommandId();
+    const cardId = handOf(b)[0]!;
+    const before = new Set(a.state.cells.keys());
 
+    // Dans la portée de son spawn : c'est de là qu'il sème.
     b.send("playCard", {
       commandId,
-      cardId: handOf(b)[0]!,
-      x: 5,
-      y: 5,
+      cardId,
+      ...roomFor(b, cardId),
       rotation: 0,
     });
 
     await until(() => b.events.length > 0, "the answer");
     expect(b.events[0]).toEqual({
       type: "cardPlayed",
-      payload: { commandId, cardId: handOf(b)[0] },
+      payload: { commandId, cardId },
     });
-    await until(() => a.state.cells.size > 0, "the cells");
+    await until(() => a.state.cells.size > before.size, "the cells");
     // Ses cellules sont à lui : par son rang, le second de la partie.
     const owners = new Set(
-      [...a.state.cells.values()].map((cell) => cell.owner),
+      [...a.state.cells.entries()]
+        .filter(([key]) => !before.has(key))
+        .map(([, cell]) => cell.owner),
     );
     expect([...owners]).toEqual([a.state.players.get(b.accountId)!.rank]);
+  });
+
+  it("refuses a card played away from the spawn of its player", async () => {
+    await serve(true);
+    const a = await create({ ...SOLO, gridWidth: 40, gridHeight: 40 });
+    await launch(a);
+    await running(a);
+    await until(() => handOf(a).length > 0, "a hand");
+    const spawn = spawnOf(a);
+    const commandId = nextCommandId();
+
+    // Le coin de la carte le plus loin de son spawn : hors de sa portée.
+    a.send("playCard", {
+      commandId,
+      cardId: handOf(a)[0]!,
+      x: spawn.x < 20 ? 34 : 2,
+      y: spawn.y < 20 ? 34 : 2,
+      rotation: 0,
+    });
+
+    await until(() => a.rejections().length > 0, "the refusal");
+    expect(a.rejections()).toEqual([{ commandId, code: "OUT_OF_SEED_RANGE" }]);
   });
 
   it("tells its sender why a command changed nothing", async () => {

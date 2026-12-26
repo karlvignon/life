@@ -17,17 +17,12 @@ export function nextSequenceOffset(
   catalog: BehaviorCatalog,
 ): Readonly<CellOffset> | undefined {
   for (const instance of instances) {
-    const cursor = instance.state?.cursor;
-    if (
-      instance.state?.kind !== "sequence-cursor" ||
-      !Number.isSafeInteger(cursor) ||
-      cursor! < 0
-    ) {
-      continue;
-    }
+    if (instance.state?.kind !== "sequence-cursor") continue;
+    const { cursor } = instance.state;
+    if (!Number.isSafeInteger(cursor) || cursor < 0) continue;
     const definition = catalog.find(instance.behaviorId);
     if (definition?.kind !== "cell.relative-sequence") continue;
-    return definition.offsets[cursor! % definition.offsets.length];
+    return definition.offsets[cursor % definition.offsets.length];
   }
   return undefined;
 }
@@ -45,5 +40,8 @@ export function inheritBehaviorState(
             cursor: (state.cursor + 1) % definition.offsets.length,
           })
         : state;
+    case "capture-progress":
+      // Une capture en cours est celle de la cellule, pas de sa descendance.
+      return state;
   }
 }

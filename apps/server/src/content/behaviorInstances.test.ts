@@ -25,6 +25,17 @@ describe("behavior instances on the wire", () => {
         inheritanceRemaining: -1,
         state: { kind: "sequence-cursor", cursor: 7 },
       },
+      {
+        behaviorId: "capture",
+        inheritanceRemaining: 0,
+        state: { kind: "capture-progress", playerId: "account-ada", cycles: 4 },
+      },
+      // Un joueur dont l'identifiant ressemble à un nombre reste un joueur.
+      {
+        behaviorId: "capture-2",
+        inheritanceRemaining: 0,
+        state: { kind: "capture-progress", playerId: "7", cycles: 0 },
+      },
     ];
 
     expect(decodeBehaviorInstances(encodeBehaviorInstances(instances))).toEqual(

@@ -1,4 +1,3 @@
-import { BLIND_SEEDING_BEHAVIOR_ID } from "./behaviors";
 import { CARD_DEFINITIONS } from "./cards/Card.catalog";
 import type { CardDefinition, CardId } from "./cards/Card.type";
 import { SELECTABLE_ESSENCE_FAMILY_IDS } from "./cards/CardCatalog";
@@ -16,10 +15,18 @@ export const DECK_SIZE = 8;
 /** Nombre de cartes créées qu'un compte garde, au plus. */
 export const COLLECTION_SIZE = 30;
 
-/** Cartes du jeu que tout joueur peut mettre dans son deck. */
+/** Famille des cellules que la partie pose elle-même : hors de tout deck. */
+const FIXTURE_FAMILY_ID = "fixture";
+
+/**
+ * Cartes du jeu que tout joueur peut mettre dans son deck. Une fixture n'en
+ * est pas : le spawn de chacun est posé au lancement de la partie.
+ */
 export const BUILT_IN_CARDS: ReadonlyArray<CardDefinition> = Object.freeze(
-  CARD_DEFINITIONS.filter(({ familyId }) =>
-    SELECTABLE_ESSENCE_FAMILY_IDS.includes(familyId),
+  CARD_DEFINITIONS.filter(
+    ({ familyId }) =>
+      familyId !== FIXTURE_FAMILY_ID &&
+      SELECTABLE_ESSENCE_FAMILY_IDS.includes(familyId),
   ),
 );
 
@@ -77,20 +84,6 @@ export function resolveDeck(
     cardIds,
     createdCards: created.filter(({ id }) => cardIds.includes(id)),
   };
-}
-
-/**
- * Vrai si une carte du deck se pose sans alliée à portée : sans elle, le
- * joueur ne peut commencer que dans la portée d'un coéquipier.
- */
-export function deckHasOpener(cardIds: ReadonlyArray<CardId>): boolean {
-  return BUILT_IN_CARDS.some(
-    ({ id, behaviors = [] }) =>
-      cardIds.includes(id) &&
-      behaviors.some(
-        ({ id: behaviorId }) => behaviorId === BLIND_SEEDING_BEHAVIOR_ID,
-      ),
-  );
 }
 
 function knownCardIds(created: ReadonlyArray<CustomCardDraft>): Set<CardId> {

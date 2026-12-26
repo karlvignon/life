@@ -22,6 +22,7 @@ import type { SeasonConfig } from "../content/seasons";
 import type { SimulationSpeedConfig } from "../content/simulationSpeed";
 import type { CardRules } from "./cards/cards";
 import { resolveSpeedBounds, type SpeedBounds } from "./clock/clock";
+import type { VictoryRules } from "./objectives/objectives";
 import { resolveSeasonRules, type SeasonRules } from "./season/season";
 import { DEFAULT_WEATHER_CONFIG, type WeatherConfig } from "./weather/weather";
 
@@ -52,6 +53,11 @@ export interface MatchConfig {
    * cartes déclarent : pour une variante de jeu, ou un test de règle.
    */
   readonly extraBehaviors?: ReadonlyArray<Readonly<CellBehaviorDefinition>>;
+  /**
+   * Ce qu'il faut pour gagner. Absent, ou zéro sacred-tree à tenir : la
+   * partie n'a pas de vainqueur et ne s'arrête pas.
+   */
+  readonly victory?: VictoryRules;
 }
 
 /**
@@ -70,10 +76,16 @@ export interface MatchRules {
   readonly playersPerTeam: number;
   readonly initialHand: ReadonlyArray<CardId> | null;
   readonly extraBehaviors: ReadonlyArray<Readonly<CellBehaviorDefinition>>;
+  /** null : la partie n'a pas de vainqueur. */
+  readonly victory: VictoryRules | null;
 }
 
 export function resolveMatchRules(config: MatchConfig = {}): MatchRules {
   const roster = config.roster ?? DEFAULT_ROSTER_SHAPE;
+  const sacredTrees = config.victory?.sacredTrees ?? 0;
+  if (!Number.isSafeInteger(sacredTrees) || sacredTrees < 0) {
+    throw new RangeError("sacred trees to win must be a non-negative integer");
+  }
   if (
     !Number.isSafeInteger(roster.playersPerTeam) ||
     roster.playersPerTeam < 1
@@ -97,5 +109,6 @@ export function resolveMatchRules(config: MatchConfig = {}): MatchRules {
     playersPerTeam: roster.playersPerTeam,
     initialHand: config.initialHand ? [...config.initialHand] : null,
     extraBehaviors: structuredClone(config.extraBehaviors ?? []),
+    victory: sacredTrees > 0 ? { sacredTrees } : null,
   };
 }

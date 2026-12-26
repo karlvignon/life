@@ -37,6 +37,7 @@ export function gameRulesOf(config: GameConfig): GameRulesConfig {
     customCards: config.customCards,
     initialHand: config.initialHand,
     cardRules: config.cardRules,
+    victory: config.victory,
   };
 }
 
@@ -65,5 +66,6 @@ export function withGameRules(
     customCards: rules.customCards,
     initialHand: rules.initialHand,
     cardRules: rules.cardRules,
+    victory: rules.victory,
   };
 }

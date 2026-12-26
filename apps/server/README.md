@@ -78,6 +78,8 @@ liste des salles (salle `MATCH_LIST_ROOM`).
 | `takeSeat`           | change de place, avant le lancement                                                               |
 | `startMatch`         | demandé par l'hôte, refusé à tout autre ou s'il reste une place libre. Le moteur est créé, les joueurs ajoutés dans l'ordre des places, l'état projeté dans le Schema |
 | lancement, suite     | chaque joueur reçoit le deck de son compte, lu à son entrée : sa main de départ, et les cartes créées qu'elle cite |
+| lancement, fixtures  | la politique tire les cases de départ (`layoutFor`) : un spawn par joueur, les sacred-trees ; le moteur les pose (`placeFixtures`) avant la première projection |
+| partie gagnée        | le moteur se fige : le Schema porte l'équipe gagnante (`winnerTeamId`), chaque commande est refusée avec `MATCH_ENDED`. La salle reste ouverte |
 | chaque pas           | les commandes reçues passent au moteur dans l'ordre d'arrivée, puis `syncMatch` reporte dans le Schema ce que le pas a touché |
 | commande de jeu      | un message par action (`playCard`, `createCard`, `clearMap`…), validé par son Dto : une forme invalide ferme la connexion (4002). Le joueur est celui du compte, jamais lu dans le message |
 | réponse              | `cardPlayed`, `cardCreated` ou `commandRejected { commandId, code }` au seul émetteur ; `mapCleared` à tous |
@@ -115,6 +117,33 @@ d'un deck (`deckIssues`), deck par défaut (les cartes `inStartingHand`).
 
 Un deck gardé se relit à chaque partie (`resolveDeck`) : une carte supprimée
 en sort, et s'il n'en reste aucune c'est le deck par défaut.
+
+## Déroulement d'une partie
+
+Une partie commence avec ses fixtures posées (`content/fixtures.ts`) :
+
+- un **spawn** par joueur, à lui : sa portée de semis accueille ses premières
+  cartes. La carte Spawn reste au catalogue mais n'est plus donnée ;
+- des **sacred-trees** (`sacredTreeCount`), à personne (`NEUTRAL_PLAYER_ID`),
+  protégés des dégâts comme un spawn.
+
+Leurs cases viennent de fonctions de placement injectées par le lobby :
+`fixtureSetupOf(config)` (`content/lobbyConfig.ts`) en donne une par type de
+fixture (`FixturePlacement`, `content/matchLayout.ts`). Une fonction reçoit
+ce qu'il lui faut pour choisir (`PlacementRequest` : combien, la grille, les
+cases déjà prises, l'aléa) ; la carte s'y ajoutera. Le moteur ne tire aucun
+aléa : il reçoit des positions (`MatchLayout`).
+
+Un sacred-tree se **capture**. Son comportement `cell.capturable` porte sa
+condition (`surrounded` : ses huit voisines à un même joueur pendant
+`SACRED_TREE_CAPTURE_CYCLES` cycles de suite) et ce que la capture lui
+accorde (`grants` : une portée de semis de `SACRED_TREE_SEED_RANGE`, et un
+point par `cell.score`). Un arbre capturé se recapture : propriétaire,
+portée et point passent au nouveau joueur.
+
+L'équipe dont les joueurs tiennent `sacredTreesToWin` sacred-trees gagne.
+Systèmes : `engine/systems/capture.system.ts`, `score.system.ts`,
+`victory.system.ts`, après le cycle de vie.
 
 ## Ajouter un réglage de lobby
 

@@ -3,6 +3,12 @@ import { decodeBehaviorInstances } from "../../../content/behaviorInstances";
 import type { CustomCardDraft } from "../../../content/cards/CustomCard";
 import { packIndex, unpackIndex } from "../../../content/grid";
 import { lifeIdOf } from "../../../content/lives";
+import {
+  NEUTRAL_OWNER_RANK,
+  NEUTRAL_PLAYER_ID,
+} from "../../../content/players";
+import { NEUTRAL_TEAM_ID } from "../../../content/teams";
+import { pointsOf } from "../../../engine/objectives/objectives";
 import type { CellState } from "../../../engine/board/board";
 import type { MatchState } from "../../../engine/types";
 import type { MatchSchema } from "../../../schema/MatchSchema";
@@ -10,6 +16,8 @@ import type { MatchSchema } from "../../../schema/MatchSchema";
 /** Une partie en données simples, comparable d'un côté à l'autre du réseau. */
 export interface ReadMatch {
   tick: number;
+  /** Équipe gagnante ; null tant que la partie se joue. */
+  winnerTeamId: string | null;
   clock: { cycle: number; stepsPerSecond: number };
   weather: {
     snapshot: MatchState["weather"]["snapshot"];
@@ -23,6 +31,7 @@ export interface ReadMatch {
     stamina: number;
     maximumStamina: number;
     handCount: number;
+    points: number;
   }[];
   /** Par index de case. */
   cells: Omit<CellState, "newborn">[];
@@ -51,6 +60,7 @@ export function readEngine(state: MatchState): ReadMatch {
   const { width } = state.board;
   return {
     tick: state.tick,
+    winnerTeamId: state.objectives.winnerTeamId,
     clock: {
       cycle: state.clock.cycle,
       stepsPerSecond: state.clock.stepsPerSecond,
@@ -67,6 +77,7 @@ export function readEngine(state: MatchState): ReadMatch {
       stamina: player.stamina,
       maximumStamina: player.maximumStamina,
       handCount: player.hand.length,
+      points: pointsOf(state.objectives, player.id),
     })),
     cells: [...state.board.cells.values()]
       .map((cell) => ({
@@ -106,6 +117,7 @@ export function readSchema(schema: MatchSchema, width: number): ReadMatch {
   const { weather } = schema;
   return {
     tick: schema.tick,
+    winnerTeamId: schema.winnerTeamId === "" ? null : schema.winnerTeamId,
     clock: {
       cycle: schema.clock.cycle,
       stepsPerSecond: schema.clock.stepsPerSecond,
@@ -133,12 +145,17 @@ export function readSchema(schema: MatchSchema, width: number): ReadMatch {
       stamina: player.stamina,
       maximumStamina: player.maximumStamina,
       handCount: player.handCount,
+      points: player.points,
     })),
     cells: [...schema.cells.entries()]
       .map(([key, cell]) => ({ index: Number(key), cell }))
       .sort((left, right) => left.index - right.index)
       .map(({ index, cell }) => {
-        const owner = players[cell.owner]!;
+        // Le rang neutre ne désigne aucun joueur : la cellule n'est à personne.
+        const owner =
+          cell.owner === NEUTRAL_OWNER_RANK
+            ? { id: NEUTRAL_PLAYER_ID, player: { teamId: NEUTRAL_TEAM_ID } }
+            : players[cell.owner]!;
         return {
           ...unpackIndex(index, width),
           lifeId: lifeIdOf(cell.sequence),

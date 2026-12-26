@@ -1,4 +1,6 @@
+import { STARTING_SEED_RANGE_VALUE } from "./cards/SeedRange";
 import { DEFAULT_GRID_HEIGHT, DEFAULT_GRID_WIDTH } from "./mapGrid";
+import { scatterPlacement, type FixtureSetup } from "./matchLayout";
 import {
   DEFAULT_MAXIMUM_STAMINA,
   DEFAULT_STAMINA_RECOVERY_PER_CYCLE,
@@ -56,6 +58,20 @@ export const LOBBY_CONFIG_FIELDS = {
     min: 0,
     max: DEFAULT_MAXIMUM_STAMINA,
     default: DEFAULT_STAMINA_RECOVERY_PER_CYCLE,
+    step: 1,
+  },
+  sacredTreeCount: {
+    label: "Sacred trees",
+    min: 0,
+    max: 9,
+    default: 3,
+    step: 1,
+  },
+  sacredTreesToWin: {
+    label: "Sacred trees to win",
+    min: 1,
+    max: 9,
+    default: 2,
     step: 1,
   },
 } as const satisfies Record<string, LobbyConfigField>;
@@ -129,5 +145,47 @@ export function matchSettingsOf(config: LobbyConfig) {
     },
     map: { gridWidth: config.gridWidth, gridHeight: config.gridHeight },
     gameData: { staminaRecoveryPerCycle: config.staminaRecoveryPerCycle },
+    victory: { sacredTrees: sacredTreesToWinOf(config) },
+  };
+}
+
+/**
+ * Sacred-trees qu'une équipe doit tenir pour gagner : jamais plus qu'il n'y
+ * en a sur la carte. 0 quand le lobby n'en pose aucun : personne ne gagne.
+ */
+export function sacredTreesToWinOf(config: LobbyConfig): number {
+  return Math.min(config.sacredTreesToWin, config.sacredTreeCount);
+}
+
+/**
+ * Où un spawn peut tomber : loin des bords, pour que sa portée de semis
+ * reste dans la carte, et loin des autres, pour que chacun ait sa zone.
+ */
+const SPAWN_PLACEMENT = scatterPlacement({
+  margin: 2,
+  spacing: 2 * STARTING_SEED_RANGE_VALUE + 1,
+});
+
+/**
+ * Où un sacred-tree peut tomber : jamais au bord (ses huit voisines doivent
+ * exister pour qu'on l'encercle), et hors de la portée d'un spawn.
+ */
+const SACRED_TREE_PLACEMENT = scatterPlacement({
+  margin: 2,
+  spacing: STARTING_SEED_RANGE_VALUE + 1,
+});
+
+/**
+ * Fixtures que ce lobby pose au lancement, et la fonction qui choisit leurs
+ * cases : c'est ici qu'un positionnement s'injecte et se remplace. À part de
+ * `matchSettingsOf`, qui doit rester une donnée que le client relit.
+ */
+export function fixtureSetupOf(config: LobbyConfig): FixtureSetup {
+  return {
+    spawns: { place: SPAWN_PLACEMENT },
+    sacredTrees: {
+      count: config.sacredTreeCount,
+      place: SACRED_TREE_PLACEMENT,
+    },
   };
 }

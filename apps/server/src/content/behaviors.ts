@@ -7,6 +7,7 @@ import {
 } from "./effects";
 import type { EssenceId } from "./essences";
 import type { CellOffset } from "./grid";
+import type { PlayerId } from "./players";
 import {
   validateModifierDefinition,
   type ModifierDefinition,
@@ -27,7 +28,7 @@ import {
  * - `weather.*` : réaction à la météo ; porté par une essence ;
  * - `lifecycle.*` : effets à la naissance, à chaque cycle, à la mort ;
  * - `cell.*` : ce que la cellule porte en propre (modificateurs innés, suite
- *   de naissances, marqueur).
+ *   de naissances, marqueur, capture, points).
  *
  * Ajouter un comportement : sa forme ici, sa ligne dans
  * `validateBehaviorDefinition` (le compilateur la réclame), puis son
@@ -160,13 +161,53 @@ export interface PassiveBehaviorDefinition extends BehaviorDefinitionBase {
   readonly kind: "cell.passive";
 }
 
+/**
+ * Ce qu'il faut pour capturer une cellule. Chaque cellule capturable porte
+ * la sienne ; une nouvelle condition est une variante de plus.
+ *
+ * - `surrounded` : ses huit voisines sont des cellules d'un même joueur,
+ *   pendant `cycles` cycles de suite. Un cycle où ce n'est plus vrai, ou plus
+ *   au même joueur, repart de zéro.
+ */
+export type CaptureCondition = {
+  readonly type: "surrounded";
+  readonly cycles: number;
+};
+
+/**
+ * La cellule se capture : le joueur qui remplit `condition` en devient le
+ * propriétaire, et un autre peut la lui reprendre de la même façon.
+ *
+ * `grants` nomme les comportements que la capture active : la cellule les
+ * porte dès sa première capture et les garde ensuite, au service de son
+ * propriétaire du moment.
+ */
+export interface CapturableBehaviorDefinition extends BehaviorDefinitionBase {
+  readonly kind: "cell.capturable";
+  readonly condition: CaptureCondition;
+  /** Identifiants de comportements qu'une cellule peut porter. */
+  readonly grants: ReadonlyArray<string>;
+}
+
+/**
+ * Tant que la cellule le porte, elle vaut `points` points à son
+ * propriétaire. Le score d'un joueur se déduit de ses cellules : il n'est
+ * jamais ajouté ni retiré à la main.
+ */
+export interface ScoreBehaviorDefinition extends BehaviorDefinitionBase {
+  readonly kind: "cell.score";
+  readonly points: number;
+}
+
 export type BehaviorDefinition =
   | EvolutionBehaviorDefinition
   | WeatherBehaviorDefinition
   | LifecycleBehaviorDefinition
   | CellModifiersBehaviorDefinition
   | RelativeSequenceDefinition
-  | PassiveBehaviorDefinition;
+  | PassiveBehaviorDefinition
+  | CapturableBehaviorDefinition
+  | ScoreBehaviorDefinition;
 
 /**
  * Comportements qu'une carte peut donner à ses cellules. Les règles
@@ -177,7 +218,9 @@ export type CellBehaviorDefinition =
   | LifecycleBehaviorDefinition
   | CellModifiersBehaviorDefinition
   | RelativeSequenceDefinition
-  | PassiveBehaviorDefinition;
+  | PassiveBehaviorDefinition
+  | CapturableBehaviorDefinition
+  | ScoreBehaviorDefinition;
 
 const CELL_BEHAVIOR_KINDS: ReadonlySet<BehaviorDefinition["kind"]> = new Set<
   CellBehaviorDefinition["kind"]
@@ -187,7 +230,16 @@ const CELL_BEHAVIOR_KINDS: ReadonlySet<BehaviorDefinition["kind"]> = new Set<
   "cell.modifiers",
   "cell.relative-sequence",
   "cell.passive",
+  "cell.capturable",
+  "cell.score",
 ]);
+
+/** Vrai pour un comportement qu'une cellule peut porter. */
+export function isCellBehaviorDefinition(
+  definition: Readonly<BehaviorDefinition>,
+): definition is CellBehaviorDefinition {
+  return CELL_BEHAVIOR_KINDS.has(definition.kind);
+}
 
 /**
  * Semis à l'aveugle : la cellule posée n'a pas besoin d'une alliée à portée.
@@ -208,11 +260,22 @@ export const BLIND_SEEDING_BEHAVIOR_ID = BLIND_SEEDING_BEHAVIOR.id;
  * change au fil de la partie. Sa configuration reste dans sa définition de
  * catalogue.
  */
-export type BehaviorState = {
-  /** Position dans une suite de naissances (`cell.relative-sequence`). */
-  readonly kind: "sequence-cursor";
-  readonly cursor: number;
-};
+export type BehaviorState =
+  | {
+      /** Position dans une suite de naissances (`cell.relative-sequence`). */
+      readonly kind: "sequence-cursor";
+      readonly cursor: number;
+    }
+  | {
+      /**
+       * Capture en cours (`cell.capturable`) : le joueur qui remplit la
+       * condition, et depuis combien de cycles de suite. Absent quand
+       * personne ne la remplit.
+       */
+      readonly kind: "capture-progress";
+      readonly playerId: PlayerId;
+      readonly cycles: number;
+    };
 
 /**
  * Comportement porté par une cellule : son identifiant de catalogue, le
@@ -309,6 +372,22 @@ export function validateBehaviorDefinition(
       validateSequence(definition.offsets);
       definition.offsets.forEach(validateEffectTarget);
       return;
+    case "cell.capturable":
+      validateCaptureCondition(definition.condition);
+      if (
+        new Set(definition.grants).size !== definition.grants.length ||
+        definition.grants.some((id) => !id.trim() || id === definition.id)
+      ) {
+        throw new RangeError(
+          "granted behavior ids must be unique, non-empty and not the behavior itself",
+        );
+      }
+      return;
+    case "cell.score":
+      if (!Number.isSafeInteger(definition.points) || definition.points < 0) {
+        throw new RangeError("score points must be a non-negative integer");
+      }
+      return;
     default:
       throw new RangeError(
         `unknown behavior kind: ${String((definition as { kind: unknown }).kind)}`,
@@ -320,12 +399,25 @@ export function validateBehaviorDefinition(
 export function validateCellBehaviorDefinition(
   definition: Readonly<CellBehaviorDefinition>,
 ): void {
+  // Ce qui arrive d'un client n'a pas forcément le type qu'il annonce.
   if (!CELL_BEHAVIOR_KINDS.has(definition.kind)) {
     throw new RangeError(
       `a cell cannot carry a behavior of kind ${String(definition.kind)}`,
     );
   }
   validateBehaviorDefinition(definition);
+}
+
+function validateCaptureCondition(condition: Readonly<CaptureCondition>): void {
+  switch (condition.type) {
+    case "surrounded":
+      validateInterval(condition.cycles);
+      return;
+    default:
+      throw new RangeError(
+        `unknown capture condition: ${String((condition as { type: unknown }).type)}`,
+      );
+  }
 }
 
 /** Un modificateur inné se porte sur une cellule : pas d'attribut de case. */

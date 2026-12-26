@@ -283,7 +283,7 @@ describe("CardCatalog", () => {
     ).toThrow("card catalog needs at least one selectable family");
   });
 
-  it("declares the spawn card as a single-use fixture given to every player", () => {
+  it("declares the spawn card as a single-use fixture no player is dealt", () => {
     const catalog = new CardCatalog(createCatalogs().essences);
     const spawn = catalog.getCard("fixture:spawn")!;
 
@@ -291,7 +291,8 @@ describe("CardCatalog", () => {
       label: "Spawn",
       familyId: "fixture",
       consumable: true,
-      inStartingHand: true,
+      // Le spawn de chaque joueur est posé au lancement de la partie.
+      inStartingHand: false,
       staminaCost: CARD_COST.cell,
     });
     // Une cellule au centre d'une grille 3×3.
@@ -306,7 +307,6 @@ describe("CardCatalog", () => {
     expect(
       catalog.cards.filter((card) => card.inStartingHand).map(({ id }) => id),
     ).toEqual([
-      "fixture:spawn",
       "mushroom:mushroom-birth",
       "flora:flora-birth",
       "flora:toxic-bloom",

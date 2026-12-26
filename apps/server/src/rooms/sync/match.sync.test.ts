@@ -1,13 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { CARD_POWERS } from "../../content/cards/CardPower";
+import {
+  SACRED_TREE_CAPTURE_BEHAVIOR,
+  SACRED_TREE_CAPTURE_CYCLES,
+  SACRED_TREE_ESSENCE_ID,
+  SACRED_TREE_POINTS,
+} from "../../content/fixtures";
+import type { MatchLayout } from "../../content/matchLayout";
+import { NEUTRAL_OWNER_RANK, NEUTRAL_PLAYER_ID } from "../../content/players";
 import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
 import { SIMULATION_TICK_MS } from "../../content/simulationSpeed";
 import { GameEngine } from "../../engine/engine";
 import {
+  BLUE_PLAYER,
+  createTestEngine,
   createTestEngineWith,
+  RED_PLAYER,
   spawnCells,
   stepOnce,
   stepWithoutCycle,
+  surround,
 } from "../../engine/Testing/fixtures";
 import type { Command, StepResult } from "../../engine/types";
 import {
@@ -34,9 +46,20 @@ const powerOf = (familyId: string): string =>
     (familyIds as ReadonlyArray<string>).includes(familyId),
   )!.id;
 
+/**
+ * Disposition de départ : le spawn de chacun, d'où il sème, et un
+ * sacred-tree, qui n'est à personne.
+ */
+const LAYOUT: MatchLayout = {
+  spawns: [
+    { playerId: ADA, x: 4, y: 4 },
+    { playerId: BOB, x: 10, y: 7 },
+  ],
+  sacredTrees: [{ x: 14, y: 10 }],
+};
+
 /** Une partie qui touche à tout ce que le Schema transporte. */
 const SCRIPT: Readonly<Record<number, Command[]>> = {
-  1: [play(ADA, "fixture:spawn", 3, 3), play(BOB, "fixture:spawn", 9, 6)],
   2: [
     play(ADA, "flora:flora-birth", 2, 1),
     play(BOB, "mushroom:mushroom-birth", 9, 8),
@@ -93,6 +116,7 @@ function setup() {
   });
   engine.addPlayer(ADA, { teamId: BLUE_TEAM_ID, label: "Ada" });
   engine.addPlayer(BOB, { teamId: RED_TEAM_ID, label: "Bob" });
+  engine.placeFixtures(LAYOUT);
   const schema = new MatchSchema();
   syncMatch(engine.state, schema);
   const link = createSchemaLink(schema);
@@ -310,7 +334,7 @@ describe("syncMatch", () => {
     );
   });
 
-  it("empties the map of every client when it is cleared", () => {
+  it("leaves every client the starting fixtures only when the map is cleared", () => {
     const { engine, link, step } = setup();
     const client = link.join();
     // Jusqu'à ce que des cellules adultes aient posé leurs modificateurs.
@@ -322,7 +346,9 @@ describe("syncMatch", () => {
 
     step([{ type: "clearMap", playerId: ADA, commandId: "clear" }], 0);
 
-    expect(client.state.cells.size).toBe(0);
+    expect(client.state.cells.size).toBe(
+      LAYOUT.spawns.length + LAYOUT.sacredTrees.length,
+    );
     expect(client.state.modifiers.size).toBe(0);
     expect(readSchema(client.state, WIDTH)).toEqual(readEngine(engine.state));
   });
@@ -342,6 +368,56 @@ describe("syncMatch", () => {
 
     expect(schema.cells.size).toBe(0);
     expect(schema.modifiers.size).toBe(0);
+  });
+
+  it("follows a sacred tree from nobody to its captor, with the points and the winner", () => {
+    const engine = createTestEngine({ size: 9, victory: { sacredTrees: 1 } });
+    engine.placeFixtures({ spawns: [], sacredTrees: [{ x: 4, y: 4 }] });
+    const schema = new MatchSchema();
+    syncMatch(engine.state, schema);
+    const link = createSchemaLink(schema);
+    const client = link.join();
+    const step = () => {
+      syncMatch(engine.state, schema, stepOnce(engine));
+      link.flush();
+    };
+    const seen = () => readSchema(client.state, 9);
+    const treeOf = (match: ReturnType<typeof seen>) =>
+      match.cells.find(
+        ({ essenceId }) => essenceId === SACRED_TREE_ESSENCE_ID,
+      )!;
+    const tree = String(4 * 9 + 4);
+
+    // À personne : un rang qui n'est celui d'aucun joueur.
+    expect(client.state.cells.get(tree)!.owner).toBe(NEUTRAL_OWNER_RANK);
+    expect(treeOf(seen()).playerId).toBe(NEUTRAL_PLAYER_ID);
+
+    surround(engine, 4, 4);
+    step();
+    // La capture en cours se lit dans ses comportements.
+    expect(treeOf(seen()).behaviors).toEqual([
+      {
+        behaviorId: SACRED_TREE_CAPTURE_BEHAVIOR.id,
+        inheritanceRemaining: SACRED_TREE_CAPTURE_BEHAVIOR.inheritableScore,
+        state: { kind: "capture-progress", playerId: BLUE_PLAYER, cycles: 1 },
+      },
+    ]);
+    expect(seen()).toEqual(readEngine(engine.state));
+    expect(seen().winnerTeamId).toBeNull();
+
+    for (let cycle = 1; cycle < SACRED_TREE_CAPTURE_CYCLES; cycle++) step();
+
+    expect(client.state.cells.get(tree)!.owner).toBe(
+      client.state.players.get(BLUE_PLAYER)!.rank,
+    );
+    expect(client.state.players.get(BLUE_PLAYER)!.points).toBe(
+      SACRED_TREE_POINTS,
+    );
+    expect(client.state.players.get(RED_PLAYER)!.points).toBe(0);
+    expect(client.state.winnerTeamId).toBe(BLUE_TEAM_ID);
+    expect(seen()).toEqual(readEngine(engine.state));
+    // Un client qui arrive après la fin la retrouve.
+    expect(readSchema(link.join().state, 9)).toEqual(readEngine(engine.state));
   });
 
   it("refuses a cell whose owner is not in the game", () => {

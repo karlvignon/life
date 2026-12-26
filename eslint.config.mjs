@@ -124,9 +124,18 @@ export default tseslint.config(
     rules: {
       "no-restricted-globals": [
         "error",
-        { name: "window", message: "Contracts and content run on the server too." },
-        { name: "document", message: "Contracts and content run on the server too." },
-        { name: "process", message: "Contracts and content run in the browser too." },
+        {
+          name: "window",
+          message: "Contracts and content run on the server too.",
+        },
+        {
+          name: "document",
+          message: "Contracts and content run on the server too.",
+        },
+        {
+          name: "process",
+          message: "Contracts and content run in the browser too.",
+        },
       ],
     },
   },
@@ -218,6 +227,7 @@ export default tseslint.config(
                 "**/Cards/**",
                 "**/DevTools/**",
                 "**/Map/**",
+                "**/Objectives/**",
                 "**/Plants/**",
                 "**/Player/**",
                 "**/Season/**",

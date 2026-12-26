@@ -3,7 +3,12 @@ import type { BehaviorInstance } from "../../content/behaviors";
 import type { CustomCardDraft } from "../../content/cards/CustomCard";
 import { packIndex, type CellIndex } from "../../content/grid";
 import { lifeSequenceOf } from "../../content/lives";
-import type { PlayerId } from "../../content/players";
+import {
+  NEUTRAL_OWNER_RANK,
+  NEUTRAL_PLAYER_ID,
+  type PlayerId,
+} from "../../content/players";
+import { pointsOf } from "../../engine/objectives/objectives";
 import type { MatchState, StepResult } from "../../engine/types";
 import {
   CellSchema,
@@ -34,6 +39,7 @@ export function syncMatch(
   changes: MatchChanges | null = null,
 ): void {
   target.tick = state.tick;
+  target.winnerTeamId = state.objectives.winnerTeamId ?? "";
   target.clock.cycle = state.clock.cycle;
   target.clock.stepsPerSecond = state.clock.stepsPerSecond;
   target.cardRules.staminaCostsDisabled =
@@ -98,6 +104,7 @@ function syncPlayers(
     view.stamina = player.stamina;
     view.maximumStamina = player.maximumStamina;
     view.handCount = player.hand.length;
+    view.points = pointsOf(state.objectives, id);
     if (!sameList(view.hand, player.hand)) {
       view.hand.splice(0, view.hand.length, ...player.hand);
     }
@@ -186,7 +193,10 @@ function syncCell(
     view.bornAtCycle = cell.bornAtCycle;
     target.cells.set(key, view);
   }
-  const owner = ranks.get(cell.playerId);
+  const owner =
+    cell.playerId === NEUTRAL_PLAYER_ID
+      ? NEUTRAL_OWNER_RANK
+      : ranks.get(cell.playerId);
   if (owner === undefined) {
     throw new Error(`cell ${cell.lifeId} belongs to an unknown player`);
   }

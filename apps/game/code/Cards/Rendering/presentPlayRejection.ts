@@ -26,6 +26,7 @@ const MESSAGES: Readonly<Record<ErrorCode, string>> = Object.freeze({
   CARD_ID_TAKEN: "Carte déjà créée",
   CARD_INVALID: "Carte impossible",
   COLLECTION_FULL: "Collection pleine",
+  MATCH_ENDED: "La partie est terminée",
 });
 
 /** Phrase montrée au joueur quand sa carte n'a pas été jouée. */

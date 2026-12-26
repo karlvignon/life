@@ -9,7 +9,6 @@ import {
   BUILT_IN_CARDS,
   COLLECTION_SIZE,
   DECK_SIZE,
-  deckHasOpener,
   deckIssues,
   type DeckIssue,
 } from "@/server/src/content/deck";
@@ -54,8 +53,6 @@ const ISSUE_HINTS: Readonly<Record<DeckIssue, string>> = {
   "duplicate-card": "A card can only be in the deck once",
   "unknown-card": "A card of this deck no longer exists",
 };
-export const NO_OPENER_HINT =
-  "No opening card: you will start within a teammate's range";
 
 /** Couleur d'une carte que le jeu ne sait plus faire. */
 const UNPLAYABLE_COLOR = 0x4b5563;
@@ -105,7 +102,6 @@ export function presentDeck(state: DeckScreenState): DeckPresentation {
 
   const issues = deckIssues(deck, collection.cards);
   const hints = issues.map((issue) => ISSUE_HINTS[issue]);
-  if (deck.length > 0 && !deckHasOpener(deck)) hints.push(NO_OPENER_HINT);
 
   return {
     title: "Deck",

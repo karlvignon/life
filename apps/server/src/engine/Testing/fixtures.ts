@@ -87,6 +87,40 @@ export function spawnCells(
   });
 }
 
+/**
+ * Encercle une case : une cellule sur chacune de ses voisines encore libres,
+ * comme `spawnCells` les pose, à l'équipe bleue sauf ce que `cell` précise.
+ */
+export function surround(
+  engine: GameEngine,
+  x: number,
+  y: number,
+  cell: Partial<CellSeed> = {},
+): CellState[] {
+  const { board } = engine.state;
+  const free: { x: number; y: number }[] = [];
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const neighbor = { x: x + dx, y: y + dy };
+      if (dx === 0 && dy === 0) continue;
+      if (
+        neighbor.x < 0 ||
+        neighbor.y < 0 ||
+        neighbor.x >= board.width ||
+        neighbor.y >= board.height ||
+        cellAt(board, neighbor.x, neighbor.y)
+      ) {
+        continue;
+      }
+      free.push(neighbor);
+    }
+  }
+  return spawnCells(
+    engine,
+    free.map((neighbor) => ({ ...cell, ...neighbor })),
+  );
+}
+
 /** Avance d'un pas ; avec la vitesse de test, chaque pas ouvre un cycle. */
 export function stepOnce(
   engine: GameEngine,

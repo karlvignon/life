@@ -4,6 +4,7 @@ import {
   birthShapeBehaviorId,
 } from "../birthShapes";
 import { BLIND_SEEDING_BEHAVIOR, type BehaviorDefinition } from "../behaviors";
+import { FIXTURE_BEHAVIORS } from "../fixtures";
 
 /** Naissance selon la forme de la famille pour la partie en cours. */
 export const FAMILY_BIRTH_BEHAVIOR_ID = "family-birth";
@@ -89,4 +90,6 @@ export const BUILTIN_BEHAVIOR_DEFINITIONS: ReadonlyArray<BehaviorDefinition> = [
     modifiers: [{ attribute: "damageResistance", operation: "add", value: 1 }],
   },
   BLIND_SEEDING_BEHAVIOR,
+  // Ce que portent les fixtures, et ce que leur capture active.
+  ...FIXTURE_BEHAVIORS.filter(({ id }) => id !== BLIND_SEEDING_BEHAVIOR.id),
 ];

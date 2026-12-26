@@ -1,5 +1,6 @@
 import type { ActiveModifierEntry } from "@/server/src/content/activeModifiers";
 import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
+import { pointsOf } from "@/server/src/engine/objectives/objectives";
 import type { MatchState } from "@/server/src/engine/types";
 import { ModifierStoreResource } from "@/game/code/Attributes/main";
 import {
@@ -26,6 +27,7 @@ import { WeatherSnapshotResource } from "@/game/code/Core/Contracts/Weather.cont
 import type { World } from "@/game/code/Core/ECS/World";
 import { SimulationSpeedResource } from "@/game/code/Core/Runtime/RuntimeResources";
 import type { SessionState } from "@/game/code/Net/main";
+import { ObjectivesResource } from "@/game/code/Objectives/main";
 import {
   BehaviorSetComponentType,
   EssenceRefComponentType,
@@ -45,6 +47,10 @@ export interface ComparableGame {
   readonly cardRules: SessionState["cards"]["rules"];
   /** Stamina de chaque joueur. */
   readonly stamina: Readonly<Record<string, number>>;
+  /** Points de chaque joueur. */
+  readonly points: Readonly<Record<string, number>>;
+  /** Équipe gagnante ; null tant que la partie se joue. */
+  readonly winnerTeamId: string | null;
   /** Main de chaque joueur. */
   readonly hands: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly cells: ReadonlyArray<CellRecord>;
@@ -92,6 +98,14 @@ export function worldStateOf(world: World): ComparableGame {
         ([, { playerId }, stamina]) => [playerId, stamina.current],
       ),
     ),
+    // Un joueur absent de la table n'a aucun point, comme chez le moteur.
+    points: Object.fromEntries(
+      [...world.query(PlayerIdentityComponentType)].map(([, { playerId }]) => [
+        playerId,
+        resources.get(ObjectivesResource).points.get(playerId) ?? 0,
+      ]),
+    ),
+    winnerTeamId: resources.get(ObjectivesResource).winnerTeamId,
     hands: Object.fromEntries(
       [...world.query(PlayerIdentityComponentType, CardHandComponentType)].map(
         ([, { playerId }, hand]) => [playerId, hand.cardIds],
@@ -155,6 +169,10 @@ export function matchStateOf(state: MatchState): ComparableGame {
     stamina: Object.fromEntries(
       players.map(({ id, stamina }) => [id, stamina]),
     ),
+    points: Object.fromEntries(
+      players.map(({ id }) => [id, pointsOf(state.objectives, id)]),
+    ),
+    winnerTeamId: state.objectives.winnerTeamId,
     hands: Object.fromEntries(players.map(({ id, hand }) => [id, hand])),
     cells: [...state.board.cells.values()]
       .map((cell): CellRecord => ({

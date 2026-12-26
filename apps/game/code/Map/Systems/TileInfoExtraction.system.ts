@@ -12,7 +12,10 @@ import {
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
 import type { World } from "../../Core/ECS/World";
+import { NEUTRAL_PLAYER_ID } from "@/server/src/content/players";
 import {
+  BehaviorCatalogResource,
+  BehaviorSetComponentType,
   EssenceCatalogResource,
   EssenceRefComponentType,
 } from "../../Plants/main";
@@ -21,6 +24,7 @@ import { OwnershipComponentType } from "../../Core/Contracts/Cell.contract";
 import { HoveredGridCellResource } from "../Resources/HoveredGridCell.resource";
 import { TileInfoExtractionResource } from "../Resources/TileInfoExtraction.resource";
 import { packIndex } from "../Types/Grid.type";
+import { captureProgressOf } from "../Utilities/CaptureProgress";
 import type {
   TileInfoModifierView,
   TileInfoView,
@@ -39,6 +43,9 @@ export class TileInfoExtractionSystem implements System {
     CellRevisionResource,
     SimulationStepResource,
     OwnershipComponentType,
+    // Capture en cours d'une cellule capturable.
+    BehaviorCatalogResource,
+    BehaviorSetComponentType,
   ] as const;
   readonly writes = [TileInfoExtractionResource] as const;
 
@@ -99,12 +106,18 @@ function extractTileInfo(world: World, x: number, y: number): TileInfoView {
       EssenceRefComponentType,
     );
     const essence = essences.get(essenceId);
+    const { playerId } = world.requireComponent(entity, OwnershipComponentType);
+    const behaviors = world.resources.get(BehaviorCatalogResource);
     cell = Object.freeze({
       essenceName: essence.name,
       essenceColor: essence.color,
       life: attributes.current(entity, "life"),
       maximumLife: attributes.current(entity, "maximumLife"),
-      playerId: world.requireComponent(entity, OwnershipComponentType).playerId,
+      playerId: playerId === NEUTRAL_PLAYER_ID ? null : playerId,
+      capture: captureProgressOf(
+        world.getComponent(entity, BehaviorSetComponentType)?.behaviors ?? [],
+        (id) => behaviors.find(id),
+      ),
     });
     const identity = world.getComponent(entity, LifeIdentityComponentType);
     if (identity)

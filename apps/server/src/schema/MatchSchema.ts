@@ -67,6 +67,8 @@ export const PlayerSchema = schema(
     stamina: t.float64(),
     maximumStamina: t.float64(),
     handCount: t.uint8(),
+    /** Ce que valent les cellules qu'il possède (sacred-trees capturés). */
+    points: t.uint16(),
     /** Identifiants des cartes en main. Privé : son propriétaire seul les reçoit. */
     hand: t.array("string").view(),
   },
@@ -94,7 +96,10 @@ export const CellSchema = schema(
     life: t.number(),
     maximumLife: t.number(),
     reproductionPoints: t.number(),
-    /** `rank` du joueur à qui elle appartient ; son équipe est la sienne. */
+    /**
+     * `rank` du joueur à qui elle appartient ; son équipe est la sienne.
+     * `NEUTRAL_OWNER_RANK` : elle n'est à personne.
+     */
     owner: t.uint8(),
     rotationDegrees: t.uint16(),
     bornAtCycle: t.uint32(),
@@ -169,6 +174,8 @@ export const MatchSchema = schema(
     // --- La partie ---
     /** Pas déjà joués. */
     tick: t.uint32(),
+    /** Équipe qui a gagné ; vide tant que la partie se joue. */
+    winnerTeamId: t.string(),
     clock: t.ref(ClockSchema),
     weather: t.ref(WeatherSchema),
     cardRules: t.ref(CardRulesSchema),

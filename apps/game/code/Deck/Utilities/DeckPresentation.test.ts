@@ -9,11 +9,10 @@ import {
   COLLECTION_SIZE,
   DECK_SIZE,
   DEFAULT_DECK,
-  deckHasOpener,
 } from "@/server/src/content/deck";
 import { createMatchContent } from "@/server/src/content/matchContent";
 import type { DeckScreenState } from "../Types/DeckScreen.type";
-import { NO_OPENER_HINT, presentDeck } from "./DeckPresentation";
+import { presentDeck } from "./DeckPresentation";
 
 const OWN: CustomCardDraft = {
   id: "custom:own",
@@ -148,12 +147,11 @@ describe("presentDeck", () => {
     expect(view.hints).toEqual(["Pick at least one card"]);
   });
 
-  it("warns about a deck without an opening card, and still saves it", () => {
-    const closed = ids.filter((id) => !deckHasOpener([id])).slice(0, 2);
-    const view = presentDeck(state({ deck: closed }));
+  it("has nothing to say about a deck that can be saved", () => {
+    // Le spawn est posé au lancement : aucune carte d'ouverture n'est requise.
+    const view = presentDeck(state({ deck: ids.slice(0, 2) }));
 
-    expect(closed).toHaveLength(2);
-    expect(view.hints).toEqual([NO_OPENER_HINT]);
+    expect(view.hints).toEqual([]);
     expect(view.save.enabled).toBe(true);
     expect(presentDeck(state()).hints).toEqual([]);
   });

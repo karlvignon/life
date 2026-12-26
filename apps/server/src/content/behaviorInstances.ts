@@ -1,4 +1,8 @@
-import type { BehaviorInstance, CellBehaviorDefinition } from "./behaviors";
+import type {
+  BehaviorInstance,
+  BehaviorState,
+  CellBehaviorDefinition,
+} from "./behaviors";
 
 /**
  * Instance portée par une cellule posée depuis une carte : identifiant du
@@ -22,8 +26,29 @@ export function toBehaviorInstance(
   );
 }
 
-/** `[identifiant, budget d'héritage]`, plus le curseur d'une suite. */
-type EncodedInstance = [string, number] | [string, number, number];
+/**
+ * Progression d'un comportement, sous sa forme transportée : un nombre pour
+ * le curseur d'une suite, `[joueur, cycles]` pour une capture en cours.
+ */
+type EncodedState = number | [playerId: string, cycles: number];
+
+/** `[identifiant, budget d'héritage]`, plus sa progression s'il en a une. */
+type EncodedInstance = [string, number] | [string, number, EncodedState];
+
+function encodeState(state: Readonly<BehaviorState>): EncodedState {
+  switch (state.kind) {
+    case "sequence-cursor":
+      return state.cursor;
+    case "capture-progress":
+      return [state.playerId, state.cycles];
+  }
+}
+
+function decodeState(encoded: EncodedState): BehaviorState {
+  return typeof encoded === "number"
+    ? { kind: "sequence-cursor", cursor: encoded }
+    : { kind: "capture-progress", playerId: encoded[0], cycles: encoded[1] };
+}
 
 /**
  * Les comportements d'une cellule en une seule chaîne : ce que le Schema
@@ -38,7 +63,7 @@ export function encodeBehaviorInstances(
     instances.map(
       ({ behaviorId, inheritanceRemaining, state }): EncodedInstance =>
         state
-          ? [behaviorId, inheritanceRemaining, state.cursor]
+          ? [behaviorId, inheritanceRemaining, encodeState(state)]
           : [behaviorId, inheritanceRemaining],
     ),
   );
@@ -50,13 +75,9 @@ export function decodeBehaviorInstances(
 ): Array<Readonly<BehaviorInstance>> {
   if (encoded === "") return [];
   return (JSON.parse(encoded) as EncodedInstance[]).map(
-    ([behaviorId, inheritanceRemaining, cursor]) =>
-      cursor === undefined
+    ([behaviorId, inheritanceRemaining, state]) =>
+      state === undefined
         ? { behaviorId, inheritanceRemaining }
-        : {
-            behaviorId,
-            inheritanceRemaining,
-            state: { kind: "sequence-cursor" as const, cursor },
-          },
+        : { behaviorId, inheritanceRemaining, state: decodeState(state) },
   );
 }

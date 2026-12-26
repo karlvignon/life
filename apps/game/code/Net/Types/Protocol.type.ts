@@ -6,6 +6,7 @@ import type { ModifierChanges } from "../../Attributes/main";
 import type { CardCommand, CardFactMap, CardsReplica } from "../../Cards/main";
 import type { CellChanges } from "../../Core/Contracts/Cell.contract";
 import type { SimulationClockState } from "../../Core/main";
+import type { ObjectivesReplica } from "../../Objectives/main";
 import type { PlayerReplica } from "../../Player/main";
 import type { WeatherReplica } from "../../Weather/main";
 
@@ -42,11 +43,14 @@ export type GameFact =
 
 /**
  * Petit état de la partie, envoyé en entier : horloge, joueurs, mains,
- * règles, météo. Sur le réseau, c'est lui que porte le Schema Colyseus.
+ * règles, météo, objectifs. Sur le réseau, c'est lui que porte le Schema
+ * Colyseus.
  */
 export interface SessionState {
   readonly clock: SimulationClockState;
   readonly players: ReadonlyArray<PlayerReplica>;
+  /** Points des joueurs, et l'équipe gagnante une fois la partie finie. */
+  readonly objectives: ObjectivesReplica;
   readonly cards: CardsReplica;
   readonly weather: WeatherReplica;
 }

@@ -1,4 +1,5 @@
 import {
+  isCellBehaviorDefinition,
   validateBehaviorDefinition,
   type BehaviorDefinition,
   type CellBehaviorDefinition,
@@ -23,6 +24,18 @@ export class BehaviorCatalog {
       }
       validateBehaviorDefinition(definition);
       entries.set(definition.id, deepFreeze(structuredClone(definition)));
+    }
+    // Ce qu'une capture active doit pouvoir être porté par la cellule.
+    for (const definition of entries.values()) {
+      if (definition.kind !== "cell.capturable") continue;
+      for (const granted of definition.grants) {
+        const target = entries.get(granted);
+        if (!target || !isCellBehaviorDefinition(target)) {
+          throw new RangeError(
+            `Behavior ${definition.id} grants ${granted}, which no cell can carry`,
+          );
+        }
+      }
     }
     this.definitions = entries;
     Object.freeze(this);

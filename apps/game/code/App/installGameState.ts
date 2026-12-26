@@ -14,6 +14,7 @@ import {
   DEFAULT_GRID_WIDTH,
   installMapState,
 } from "../Map/main";
+import { installObjectivesState } from "../Objectives/main";
 import { installPlantsState } from "../Plants/main";
 import { installPlayerState } from "../Player/main";
 import { registerSeasonFeature } from "../Season/main";
@@ -38,6 +39,7 @@ export function installGameState(
     primary: rules.player,
     players: rules.players,
   });
+  installObjectivesState(runtime, { victory: rules.victory });
   // Avant Map et Plants, qui lisent les attributs et lui remettent des effets.
   installAttributeState(runtime.world);
   installMapState(

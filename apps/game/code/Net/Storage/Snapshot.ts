@@ -3,6 +3,7 @@ import { applyCards, applyCreatedCards, CardFacts } from "../../Cards/main";
 import type { World } from "../../Core/ECS/World";
 import { applySimulationClock } from "../../Core/main";
 import { applyCellChanges, MapFacts, restoreCells } from "../../Map/main";
+import { applyObjectives } from "../../Objectives/main";
 import { applyPlayers } from "../../Player/main";
 import { applyWeather } from "../../Weather/main";
 import type {
@@ -26,6 +27,7 @@ export function applyFrame(world: World, frame: ReplicationFrame): void {
   const { state } = frame;
   applySimulationClock(world, state.clock);
   applyPlayers(world, state.players);
+  applyObjectives(world, state.objectives);
   // Une carte créée entre au catalogue avant la main qui la cite.
   if (frame.world) applyCreatedCards(world, frame.world.createdCards);
   applyCards(world, state.cards);

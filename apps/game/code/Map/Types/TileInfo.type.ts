@@ -14,12 +14,25 @@ export interface TileInfoModifierView {
   readonly remainingCycles: number | null;
 }
 
+/** Capture d'une cellule capturable (`cell.capturable`). */
+export interface TileInfoCaptureView {
+  /** Cycles de suite déjà tenus par celui qui remplit la condition. */
+  readonly cycles: number;
+  /** Cycles de suite qu'il faut tenir. */
+  readonly required: number;
+  /** Joueur qui remplit la condition ; null : personne en ce moment. */
+  readonly playerId: string | null;
+}
+
 export interface TileInfoCellView {
   readonly essenceName: string;
   readonly essenceColor: number;
   readonly life: number;
   readonly maximumLife: number;
-  readonly playerId: string;
+  /** null pour une cellule que personne ne tient. */
+  readonly playerId: string | null;
+  /** null pour une cellule qui ne se capture pas. */
+  readonly capture: Readonly<TileInfoCaptureView> | null;
 }
 
 /** Données prêtes à afficher pour la case survolée. */

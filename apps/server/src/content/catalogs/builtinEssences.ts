@@ -1,5 +1,6 @@
 import { MUSHROOM_SPROUT_REPRODUCTION_POINTS } from "../essences";
 import { defineEssence } from "../essenceDefinitions";
+import { SACRED_TREE_ESSENCE_ID } from "../fixtures";
 import {
   FAMILY_BIRTH_BEHAVIOR_ID,
   FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID,
@@ -25,6 +26,16 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     id: "fixture",
     name: "Fixture",
     color: 0x94a3b8,
+    initialState: { reproductionPoints: 0 },
+    modifierBehaviorIds: [FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID],
+  }),
+  // Fixture capturable : inerte et insensible aux dégâts comme un spawn. Ce
+  // qui la rend capturable est un comportement de sa cellule (`fixtures.ts`).
+  defineEssence({
+    id: SACRED_TREE_ESSENCE_ID,
+    familyId: "fixture",
+    name: "Sacred tree",
+    color: 0xfacc15,
     initialState: { reproductionPoints: 0 },
     modifierBehaviorIds: [FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID],
   }),

@@ -3,9 +3,13 @@ import {
   cellAt,
   cellSeedIssue,
   createBoard,
+  clearSpores,
   createCell,
+  dropSpore,
   insertCell,
   removeCell,
+  removeSpore,
+  sporeAt,
   type CellSeed,
 } from "./board";
 
@@ -21,6 +25,7 @@ function seed(overrides: Partial<CellSeed> = {}): CellSeed {
     teamId: "blue",
     rotationDegrees: 0,
     behaviors: [],
+    origin: "card",
     ...overrides,
   };
 }
@@ -105,5 +110,78 @@ describe("board", () => {
 
   it("accepts a valid cell", () => {
     expect(cellSeedIssue(seed())).toBeNull();
+  });
+});
+
+describe("board spores", () => {
+  const blue = { playerId: "p1", teamId: "blue" };
+  const red = { playerId: "p2", teamId: "red" };
+
+  it("drops a spore on a free tile and notes the tile", () => {
+    const board = createBoard(4, 4);
+
+    expect(dropSpore(board, 1, 2, blue)).toBe(true);
+
+    expect(sporeAt(board, 1, 2)).toEqual(blue);
+    expect([...board.touchedSpores]).toEqual([1 + 2 * 4]);
+    // Un spore n'est pas une cellule : la case reste libre.
+    expect(cellAt(board, 1, 2)).toBeUndefined();
+  });
+
+  it("refuses a spore outside the grid or on a tile a cell holds", () => {
+    const board = createBoard(4, 4);
+    insertCell(board, createCell(board, seed(), 0));
+
+    expect(dropSpore(board, 1, 2, blue)).toBe(false);
+    expect(dropSpore(board, 4, 0, blue)).toBe(false);
+    expect(dropSpore(board, 0, -1, blue)).toBe(false);
+
+    expect(board.spores.size).toBe(0);
+    expect(board.touchedSpores.size).toBe(0);
+    expect(sporeAt(board, 4, 0)).toBeUndefined();
+  });
+
+  it("keeps one spore per tile: the last one dropped wins", () => {
+    const board = createBoard(4, 4);
+    dropSpore(board, 1, 2, blue);
+    board.touchedSpores.clear();
+
+    // Le même spore, redéposé : rien n'a changé.
+    dropSpore(board, 1, 2, blue);
+    expect(board.touchedSpores.size).toBe(0);
+
+    dropSpore(board, 1, 2, red);
+    expect(sporeAt(board, 1, 2)).toEqual(red);
+    expect(board.spores.size).toBe(1);
+    expect(board.touchedSpores.size).toBe(1);
+  });
+
+  it("erases the spore of a tile a cell is placed on, whatever its team", () => {
+    const board = createBoard(4, 4);
+    dropSpore(board, 1, 2, red);
+    dropSpore(board, 3, 3, red);
+    board.touchedSpores.clear();
+
+    insertCell(board, createCell(board, seed(), 0));
+
+    expect(sporeAt(board, 1, 2)).toBeUndefined();
+    expect(sporeAt(board, 3, 3)).toEqual(red);
+    expect([...board.touchedSpores]).toEqual([1 + 2 * 4]);
+  });
+
+  it("removes one spore, or all of them, and notes each tile", () => {
+    const board = createBoard(4, 4);
+    dropSpore(board, 0, 0, blue);
+    dropSpore(board, 1, 0, blue);
+    dropSpore(board, 2, 0, red);
+    board.touchedSpores.clear();
+
+    expect(removeSpore(board, 0)).toBe(true);
+    expect(removeSpore(board, 0)).toBe(false);
+    expect([...board.touchedSpores]).toEqual([0]);
+
+    clearSpores(board);
+    expect(board.spores.size).toBe(0);
+    expect([...board.touchedSpores].sort()).toEqual([0, 1, 2]);
   });
 });

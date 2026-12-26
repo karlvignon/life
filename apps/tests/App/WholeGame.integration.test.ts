@@ -1032,13 +1032,14 @@ describe("a whole game without a renderer", () => {
     }
   });
 
-  it("deals each player a birth pattern card per family and the toxic bloom, not the spawn card", () => {
+  it("deals each player a birth pattern card per family, the toxic bloom and the spore trail, not the spawn card", () => {
     const game = createGame({ initialHand: undefined });
 
     expect(STARTING_HAND).toEqual([
       "mushroom:mushroom-birth",
       "flora:flora-birth",
       "flora:toxic-bloom",
+      "flora:spore-trail",
       "tree:tree-birth",
     ]);
     for (const playerId of [DEFAULT_PLAYER_ID, THIRD_LOCAL_PLAYER_ID]) {

@@ -162,6 +162,7 @@ describe("CardCatalog", () => {
       "tree:five-cell-cross",
       "tree:tree-birth",
       "tree:guardian-tree",
+      "tree:spore-tree",
     ]);
     expect(catalog.getFamily("tree")?.essence.id).toBe("tree");
   });
@@ -310,6 +311,7 @@ describe("CardCatalog", () => {
       "mushroom:mushroom-birth",
       "flora:flora-birth",
       "flora:toxic-bloom",
+      "flora:spore-trail",
       "tree:tree-birth",
     ]);
     expect(

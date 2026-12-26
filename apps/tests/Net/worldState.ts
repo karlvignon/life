@@ -26,6 +26,7 @@ import { SimulationStepResource } from "@/game/code/Core/Contracts/Simulation.co
 import { WeatherSnapshotResource } from "@/game/code/Core/Contracts/Weather.contract";
 import type { World } from "@/game/code/Core/ECS/World";
 import { SimulationSpeedResource } from "@/game/code/Core/Runtime/RuntimeResources";
+import { SporesResource, type SporeRecord } from "@/game/code/Map/main";
 import type { SessionState } from "@/game/code/Net/main";
 import { ObjectivesResource } from "@/game/code/Objectives/main";
 import {
@@ -37,9 +38,9 @@ import { WeatherOverrideResource } from "@/game/code/Weather/main";
 
 /**
  * Une partie sous une forme qui se compare d'un bout à l'autre : ce que le
- * moteur tient, et ce que le monde d'un client en a refait. Cellules et
- * modificateurs sont triés : leur ordre de parcours dépend de l'histoire de
- * chaque côté, pas leur contenu.
+ * moteur tient, et ce que le monde d'un client en a refait. Cellules, spores
+ * et modificateurs sont triés : leur ordre de parcours dépend de l'histoire
+ * de chaque côté, pas leur contenu.
  */
 export interface ComparableGame {
   readonly clock: SessionState["clock"];
@@ -54,6 +55,7 @@ export interface ComparableGame {
   /** Main de chaque joueur. */
   readonly hands: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly cells: ReadonlyArray<CellRecord>;
+  readonly spores: ReadonlyArray<SporeRecord>;
   readonly modifiers: ReadonlyArray<ActiveModifierEntry>;
   readonly createdCards: ReadonlyArray<CustomCardDraft>;
 }
@@ -77,8 +79,10 @@ function tidyDraft(draft: CustomCardDraft): CustomCardDraft {
   };
 }
 
-const byPosition = (left: CellRecord, right: CellRecord) =>
-  left.y - right.y || left.x - right.x;
+const byPosition = (
+  left: { readonly x: number; readonly y: number },
+  right: { readonly x: number; readonly y: number },
+) => left.y - right.y || left.x - right.x;
 
 /** Ce que le monde d'un client montre de la partie. */
 export function worldStateOf(world: World): ComparableGame {
@@ -112,6 +116,9 @@ export function worldStateOf(world: World): ComparableGame {
       ),
     ),
     cells: cellsOf(world).sort(byPosition),
+    spores: [...resources.get(SporesResource).byIndex.values()].sort(
+      byPosition,
+    ),
     modifiers: [...resources.get(ModifierStoreResource).snapshot()].sort(
       (a, b) => a.id - b.id,
     ),
@@ -188,6 +195,14 @@ export function matchStateOf(state: MatchState): ComparableGame {
         rotationDegrees: cell.rotationDegrees,
         behaviors: cell.behaviors,
         bornAtCycle: cell.bornAtCycle,
+      }))
+      .sort(byPosition),
+    spores: [...state.board.spores.entries()]
+      .map(([index, { playerId, teamId }]): SporeRecord => ({
+        x: index % state.board.width,
+        y: Math.floor(index / state.board.width),
+        playerId,
+        teamId,
       }))
       .sort(byPosition),
     modifiers: [...state.attributes.modifiers.values()].sort(

@@ -75,6 +75,7 @@ describe("frame contract of the client", () => {
       // Réactions aux faits reçus pendant la frame.
       "PostSimulation › cards.selection-reset",
       "RenderExtraction › map.render-extraction",
+      "RenderExtraction › map.spores-extraction",
       "RenderExtraction › map.tile-info-extraction",
       "RenderExtraction › map.debug-overlay-extraction",
       "Render › core.render-timer",

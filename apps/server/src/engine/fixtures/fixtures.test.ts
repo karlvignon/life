@@ -75,6 +75,7 @@ describe("placeFixtures", () => {
         playerId: NEUTRAL_PLAYER_ID,
         teamId: NEUTRAL_TEAM_ID,
         behaviors: SACRED_TREE_FIXTURE.behaviors.map(toBehaviorInstance),
+        origin: "fixture",
       });
     }
     expect(state.board.cells.size).toBe(

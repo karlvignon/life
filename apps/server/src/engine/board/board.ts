@@ -1,5 +1,6 @@
 import { clampAttribute } from "../../content/attributes";
 import type { BehaviorInstance } from "../../content/behaviors";
+import type { CellOrigin } from "../../content/cellOrigins";
 import type { EssenceId } from "../../content/essences";
 import { packIndex, type CellIndex } from "../../content/grid";
 import { lifeIdOf } from "../../content/lives";
@@ -27,11 +28,23 @@ export interface CellState {
   /** Comportements propres à la cellule ; la liste se remplace, jamais ne se modifie. */
   behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
   readonly bornAtCycle: number;
+  /** Ce qui l'a fait naître : elle ne le perd pas en changeant de mains. */
+  readonly origin: CellOrigin;
   /**
    * Vrai tant que ses effets de naissance n'ont pas eu lieu : jusqu'au pas
    * qui suit son apparition, ou jusqu'à sa taille adulte si elle pousse.
    */
   newborn: boolean;
+}
+
+/**
+ * Spore posé sur une case libre, à l'équipe de la plante qui l'a déposé. Il
+ * n'a ni vie ni comportement : il attend qu'une plante de son équipe le
+ * fasse germer, ou qu'une cellule prenne sa case.
+ */
+export interface SporeState {
+  readonly playerId: PlayerId;
+  readonly teamId: TeamId;
 }
 
 /** Ce qu'il faut pour faire naître une cellule. */
@@ -49,6 +62,13 @@ export interface BoardState {
   cells: Map<CellIndex, CellState>;
   /** Cases dont la cellule a changé depuis la dernière lecture. */
   touched: Set<CellIndex>;
+  /**
+   * Spores par index de case. Une case porte une cellule ou un spore, jamais
+   * les deux : `insertCell` et `dropSpore` tiennent cet invariant.
+   */
+  spores: Map<CellIndex, SporeState>;
+  /** Cases dont le spore est apparu ou a disparu depuis la dernière lecture. */
+  touchedSpores: Set<CellIndex>;
 }
 
 export function createBoard(width: number, height: number): BoardState {
@@ -66,6 +86,8 @@ export function createBoard(width: number, height: number): BoardState {
     lifeSequence: 0,
     cells: new Map(),
     touched: new Set(),
+    spores: new Map(),
+    touchedSpores: new Set(),
   };
 }
 
@@ -170,7 +192,10 @@ export function createCell(
   };
 }
 
-/** Pose une cellule créée sur sa case, qui doit être vide. */
+/**
+ * Pose une cellule créée sur sa case, qui doit être vide. Le spore qui s'y
+ * trouvait disparaît, quelle que soit son équipe.
+ */
 export function insertCell(board: BoardState, cell: CellState): void {
   const index = indexOf(board, cell.x, cell.y);
   if (board.cells.has(index)) {
@@ -178,6 +203,7 @@ export function insertCell(board: BoardState, cell: CellState): void {
   }
   board.cells.set(index, cell);
   board.touched.add(index);
+  removeSpore(board, index);
 }
 
 /** Retire la cellule de sa case, si c'est bien elle qui l'occupe. */
@@ -190,4 +216,51 @@ export function removeCell(
   board.cells.delete(index);
   board.touched.add(index);
   return true;
+}
+
+/** Spore de la case, ou undefined si elle n'en porte pas ou est hors grille. */
+export function sporeAt(
+  board: BoardState,
+  x: number,
+  y: number,
+): SporeState | undefined {
+  return isInside(board, x, y)
+    ? board.spores.get(indexOf(board, x, y))
+    : undefined;
+}
+
+/**
+ * Dépose un spore sur la case, si elle est dans la grille et sans cellule.
+ * Un spore déjà là est remplacé : le dernier déposé l'emporte. Retourne vrai
+ * si la case porte maintenant ce spore.
+ */
+export function dropSpore(
+  board: BoardState,
+  x: number,
+  y: number,
+  owner: Readonly<SporeState>,
+): boolean {
+  if (!isInside(board, x, y)) return false;
+  const index = indexOf(board, x, y);
+  if (board.cells.has(index)) return false;
+  const current = board.spores.get(index);
+  if (current?.playerId === owner.playerId && current.teamId === owner.teamId) {
+    return true;
+  }
+  board.spores.set(index, { playerId: owner.playerId, teamId: owner.teamId });
+  board.touchedSpores.add(index);
+  return true;
+}
+
+/** Retire le spore de la case ; retourne faux si elle n'en portait pas. */
+export function removeSpore(board: BoardState, index: CellIndex): boolean {
+  if (!board.spores.delete(index)) return false;
+  board.touchedSpores.add(index);
+  return true;
+}
+
+/** Plus aucun spore sur le plateau. */
+export function clearSpores(board: BoardState): void {
+  for (const index of board.spores.keys()) board.touchedSpores.add(index);
+  board.spores.clear();
 }

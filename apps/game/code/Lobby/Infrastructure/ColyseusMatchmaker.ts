@@ -387,11 +387,11 @@ class ColyseusLobbySession implements LobbySession {
   }
 
   /**
-   * Retient les cases et les modificateurs que le SDK vient de décoder :
-   * la partie n'en relira pas d'autres à sa prochaine trame.
+   * Retient les cases, les spores et les modificateurs que le SDK vient de
+   * décoder : la partie n'en relira pas d'autres à sa prochaine trame.
    */
   private note(decoded: ReadonlyArray<DecodedChange>): void {
-    const { cells, modifiers } = this.room.state;
+    const { cells, spores, modifiers } = this.room.state;
     for (const { ref, dynamicIndex, value } of decoded) {
       if (ref === cells) {
         const key = String(dynamicIndex);
@@ -399,6 +399,9 @@ class ColyseusLobbySession implements LobbySession {
         if (typeof value === "object" && value !== null) {
           this.cellKeys.set(value, key);
         }
+      } else if (ref === spores) {
+        // Un spore ne change pas : remplacé, c'est une autre entrée.
+        this.changes.spores.add(String(dynamicIndex));
       } else if (ref === modifiers) {
         this.changes.modifiers.add(String(dynamicIndex));
       } else {

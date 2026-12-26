@@ -99,4 +99,6 @@ export interface StepResult {
   readonly touchedCells: ReadonlySet<CellIndex>;
   /** Rangs des modificateurs posés ou retirés. */
   readonly touchedModifiers: ReadonlySet<number>;
+  /** Cases dont le spore est apparu, a changé d'équipe ou a disparu. */
+  readonly touchedSpores: ReadonlySet<CellIndex>;
 }

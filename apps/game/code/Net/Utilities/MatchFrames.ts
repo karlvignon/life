@@ -23,8 +23,10 @@ import type {
   CreatedCardSchema,
   MatchSchema,
   ModifierSchema,
+  SporeSchema,
 } from "@/server/src/schema/MatchSchema";
 import type { CellRecord } from "../../Core/Contracts/Cell.contract";
+import type { SporeRecord } from "../../Map/main";
 import type {
   GameFact,
   ReplicationFrame,
@@ -39,9 +41,10 @@ import type {
  * serveur, et le seul endroit du client qui connaît la forme du Schema.
  */
 
-/** Clés (`cells`, `modifiers`) de ce que l'état reçu a changé. */
+/** Clés (`cells`, `spores`, `modifiers`) de ce que l'état reçu a changé. */
 export interface TouchedKeys {
   readonly cells: Iterable<string>;
+  readonly spores: Iterable<string>;
   readonly modifiers: Iterable<string>;
 }
 
@@ -153,6 +156,9 @@ function wholeWorldOf(state: MatchSchema): WorldDelta {
   const read = cellReader(state);
   const upserts: CellRecord[] = [];
   state.cells.forEach((cell, key) => upserts.push(read(cell, key)));
+  const readSpore = sporeReader(state);
+  const spores: SporeRecord[] = [];
+  state.spores.forEach((spore, key) => spores.push(readSpore(spore, key)));
   const added: ActiveModifierEntry[] = [];
   const width = widthOf(state);
   state.modifiers.forEach((modifier, key) =>
@@ -161,6 +167,7 @@ function wholeWorldOf(state: MatchSchema): WorldDelta {
   return {
     full: true,
     cells: { upserts, removed: [] },
+    spores: { upserts: spores, removed: [] },
     // Dans l'ordre de pose, comme chez l'autorité.
     modifiers: { added: added.sort((a, b) => a.id - b.id), removed: [] },
     createdCards: [...state.createdCards].map(draftOf),
@@ -180,6 +187,14 @@ function changedWorldOf(
     if (cell) upserts.push(read(cell, key));
     else removedCells.push(Number(key));
   }
+  const readSpore = sporeReader(state);
+  const spores: SporeRecord[] = [];
+  const removedSpores: number[] = [];
+  for (const key of touched.spores) {
+    const spore = state.spores.get(key);
+    if (spore) spores.push(readSpore(spore, key));
+    else removedSpores.push(Number(key));
+  }
   const width = widthOf(state);
   const added: ActiveModifierEntry[] = [];
   const removedModifiers: number[] = [];
@@ -194,6 +209,8 @@ function changedWorldOf(
   if (
     upserts.length +
       removedCells.length +
+      spores.length +
+      removedSpores.length +
       added.length +
       removedModifiers.length +
       createdCards.length ===
@@ -204,6 +221,7 @@ function changedWorldOf(
   return {
     full: false,
     cells: { upserts, removed: removedCells },
+    spores: { upserts: spores, removed: removedSpores },
     modifiers: {
       added: added.sort((a, b) => a.id - b.id),
       removed: removedModifiers,
@@ -216,6 +234,21 @@ function widthOf(state: MatchSchema): number {
   return lobbyConfigOf(state).gridWidth;
 }
 
+/** Joueur et équipe que désigne chaque rang, le rang neutre compris. */
+function ownersOf(
+  state: MatchSchema,
+): ReadonlyArray<{ playerId: PlayerId; teamId: TeamId } | undefined> {
+  const owners: { playerId: PlayerId; teamId: TeamId }[] = [];
+  owners[NEUTRAL_OWNER_RANK] = {
+    playerId: NEUTRAL_PLAYER_ID,
+    teamId: NEUTRAL_TEAM_ID,
+  };
+  state.players.forEach((player, playerId) => {
+    owners[player.rank] = { playerId, teamId: player.teamId };
+  });
+  return owners;
+}
+
 /**
  * Lecteur des cellules de cet état. Une cellule désigne son joueur par son
  * rang, et sa case par sa clé : l'identité et l'équipe du joueur, comme sa
@@ -226,14 +259,7 @@ function cellReader(
   state: MatchSchema,
 ): (cell: CellSchema, key: string) => CellRecord {
   const width = widthOf(state);
-  const owners: { playerId: PlayerId; teamId: TeamId }[] = [];
-  owners[NEUTRAL_OWNER_RANK] = {
-    playerId: NEUTRAL_PLAYER_ID,
-    teamId: NEUTRAL_TEAM_ID,
-  };
-  state.players.forEach((player, playerId) => {
-    owners[player.rank] = { playerId, teamId: player.teamId };
-  });
+  const owners = ownersOf(state);
   return (cell, key) => {
     const owner = owners[cell.owner];
     if (!owner) throw new Error(`cell ${key} belongs to an unknown player`);
@@ -249,6 +275,26 @@ function cellReader(
       rotationDegrees: cell.rotationDegrees,
       behaviors: behaviorsOf(cell.behaviors),
       bornAtCycle: cell.bornAtCycle,
+    };
+  };
+}
+
+/**
+ * Lecteur des spores de cet état : comme une cellule, un spore désigne son
+ * joueur par son rang et sa case par sa clé.
+ */
+function sporeReader(
+  state: MatchSchema,
+): (spore: SporeSchema, key: string) => SporeRecord {
+  const width = widthOf(state);
+  const owners = ownersOf(state);
+  return (spore, key) => {
+    const owner = owners[spore.owner];
+    if (!owner) throw new Error(`spore ${key} belongs to an unknown player`);
+    return {
+      ...unpackIndex(Number(key), width),
+      playerId: owner.playerId,
+      teamId: owner.teamId,
     };
   };
 }

@@ -1,8 +1,9 @@
 # Map
 
-La grille et les cellules vivantes qui l'occupent, telles que le client les
-tient et les montre : où elles sont, à qui elles sont, et ce que le joueur en
-voit (caméra, survol, infobulle, overlays de diagnostic). Les clés lues par
+La grille, les cellules vivantes qui l'occupent et les spores posés sur ses
+cases libres, tels que le client les tient et les montre : où ils sont, à qui
+ils sont, et ce que le joueur en voit (caméra, survol, infobulle, overlays de
+diagnostic). Les clés lues par
 les autres features sont dans
 `apps/game/code/Core/Contracts/Cell.contract.ts`.
 
@@ -37,6 +38,7 @@ réplication de Map : `restoreCells` pour une trame complète,
 | `CellGridResource`                                                        | dimensions de la carte                            | fixé au lancement (`installMapState`)                                                                         |
 | `CellSpatialResource`                                                     | case → entité                                     | port de réplication                                                                                           |
 | `CellRevisionResource`, `CellChangeLogResource`                           | signalement de ce qui a changé, pour le rendu     | port de réplication ; `map.render-extraction` y signale croissance et attributs changés, puis vide le journal |
+| `SporesResource`                                                          | spores de la carte, par index de case             | port de réplication (`restoreSpores`, `applySporeChanges`, `Storage/SporeReplication.ts`)                     |
 | `CellCommandGatewayResource`                                              | service : apparition et disparition d'une cellule | —                                                                                                             |
 | `MapUiEvents`                                                             | intention `map:clear`                             | l'interface ; lue par `net.command-uplink`                                                                    |
 | `MapFacts`                                                                | fait `map:cleared`                                | `net.replication-apply`, qui republie le fait reçu du serveur                                                 |
@@ -52,6 +54,7 @@ réplication de Map : `restoreCells` pour une trame complète,
 | `MapViewportResource`                        | taille d'une case, échelle et origine à l'écran | `map.grid-layout`                                              |
 | `HoveredGridCellResource`                    | case sous le pointeur, ou aucune                | `map.hover-input`                                              |
 | `MapExtractionResource`                      | cellules à redessiner                           | `map.render-extraction` ; `map.render` consomme la mise à jour |
+| `SporesExtractionResource`                   | spores à dessiner, à la couleur de leur équipe  | `map.spores-extraction`                                        |
 | `TileInfoExtractionResource`                 | infobulle de la case survolée                   | `map.tile-info-extraction`                                     |
 | `MapDebugOverlaysResource`                   | overlays de diagnostic activés                  | `map.debug-overlay-extraction`                                 |
 | `MapViewResource`, `MapOverlayLayerResource` | renderers Pixi et calque d'overlay (`view.ts`)  | `registerMapView` ; systèmes de rendu de Map                   |
@@ -60,6 +63,12 @@ Une cellule est composée à son apparition : Map pose position, propriétaire,
 orientation et identité ; Plants décrit l'essence, les comportements et
 l'âge (`plantCellReplicaComponents`) ; les bases de vie et de reproduction
 sont celles d'Attributes (`restoreCellAttributeBases`).
+
+`SporesResource` est le pendant de `state.board.spores` côté serveur : un
+spore dit sa case, le joueur dont la plante l'a déposé et son équipe
+(`SporeRecord`, `Types/Spore.type.ts`). Il ne change pas : il apparaît,
+disparaît, ou est remplacé par un autre. Une cellule posée sur sa case
+l'efface chez le serveur, qui l'annonce : le client ne le déduit pas.
 
 ## Identité
 
@@ -72,19 +81,21 @@ monde ECS du client : il ne sort jamais du processus.
 
 `main.ts` :
 
-| Export                                                                                                 | Usage                                                                       |
-| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `installMapState(world, width, height)`                                                                | grille, index, révision, journal, gateway, files d'événements               |
-| `registerMapExtraction(runtime, config)`                                                               | état du joueur local, systèmes d'entrée et d'extraction                     |
-| `restoreCells`, `applyCellChanges`                                                                     | port de réplication : refaire les cellules d'une trame                      |
-| `MapUiEvents`, `MapIntentMap`                                                                          | demander de vider la carte                                                  |
-| `MapFacts`                                                                                             | savoir qu'elle l'a été                                                      |
-| `MapViewportResource`, `HoveredGridCellResource`, `screenToGrid`                                       | traduire un pointeur en case                                                |
-| `MapCameraResource`, `MapExtractionResource`, `TileInfoExtractionResource`, `MapDebugOverlaysResource` | caméra et extractions, lues par les tests de boucle complète                |
-| `MapConfig`, `MapViewConfig`                                                                           | taille d'une case, placement de l'infobulle                                 |
-| `MapGridConfig`, `DEFAULT_GRID_WIDTH`, `DEFAULT_GRID_HEIGHT`                                           | dimensions de la carte, réexportées de `apps/server/src/content/mapGrid.ts` |
-| `MAP_SYSTEMS`                                                                                          | `gridLayout`, `hoverInput` : s'ordonner par rapport à eux                   |
-| `installMapResources`                                                                                  | état de la carte et état du joueur local d'un coup, pour un test            |
+| Export                                                                                                 | Usage                                                                         |
+| ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `installMapState(world, width, height)`                                                                | grille, index, révision, journal, gateway, files d'événements                 |
+| `registerMapExtraction(runtime, config)`                                                               | état du joueur local, systèmes d'entrée et d'extraction                       |
+| `restoreCells`, `applyCellChanges`                                                                     | port de réplication : refaire les cellules d'une trame                        |
+| `restoreSpores`, `applySporeChanges`, `SporeRecord`, `SporeChanges`                                    | port de réplication : refaire les spores d'une trame                          |
+| `SporesResource`, `SporesExtractionResource`                                                           | spores de la carte et ce que le rendu en dessine (lecture seule)              |
+| `MapUiEvents`, `MapIntentMap`                                                                          | demander de vider la carte                                                    |
+| `MapFacts`                                                                                             | savoir qu'elle l'a été                                                        |
+| `MapViewportResource`, `HoveredGridCellResource`, `screenToGrid`                                       | traduire un pointeur en case                                                  |
+| `MapCameraResource`, `MapExtractionResource`, `TileInfoExtractionResource`, `MapDebugOverlaysResource` | caméra et extractions, lues par les tests de boucle complète                  |
+| `MapConfig`, `MapViewConfig`                                                                           | taille d'une case, placement de l'infobulle                                   |
+| `MapGridConfig`, `DEFAULT_GRID_WIDTH`, `DEFAULT_GRID_HEIGHT`                                           | dimensions de la carte, réexportées de `apps/server/src/content/mapGrid.ts`   |
+| `MAP_SYSTEMS`                                                                                          | `gridLayout`, `hoverInput`, `sporesExtraction` : s'ordonner par rapport à eux |
+| `installMapResources`                                                                                  | état de la carte et état du joueur local d'un coup, pour un test              |
 
 `view.ts` : `registerMapView` (renderers Pixi), `MapOverlayLayerResource`
 (calque où Cards dessine au-dessus de la carte), `MapViewResource`.
@@ -100,6 +111,7 @@ Elles sont dans le moteur du serveur, et ne sont pas redécrites ici :
 | portée de semis                     | `apps/server/src/engine/cards/seeding.ts`                                                                                                          |
 | pose d'un motif par une carte       | `apps/server/src/engine/commands/playCard.ts`                                                                                                      |
 | vider la carte                      | `apps/server/src/engine/commands/clearMap.ts`                                                                                                      |
+| spores : dépôt et germination       | `apps/server/src/engine/systems/spore.system.ts`, `apps/server/src/content/spores.ts`                                                              |
 | vie, mort et naissance des cellules | [`LIFECYCLE.md`](../../../server/src/engine/plants/LIFECYCLE.md), [`BIRTH_COMPETITION.md`](../../../server/src/engine/plants/BIRTH_COMPETITION.md) |
 
 Le client n'en garde que la couverture de la portée de semis d'une équipe
@@ -114,9 +126,11 @@ un overlay de diagnostic : elle ne décide d'aucune pose.
 | `map.grid-layout`              | Input                            | place la carte à l'écran                     |
 | `map.hover-input`              | Input, après `map.grid-layout`   | case survolée, dans le repère de la frame    |
 | `map.render-extraction`        | RenderExtraction                 | cellules changées, pour le rendu             |
+| `map.spores-extraction`        | RenderExtraction                 | spores à dessiner, quand ils ont changé      |
 | `map.tile-info-extraction`     | RenderExtraction                 | infobulle de la case survolée                |
 | `map.debug-overlay-extraction` | RenderExtraction                 | overlays de diagnostic activés               |
 | `map.render`                   | Render (vue)                     | dessine les cellules extraites               |
+| `map.spores-render`            | Render (vue), après `map.render` | dessine les spores extraits                  |
 | `map.debug-overlay-render`     | Render (vue), après `map.render` | dessine les overlays et les flashs de chunks |
 | `map.tile-info-render`         | Render (vue)                     | dessine l'infobulle                          |
 
@@ -139,7 +153,10 @@ la trame le signale.
 
 ## Changements structurels
 
-Apparitions et disparitions seulement, toujours par `CommandBuffer` :
+Les spores ne sont pas des entités : aucun changement de structure.
+
+Pour les cellules, apparitions et disparitions seulement, toujours par
+`CommandBuffer` :
 `queueRestoreLivingCell` et `queueDespawnLivingCell`
 (`Storage/LivingCellStorage.ts`). Le tampon est propre à la trame et
 appliqué aussitôt (`apps/game/code/Net/Storage/Snapshot.ts`) : la trame

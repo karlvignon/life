@@ -16,21 +16,22 @@ import {
   CreatedCardSchema,
   ModifierSchema,
   PlayerSchema,
+  SporeSchema,
   type MatchSchema,
 } from "../../schema/MatchSchema";
 
 /** Ce qu'un pas a touché : `syncMatch` ne recopie que cela. */
 export type MatchChanges = Pick<
   StepResult,
-  "touchedCells" | "touchedModifiers"
+  "touchedCells" | "touchedModifiers" | "touchedSpores"
 >;
 
 /**
  * Recopie la partie du moteur dans ce que Colyseus synchronise. C'est le
  * seul endroit qui écrit la partie dans le Schema (R2).
  *
- * Avec `changes` (le résultat du pas), seules les cases et les modificateurs
- * touchés sont relus : le coût suit ce qui a bougé, pas la taille de la
+ * Avec `changes` (le résultat du pas), seuls les cases, les spores et les
+ * modificateurs touchés sont relus : le coût suit ce qui a bougé, pas la taille de la
  * carte. Sans, tout est relu : au lancement, ou pour repartir d'un état sûr.
  */
 export function syncMatch(
@@ -52,6 +53,9 @@ export function syncMatch(
     for (const index of changes.touchedCells) {
       syncCell(state, target, index, ranks);
     }
+    for (const index of changes.touchedSpores) {
+      syncSpore(state, target, index, ranks);
+    }
     for (const id of changes.touchedModifiers) syncModifier(state, target, id);
     return;
   }
@@ -60,6 +64,12 @@ export function syncMatch(
   }
   for (const index of state.board.cells.keys()) {
     syncCell(state, target, index, ranks);
+  }
+  for (const key of [...target.spores.keys()]) {
+    if (!state.board.spores.has(Number(key))) target.spores.delete(key);
+  }
+  for (const index of state.board.spores.keys()) {
+    syncSpore(state, target, index, ranks);
   }
   for (const key of [...target.modifiers.keys()]) {
     if (!state.attributes.modifiers.has(Number(key))) {
@@ -206,6 +216,35 @@ function syncCell(
   view.owner = owner;
   view.rotationDegrees = cell.rotationDegrees;
   view.behaviors = behaviorsOf(cell.behaviors);
+}
+
+/**
+ * Un spore ne change pas après le dépôt : celui d'un autre joueur, tombé sur
+ * la même case, est une nouvelle entrée pour les clients.
+ */
+function syncSpore(
+  state: MatchState,
+  target: MatchSchema,
+  index: CellIndex,
+  ranks: ReadonlyMap<PlayerId, number>,
+): void {
+  const key = String(index);
+  const spore = state.board.spores.get(index);
+  if (!spore) {
+    target.spores.delete(key);
+    return;
+  }
+  const owner =
+    spore.playerId === NEUTRAL_PLAYER_ID
+      ? NEUTRAL_OWNER_RANK
+      : ranks.get(spore.playerId);
+  if (owner === undefined) {
+    throw new Error(`spore ${key} belongs to an unknown player`);
+  }
+  if (target.spores.get(key)?.owner === owner) return;
+  const view = new SporeSchema();
+  view.owner = owner;
+  target.spores.set(key, view);
 }
 
 /** Un modificateur ne change pas après la pose : il est là, ou il n'y est plus. */

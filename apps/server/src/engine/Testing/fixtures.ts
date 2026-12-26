@@ -78,6 +78,7 @@ export function spawnCells(
         teamId: BLUE_TEAM_ID,
         rotationDegrees: 0,
         behaviors: [],
+        origin: "card",
         ...cell,
       },
       clock.cycle,

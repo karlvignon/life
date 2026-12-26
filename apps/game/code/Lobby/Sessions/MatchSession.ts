@@ -26,17 +26,18 @@ export interface MatchLink {
 }
 
 /**
- * Cases et modificateurs que l'état reçu a changés depuis la dernière
- * trame, par leur clé. Le transport y note ce qu'il décode ; la session le
+ * Cases, spores et modificateurs que l'état reçu a changés depuis la
+ * dernière trame, par leur clé. Le transport y note ce qu'il décode ; la session le
  * lit puis le vide.
  */
 export interface MatchChanges {
   readonly cells: Set<string>;
+  readonly spores: Set<string>;
   readonly modifiers: Set<string>;
 }
 
 export function createMatchChanges(): MatchChanges {
-  return { cells: new Set(), modifiers: new Set() };
+  return { cells: new Set(), spores: new Set(), modifiers: new Set() };
 }
 
 /** Une carte demandée au serveur, dont la réponse n'est pas encore venue. */
@@ -163,6 +164,7 @@ export class MatchSession implements GameSession {
     this.stale = false;
     this.facts = [];
     this.changes.cells.clear();
+    this.changes.spores.clear();
     this.changes.modifiers.clear();
     this.knownCreatedCards = state.createdCards.length;
     return [frame];

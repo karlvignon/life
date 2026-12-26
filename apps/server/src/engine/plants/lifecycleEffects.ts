@@ -23,7 +23,8 @@ export interface LifecycleCell {
 
 /**
  * Effet de hook résolu en coordonnées absolues, prêt à être appliqué : une
- * naissance, ou un effet d'attribut que le moteur d'attributs applique.
+ * naissance, un dépôt de spore, ou un effet d'attribut que le moteur
+ * d'attributs applique.
  */
 export type LifecycleEffect<TCell extends LifecycleCell = LifecycleCell> =
   | {
@@ -33,6 +34,12 @@ export type LifecycleEffect<TCell extends LifecycleCell = LifecycleCell> =
       readonly essenceId: EssenceId;
       readonly collision: "if-empty" | "replace";
       readonly inheritSourceBehaviors: boolean;
+      readonly source: TCell;
+    }
+  | {
+      readonly kind: "drop-spore";
+      readonly x: number;
+      readonly y: number;
       readonly source: TCell;
     }
   | {
@@ -123,6 +130,9 @@ function toAbsoluteEffect<TCell extends LifecycleCell>(
       inheritSourceBehaviors: effect.inheritSourceBehaviors ?? false,
       source,
     };
+  }
+  if (effect.type === "drop-spore") {
+    return { kind: "drop-spore", ...position, source };
   }
   return { kind: "attribute-effect", ...position, effect, source };
 }

@@ -5,6 +5,7 @@ import { ChunkRenderFlashes } from "./Rendering/ChunkRenderFlashes";
 import { MapRenderer } from "./Rendering/Map.renderer";
 import { ReproductibilityMapRenderer } from "./Rendering/ReproductibilityMap.renderer";
 import { SeedRangeMapRenderer } from "./Rendering/SeedRangeMap.renderer";
+import { SporesRenderer } from "./Rendering/Spores.renderer";
 import { TileInfoRenderer } from "./Rendering/TileInfo.renderer";
 import {
   MapOverlayLayerResource,
@@ -13,6 +14,7 @@ import {
 import { MapViewportResource } from "./Resources/MapViewport.resource";
 import { DebugOverlayRenderSystem } from "./Systems/DebugOverlayRender.system";
 import { MapRenderSystem } from "./Systems/MapRender.system";
+import { SporesRenderSystem } from "./Systems/SporesRender.system";
 import { TileInfoRenderSystem } from "./Systems/TileInfoRender.system";
 import type { MapViewConfig } from "./Types/Map.type";
 
@@ -36,7 +38,11 @@ export function registerMapView(
   reproductibility.visible = false;
   seedRange.visible = false;
   chunkDebug.visible = false;
-  grid.getOverlayLayer().addChild(reproductibility, seedRange, chunkDebug);
+  // Sous les overlays de diagnostic et les aperçus de placement.
+  const spores = new SporesRenderer(cellSize);
+  grid
+    .getOverlayLayer()
+    .addChild(spores, reproductibility, seedRange, chunkDebug);
 
   const tileInfoLayer = createUiLayer(runtime, "tileInfoLayer");
   const tileInfo = new TileInfoRenderer(config.tileInfoLayout);
@@ -47,16 +53,19 @@ export function registerMapView(
       grid,
       tileInfoLayer,
       tileInfo,
+      spores,
       reproductibility,
       seedRange,
       chunkDebug,
       chunkFlashes: new ChunkRenderFlashes(),
       renderedTileInfoRevision: -1,
       renderedOverlaysRevision: -1,
+      renderedSporesRevision: -1,
       renderedScreenRevision: -1,
     })
     .addResource(MapOverlayLayerResource, grid.getOverlayLayer())
     .addSystem(new MapRenderSystem())
+    .addSystem(new SporesRenderSystem())
     .addSystem(new DebugOverlayRenderSystem())
     .addSystem(new TileInfoRenderSystem())
     .addDisposable(() => {

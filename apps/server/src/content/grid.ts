@@ -79,3 +79,46 @@ export function rotateOffset(
       return { x: offset.x, y: offset.y };
   }
 }
+
+/**
+ * Cases en ligne devant une origine, de la plus proche à la plus lointaine.
+ * « Devant » est le nord d'une cellule non tournée : la ligne tourne avec
+ * elle (`rotateOffset`).
+ */
+export function lineOffsets(
+  range: number,
+): ReadonlyArray<Readonly<CellOffset>> {
+  if (!Number.isSafeInteger(range) || range < 0) {
+    throw new RangeError("line range must be a non-negative integer");
+  }
+  const offsets: CellOffset[] = [];
+  for (let distance = 1; distance <= range; distance++) {
+    offsets.push(Object.freeze({ x: 0, y: -distance }));
+  }
+  return Object.freeze(offsets);
+}
+
+/**
+ * Cases en croix autour d'une origine : les quatre bras (nord, est, sud,
+ * ouest), chacun long de `range` cases, de la plus proche à la plus lointaine.
+ * L'origine n'en fait pas partie.
+ */
+export function crossOffsets(
+  range: number,
+): ReadonlyArray<Readonly<CellOffset>> {
+  if (!Number.isSafeInteger(range) || range < 0) {
+    throw new RangeError("cross range must be a non-negative integer");
+  }
+  const offsets: CellOffset[] = [];
+  for (const [dx, dy] of [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ] as const) {
+    for (let distance = 1; distance <= range; distance++) {
+      offsets.push(Object.freeze({ x: dx * distance, y: dy * distance }));
+    }
+  }
+  return Object.freeze(offsets);
+}

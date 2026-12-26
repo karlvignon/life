@@ -78,6 +78,7 @@ export function placeStartingFixtures(
       teamId: owner.teamId,
       rotationDegrees: 0,
       behaviors: fixture.behaviors.map(toBehaviorInstance),
+      origin: "fixture",
     });
   };
   for (const { playerId, x, y } of layout.spawns) {

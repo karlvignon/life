@@ -37,7 +37,7 @@ et il est le même dans le moteur et chez les clients.
 ```text
 Case vide
    │
-   │ pose d'un joueur, naissance d'évolution ou effet de hook
+   │ pose d'un joueur, naissance d'évolution, effet de hook ou spore
    ▼
 Naissance ── onBirth ──► effets mis en file puis résolus
    │
@@ -62,7 +62,8 @@ Une nouvelle incarnation est créée dans les cas suivants :
 
 - pose par un joueur (commande `playCard`, `../commands/playCard.ts`) ;
 - naissance produite par les règles d'évolution (`evolutionSystem`) ;
-- effet de cycle de vie `spawn-essence`.
+- effet de cycle de vie `spawn-essence` ;
+- germination d'un spore (`sporeSystem`, voir « Spores »).
 
 Toutes passent par `createCell` puis `insertCell` (`../board/board.ts`). La
 naissance pose l'essence, les bases, le propriétaire, la rotation et les
@@ -72,10 +73,12 @@ marque. Une cellule posée par un joueur ou née de l'évolution est sur la
 carte aussitôt ; celle que fait naître un effet prend sa case tout de suite
 mais n'existe qu'à la fin de la résolution (voir « Cascade »).
 
-Poser la **même essence** sur une cellule déjà vivante ne constitue pas une
-nouvelle vie : son `lifeId`, son âge et ses bases sont conservés ; seuls le
-propriétaire, la rotation et les comportements changent. Une pose de joueur
-sur une autre essence est refusée (`ESSENCE_CONFLICT`). Seul un effet
+Une carte ne se joue **jamais sur une cellule vivante**, quelle que soit son
+essence ou son équipe. Un motif qui en recouvre ne pose que sa différence :
+ses cases vides reçoivent une cellule, les cases vivantes restent comme elles
+sont (`freeTargets`, `../board/placement.ts`). Seules les cases posées
+comptent pour la portée de semis, et la carte coûte son prix entier. Un motif
+sans aucune case vide est refusé (`CELL_OCCUPIED`). Seul un effet
 `spawn-essence` dont la collision vaut `replace` remplace une cellule :
 l'occupante meurt d'abord, effets de mort compris, puis la nouvelle naît.
 
@@ -122,8 +125,9 @@ Un pas du moteur ouvre au plus un cycle. Les systèmes d'un cycle sont appelés
 à chaque pas et se gardent eux-mêmes (`if (!state.clock.cycleOpened) return;`) :
 ils ne font quelque chose que le pas où un cycle s'ouvre. Leur ordre est
 celui de `GameEngine.step` : l'entretien du cycle, les commandes des joueurs,
-puis `growthSystem`, `evolutionSystem`, `weatherEffectsSystem` et
-`lifecycleSystem`.
+puis `growthSystem`, `evolutionSystem`, `weatherEffectsSystem`,
+`sporeSystem` et `lifecycleSystem`. `sporeSystem` et `lifecycleSystem`
+tournent à chaque pas.
 
 ### 2.1 Expiration des modificateurs
 
@@ -169,7 +173,60 @@ Une cellule que cet effet laisse sans vie est condamnée à son tour.
 La condition de survie porte sur une vie **strictement positive**. Une valeur
 de vie égale à zéro signifie donc la mort.
 
-### 2.4 Effets de cycle de vie
+### 2.4 Spores
+
+Un spore est posé sur une case libre (`state.board.spores`, par index de
+case) et appartient à l'équipe de la plante qui l'a déposé. Il n'a ni vie ni
+comportement. Une case porte une cellule ou un spore, jamais les deux :
+`dropSpore` refuse une case occupée, et `insertCell` efface le spore de la
+case où une cellule arrive, quelle que soit son équipe (`../board/board.ts`).
+Ses valeurs sont dans `apps/server/src/content/spores.ts`.
+
+- **Dépôt.** L'effet `drop-spore` d'un `onDeath` (pouvoir Spore,
+  `apps/server/src/content/cards/CardPower.ts`) laisse un spore sur chaque
+  case visée qui est dans la grille, sans cellule et sans naissance en
+  attente. Un spore déjà là est remplacé : le dernier déposé l'emporte. Comme
+  tout effet de mort, il n'a pas lieu si la plante meurt avant sa taille
+  adulte.
+- **Forme du dépôt.** Elle est celle des cibles de l'effet : `sporeBehavior`
+  (`CardPower.ts`) en fait un comportement depuis une liste de décalages. Le
+  pouvoir Spore dépose en croix (`SPORE_DROP_OFFSETS`) ; la carte SporeTrail,
+  en ligne devant la plante (`SPORE_TRAIL_OFFSETS`). Comme toute cible
+  d'effet, la forme tourne avec la cellule : « devant » est le nord d'une
+  cellule non tournée, et suit la rotation choisie à la pose.
+- **Germination.** `sporeSystem` passe avant `lifecycleSystem`. Une cellule
+  qui devient adulte (`comesOfAge`, `./growth.ts`) fait pousser sa pareille
+  sur chaque spore de son équipe posé sur l'une de ses quatre voisines
+  directes (`SPORE_GERMINATION_NEIGHBORS` : pas de diagonale), et le
+  consomme (`./spores.ts`). Le spore d'une autre équipe ne bouge pas. Une
+  cellule condamnée par ce cycle ne fait rien germer.
+- **Qui fait germer.** Seulement une cellule dont l'origine est admise
+  (`SPORE_GERMINATING_ORIGINS`) : par défaut `card`, la plante qu'un joueur a
+  posée. Chaque cellule garde son origine toute sa vie (`CellState.origin`,
+  `apps/server/src/content/cellOrigins.ts`) : `card`, `evolution`, `effect`
+  (`spawn-essence`), `spore` ou `fixture`. Une carte ne se joue jamais sur
+  une cellule vivante : aucune ne change d'origine en cours de vie. L'origine
+  reste dans le moteur : elle n'est pas répliquée.
+- **La pareille.** Même essence, même joueur, même orientation. Ses
+  comportements se transmettent comme à une naissance
+  (`inheritBehaviorInstances`) ; sa vie et sa reproductibilité sont celles de
+  départ de son essence. C'est une naissance comme une autre : `newborn`,
+  nouveau `lifeId`. Son origine est `spore`, pas celle de la plante qui l'a
+  semée.
+- **« Devenir adulte »** arrive une fois dans une vie : le pas où une cellule
+  qui pousse atteint sa taille adulte, ou le pas de sa naissance pour une
+  famille sans pousse. Un spore posé à côté d'une plante déjà adulte attend
+  donc la suivante.
+- **Pas de chaîne.** La pareille a le spore pour origine : devenue adulte,
+  elle ne fait rien germer. Une ligne de spores ne se remonte donc pas toute
+  seule, il faut poser une plante à côté de chaque spore à faire pousser.
+  Admettre l'origine `spore` rouvre la chaîne : la ligne se remonte alors
+  d'une plante à la suivante, au rythme de leur pousse, ou dans le pas même
+  pour une famille sans pousse.
+- Un spore déposé pendant un pas n'agit qu'à partir du suivant : les morts
+  du pas passent après la germination.
+
+### 2.5 Effets de cycle de vie
 
 `lifecycleSystem` passe en dernier et résout tout en cascade
 (`./lifecycle.ts`) :
@@ -241,6 +298,7 @@ jeu n'écrit un attribut elle-même : `life`, `maximumLife` et
 | Effet             | Nature     | Résultat                                                                                                                                                                                                                                                     |
 | ----------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `spawn-essence`   | monde      | crée une cellule si la cible est vide, ou la remplace si la collision vaut `replace`; l'option `inheritSourceBehaviors` transmet les behaviors héritables de la source                                                                                       |
+| `drop-spore`      | monde      | laisse sur la case visée un spore de l'équipe de la source, si la case est dans la grille, sans cellule et sans naissance en attente ; remplace le spore qui s'y trouvait (voir « Spores »)                                                                  |
 | `damage`          | instantané | porte un coup (`applyHit`) : la part gardée passe aux gardiens de la cible, puis chaque part est réduite par la `damageResistance` courante de celle qui la reçoit (`resolveDamage` : 1 annule, 0.5 divise par deux) et retirée à sa `life`                  |
 | `heal`            | instantané | rend de la vie sans dépasser `maximumLife` courant                                                                                                                                                                                                           |
 | `attribute:add`   | instantané | ajoute une valeur à la base de `life`, `maximumLife` ou `reproductionPoints`, dans les bornes de l'attribut                                                                                                                                                  |
@@ -333,7 +391,8 @@ sur une case vide sont également ignorés.
 ## 5. Cas particulier hors cycle normal
 
 Vider la carte (commande `clearMap`, `../commands/clearMap.ts`) retire toutes
-les cellules et efface tous les modificateurs, **sans exécuter `onDeath`**.
+les cellules, tous les spores et efface tous les modificateurs, **sans
+exécuter `onDeath`**.
 Ce n'est pas un événement de gameplay.
 
 Chez un client, aucune règle ne tourne : sa réplique recrée ou retire les
@@ -343,15 +402,16 @@ cellules que le moteur a décidées (`applyCellChanges`, dans
 ## 6. Réplication et rendu
 
 Aucune règle de jeu ne prévient un observateur. Le moteur note seulement ce
-qu'un pas a touché : les cases (`state.board.touched`) et les modificateurs
+qu'un pas a touché : les cases (`state.board.touched`), les spores
+(`state.board.touchedSpores`) et les modificateurs
 (`state.attributes.touched`), que `GameEngine.step` rend dans son résultat
-(`touchedCells`, `touchedModifiers`) et vide.
+(`touchedCells`, `touchedSpores`, `touchedModifiers`) et vide.
 
-- La room recopie ces cases et ces modificateurs dans l'état de la partie
-  (`syncMatch`, `apps/server/src/rooms/sync/match.sync.ts`).
+- La room recopie ces cases, ces spores et ces modificateurs dans l'état de
+  la partie (`syncMatch`, `apps/server/src/rooms/sync/match.sync.ts`).
 - Chez le client, ce qui a changé est appliqué par `net.replication-apply`,
   puis l'extraction de la carte (`map.render-extraction`) redessine les
-  cellules concernées et leur jauge.
+  cellules concernées et leur jauge, et `map.spores-extraction` les spores.
 
 Un changement de reproductibilité ou un modificateur météo ne redessine rien
 sur la carte ; l'infobulle d'une case liste ses modificateurs avec leur

@@ -5,6 +5,7 @@ import { DebugOverlayExtractionSystem } from "./Systems/DebugOverlayExtraction.s
 import { GridLayoutSystem } from "./Systems/GridLayout.system";
 import { HoverInputSystem } from "./Systems/HoverInput.system";
 import { MapExtractionSystem } from "./Systems/MapExtraction.system";
+import { SporesExtractionSystem } from "./Systems/SporesExtraction.system";
 import { TileInfoExtractionSystem } from "./Systems/TileInfoExtraction.system";
 import { DEFAULT_CELL_SIZE, type MapConfig } from "./Types/Map.type";
 
@@ -25,6 +26,7 @@ export function registerMapExtraction(
     .addSystem(new GridLayoutSystem())
     .addSystem(new HoverInputSystem())
     .addSystem(new MapExtractionSystem())
+    .addSystem(new SporesExtractionSystem())
     .addSystem(new TileInfoExtractionSystem())
     .addSystem(new DebugOverlayExtractionSystem());
 }
@@ -42,6 +44,13 @@ export { MapCameraResource } from "./Resources/MapCamera.resource";
 export { screenToGrid } from "./Utilities/Viewport";
 export type { MapConfig, MapViewConfig } from "./Types/Map.type";
 export { applyCellChanges, restoreCells } from "./Storage/CellReplication";
+export { applySporeChanges, restoreSpores } from "./Storage/SporeReplication";
+export {
+  SporesExtractionResource,
+  SporesResource,
+  type Spores,
+} from "./Resources/Spores.resource";
+export type { SporeChanges, SporeRecord } from "./Types/Spore.type";
 export {
   MapFacts,
   MapUiEvents,

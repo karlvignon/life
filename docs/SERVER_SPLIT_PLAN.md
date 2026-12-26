@@ -118,7 +118,7 @@ D'une feature à l'autre, on n'importe que `main` (ou `view`) du paquet voulu : 
 
 - **État de salle** (`rooms/LobbyState.ts`) : un Schema Colyseus pour la phase, la config et les places, synchronisé tout seul, y compris aux arrivants. API `schema()` sans décorateurs (le `tsconfig` a `useDefineForClassFields`), à vérifier dans `node_modules/@colyseus/schema` au lot. Les trames de jeu restent des messages.
 - **Places** (`lobby/Seats.ts`) et **politique** (`lobby/LobbyPolicy.ts`) : fonctions pures, testées sans Colyseus. En dev la politique accepte la config demandée ; sinon elle impose la config par défaut.
-- **Accès** (`ServerEnv.ts`, seule lecture de `process.env`) : `server.listen(port, host)` avec `host = 127.0.0.1` par défaut, donc injoignable hors de la machine ; `LIFE_HOST=0.0.0.0` pour exposer. Le paramètre `hostname` existe dans `@colyseus/core` installé mais pas dans la doc : à vérifier par un essai depuis l'IP du réseau local. `LIFE_DEV=1` (mis par `npm run dev:server`) ouvre la config libre et les commandes de réglage (`CommandSender.dev`).
+- **Accès** (`ServerEnv.ts`, seule lecture de `process.env`) : `server.listen(port, host)` avec `host = 127.0.0.1` par défaut, donc injoignable hors de la machine ; `LIFE_HOST=0.0.0.0` pour exposer. Le paramètre `hostname` existe dans `@colyseus/core` installé mais pas dans la doc : essai fait, `npm run dev:server:lan` répond sur l'IP du réseau local (marche à suivre : `apps/server/README.md`, « Jouer à deux machines »). `LIFE_DEV=1` (mis par `npm run dev:server`) ouvre la config libre et les commandes de réglage (`CommandSender.dev`).
 
 ### Client — `apps/game/code/`
 

@@ -9,6 +9,8 @@ Depuis la racine du dépôt :
 
 - `npm run dev:server` — serveur de développement, relancé à chaque
   modification (`LIFE_DEV=1`).
+- `npm run dev:server:lan` — le même, ouvert au réseau local
+  (`LIFE_HOST=0.0.0.0`). Voir « Jouer à deux machines ».
 - `npm run build --workspace @life/server` — typage, puis bundle
   `dist/index.js`.
 - `npm run start --workspace @life/server` — lance le bundle.
@@ -38,6 +40,28 @@ ailleurs).
 
 `DATABASE_URL` posée, `npm test` joue aussi les tests de services sur cette
 base ; sans elle ils sont sautés, et rien n'a besoin d'être installé.
+
+## Jouer à deux machines
+
+A héberge, B est sur le même réseau local. Rien n'est ouvert au réseau sans
+ces deux commandes, lancées sur A :
+
+1. `npm run dev:server:lan` — le serveur écoute toutes les interfaces
+   (`life server listening on 0.0.0.0:2567 (dev)`).
+2. `npm run dev:lan` — Vite sert la page au réseau et affiche son adresse
+   (`Network: http://<IP de A>:8080/`).
+
+B ouvre cette adresse. La page parle au serveur de la machine qui la sert
+(port 2567) : il n'y a rien à régler sur B.
+
+- B passe par l'IP de A, pas par son nom (`machine.local`) : Vite refuse un
+  nom d'hôte qu'il ne connaît pas (`server.allowedHosts`).
+- Un compte par joueur : une seconde connexion du même compte est refusée.
+- Le lobby par défaut a quatre places et ne se lance pas incomplet. À deux,
+  A crée un lobby 2 × 1 par le panneau dev, B le rejoint depuis la liste.
+  C'est un serveur de développement : B a lui aussi les commandes de réglage.
+- Si le pare-feu de A est actif, il doit laisser entrer les ports 2567 et
+  8080.
 
 ## Ce qu'il contient
 

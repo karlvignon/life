@@ -12,11 +12,11 @@
     "engine:record": "tsx src/engine/Testing/recordReference.ts"
   },
   "dependencies": {
-    "@colyseus/auth": "0.18.2",
-    "@colyseus/core": "0.18.8",
-    "@colyseus/schema": "5.0.20",
-    "@colyseus/ws-transport": "0.18.2",
-    "colyseus": "0.18.3",
+    "@colyseus/auth": "0.18.6",
+    "@colyseus/core": "0.18.30",
+    "@colyseus/schema": "5.0.53",
+    "@colyseus/ws-transport": "0.18.5",
+    "colyseus": "0.18.12",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1",
     "zod": "^4.6.7"

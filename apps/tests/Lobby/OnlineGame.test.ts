@@ -36,8 +36,10 @@ import {
 import { lifeSequenceOf } from "@/server/src/content/lives";
 import type { ErrorCode } from "@/server/src/contracts/errors";
 import {
+  createCell,
   dropSpore,
   indexOf,
+  insertCell,
   removeSpore,
 } from "@/server/src/engine/board/board";
 import type { MatchState } from "@/server/src/engine/types";
@@ -121,6 +123,11 @@ const withoutAttributes = (cell: CellRecord) =>
  * (`reconnection.minUptime`, 5 s), plus une marge.
  */
 const SDK_MIN_UPTIME_MS = 5_300;
+/**
+ * Rangées d'une carte de 40 de large à remplir pour que l'état d'une partie
+ * tienne dans plusieurs tampons de l'encodeur : un millier de cellules.
+ */
+const BIG_GAME_ROWS = 25;
 
 let server: TestServer | undefined;
 const cleanups: (() => unknown)[] = [];
@@ -579,6 +586,80 @@ describe("online game", () => {
     expect(await shownBy(play(after), "the game where it left it")).toEqual(
       left,
     );
+  });
+
+  it("comes back into a game larger than one buffer of the encoder", async () => {
+    const { url, matchOf } = await serve();
+    const host = track(
+      await (
+        await newPlayer(url)
+      ).create({ ...DUEL, gridWidth: 40, gridHeight: 40 }),
+    );
+    const matchmaker = await newPlayer(url);
+    const directory = await matchmaker.browse();
+    cleanups.push(() => directory.leave());
+    await until(() => directory.lobbies.length > 0, "a listed lobby");
+    const { roomId } = directory.lobbies[0]!;
+    const first = track(await matchmaker.join(roomId, 1));
+    await launch(host);
+    const stayed = play(await started(host));
+    const [player] = (await started(first)).welcome.controlledPlayers;
+    const match = () => matchOf(roomId)!;
+    const { id: playerId, teamId } = match().players.get(player!)!;
+    const cellsOf = (cells: ReadonlyArray<CellRecord>) =>
+      JSON.stringify(cells.map(withoutAttributes));
+    /** Ce client montre les cellules que le serveur tient, toutes entières. */
+    const showsTheGame = (client: GameClient, what: string) =>
+      until(
+        () => (
+          client.frame(16),
+          cellsOf(worldStateOf(client.runtime.world).cells) ===
+            cellsOf(matchStateOf(match()).cells)
+        ),
+        what,
+      );
+
+    // La partie pousse rangée par rangée, comme elle le ferait en jouant :
+    // aucun patch n'est gros, mais l'état entier dépasse de loin le tampon
+    // de l'encodeur (`Encoder.BUFFER_SIZE`, 16 Ko).
+    const { board, clock } = match();
+    for (let y = 0; y < BIG_GAME_ROWS; y++) {
+      for (let x = 0; x < board.width; x++) {
+        if (board.cells.has(indexOf(board, x, y))) continue;
+        insertCell(
+          board,
+          createCell(
+            board,
+            {
+              x,
+              y,
+              essenceId: "static",
+              life: 100,
+              maximumLife: 100,
+              reproductionPoints: 10,
+              playerId,
+              teamId,
+              rotationDegrees: 0,
+              behaviors: [],
+              origin: "card",
+            },
+            clock.cycle,
+          ),
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(board.cells.size).toBeGreaterThan(BIG_GAME_ROWS * (board.width - 1));
+    await showsTheGame(stayed, "the big game where it never left");
+
+    // Qui revient reçoit l'état entier d'un coup.
+    await first.leave();
+    await until(
+      () => directory.lobbies[0]?.seats[1]?.connected === false,
+      "its seat to wait for it",
+    );
+    const back = play(await started(track(await matchmaker.join(roomId, 1))));
+    await showsTheGame(back, "the big game where it comes back");
   });
 
   it("shows the game again after a short network cut", async () => {

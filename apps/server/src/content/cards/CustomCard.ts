@@ -19,8 +19,14 @@ import {
   type CardPowerId,
 } from "./CardPower";
 
-/** Côté de la grille sur laquelle un joueur dessine sa carte. */
-export const CUSTOM_CARD_GRID_SIZE = 4;
+/** Cases de chaque côté de la case centrale de la grille de création. */
+const CUSTOM_CARD_GRID_RADIUS = 2;
+
+/**
+ * Côté de la grille sur laquelle un joueur dessine sa carte. Déduit du rayon,
+ * il est toujours impair : la grille a une case centrale.
+ */
+export const CUSTOM_CARD_GRID_SIZE = 2 * CUSTOM_CARD_GRID_RADIUS + 1;
 
 /**
  * Cellule posée sur la grille de création. Chacune choisit sa famille, son

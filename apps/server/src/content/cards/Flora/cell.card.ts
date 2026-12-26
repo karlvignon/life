@@ -10,4 +10,5 @@ export const FLORA_CELL_CARD = Object.freeze({
   rulesText:
     "Pose 1 Flora. Un anneau complet de 8 alliées fait naître une cellule au centre.",
   behaviors: Object.freeze([seedRangeBehavior(3)]),
+  inStartingHand: true,
 }) satisfies CardDefinition;

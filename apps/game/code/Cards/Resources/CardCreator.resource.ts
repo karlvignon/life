@@ -59,6 +59,15 @@ export class CardCreator {
     return customCardCost(this.toDraft("", ""));
   }
 
+  /**
+   * Prix de la prochaine cellule prise seule : sa famille, son essence et ses
+   * pouvoirs. 0 tant qu'aucune famille n'est choisie.
+   */
+  get brushCost(): number {
+    const brush = this.brushAt(0, 0);
+    return customCardCost({ id: "", label: "", cells: brush ? [brush] : [] });
+  }
+
   /** Ce qui empêche encore de valider la carte ; vide quand elle est prête. */
   get issues(): ReadonlyArray<CustomCardIssue> {
     return customCardIssues(this.toDraft("", ""));

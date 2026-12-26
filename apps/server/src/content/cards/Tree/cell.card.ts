@@ -10,4 +10,5 @@ export const TREE_CELL_CARD = Object.freeze({
   rulesText:
     "Pose 1 Tree. À sa naissance, refroidit de 2° ses 4 voisins tant qu’il reste en vie.",
   behaviors: Object.freeze([seedRangeBehavior(3)]),
+  inStartingHand: true,
 }) satisfies CardDefinition;

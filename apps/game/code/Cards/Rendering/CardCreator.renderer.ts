@@ -10,6 +10,7 @@ import {
 import type { CardEvents } from "../Types/CardUi.type";
 import { BUTTON_HEIGHT, ButtonRenderer } from "./Button.renderer";
 import type {
+  BrushBudget,
   CardCreatorCellView,
   CardCreatorPowerOption,
   CardCreatorViewData,
@@ -60,6 +61,13 @@ const TEXT_COLOR = 0xf9fafb;
 const TEXT_MUTED = 0x9ca3af;
 const COST_OVER_COLOR = 0xf87171;
 const CREATE_ACCENT = 0x22c55e;
+/** Pastille du prix de la prochaine cellule, selon le budget qui reste. */
+const BRUSH_BUDGET_COLORS: Readonly<Record<BrushBudget, number>> = {
+  within: 0x16a34a,
+  tight: 0xfacc15,
+  over: 0xdc2626,
+};
+const BRUSH_COST_RADIUS = BUTTON_HEIGHT / 2;
 
 /**
  * Modale du créateur de carte. À gauche : la famille et l'essence des
@@ -168,10 +176,18 @@ export class CardCreatorRenderer extends Container {
     });
     create.position.set(PANEL_PADDING + actionWidth + BUTTON_GAP, y);
     this.content.addChild(cancel, create);
+    this.addBrushCost(data, y + BUTTON_HEIGHT / 2);
+    // La liste des pouvoirs s'arrête au-dessus de la pastille.
+    const powersBottom = y - BUTTON_GAP;
     y += cancel.height + PANEL_PADDING;
 
     this.panelHeight = y;
-    this.addPowerList(data, powersTop, y - PANEL_PADDING);
+    const divider = new Graphics()
+      .moveTo(POWERS_X - COLUMN_GAP / 2, PANEL_PADDING)
+      .lineTo(POWERS_X - COLUMN_GAP / 2, y - PANEL_PADDING)
+      .stroke({ width: 1, color: PANEL_BORDER });
+    this.content.addChild(divider);
+    this.addPowerList(data, powersTop, powersBottom);
     this.panelBackground
       .clear()
       .roundRect(0, 0, PANEL_WIDTH, this.panelHeight, 12)
@@ -269,6 +285,31 @@ export class CardCreatorRenderer extends Container {
   }
 
   /**
+   * Prix de la prochaine cellule, dans un rond en bas à droite de la colonne
+   * des pouvoirs, centré sur la ligne des actions.
+   */
+  private addBrushCost(data: CardCreatorViewData, centerY: number): void {
+    const centerX = POWERS_X + POWERS_WIDTH - BRUSH_COST_RADIUS;
+    const disc = new Graphics()
+      .circle(centerX, centerY, BRUSH_COST_RADIUS)
+      .fill(BRUSH_BUDGET_COLORS[data.brushBudget]);
+    // Le contour sombre garde le blanc lisible sur la couleur.
+    const value = new Text({
+      text: String(data.brushCost),
+      style: {
+        fill: 0xffffff,
+        fontFamily: "monospace",
+        fontSize: 13,
+        fontWeight: "bold",
+        stroke: { color: GLYPH_STROKE, width: 3 },
+      },
+    });
+    value.anchor.set(0.5);
+    value.position.set(centerX, centerY);
+    this.content.addChild(disc, value);
+  }
+
+  /**
    * Colonne des pouvoirs, de `top` à `bottom` : un titre puis la liste, qui
    * défile à la molette quand elle dépasse sa fenêtre.
    */
@@ -277,17 +318,13 @@ export class CardCreatorRenderer extends Container {
     top: number,
     bottom: number,
   ): void {
-    const divider = new Graphics()
-      .moveTo(POWERS_X - COLUMN_GAP / 2, PANEL_PADDING)
-      .lineTo(POWERS_X - COLUMN_GAP / 2, bottom)
-      .stroke({ width: 1, color: PANEL_BORDER });
     const heading = createText(
       `Powers (+${data.powerCost} each)`,
       11,
       TEXT_MUTED,
     );
     heading.position.set(POWERS_X, top);
-    this.content.addChild(divider, heading);
+    this.content.addChild(heading);
 
     const viewportY = top + heading.height + LABEL_GAP;
     const viewportHeight = Math.max(0, bottom - viewportY);

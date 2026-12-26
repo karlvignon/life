@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CARD_COST, cellCost } from "@/server/src/content/cards/CardCost";
 import {
   cardPowersOfFamily,
@@ -162,6 +162,27 @@ describe("CardCreator", () => {
     expect(creator.cost).toBe(4 * cellCost("flora") + CARD_COST.power);
   });
 
+  it("prices the next cell on its own, whatever is already placed", () => {
+    const creator = openCreator();
+    expect(creator.brushCost).toBe(0);
+
+    creator.selectFamily("flora");
+    expect(creator.brushCost).toBe(cellCost("flora"));
+    creator.togglePower(POISON_POWER.id);
+    creator.togglePower(EXPLOSIVE_POWER.id);
+    const cost = cellCost("flora") + 2 * CARD_COST.power;
+    expect(creator.brushCost).toBe(cost);
+    // Poser la cellule ne change pas le prix de la suivante.
+    creator.toggleCell(0, 0);
+    expect(creator.brushCost).toBe(cost);
+
+    creator.selectFamily("mushroom");
+    creator.selectEssence("mushroom-sprout");
+    expect(creator.brushCost).toBe(
+      cellCost("mushroom") + CARD_COST.assignedEssence,
+    );
+  });
+
   it("replaces a cell that differs from the selection, and removes it otherwise", () => {
     const creator = openCreator();
     creator.selectFamily("mushroom");
@@ -305,6 +326,24 @@ describe("presentCardCreator", () => {
     expect(
       presentCardCreator(creator, catalog).essences.map(({ id }) => id),
     ).toEqual([null]);
+  });
+
+  it("tells whether the budget can still pay for the next cell", () => {
+    const { maximum } = CARD_COST;
+    const budget = (cost: number, brushCost: number) => {
+      const creator = openCreator();
+      vi.spyOn(creator, "cost", "get").mockReturnValue(cost);
+      vi.spyOn(creator, "brushCost", "get").mockReturnValue(brushCost);
+      return presentCardCreator(creator, catalog).brushBudget;
+    };
+
+    expect(budget(0, maximum)).toBe("within");
+    expect(budget(maximum - 1, 1)).toBe("within");
+    expect(budget(maximum, 1)).toBe("tight");
+    expect(budget(1, maximum)).toBe("tight");
+    // Déjà dépassé, par la carte ou par cette cellule à elle seule.
+    expect(budget(maximum + 1, 0)).toBe("over");
+    expect(budget(0, maximum + 1)).toBe("over");
   });
 
   it("offers the powers of the selected family and marks the cells carrying them", () => {

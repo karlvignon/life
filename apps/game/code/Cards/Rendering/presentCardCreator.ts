@@ -67,6 +67,14 @@ export interface CardCreatorCellView {
   readonly powerGlyphs: string;
 }
 
+/**
+ * Où en est le budget face à la prochaine cellule :
+ * - `over` : la carte, ou cette cellule à elle seule, dépasse le maximum ;
+ * - `tight` : les deux prix additionnés le dépassent ;
+ * - `within` : il reste la place de la payer.
+ */
+export type BrushBudget = "within" | "tight" | "over";
+
 /** État du créateur de carte déjà assemblé pour la modale. */
 export interface CardCreatorViewData {
   readonly families: ReadonlyArray<CardCreatorFamilyOption>;
@@ -85,6 +93,9 @@ export interface CardCreatorViewData {
   readonly gridSize: number;
   readonly cells: ReadonlyArray<CardCreatorCellView>;
   readonly cost: number;
+  /** Prix de la cellule que le prochain clic pose, prise seule. */
+  readonly brushCost: number;
+  readonly brushBudget: BrushBudget;
   readonly maximumCost: number;
   /** Ce qui manque encore pour valider ; vide quand la carte est prête. */
   readonly hint: string;
@@ -162,6 +173,8 @@ export function presentCardCreator(
       };
     }),
     cost: creator.cost,
+    brushCost: creator.brushCost,
+    brushBudget: brushBudgetOf(creator),
     maximumCost: CARD_COST.maximum,
     hint:
       family === undefined && creator.cells.length === 0
@@ -171,6 +184,11 @@ export function presentCardCreator(
           : "",
     canCreate: issues.length === 0,
   };
+}
+
+function brushBudgetOf({ cost, brushCost }: CardCreator): BrushBudget {
+  if (Math.max(cost, brushCost) > CARD_COST.maximum) return "over";
+  return cost + brushCost > CARD_COST.maximum ? "tight" : "within";
 }
 
 function assignedEssenceOf(

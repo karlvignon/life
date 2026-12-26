@@ -21,5 +21,4 @@ export const SPORE_TRAIL_CARD = Object.freeze({
   label: "SporeTrail",
   rulesText: `Râle d’agonie — dépose un spore sur chaque case libre devant elle, jusqu’à ${SPORE_TRAIL_RANGE} cases. ${SPORE_GERMINATION_RULES_TEXT}`,
   behaviors: Object.freeze([seedRangeBehavior(3), SPORE_TRAIL_BEHAVIOR]),
-  inStartingHand: true,
 }) satisfies CardDefinition;

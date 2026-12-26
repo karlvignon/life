@@ -10,4 +10,5 @@ export const MUSHROOM_CELL_CARD = Object.freeze({
   rulesText:
     "Pose 1 Mushroom. Quatre alliés en croix font naître une cellule au centre.",
   behaviors: Object.freeze([seedRangeBehavior(3)]),
+  inStartingHand: true,
 }) satisfies CardDefinition;

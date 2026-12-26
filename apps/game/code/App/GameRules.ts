@@ -44,7 +44,7 @@ export interface GameRulesConfig {
   customCards?: ReadonlyArray<CustomCardDraft>;
   /**
    * Cartes en main de chaque joueur au lancement ; par défaut, celles que
-   * leur définition marque `inStartingHand` (Birth pattern, ToxicBloom). Le
+   * leur définition marque `inStartingHand`. Le
    * spawn n'en est pas : il est déjà posé quand la partie se lance.
    */
   initialHand?: ReadonlyArray<CardId>;

@@ -9,7 +9,17 @@ import { CUSTOM_CARD_GRID_SIZE } from "@/server/src/content/cards/CustomCard";
 import { createEssenceCatalog } from "../../Plants/main";
 import { presentCardCreator } from "../Rendering/presentCardCreator";
 import { CardCatalog } from "./CardCatalog.resource";
-import { CardCreator } from "./CardCreator.resource";
+import { CardCreator, type EditedCard } from "./CardCreator.resource";
+
+const EDITED: EditedCard = {
+  cardId: "flora:poison-flora",
+  label: "PoisonFlora",
+  cells: [
+    { x: 1, y: 1, familyId: "flora", powerIds: [POISON_POWER.id] },
+    { x: 2, y: 1, familyId: "mushroom" },
+  ],
+  replaceable: false,
+};
 
 function openCreator(): CardCreator {
   const creator = new CardCreator();
@@ -236,6 +246,51 @@ describe("CardCreator", () => {
     expect(creator.cells).toEqual([]);
   });
 
+  it("opens on the drawing of an edited card, with the brush of its first cell", () => {
+    const creator = new CardCreator();
+
+    creator.open(EDITED);
+
+    expect(creator.editedCard).toBe(EDITED);
+    expect(creator.cells).toEqual(EDITED.cells);
+    expect(creator.selectedFamilyId).toBe("flora");
+    expect(creator.selectedEssenceId).toBeNull();
+    expect(creator.selectedPowerIds).toEqual([]);
+    expect(creator.cost).toBe(
+      cellCost("flora") + cellCost("mushroom") + CARD_COST.power,
+    );
+    // Le dessin se retouche comme un autre.
+    creator.toggleCell(1, 1);
+    creator.toggleCell(1, 1);
+    expect(creator.cells).toEqual([EDITED.cells[1]]);
+    // Rouvert sans carte, il repart de zéro.
+    creator.close();
+    creator.open();
+    expect(creator.editedCard).toBeNull();
+    expect(creator.cells).toEqual([]);
+    expect(creator.selectedFamilyId).toBeNull();
+  });
+
+  it("saves a card only when asked, and asks again each time it opens", () => {
+    const creator = new CardCreator();
+    creator.toggleSave();
+    expect(creator.isSaved).toBe(false);
+
+    creator.open();
+    expect(creator.isSaved).toBe(false);
+    const revision = creator.revision;
+    creator.toggleSave();
+    expect(creator.isSaved).toBe(true);
+    expect(creator.revision).toBe(revision + 1);
+    creator.toggleSave();
+    expect(creator.isSaved).toBe(false);
+
+    creator.toggleSave();
+    creator.close();
+    creator.open(EDITED);
+    expect(creator.isSaved).toBe(false);
+  });
+
   it("changes revision only when something visible changes", () => {
     const creator = openCreator();
     const revision = creator.revision;
@@ -302,6 +357,13 @@ describe("presentCardCreator", () => {
         label: "Mushroom sprout",
         color: mushroom.assignableEssences[0]!.color,
         active: true,
+        cost: CARD_COST.assignedEssence,
+      },
+      {
+        id: "turning-mushroom",
+        label: "Turning mushroom",
+        color: mushroom.assignableEssences[1]!.color,
+        active: false,
         cost: CARD_COST.assignedEssence,
       },
     ]);
@@ -405,6 +467,48 @@ describe("presentCardCreator", () => {
     expect(slots()).toBe(expected);
     creator.selectFamily("tree");
     expect(slots()).toBe(expected);
+  });
+
+  it("says what validating does: a new card, a copy, or a replacement", () => {
+    const view = (edited?: EditedCard) => {
+      const creator = new CardCreator();
+      creator.open(edited);
+      const { mode, title, note, validateLabel, saved } = presentCardCreator(
+        creator,
+        catalog,
+      );
+      return { mode, title, note, validateLabel, saved };
+    };
+
+    expect(view()).toEqual({
+      mode: "create",
+      title: "Create a card",
+      note: "",
+      validateLabel: "Create",
+      saved: false,
+    });
+    // Une carte verrouillée reste : le bouton crée, à partir d'une copie.
+    expect(view(EDITED)).toMatchObject({
+      mode: "copy",
+      title: "Copy of PoisonFlora",
+      validateLabel: "Create",
+    });
+    expect(view(EDITED).note).not.toBe("");
+    expect(
+      view({ ...EDITED, label: "Custom 2", replaceable: true }),
+    ).toMatchObject({
+      mode: "replace",
+      title: "Edit Custom 2",
+      validateLabel: "Replace",
+    });
+  });
+
+  it("shows whether the card will be saved", () => {
+    const creator = openCreator();
+    expect(presentCardCreator(creator, catalog).saved).toBe(false);
+
+    creator.toggleSave();
+    expect(presentCardCreator(creator, catalog).saved).toBe(true);
   });
 
   it("asks for a cell once the family is picked", () => {

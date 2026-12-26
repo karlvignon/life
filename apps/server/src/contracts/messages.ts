@@ -1,5 +1,6 @@
 import type { ClearMapDto } from "./messages/clearMap.message";
 import type { CreateCardDto } from "./messages/createCard.message";
+import type { DiscardCardDto } from "./messages/discardCard.message";
 import type { PlayCardDto } from "./messages/playCard.message";
 import type { SetCardRulesDto } from "./messages/setCardRules.message";
 import type { SetSpeedDto } from "./messages/setSpeed.message";
@@ -19,6 +20,7 @@ export interface ClientMessages {
   // En partie
   playCard: PlayCardDto;
   createCard: CreateCardDto;
+  discardCard: DiscardCardDto;
   // Réglages : un serveur de développement seulement
   clearMap: ClearMapDto;
   setSpeed: SetSpeedDto;

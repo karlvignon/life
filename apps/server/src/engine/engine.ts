@@ -8,6 +8,7 @@ import { createdCardRefusal, registerCreatedCard } from "./cards/created";
 import { createClock } from "./clock/clock";
 import { clearMap } from "./commands/clearMap";
 import { createCard } from "./commands/createCard";
+import { discardCard } from "./commands/discardCard";
 import { playCard } from "./commands/playCard";
 import { setCardRules } from "./commands/setCardRules";
 import { setSpeed } from "./commands/setSpeed";
@@ -202,6 +203,8 @@ export class GameEngine {
         return playCard(this.state, cmd);
       case "createCard":
         return createCard(this.state, cmd);
+      case "discardCard":
+        return discardCard(this.state, cmd);
       case "clearMap":
         return clearMap(this.state, cmd);
       case "setSpeed":

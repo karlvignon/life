@@ -25,6 +25,20 @@ function freshCard(label = "Mine"): CustomCardDraft {
   };
 }
 
+/** Une carte d'un autre dessin que `freshCard`. */
+function otherCard(label: string): CustomCardDraft {
+  return {
+    ...freshCard(label),
+    cells: [{ x: 2, y: 2, familyId: "mushroom" }],
+  };
+}
+
+/** Un troisième dessin. */
+const THIRD_CELLS: CustomCardDraft["cells"] = [
+  { x: 0, y: 0, familyId: "tree" },
+  { x: 0, y: 1, familyId: "tree" },
+];
+
 /**
  * Ce que tout gardien des cartes des comptes doit faire, en base ou en
  * mémoire : collection et deck. `open` est appelé une fois par test ; `skip`
@@ -130,6 +144,117 @@ export function accountCardsContract(
       expect(await stores.collection.remove(eve, card.id)).toBe(false);
       expect(await stores.collection.remove(ada, "custom:nobody")).toBe(false);
       expect(await stores.collection.list(ada)).toEqual([card]);
+    });
+
+    it("saves a new drawing as a card of its own", async () => {
+      const stores = open();
+      const ada = await account(stores);
+      const [first, second] = [freshCard("First"), otherCard("Second")];
+
+      expect(await stores.collection.save(ada, first)).toBe(first.id);
+      expect(await stores.collection.save(ada, second)).toBe(second.id);
+
+      expect(await stores.collection.list(ada)).toEqual([first, second]);
+    });
+
+    it("saves a drawing it already keeps over the kept card, never twice", async () => {
+      const stores = open();
+      const [ada, eve] = [await account(stores), await account(stores)];
+      const [kept, other] = [freshCard("Kept"), otherCard("Other")];
+      await stores.collection.add(ada, kept);
+      await stores.collection.add(ada, other);
+      // Le même dessin, ailleurs dans la grille, sous un autre nom.
+      const again = {
+        ...freshCard("Again"),
+        cells: [...kept.cells]
+          .reverse()
+          .map((cell) => ({ ...cell, x: cell.x + 2, y: cell.y + 1 })),
+      };
+
+      expect(await stores.collection.save(ada, again)).toBe(kept.id);
+
+      // La carte gardée garde son identifiant, son rang et son nom.
+      expect(await stores.collection.list(ada)).toEqual([
+        { ...kept, cells: again.cells },
+        other,
+      ]);
+      // Chaque compte a les siennes : le même dessin s'ajoute chez un autre.
+      expect(await stores.collection.save(eve, again)).toBe(again.id);
+      expect(await stores.collection.list(eve)).toEqual([again]);
+    });
+
+    it("saves the next version of a card over the one it names", async () => {
+      const stores = open();
+      const ada = await account(stores);
+      const [first, second, twin] = [
+        freshCard("First"),
+        otherCard("Second"),
+        freshCard("Twin"),
+      ];
+      await stores.collection.add(ada, first);
+      await stores.collection.add(ada, second);
+      const next = { ...freshCard("Next"), cells: THIRD_CELLS };
+
+      expect(await stores.collection.save(ada, next, first.id)).toBe(first.id);
+      expect(await stores.collection.list(ada)).toEqual([
+        { ...first, cells: THIRD_CELLS },
+        second,
+      ]);
+
+      // Devenue le dessin d'une autre carte gardée, elle seule le garde.
+      expect(
+        await stores.collection.save(
+          ada,
+          { ...twin, cells: second.cells },
+          first.id,
+        ),
+      ).toBe(first.id);
+      expect(await stores.collection.list(ada)).toEqual([
+        { ...first, cells: second.cells },
+      ]);
+    });
+
+    it("adds the card when the one it names is no longer kept", async () => {
+      const stores = open();
+      const [ada, eve] = [await account(stores), await account(stores)];
+      const [hers, his] = [freshCard("Hers"), otherCard("His")];
+      await stores.collection.add(eve, his);
+      const next = { ...freshCard("Next"), cells: THIRD_CELLS };
+
+      // Ni une carte retirée, ni celle d'un autre compte ne se remplacent.
+      expect(await stores.collection.save(ada, hers, "custom:gone")).toBe(
+        hers.id,
+      );
+      expect(await stores.collection.save(ada, next, his.id)).toBe(next.id);
+
+      expect(await stores.collection.list(ada)).toEqual([hers, next]);
+      expect(await stores.collection.list(eve)).toEqual([his]);
+    });
+
+    it("saves over a kept card when the collection is full, and adds none", async () => {
+      const stores = open();
+      const ada = await account(stores);
+      const kept = otherCard("Kept");
+      await stores.collection.add(ada, kept);
+      for (let count = 1; count < COLLECTION_SIZE; count += 1) {
+        await stores.collection.add(ada, {
+          ...freshCard(),
+          // Un dessin par carte : aucune ne remplace l'autre.
+          cells: [{ x: count % 5, y: Math.floor(count / 5), familyId: "tree" }],
+        });
+      }
+
+      expect(await stores.collection.save(ada, freshCard())).toBeNull();
+      expect(
+        await stores.collection.save(
+          ada,
+          { ...freshCard(), cells: THIRD_CELLS },
+          kept.id,
+        ),
+      ).toBe(kept.id);
+      const cards = await stores.collection.list(ada);
+      expect(cards).toHaveLength(COLLECTION_SIZE);
+      expect(cards[0]).toEqual({ ...kept, cells: THIRD_CELLS });
     });
 
     it("has nothing for an id no account can have", async () => {

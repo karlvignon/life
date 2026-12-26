@@ -296,7 +296,10 @@ describe("CardCatalog", () => {
     const assignable = (familyId: string) =>
       catalog.getFamily(familyId)!.assignableEssences.map(({ id }) => id);
 
-    expect(assignable("mushroom")).toEqual(["mushroom-sprout"]);
+    expect(assignable("mushroom")).toEqual([
+      "mushroom-sprout",
+      "turning-mushroom",
+    ]);
     expect(assignable("flora")).toEqual([]);
     expect(assignable("tree")).toEqual([]);
   });
@@ -330,7 +333,7 @@ describe("CardCatalog", () => {
     ).toThrow("Family fixture is not open to card creation");
     // Une case ne porte que l'essence type ou une essence assignable d'une
     // famille ouverte à la création.
-    for (const essenceId of ["turning-mushroom", "fixture", "static"]) {
+    for (const essenceId of ["sacred-tree", "fixture", "static"]) {
       expect(() =>
         catalog.addCard({
           ...definition,

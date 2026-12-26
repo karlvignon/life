@@ -1,3 +1,4 @@
+import { BLIND_SEEDING_BEHAVIOR } from "../behaviors";
 import type { CardDefinition } from "../cards/Card.type";
 import { cardPattern } from "../cards/CardPattern";
 import {
@@ -5,7 +6,10 @@ import {
   HEAL_POWER,
   POISON_POWER,
 } from "../cards/CardPower";
-import { seedRangeBehavior } from "../cards/SeedRange";
+import {
+  seedRangeBehavior,
+  STARTING_SEED_RANGE_VALUE,
+} from "../cards/SeedRange";
 
 /**
  * Cartes des tests de règles. Poser un motif de plusieurs cellules, le
@@ -31,6 +35,21 @@ const birthCard = (familyId: string): CardDefinition => ({
   followsBirthShape: true,
   inStartingHand: true,
   behaviors,
+});
+
+/**
+ * Une carte par famille qui se pose sans portée de semis : un test ouvre sa
+ * carte avec elle, là où une partie part des spawns de ses joueurs.
+ */
+const startCard = (familyId: string): CardDefinition => ({
+  id: `${familyId}:start`,
+  familyId,
+  pattern: cardPattern("x=1;y=1;cells=1"),
+  label: "START",
+  behaviors: [
+    seedRangeBehavior(STARTING_SEED_RANGE_VALUE),
+    BLIND_SEEDING_BEHAVIOR,
+  ],
 });
 
 const bloomCell = (x: number, y: number, powers: typeof BLOOM_ROW) => ({
@@ -80,6 +99,9 @@ export const RULE_CARDS: ReadonlyArray<CardDefinition> = [
     behaviors,
   },
   birthCard("tree"),
+  startCard("mushroom"),
+  startCard("flora"),
+  startCard("tree"),
 ];
 
 /** Le module `Card.catalog`, avec ces cartes en plus de celles du jeu. */

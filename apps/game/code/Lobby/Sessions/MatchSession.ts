@@ -47,6 +47,11 @@ type PendingCard =
       readonly playerId: PlayerId;
       readonly cardId: CardId;
     }
+  | {
+      readonly kind: "discard";
+      readonly playerId: PlayerId;
+      readonly cardId: CardId;
+    }
   | { readonly kind: "create"; readonly playerId: PlayerId };
 
 /**
@@ -119,6 +124,12 @@ export class MatchSession implements GameSession {
           },
         });
         return;
+      case "cardSaved":
+        this.facts.push({
+          type: "card:saved",
+          payload: { playerId: this.playerId, ...payload },
+        });
+        return;
       case "commandRejected": {
         const asked = this.settle(payload.commandId);
         const { playerId } = asked;
@@ -131,6 +142,11 @@ export class MatchSession implements GameSession {
           this.facts.push({
             type: "card:create-rejected",
             payload: { playerId, reason: payload.code },
+          });
+        } else if (asked.kind === "discard") {
+          this.facts.push({
+            type: "card:discard-rejected",
+            payload: { playerId, cardId: asked.cardId, reason: payload.code },
           });
         }
         return;
@@ -203,7 +219,19 @@ export class MatchSession implements GameSession {
               ...(powerIds !== undefined && { powerIds: [...powerIds] }),
             }),
           ),
+          ...(command.editedCardId !== undefined && {
+            editedCardId: command.editedCardId,
+          }),
+          ...(command.save && { save: true }),
         });
+        return;
+      case "discard-card":
+        this.pending.set(commandId, {
+          kind: "discard",
+          playerId: command.playerId,
+          cardId: command.cardId,
+        });
+        this.link.send("discardCard", { commandId, cardId: command.cardId });
         return;
       case "set-rules":
         this.link.send("setCardRules", { commandId, ...command.rules });

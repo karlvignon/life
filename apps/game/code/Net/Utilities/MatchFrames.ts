@@ -129,8 +129,16 @@ function sessionStateOf(state: MatchSchema): SessionState {
     },
     cards: {
       // Une main est privée : seule celle que ce client a reçue est là.
-      hands: players.flatMap(([playerId, { hand }]) =>
-        hand ? [{ playerId, cardIds: [...hand] }] : [],
+      hands: players.flatMap(([playerId, { hand, ownCards }]) =>
+        hand
+          ? [
+              {
+                playerId,
+                cardIds: [...hand],
+                ownCardIds: [...(ownCards ?? [])],
+              },
+            ]
+          : [],
       ),
       rules: { staminaCostsDisabled: state.cardRules.staminaCostsDisabled },
     },

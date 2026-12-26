@@ -30,6 +30,18 @@ const ISSUE_HINTS: Readonly<Record<CustomCardIssue, string>> = {
   "over-budget": "Over the maximum cost",
 };
 
+const TITLES: Readonly<Record<CardCreatorMode, (label: string) => string>> = {
+  create: () => "Create a card",
+  copy: (label) => `Copy of ${label}`,
+  replace: (label) => `Edit ${label}`,
+};
+
+const NOTES: Readonly<Record<CardCreatorMode, string>> = {
+  create: "",
+  copy: "Locked card: it stays, Create adds a copy",
+  replace: "Replaces this card in your hand",
+};
+
 export interface CardCreatorFamilyOption {
   readonly id: EssenceFamilyId;
   readonly label: string;
@@ -75,8 +87,21 @@ export interface CardCreatorCellView {
  */
 export type BrushBudget = "within" | "tight" | "over";
 
+/**
+ * Ce que la validation fera : une carte nouvelle, la copie d'une carte
+ * verrouillée, ou le remplacement d'une carte créée pendant la partie.
+ */
+export type CardCreatorMode = "create" | "copy" | "replace";
+
 /** État du créateur de carte déjà assemblé pour la modale. */
 export interface CardCreatorViewData {
+  readonly mode: CardCreatorMode;
+  readonly title: string;
+  /** Rappel sous le titre ; vide pour une carte nouvelle. */
+  readonly note: string;
+  readonly validateLabel: string;
+  /** Vrai si la carte sera aussi gardée dans « Your cards ». */
+  readonly saved: boolean;
   readonly families: ReadonlyArray<CardCreatorFamilyOption>;
   /** Essences de la famille choisie ; vide tant qu'aucune ne l'est. */
   readonly essences: ReadonlyArray<CardCreatorEssenceOption>;
@@ -113,8 +138,19 @@ export function presentCardCreator(
       : families.find(({ id }) => id === creator.selectedFamilyId);
   const selectedPowerIds = creator.selectedPowerIds;
   const issues = creator.issues;
+  const edited = creator.editedCard;
+  const mode: CardCreatorMode = !edited
+    ? "create"
+    : edited.replaceable
+      ? "replace"
+      : "copy";
 
   return {
+    mode,
+    title: TITLES[mode](edited?.label ?? ""),
+    note: NOTES[mode],
+    validateLabel: mode === "replace" ? "Replace" : "Create",
+    saved: creator.isSaved,
     families: families.map(({ id, label, essence }) => ({
       id,
       label,

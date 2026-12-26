@@ -31,7 +31,8 @@ interface RequestContext {
  *   créée.
  *
  * Un refus répond `{ error }`, un code de `COLLECTION_ERROR`. Une carte ne
- * se crée qu'en partie : la room la garde ensuite (`rooms/MatchRoom.ts`).
+ * se crée qu'en partie : la room la garde si son auteur le demande
+ * (`rooms/MatchRoom.ts`).
  */
 export function collectionEndpoints(services: Services) {
   /** Le compte du jeton présenté ; refuse la requête s'il n'en désigne pas. */

@@ -81,5 +81,11 @@ function publishFact(world: World, fact: GameFact): void {
     case "card:create-rejected":
       CardFacts.of(world).emit(fact.type, fact.payload);
       return;
+    case "card:saved":
+      CardFacts.of(world).emit(fact.type, fact.payload);
+      return;
+    case "card:discard-rejected":
+      CardFacts.of(world).emit(fact.type, fact.payload);
+      return;
   }
 }

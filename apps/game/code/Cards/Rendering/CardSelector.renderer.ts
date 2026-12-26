@@ -7,6 +7,7 @@ import {
   CARD_VIEW_HEIGHT,
   CARD_VIEW_WIDTH,
   CardRenderer,
+  type CardMarks,
 } from "./Card.renderer";
 import type { CardEvents } from "../Types/CardUi.type";
 import { ButtonRenderer } from "./Button.renderer";
@@ -32,6 +33,11 @@ const CONTROLS_MARGIN = 12;
 const HAND_SHELF_HEIGHT = 28;
 const CREATE_CARD_ACCENT = 0x22c55e;
 const PLAY_NOTICE_HAND_GAP = 34;
+
+/** Une carte de la main, avec ce que le joueur peut en faire. */
+export interface HandCard extends CardMarks {
+  readonly card: Card;
+}
 
 export interface CardHandLayout {
   readonly scale: number;
@@ -109,22 +115,26 @@ export class CardSelectorRenderer extends Container {
   }
 
   /** Remplace les cartes affichées par celles de la main, dans son ordre. */
-  setCards(cards: ReadonlyArray<Card>): void {
+  setCards(cards: ReadonlyArray<HandCard>): void {
     for (const cardView of this.cardViews) {
       this.handLayer.removeChild(cardView);
       cardView.destroy();
     }
     this.cardViews = cards.map(
-      (card) => new CardRenderer(this.events, card, this.onCardHoverChanged),
+      ({ card, ...marks }) =>
+        new CardRenderer(this.events, card, this.onCardHoverChanged, marks),
     );
     if (this.cardViews.length > 0) this.handLayer.addChild(...this.cardViews);
     this.layoutCards();
     this.layoutControls();
   }
 
-  /** Montre pourquoi la dernière carte n'a pas été jouée ; `null` l'efface. */
-  syncPlayNotice(message: string | null): void {
-    this.playNotice.show(message);
+  /**
+   * Montre ce qu'il est advenu de la dernière carte : pourquoi elle n'a pas
+   * été jouée, ou (`success`) qu'elle est sauvegardée. `null` l'efface.
+   */
+  syncPlayNotice(message: string | null, success = false): void {
+    this.playNotice.show(message, success);
     this.layoutPlayNotice();
   }
 

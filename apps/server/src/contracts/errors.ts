@@ -35,7 +35,10 @@ export const ERROR_CODES = [
   "CARD_ID_TAKEN",
   /** Le dessin a la bonne forme, mais aucune carte ne peut en être faite. */
   "CARD_INVALID",
-  "COLLECTION_FULL",
+
+  // discardCard
+  /** Une carte avec laquelle le joueur est entré : elle ne se retire pas. */
+  "CARD_LOCKED",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -21,5 +21,12 @@ const CardCellDto = z.object({
 export const CreateCardDto = z.object({
   commandId: CommandId,
   cells: z.array(CardCellDto).max(CREATE_CARD_MAX_CELLS),
+  /**
+   * Carte de sa main dont ce dessin est parti. Créée par lui pendant la
+   * partie, la nouvelle prend sa place ; sinon elle s'ajoute, en copie.
+   */
+  editedCardId: Identifier.optional(),
+  /** Garder aussi la carte pour son compte, au-delà de cette partie. */
+  save: z.boolean().optional(),
 });
 export type CreateCardDto = z.infer<typeof CreateCardDto>;

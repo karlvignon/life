@@ -68,11 +68,16 @@ const BRUSH_BUDGET_COLORS: Readonly<Record<BrushBudget, number>> = {
   over: 0xdc2626,
 };
 const BRUSH_COST_RADIUS = BUTTON_HEIGHT / 2;
+const TITLE_MINIMUM_FONT_SIZE = 11;
+const SAVE_ROW_PADDING = 10;
+const SWITCH_WIDTH = 36;
+const SWITCH_HEIGHT = 20;
 
 /**
  * Modale du créateur de carte. À gauche : la famille et l'essence des
- * prochaines cellules, la grille de cases, le coût et les actions. À droite :
- * les pouvoirs de la famille choisie, dans une liste qui défile à la molette.
+ * prochaines cellules, la grille de cases, le coût, l'interrupteur « Save »
+ * et les actions. À droite : les pouvoirs de la famille choisie, dans une
+ * liste qui défile à la molette.
  * Purement visuelle : chaque geste part en événement, l'état revient par
  * `sync`.
  */
@@ -108,9 +113,20 @@ export class CardCreatorRenderer extends Container {
     }
 
     let y = PANEL_PADDING;
-    const title = createText("Create a card", 16, TEXT_COLOR);
+    const title = createText(data.title, 16, TEXT_COLOR);
     title.position.set(PANEL_PADDING, y);
     this.content.addChild(title);
+    if (data.note) {
+      // Sur la ligne du titre, à droite : la modale garde sa hauteur.
+      const note = createText(data.note, 11, TEXT_MUTED, false);
+      const room = PANEL_WIDTH - PANEL_PADDING * 2 - note.width - COLUMN_GAP;
+      shrinkToWidth(title, room, TITLE_MINIMUM_FONT_SIZE);
+      note.position.set(
+        PANEL_WIDTH - PANEL_PADDING - note.width,
+        y + (title.height - note.height) / 2,
+      );
+      this.content.addChild(note);
+    }
     y += title.height + SECTION_GAP;
     // La colonne des pouvoirs occupe toute la hauteur, sous le titre.
     const powersTop = y;
@@ -159,6 +175,7 @@ export class CardCreatorRenderer extends Container {
     hint.position.set(CONTENT_CENTER_X - hint.width / 2, y);
     this.content.addChild(hint);
     y += hint.height + SECTION_GAP;
+    y = this.addSaveToggle(data.saved, y);
 
     const actionWidth = (CONTENT_WIDTH - BUTTON_GAP) / 2;
     const cancel = new ButtonRenderer({
@@ -168,7 +185,7 @@ export class CardCreatorRenderer extends Container {
     });
     cancel.position.set(PANEL_PADDING, y);
     const create = new ButtonRenderer({
-      label: "Create",
+      label: data.validateLabel,
       width: actionWidth,
       accentColor: CREATE_ACCENT,
       enabled: data.canCreate,
@@ -282,6 +299,59 @@ export class CardCreatorRenderer extends Container {
       this.content.addChild(button);
     }
     return nextY;
+  }
+
+  /**
+   * Interrupteur « Save » : la carte n'est gardée au-delà de la partie que
+   * s'il est allumé. Toute la ligne se clique ; renvoie le y suivant.
+   */
+  private addSaveToggle(saved: boolean, y: number): number {
+    const row = new Container();
+    row.label = "cardCreatorSave";
+    row.position.set(PANEL_PADDING, y);
+    const background = new Graphics()
+      .roundRect(0, 0, CONTENT_WIDTH, BUTTON_HEIGHT, 6)
+      .fill(saved ? POWER_ROW_ACTIVE : POWER_ROW_BACKGROUND)
+      .stroke({
+        width: saved ? 2 : 1,
+        color: saved ? CREATE_ACCENT : PANEL_BORDER,
+      });
+    const label = createText("Save", 12, saved ? TEXT_COLOR : TEXT_MUTED);
+    label.position.set(SAVE_ROW_PADDING, (BUTTON_HEIGHT - label.height) / 2);
+    const detail = createText(
+      saved ? "kept in Your cards" : "this game only",
+      10,
+      TEXT_MUTED,
+      false,
+    );
+    detail.position.set(
+      label.x + label.width + 8,
+      (BUTTON_HEIGHT - detail.height) / 2,
+    );
+    const trackX = CONTENT_WIDTH - SAVE_ROW_PADDING - SWITCH_WIDTH;
+    const trackY = (BUTTON_HEIGHT - SWITCH_HEIGHT) / 2;
+    const knobRadius = SWITCH_HEIGHT / 2 - 3;
+    const toggle = new Graphics()
+      .roundRect(trackX, trackY, SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_HEIGHT / 2)
+      .fill(saved ? CREATE_ACCENT : SCROLLBAR_THUMB)
+      .circle(
+        saved
+          ? trackX + SWITCH_WIDTH - SWITCH_HEIGHT / 2
+          : trackX + SWITCH_HEIGHT / 2,
+        BUTTON_HEIGHT / 2,
+        knobRadius,
+      )
+      .fill(0xffffff);
+    row.addChild(background, label, detail, toggle);
+    row.eventMode = "static";
+    row.cursor = "pointer";
+    row.hitArea = new Rectangle(0, 0, CONTENT_WIDTH, BUTTON_HEIGHT);
+    row.on("pointerdown", (event: FederatedPointerEvent) => {
+      event.stopPropagation();
+      this.events.emit("card-creator:save", undefined);
+    });
+    this.content.addChild(row);
+    return y + BUTTON_HEIGHT + BUTTON_GAP;
   }
 
   /**
@@ -567,6 +637,15 @@ export class CardCreatorRenderer extends Container {
       (this.parentBounds.width - PANEL_WIDTH * scale) / 2,
       (this.parentBounds.height - this.panelHeight * scale) / 2,
     );
+  }
+}
+
+/** Rétrécit un texte trop large, sans descendre sous `minimumSize`. */
+function shrinkToWidth(text: Text, width: number, minimumSize: number): void {
+  let fontSize = Number(text.style.fontSize);
+  while (text.width > width && fontSize > minimumSize) {
+    fontSize -= 0.5;
+    text.style.fontSize = fontSize;
   }
 }
 

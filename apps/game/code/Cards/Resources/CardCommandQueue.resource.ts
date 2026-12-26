@@ -24,6 +24,19 @@ export type CardCommand =
       readonly playerId: PlayerId;
       /** Cellules dessinées ; l'identifiant et le coût sont fixés par Cards. */
       readonly cells: ReadonlyArray<CustomCardCellDraft>;
+      /**
+       * Carte de la main dont ce dessin est parti : remplacée si le joueur
+       * l'a créée pendant la partie, copiée sinon.
+       */
+      readonly editedCardId?: CardId;
+      /** Vrai : garder aussi la carte dans « Your cards », après la partie. */
+      readonly save?: boolean;
+    }
+  | {
+      /** Retire de la main une carte créée pendant la partie. */
+      readonly kind: "discard-card";
+      readonly playerId: PlayerId;
+      readonly cardId: CardId;
     }
   | {
       readonly kind: "set-rules";

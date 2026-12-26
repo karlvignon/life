@@ -1,6 +1,6 @@
 import type { CustomCardDraft } from "../../../content/cards/CustomCard";
 import { COLLECTION_SIZE } from "../../../content/deck";
-import type { CollectionService } from "../collection.service";
+import { savePlan, type CollectionService } from "../collection.service";
 
 /**
  * Les cartes créées en mémoire, pour les tests qui n'ont pas de base. Mêmes
@@ -25,6 +25,20 @@ export function memoryCollection(): CollectionService {
         card: structuredClone(card),
       });
       return "added";
+    },
+    async save(accountId, card, replacedId) {
+      const { target, duplicateIds } = savePlan(
+        of(accountId).map((entry) => entry.card),
+        card,
+        replacedId,
+      );
+      if (!target)
+        return (await this.add(accountId, card)) === "added" ? card.id : null;
+      for (const entry of of(accountId)) {
+        if (entry.card.id === target.id) entry.card = structuredClone(target);
+      }
+      for (const id of duplicateIds) await this.remove(accountId, id);
+      return target.id;
     },
     async remove(accountId, cardId) {
       const index = kept.findIndex(

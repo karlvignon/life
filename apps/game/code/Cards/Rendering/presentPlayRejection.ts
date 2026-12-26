@@ -25,7 +25,7 @@ const MESSAGES: Readonly<Record<ErrorCode, string>> = Object.freeze({
   CARD_OVER_BUDGET: "Carte trop chère",
   CARD_ID_TAKEN: "Carte déjà créée",
   CARD_INVALID: "Carte impossible",
-  COLLECTION_FULL: "Collection pleine",
+  CARD_LOCKED: "Cette carte ne se retire pas",
   MATCH_ENDED: "La partie est terminée",
 });
 

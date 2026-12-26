@@ -2,6 +2,7 @@ import type { ErrorCode } from "../contracts/errors";
 import type { ServerEvents } from "../contracts/events";
 import type { ClearMapDto } from "../contracts/messages/clearMap.message";
 import type { CreateCardDto } from "../contracts/messages/createCard.message";
+import type { DiscardCardDto } from "../contracts/messages/discardCard.message";
 import type { PlayCardDto } from "../contracts/messages/playCard.message";
 import type { SetCardRulesDto } from "../contracts/messages/setCardRules.message";
 import type { SetSpeedDto } from "../contracts/messages/setSpeed.message";
@@ -61,6 +62,7 @@ export type Command =
       /** Nom de la nouvelle carte, fourni par la room. */
       label: string;
     } & CreateCardDto)
+  | ({ type: "discardCard"; playerId: PlayerId } & DiscardCardDto)
   | ({ type: "clearMap"; playerId: PlayerId } & ClearMapDto)
   | ({ type: "setSpeed"; playerId: PlayerId } & SetSpeedDto)
   | ({ type: "setCardRules"; playerId: PlayerId } & SetCardRulesDto)

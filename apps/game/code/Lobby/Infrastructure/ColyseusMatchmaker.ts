@@ -298,6 +298,7 @@ const SERVER_EVENTS: ReadonlyArray<ServerEventName> = [
   "commandRejected",
   "cardPlayed",
   "cardCreated",
+  "cardSaved",
   "mapCleared",
 ];
 

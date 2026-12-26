@@ -9,6 +9,7 @@ import {
   HEAL_POWER,
   POISON_POWER,
   SPORE_POWER,
+  SPORE_TRAIL_POWER,
   VITALITY_POWER,
   type CardPowerDefinition,
 } from "./CardPower";
@@ -202,6 +203,7 @@ describe("card rules text", () => {
         HEAL_POWER,
         POISON_POWER,
         SPORE_POWER,
+        SPORE_TRAIL_POWER,
         VITALITY_POWER,
       ]
         .map(({ id }) => id)

@@ -6,6 +6,8 @@ import {
   SPORE_GERMINATING_ORIGINS,
   SPORE_GERMINATION_NEIGHBORS,
   SPORE_POWER_INHERITANCE,
+  SPORE_TRAIL_OFFSETS,
+  SPORE_TRAIL_RANGE,
 } from "../spores";
 import {
   BehaviorInheritanceScore,
@@ -255,6 +257,16 @@ export const SPORE_POWER: CardPowerDefinition = Object.freeze({
   behavior: sporeBehavior("spore-death", SPORE_DROP_OFFSETS),
 });
 
+/** Traînée de spores : en ligne devant la plante, dans le sens de sa pose. */
+export const SPORE_TRAIL_POWER: CardPowerDefinition = Object.freeze({
+  id: "spore-trail",
+  label: "SporeTrail",
+  glyph: "T",
+  rulesText: `Râle d’agonie — dépose un spore sur chaque case libre devant elle, jusqu’à ${SPORE_TRAIL_RANGE} cases. ${SPORE_GERMINATION_RULES_TEXT}`,
+  familyIds: Object.freeze(["flora"]),
+  behavior: sporeBehavior("spore-trail-death", SPORE_TRAIL_OFFSETS),
+});
+
 /** Tous les pouvoirs du jeu, dans l'ordre où le créateur de carte les propose. */
 export const CARD_POWERS: ReadonlyArray<CardPowerDefinition> = Object.freeze([
   POISON_POWER,
@@ -264,6 +276,7 @@ export const CARD_POWERS: ReadonlyArray<CardPowerDefinition> = Object.freeze([
   VITALITY_POWER,
   GUARDIAN_POWER,
   SPORE_POWER,
+  SPORE_TRAIL_POWER,
 ]);
 
 export function getCardPower(

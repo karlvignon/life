@@ -13,7 +13,13 @@ export interface CardHandComponent {
    * jamais modifiée en place.
    */
   cardIds: ReadonlyArray<CardId>;
-  /** Change à chaque ajout ou retrait. */
+  /**
+   * Celles que le joueur a créées pendant cette partie : il peut les
+   * remplacer et les retirer. Les autres, avec lesquelles il est entré, sont
+   * verrouillées.
+   */
+  ownCardIds: ReadonlyArray<CardId>;
+  /** Change à chaque ajout, retrait ou remplacement. */
   revision: number;
 }
 

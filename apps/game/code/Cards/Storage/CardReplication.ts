@@ -18,6 +18,8 @@ import { CreatedCardsResource } from "../Resources/CreatedCards.resource";
 export interface CardHandReplica {
   readonly playerId: PlayerId;
   readonly cardIds: ReadonlyArray<CardId>;
+  /** Celles qu'il a créées pendant cette partie. */
+  readonly ownCardIds: ReadonlyArray<CardId>;
 }
 
 /** Ce qui se réplique de Cards à chaque pas : les mains et les règles. */
@@ -32,14 +34,21 @@ export interface CardsReplica {
  */
 export function applyCards(world: World, { hands, rules }: CardsReplica): void {
   const index = world.resources.get(PlayerIndexResource);
-  for (const { playerId, cardIds } of hands) {
+  for (const { playerId, cardIds, ownCardIds } of hands) {
     const entity = index.get(playerId);
     const hand =
       entity === undefined
         ? undefined
         : world.getComponent(entity, CardHandComponentType);
-    if (!hand || sameCards(hand.cardIds, cardIds)) continue;
+    if (
+      !hand ||
+      (sameCards(hand.cardIds, cardIds) &&
+        sameCards(hand.ownCardIds, ownCardIds))
+    ) {
+      continue;
+    }
     hand.cardIds = Object.freeze([...cardIds]);
+    hand.ownCardIds = Object.freeze([...ownCardIds]);
     hand.revision++;
   }
   const current = world.resources.get(CardRulesResource);

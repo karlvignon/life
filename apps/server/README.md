@@ -30,13 +30,13 @@ un joueur a toujours un compte.
 Lu à un seul endroit, `src/ServerEnv.ts` (une règle ESLint interdit `process`
 ailleurs).
 
-| Variable    | Défaut      | Effet                                                                                  |
-| ----------- | ----------- | -------------------------------------------------------------------------------------- |
-| `PORT`      | `2567`      | port d'écoute                                                                          |
-| `LIFE_HOST` | `127.0.0.1` | interface d'écoute. Par défaut la boucle locale : rien n'entre du réseau. `0.0.0.0` l'ouvre |
-| `LIFE_DEV`  | absent      | `1` : lobbies configurables par le client, commandes de réglage acceptées              |
-| `DATABASE_URL` | la base de `docker-compose.yml`, en dev seulement | base Postgres des comptes. Obligatoire hors dev                 |
-| `JWT_SECRET`   | un secret connu, en dev seulement                 | signe les jetons de connexion. Obligatoire hors dev, 32 caractères au moins |
+| Variable       | Défaut                                            | Effet                                                                                       |
+| -------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `PORT`         | `2567`                                            | port d'écoute                                                                               |
+| `LIFE_HOST`    | `127.0.0.1`                                       | interface d'écoute. Par défaut la boucle locale : rien n'entre du réseau. `0.0.0.0` l'ouvre |
+| `LIFE_DEV`     | absent                                            | `1` : lobbies configurables par le client, commandes de réglage acceptées                   |
+| `DATABASE_URL` | la base de `docker-compose.yml`, en dev seulement | base Postgres des comptes. Obligatoire hors dev                                             |
+| `JWT_SECRET`   | un secret connu, en dev seulement                 | signe les jetons de connexion. Obligatoire hors dev, 32 caractères au moins                 |
 
 `DATABASE_URL` posée, `npm test` joue aussi les tests de services sur cette
 base ; sans elle ils sont sautés, et rien n'a besoin d'être installé.
@@ -68,18 +68,18 @@ B ouvre cette adresse. La page parle au serveur de la machine qui la sert
 L'organisation suit `docs/ARCHITECTURE.md` ; les écarts propres à ce jeu y
 sont consignés (section « Application à Life »).
 
-| Dossier          | Rôle                                                                                           |
-| ---------------- | ---------------------------------------------------------------------------------------------- |
-| `index.ts`       | lit l'environnement et écoute                                                                  |
-| `app.config.ts`  | déclare le serveur Colyseus : routes de compte, salles                                         |
-| `migrate.ts`     | `npm run db:migrate`                                                                           |
-| `contracts/`     | ce que le client et le serveur s'échangent : un message zod par action (`messages/`, table dans `messages.ts`), événements, codes de refus, noms des salles, comptes |
-| `content/`       | données de jeu statiques et règles de calcul pures, lues aussi par le client (cartes, essences, comportements, équilibrage, réglages et vue d'un lobby) |
-| `engine/`        | les règles du jeu en TypeScript pur : `GameEngine.step(dtMs, commands)`. Ni Colyseus, ni horloge, ni hasard non semé |
-| `schema/`        | `MatchSchema` : l'état qu'un client reçoit (salle, puis partie)                                |
-| `rooms/`         | Colyseus : `MatchRoom`, places et politique (`lobby/`), projection du moteur dans le Schema (`sync/`), rythme du pas. Aucune règle de jeu |
-| `services/`      | ce qui survit aux parties : base Postgres (`db/`), comptes, jetons, cartes créées et decks (`account/`) |
-| `http/`          | routes hors partie : compte (`/auth/register`, `/auth/login`, `/auth/userdata`), collection et deck (`/collection`, `/collection/deck`, `/collection/remove-card`) |
+| Dossier         | Rôle                                                                                                                                                                 |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`      | lit l'environnement et écoute                                                                                                                                        |
+| `app.config.ts` | déclare le serveur Colyseus : routes de compte, salles                                                                                                               |
+| `migrate.ts`    | `npm run db:migrate`                                                                                                                                                 |
+| `contracts/`    | ce que le client et le serveur s'échangent : un message zod par action (`messages/`, table dans `messages.ts`), événements, codes de refus, noms des salles, comptes |
+| `content/`      | données de jeu statiques et règles de calcul pures, lues aussi par le client (cartes, essences, comportements, équilibrage, réglages et vue d'un lobby)              |
+| `engine/`       | les règles du jeu en TypeScript pur : `GameEngine.step(dtMs, commands)`. Ni Colyseus, ni horloge, ni hasard non semé                                                 |
+| `schema/`       | `MatchSchema` : l'état qu'un client reçoit (salle, puis partie)                                                                                                      |
+| `rooms/`        | Colyseus : `MatchRoom`, places et politique (`lobby/`), projection du moteur dans le Schema (`sync/`), rythme du pas. Aucune règle de jeu                            |
+| `services/`     | ce qui survit aux parties : base Postgres (`db/`), comptes, jetons, cartes créées et decks (`account/`)                                                              |
+| `http/`         | routes hors partie : compte (`/auth/register`, `/auth/login`, `/auth/userdata`), collection et deck (`/collection`, `/collection/deck`, `/collection/remove-card`)   |
 
 Le client n'importe du serveur que `contracts/`, `content/` et le type de
 `schema/`. Le serveur n'importe jamais `apps/game`.
@@ -94,24 +94,25 @@ Un « lobby » est une `MatchRoom` : elle attend ses joueurs, puis héberge leur
 partie. Le `LobbyRoom` de Colyseus est autre chose : il diffuse en direct la
 liste des salles (salle `MATCH_LIST_ROOM`).
 
-| Moment               | Ce qu'elle fait                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------------- |
-| avant d'entrer       | le jeton du client est vérifié (`rooms/authenticated.ts`) : pas de compte, pas de salle, ni de liste des lobbies |
-| création             | la politique fixe sa configuration (`lobby/LobbyPolicy.ts`) ; une place par joueur de l'effectif (`maxClients`) |
-| entrée d'un client   | en attente : la place demandée (son rang), ou la première libre ; refusé si elle est prise. Le joueur de la partie est le compte : une seconde connexion du même compte est refusée. Le client présent depuis le plus longtemps est l'hôte ; s'il part, le suivant le remplace |
-| `takeSeat`           | change de place, avant le lancement                                                               |
-| `startMatch`         | demandé par l'hôte, refusé à tout autre ou s'il reste une place libre. Le moteur est créé, les joueurs ajoutés dans l'ordre des places, l'état projeté dans le Schema |
-| lancement, suite     | chaque joueur reçoit le deck de son compte, lu à son entrée : sa main de départ, et les cartes créées qu'elle cite |
-| lancement, fixtures  | la politique tire les cases de départ (`layoutFor`) : un spawn par joueur, les sacred-trees ; le moteur les pose (`placeFixtures`) avant la première projection |
-| partie gagnée        | le moteur se fige : le Schema porte l'équipe gagnante (`winnerTeamId`), chaque commande est refusée avec `MATCH_ENDED`. La salle reste ouverte |
-| chaque pas           | les commandes reçues passent au moteur dans l'ordre d'arrivée, puis `syncMatch` reporte dans le Schema ce que le pas a touché |
-| commande de jeu      | un message par action (`playCard`, `createCard`, `clearMap`…), validé par son Dto : une forme invalide ferme la connexion (4002). Le joueur est celui du compte, jamais lu dans le message |
-| réponse              | `cardPlayed`, `cardCreated` ou `commandRejected { commandId, code }` au seul émetteur ; `mapCleared` à tous |
-| carte créée          | gardée pour le compte de son auteur après le pas, sans l'attendre. Refusée (`COLLECTION_FULL`) quand sa collection est pleine |
-| commande de réglage  | vitesse, règles de cartes, météo forcée : refusée (`NOT_ALLOWED`) hors `LIFE_DEV`                  |
-| connexion perdue     | en attente, la place est rendue ; en partie, elle reste à son compte, et la connexion peut reprendre pendant `RECONNECTION_SECONDS` |
-| retour               | le même compte retrouve son joueur, par reconnexion ou en rejoignant la salle depuis la liste ; un autre compte est refusé |
-| plus personne        | la salle se ferme                                                                                 |
+| Moment              | Ce qu'elle fait                                                                                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| avant d'entrer      | le jeton du client est vérifié (`rooms/authenticated.ts`) : pas de compte, pas de salle, ni de liste des lobbies                                                                                                                                                               |
+| création            | la politique fixe sa configuration (`lobby/LobbyPolicy.ts`) ; une place par joueur de l'effectif (`maxClients`)                                                                                                                                                                |
+| entrée d'un client  | en attente : la place demandée (son rang), ou la première libre ; refusé si elle est prise. Le joueur de la partie est le compte : une seconde connexion du même compte est refusée. Le client présent depuis le plus longtemps est l'hôte ; s'il part, le suivant le remplace |
+| `takeSeat`          | change de place, avant le lancement                                                                                                                                                                                                                                            |
+| `startMatch`        | demandé par l'hôte, refusé à tout autre ou s'il reste une place libre. Le moteur est créé, les joueurs ajoutés dans l'ordre des places, l'état projeté dans le Schema                                                                                                          |
+| lancement, suite    | chaque joueur reçoit le deck de son compte, lu à son entrée : sa main de départ, et les cartes créées qu'elle cite                                                                                                                                                             |
+| lancement, fixtures | la politique tire les cases de départ (`layoutFor`) : un spawn par joueur, les sacred-trees ; le moteur les pose (`placeFixtures`) avant la première projection                                                                                                                |
+| partie gagnée       | le moteur se fige : le Schema porte l'équipe gagnante (`winnerTeamId`), chaque commande est refusée avec `MATCH_ENDED`. La salle reste ouverte                                                                                                                                 |
+| chaque pas          | les commandes reçues passent au moteur dans l'ordre d'arrivée, puis `syncMatch` reporte dans le Schema ce que le pas a touché                                                                                                                                                  |
+| commande de jeu     | un message par action (`playCard`, `createCard`, `discardCard`, `clearMap`…), validé par son Dto : une forme invalide ferme la connexion (4002). Le joueur est celui du compte, jamais lu dans le message                                                                      |
+| réponse             | `cardPlayed`, `cardCreated` ou `commandRejected { commandId, code }` au seul émetteur ; `mapCleared` à tous                                                                                                                                                                    |
+| carte créée         | sans limite, pour cette partie seulement. Partie d'une carte de sa main (`editedCardId`), elle la remplace si son auteur l'a créée pendant la partie, et s'ajoute en copie sinon. Il ne retire (`discardCard`) que celles qu'il a créées pendant la partie                     |
+| carte gardée        | à la demande de son auteur (`save`), après le pas et sans l'attendre ; il reçoit `cardSaved { cardId, result }`. Le même dessin n'est pas gardé deux fois, et la nouvelle version d'une carte gardée la remplace                                                               |
+| commande de réglage | vitesse, règles de cartes, météo forcée : refusée (`NOT_ALLOWED`) hors `LIFE_DEV`                                                                                                                                                                                              |
+| connexion perdue    | en attente, la place est rendue ; en partie, elle reste à son compte, et la connexion peut reprendre pendant `RECONNECTION_SECONDS`                                                                                                                                            |
+| retour              | le même compte retrouve son joueur, par reconnexion ou en rejoignant la salle depuis la liste ; un autre compte est refusé                                                                                                                                                     |
+| plus personne       | la salle se ferme                                                                                                                                                                                                                                                              |
 
 Tout l'état voyage dans le Schema (`schema/MatchSchema.ts`) : phase,
 configuration et places, puis horloge, météo, joueurs, cellules,
@@ -132,12 +133,12 @@ au plus) et un deck : les cartes avec lesquelles il commence une partie
 sont dans `content/deck.ts`, que le client lit aussi : valeurs, validité
 d'un deck (`deckIssues`), deck par défaut (les cartes `inStartingHand`).
 
-| Quoi                         | Où                                                             |
-| ---------------------------- | -------------------------------------------------------------- |
-| lire sa collection, son deck | `GET /collection`                                              |
-| composer son deck            | `POST /collection/deck` `{ cardIds }`                          |
-| ne plus garder une carte     | `POST /collection/remove-card` `{ cardId }`                    |
-| créer une carte              | en partie seulement (`createCard`) ; la room la garde ensuite  |
+| Quoi                         | Où                                                               |
+| ---------------------------- | ---------------------------------------------------------------- |
+| lire sa collection, son deck | `GET /collection`                                                |
+| composer son deck            | `POST /collection/deck` `{ cardIds }`                            |
+| ne plus garder une carte     | `POST /collection/remove-card` `{ cardId }`                      |
+| créer une carte              | en partie seulement (`createCard`) ; gardée si `save` le demande |
 
 Un deck gardé se relit à chaque partie (`resolveDeck`) : une carte supprimée
 en sort, et s'il n'en reste aucune c'est le deck par défaut.

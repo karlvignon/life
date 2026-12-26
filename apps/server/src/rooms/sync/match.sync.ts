@@ -118,6 +118,9 @@ function syncPlayers(
     if (!sameList(view.hand, player.hand)) {
       view.hand.splice(0, view.hand.length, ...player.hand);
     }
+    if (!sameList(view.ownCards, player.ownCards)) {
+      view.ownCards.splice(0, view.ownCards.length, ...player.ownCards);
+    }
   }
   return ranks;
 }

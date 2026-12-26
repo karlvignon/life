@@ -13,7 +13,10 @@ import {
 } from "./Card.catalog";
 import { assignedEssenceIds, CARD_COST, computeCardCost } from "./CardCost";
 import { seedRangeBehavior } from "./SeedRange";
+import type { Card } from "./Card";
+import { essenceCellBehaviors } from "./EssenceBehaviors";
 import {
+  CARD_POWERS,
   getCardPower,
   type CardPowerDefinition,
   type CardPowerId,
@@ -146,13 +149,16 @@ export function createCustomCard(draft: CustomCardDraft): CardDefinition {
       );
     }
 
+    // Ce que l'essence donne à sa cellule, puis ses pouvoirs.
+    const behaviors = [
+      ...essenceCellBehaviors(essenceId),
+      ...cellPowers.map(({ behavior }) => behavior),
+    ];
     return Object.freeze({
       x: cell.x - minX,
       y: cell.y - minY,
       ...(essenceId !== undefined && { essenceId }),
-      ...(cellPowers.length > 0 && {
-        behaviors: Object.freeze(cellPowers.map(({ behavior }) => behavior)),
-      }),
+      ...(behaviors.length > 0 && { behaviors: Object.freeze(behaviors) }),
     });
   });
 
@@ -173,6 +179,46 @@ export function createCustomCard(draft: CustomCardDraft): CardDefinition {
       seedRangeBehavior(DEFAULT_CARD_SEED_RANGE_VALUE),
     ]),
   });
+}
+
+/**
+ * Le dessin qui refait cette carte dans le créateur : ses cellules, centrées
+ * sur la grille, avec leur famille, leur essence et leurs pouvoirs. `null`
+ * pour une carte que le créateur ne sait pas dessiner : motif plus grand que
+ * sa grille, ou famille fermée à la création.
+ */
+export function cardDraftCells(
+  card: Card,
+): ReadonlyArray<CustomCardCellDraft> | null {
+  const { width, height } = card.pattern.getBounds();
+  if (width > CUSTOM_CARD_GRID_SIZE || height > CUSTOM_CARD_GRID_SIZE) {
+    return null;
+  }
+  const offsetX = Math.floor((CUSTOM_CARD_GRID_SIZE - width) / 2);
+  const offsetY = Math.floor((CUSTOM_CARD_GRID_SIZE - height) / 2);
+  const cardBehaviorIds = card.behaviors.map(({ behaviorId }) => behaviorId);
+  const cells = card.pattern.getCells().map(({ x, y, essence, behaviors }) => {
+    const behaviorIds = new Set([
+      ...cardBehaviorIds,
+      ...behaviors.map(({ behaviorId }) => behaviorId),
+    ]);
+    const powerIds = CARD_POWERS.filter(
+      ({ behavior, familyIds }) =>
+        behaviorIds.has(behavior.id) && familyIds.includes(essence.familyId),
+    ).map(({ id }) => id);
+    return {
+      x: x + offsetX,
+      y: y + offsetY,
+      familyId: essence.familyId,
+      ...(essence.id !== familyEssenceIdOf(essence.familyId) && {
+        essenceId: essence.id,
+      }),
+      ...(powerIds.length > 0 && { powerIds }),
+    };
+  });
+  return cells.every(({ familyId }) => isCreatableFamily(familyId))
+    ? cells
+    : null;
 }
 
 /** Légende des repères de pouvoir posés sur le motif de la carte. */

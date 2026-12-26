@@ -4,7 +4,13 @@ import { FAMILY_LIFE } from "../essences";
 import { createMatchContent } from "../matchContent";
 import { CARD_DEFINITIONS, ESSENCE_DEFINITIONS } from "./Card.catalog";
 import { CARD_COST, cellCost, countCardPowers } from "./CardCost";
+import type { Card } from "./Card";
 import { CardCatalog } from "./CardCatalog";
+import {
+  cardDraftCells,
+  createCustomCard,
+  customCardIssues,
+} from "./CustomCard";
 
 /** Le contenu du jeu tel qu'il est livré, avec son vrai barème. */
 describe("cards of the game", () => {
@@ -27,6 +33,52 @@ describe("cards of the game", () => {
       );
       expect(card.staminaCost, card.id).toBeGreaterThan(0);
       expect(card.staminaCost, card.id).toBeLessThanOrEqual(CARD_COST.maximum);
+    }
+  });
+
+  it("can each be redrawn in the card creator, as the same card", () => {
+    const playable = createMatchContent().cards;
+    const drawn = (card: Card) => {
+      const shared = card.behaviors
+        .map(({ behaviorId }) => behaviorId)
+        // La portée de semis n'est pas un pouvoir : le créateur donne la sienne.
+        .filter((id) => !id.startsWith("seed-range"));
+      const cells = card.pattern.getCells();
+      // Le créateur recadre le dessin sur ses cellules.
+      const left = Math.min(...cells.map(({ x }) => x));
+      const top = Math.min(...cells.map(({ y }) => y));
+      return cells.map(({ x, y, essence, behaviors }) => ({
+        x: x - left,
+        y: y - top,
+        essenceId: essence.id,
+        behaviorIds: [
+          ...new Set([
+            ...shared,
+            ...behaviors.map(({ behaviorId }) => behaviorId),
+          ]),
+        ].sort(),
+      }));
+    };
+    const redrawn = playable.cards.filter(
+      ({ familyId }) => playable.getFamily(familyId)?.creatable,
+    );
+    expect(redrawn.map(({ id }) => id)).toEqual(
+      expect.arrayContaining([...DEFAULT_DECK]),
+    );
+
+    for (const card of redrawn) {
+      const cells = cardDraftCells(card);
+      expect(cells, card.id).not.toBeNull();
+      const draft = {
+        id: `custom:${card.id}`,
+        label: card.label,
+        cells: cells!,
+      };
+      expect(customCardIssues(draft), card.id).toEqual([]);
+      const copy = createMatchContent().cards.addCard(createCustomCard(draft));
+
+      expect(copy.staminaCost, card.id).toBe(card.staminaCost);
+      expect(drawn(copy), card.id).toEqual(drawn(card));
     }
   });
 

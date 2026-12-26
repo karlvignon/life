@@ -14,6 +14,12 @@ export interface PlayerState {
   readonly maximumStamina: number;
   /** Cartes en main, sans doublon, dans l'ordre où elles y sont entrées. */
   hand: CardId[];
+  /**
+   * Celles de sa main qu'il a créées pendant cette partie : il peut les
+   * remplacer et les retirer. Les autres, avec lesquelles il est entré, sont
+   * verrouillées.
+   */
+  ownCards: CardId[];
 }
 
 /** Ce que la room sait d'un joueur qui entre dans la partie. */
@@ -60,5 +66,6 @@ export function createPlayer(
     maximumStamina,
     // Une carte donnée deux fois n'y figure qu'une fois.
     hand: [...new Set(hand)],
+    ownCards: [],
   };
 }

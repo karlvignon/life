@@ -71,6 +71,11 @@ export const PlayerSchema = schema(
     points: t.uint16(),
     /** Identifiants des cartes en main. Privé : son propriétaire seul les reçoit. */
     hand: t.array("string").view(),
+    /**
+     * Celles de sa main qu'il a créées pendant cette partie : les seules
+     * qu'il peut remplacer ou retirer. Privé, comme sa main.
+     */
+    ownCards: t.array("string").view(),
   },
   "Player",
 );

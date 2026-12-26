@@ -27,13 +27,13 @@ donnés depuis la racine du dépôt.
 (`apps/game/code/Net/Systems/ReplicationApply.system.ts`), par le port de
 réplication de Cards (`Storage/CardReplication.ts`) :
 
-| État                    | Rôle                                                    | Écrit par                                             |
-| ----------------------- | ------------------------------------------------------- | ----------------------------------------------------- |
-| `CardHandComponentType` | main d'un joueur : des identifiants de carte            | `applyCards`                                          |
-| `CardRulesResource`     | règles de partie (coûts désactivés ou non)              | `applyCards`                                          |
-| `CardCatalogResource`   | cartes et familles jouables, résolues                   | `installCardsState`, puis `applyCreatedCards`         |
-| `CreatedCardsResource`  | brouillons des cartes créées reçues depuis le lancement | `applyCreatedCards`                                   |
-| `CardFacts`             | ce que le serveur vient de décider ; vit une frame      | `net.replication-apply`, depuis les faits de la trame |
+| État                    | Rôle                                                                                     | Écrit par                                             |
+| ----------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `CardHandComponentType` | main d'un joueur : ses cartes, et celles qu'il a créées pendant la partie (`ownCardIds`) | `applyCards`                                          |
+| `CardRulesResource`     | règles de partie (coûts désactivés ou non)                                               | `applyCards`                                          |
+| `CardCatalogResource`   | cartes et familles jouables, résolues                                                    | `installCardsState`, puis `applyCreatedCards`         |
+| `CreatedCardsResource`  | brouillons des cartes créées reçues depuis le lancement                                  | `applyCreatedCards`                                   |
+| `CardFacts`             | ce que le serveur vient de décider ; vit une frame                                       | `net.replication-apply`, depuis les faits de la trame |
 
 Une main est privée : le client ne reçoit que celle de son joueur
 (`apps/game/code/Net/Utilities/MatchFrames.ts`).
@@ -59,28 +59,31 @@ Toute demande passe par `CardCommandQueueResource`. Une commande
 (`CardCommand`, `Resources/CardCommandQueue.resource.ts`) est une donnée
 sérialisable : identifiants et coordonnées, rien de calculé par l'émetteur.
 
-| Commande      | Données                                    | Déposée par                                                       | Ce que le serveur relit lui-même               |
-| ------------- | ------------------------------------------ | ----------------------------------------------------------------- | ---------------------------------------------- |
-| `play-card`   | `playerId`, `cardId`, `origin`, `rotation` | `cards.play-input`                                                | la main, le motif, le coût, l'équipe du joueur |
-| `create-card` | `playerId`, `cells`                        | `cards.creator-input`                                             | la validité du dessin, son coût                |
-| `set-rules`   | `rules`                                    | DevTools (`apps/game/code/DevTools/Systems/DevUIInput.system.ts`) | —                                              |
+| Commande       | Données                                     | Déposée par                                                       | Ce que le serveur relit lui-même                                  |
+| -------------- | ------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `play-card`    | `playerId`, `cardId`, `origin`, `rotation`  | `cards.play-input`                                                | la main, le motif, le coût, l'équipe du joueur                    |
+| `create-card`  | `playerId`, `cells`, `editedCardId`, `save` | `cards.creator-input`                                             | la validité du dessin, son coût, si la carte modifiée se remplace |
+| `discard-card` | `playerId`, `cardId`                        | `cards.creator-input`                                             | si la carte a été créée pendant la partie                         |
+| `set-rules`    | `rules`                                     | DevTools (`apps/game/code/DevTools/Systems/DevUIInput.system.ts`) | —                                                                 |
 
 `net.command-uplink` (`apps/game/code/Net/Systems/CommandUplink.system.ts`)
 vide la file à chaque frame ; la session
 (`apps/game/code/Lobby/Sessions/MatchSession.ts`) fait de chaque commande un
-message (`playCard`, `createCard`, `setCardRules`, table dans
+message (`playCard`, `createCard`, `discardCard`, `setCardRules`, table dans
 `apps/server/src/contracts/messages.ts`).
 
 Le serveur répond à l'émetteur seul (`cardPlayed`, `cardCreated`,
-`commandRejected`, dans `apps/server/src/contracts/events.ts`). La session en
+`cardSaved`, `commandRejected`, dans `apps/server/src/contracts/events.ts`). La session en
 fait des faits, joints à la trame suivante et republiés dans `CardFacts` :
 
-| Fait                   | Données                        | Lu par         |
-| ---------------------- | ------------------------------ | -------------- |
-| `card:played`          | `playerId`, `cardId`           | `cards.render` |
-| `card:play-rejected`   | `playerId`, `cardId`, `reason` | `cards.render` |
-| `card:created`         | `playerId`, `cardId`           | personne       |
-| `card:create-rejected` | `playerId`, `reason`           | personne       |
+| Fait                    | Données                        | Lu par         |
+| ----------------------- | ------------------------------ | -------------- |
+| `card:played`           | `playerId`, `cardId`           | `cards.render` |
+| `card:play-rejected`    | `playerId`, `cardId`, `reason` | `cards.render` |
+| `card:created`          | `playerId`, `cardId`           | personne       |
+| `card:create-rejected`  | `playerId`, `reason`           | `cards.render` |
+| `card:saved`            | `playerId`, `cardId`, `result` | `cards.render` |
+| `card:discard-rejected` | `playerId`, `cardId`, `reason` | `cards.render` |
 
 `reason` est le code de refus du serveur (`ErrorCode`,
 `apps/server/src/contracts/errors.ts`).
@@ -94,9 +97,11 @@ L'aperçu affiché et la pose du serveur partent de la même projection,
 `projectCard` (`apps/server/src/content/cards/CardPlacement.ts`, réexportée
 par `Utilities/CardPlacement.ts`) : ce qui est montré est ce qui sera posé.
 
-Un refus du joueur local s'affiche au-dessus de sa main pendant
-`PLAY_NOTICE_DURATION_MS`, une phrase par code (`describePlayRejection`,
-`Rendering/presentPlayRejection.ts`) ; une pose réussie l'efface.
+Un refus du joueur local (pose, création, retrait) s'affiche au-dessus de sa
+main pendant `PLAY_NOTICE_DURATION_MS`, une phrase par code
+(`describePlayRejection`, `Rendering/presentPlayRejection.ts`) ; une pose
+réussie l'efface. Le sort d'une carte qu'il a demandé de garder s'y affiche
+aussi (`describeCardSave`, `Rendering/presentCardSave.ts`).
 
 ### Créer une carte
 
@@ -106,6 +111,28 @@ calculent avec `customCardIssues` et `customCardCost`
 son tour : `cards.creator-input` n'envoie qu'un dessin sans défaut. La
 commande ne porte que les cellules ; l'identifiant et le coût viennent du
 serveur.
+
+Une carte créée ne vit que dans sa partie. L'interrupteur « Save » du
+créateur demande de la garder aussi dans « Your cards » (`save`) ; éteint à
+chaque ouverture.
+
+### Modifier ou retirer une carte de la main
+
+Chaque carte de la main porte des repères dans son pied (`CardMarks`,
+`Rendering/Card.renderer.ts`) :
+
+| Repère   | Sur quelle carte                                         | Clic                                                   |
+| -------- | -------------------------------------------------------- | ------------------------------------------------------ |
+| crayon   | celle que le créateur sait redessiner (`cardDraftCells`) | `card-creator:edit` : ouvre le créateur sur son dessin |
+| cadenas  | celle avec laquelle le joueur est entré                  | aucun : elle ne se remplace ni ne se retire            |
+| poubelle | celle qu'il a créée pendant la partie                    | `card:discard` → commande `discard-card`               |
+
+Le créateur ouvert sur une carte (`CardCreator.editedCard`) envoie son
+identifiant avec le dessin (`editedCardId`). Le serveur décide : une carte
+créée pendant la partie est remplacée à sa place dans la main, sous son nom
+(bouton « Replace ») ; une carte verrouillée reste, et la nouvelle en est une
+copie (bouton « Create »). Retirer une carte ne touche qu'à la main de cette
+partie : ce que « Your cards » garde y reste.
 
 La carte acceptée revient par la trame, sous forme de brouillon :
 `applyCreatedCards` la refait avec `createCustomCard`, l'ajoute au catalogue
@@ -137,14 +164,14 @@ cite.
 
 ## Systèmes et ordre
 
-| Système                 | Phase                                | Rôle                                            |
-| ----------------------- | ------------------------------------ | ----------------------------------------------- |
-| `cards.selection-input` | Input, après `map.hover-input`       | carte choisie, orientation, case visée          |
-| `cards.play-input`      | Input, après `cards.selection-input` | clic sur la carte → commande `play-card`        |
-| `cards.creator-input`   | Input                                | brouillon ; validation → commande `create-card` |
-| `cards.selection-reset` | PostSimulation                       | carte vidée (`map:cleared`) → plus de sélection |
-| `cards.render`          | Render (vue)                         | main, aperçu, refus de pose                     |
-| `cards.creator-render`  | Render (vue)                         | modale du créateur                              |
+| Système                 | Phase                                | Rôle                                                                       |
+| ----------------------- | ------------------------------------ | -------------------------------------------------------------------------- |
+| `cards.selection-input` | Input, après `map.hover-input`       | carte choisie, orientation, case visée                                     |
+| `cards.play-input`      | Input, après `cards.selection-input` | clic sur la carte → commande `play-card`                                   |
+| `cards.creator-input`   | Input                                | brouillon ; validation → commande `create-card` ; retrait → `discard-card` |
+| `cards.selection-reset` | PostSimulation                       | carte vidée (`map:cleared`) → plus de sélection                            |
+| `cards.render`          | Render (vue)                         | main et ses repères, aperçu, refus, sauvegarde                             |
+| `cards.creator-render`  | Render (vue)                         | modale du créateur                                                         |
 
 Seules les cartes en main du joueur actif se choisissent ; une carte qui
 n'est plus dans cette main n'est plus sélectionnée.

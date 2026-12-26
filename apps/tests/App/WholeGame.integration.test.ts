@@ -1305,6 +1305,95 @@ describe("a whole game without a renderer", () => {
     expect(life(7, 6)).toBe(before - POISON_DAMAGE);
   });
 
+  it("edits a card of the hand: a copy of one the player came with, in place of one created in this game", () => {
+    const game = createGame({
+      initialHand: ["mushroom:start", "flora:toxic-bloom"],
+    });
+    const creator = game.world.resources.get(CardCreatorResource);
+    const emit = game.events.emit.bind(game.events);
+
+    // Une carte qui n'est pas en main ne s'ouvre pas.
+    emit("card-creator:edit", { cardId: "tree:cell" });
+    game.frame();
+    expect(creator.isOpen).toBe(false);
+
+    // Carte avec laquelle le joueur est entré : le créateur part de son
+    // dessin, et la validation en fait une copie.
+    emit("card-creator:edit", { cardId: "flora:toxic-bloom" });
+    game.frame();
+    expect(creator.editedCard).toMatchObject({
+      cardId: "flora:toxic-bloom",
+      label: "ToxicBloom",
+      replaceable: false,
+    });
+    expect(creator.selectedFamilyId).toBe("flora");
+    expect(creator.cost).toBe(game.costOf("flora:toxic-bloom"));
+    emit("card-creator:cell", { x: 0, y: 0 });
+    emit("card-creator:validate", undefined);
+    game.act();
+    expect(game.hand().cardIds).toEqual([
+      "mushroom:start",
+      "flora:toxic-bloom",
+      "custom:1",
+    ]);
+    expect(game.hand().ownCardIds).toEqual(["custom:1"]);
+    expect(game.costOf("custom:1")).toBe(
+      game.costOf("flora:toxic-bloom") + cellCost("flora"),
+    );
+
+    // Une autre carte, pour voir que la suivante reprend bien sa place.
+    emit("card-creator:open", undefined);
+    emit("card-creator:family", { familyId: "tree" });
+    emit("card-creator:cell", { x: 0, y: 0 });
+    emit("card-creator:validate", undefined);
+    game.act();
+
+    // Carte créée pendant la partie : la nouvelle la remplace, à sa place
+    // et sous son nom.
+    emit("card-creator:edit", { cardId: "custom:1" });
+    game.frame();
+    expect(creator.editedCard).toMatchObject({ replaceable: true });
+    emit("card-creator:cell", { x: 0, y: 0 });
+    emit("card-creator:validate", undefined);
+    game.act();
+    expect(game.hand().cardIds).toEqual([
+      "mushroom:start",
+      "flora:toxic-bloom",
+      "custom:3",
+      "custom:2",
+    ]);
+    expect(game.hand().ownCardIds).toEqual(["custom:2", "custom:3"]);
+    expect(game.cardInHand("custom:3")).toMatchObject({
+      label: "Custom 1",
+      staminaCost: game.costOf("flora:toxic-bloom"),
+    });
+  });
+
+  it("discards a card created in this game, and none the player came with", () => {
+    const game = createGame({ initialHand: ["mushroom:start"] });
+    const emit = game.events.emit.bind(game.events);
+    emit("card-creator:open", undefined);
+    emit("card-creator:family", { familyId: "tree" });
+    emit("card-creator:cell", { x: 0, y: 0 });
+    emit("card-creator:validate", undefined);
+    game.act();
+    game.selectCard("custom:1");
+
+    emit("card:discard", { cardId: "mushroom:start" });
+    game.act();
+    expect(game.hand().cardIds).toEqual(["mushroom:start", "custom:1"]);
+
+    emit("card:discard", { cardId: "custom:1" });
+    game.act();
+    expect(game.hand().cardIds).toEqual(["mushroom:start"]);
+    expect(game.hand().ownCardIds).toEqual([]);
+    // La carte retirée n'est plus celle que le joueur s'apprête à poser.
+    game.frame();
+    expect(
+      game.world.resources.get(CardSelectionResource).getSelectedCardId(),
+    ).toBeNull();
+  });
+
   it("creates nothing while the card is incomplete, cancelled or never opened", () => {
     const game = createGame({ initialHand: ["mushroom:start"] });
     const creator = game.world.resources.get(CardCreatorResource);
@@ -1333,7 +1422,7 @@ describe("a whole game without a renderer", () => {
     emit("card-creator:family", { familyId: "mushroom" });
     game.frame();
     emit("card-creator:essence", { essenceId: "flora" });
-    emit("card-creator:essence", { essenceId: "turning-mushroom" });
+    emit("card-creator:essence", { essenceId: "sacred-tree" });
     game.frame();
     expect(creator.selectedEssenceId).toBeNull();
     // Un pouvoir inconnu, ou réservé à une autre famille, est refusé aussi.

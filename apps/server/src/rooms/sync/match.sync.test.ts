@@ -225,6 +225,13 @@ describe("syncMatch", () => {
     expect(bob.state.players.get(ADA)!.handCount).toBe(dealt + 1);
     // La carte créée, elle, est connue de tous : elle peut être jouée.
     expect(bob.state.createdCards.at(0)!.id).toBe("card:ada-1");
+    // Qu'elle soit la sienne, créée pendant la partie, ne regarde qu'Ada.
+    const ownCardsOf = (client: typeof ada) => [
+      ...(client.state.players.get(ADA)!.ownCards ?? []),
+    ];
+    expect(ownCardsOf(ada)).toEqual(["card:ada-1"]);
+    expect(ownCardsOf(bob)).toEqual([]);
+    expect(ownCardsOf(watcher)).toEqual([]);
   });
 
   it("sends nothing about the cells on a step that changes none", () => {

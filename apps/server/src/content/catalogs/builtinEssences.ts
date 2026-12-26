@@ -64,6 +64,7 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     priority: 1,
     name: "Turning mushroom",
     color: 0x8b4513,
+    assignable: true,
     evolutionBehaviorIds: [
       FAMILY_BIRTH_BEHAVIOR_ID,
       "turning-mushroom-sequence-birth",

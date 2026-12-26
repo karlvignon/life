@@ -3,6 +3,7 @@ import { DEFAULT_CARD_SEED_RANGE_VALUE } from "./Card.catalog";
 import { countCardPowers } from "./CardCost";
 import { HEAL_POWER, POISON_POWER } from "./CardPower";
 import { createCustomCard, type CustomCardCellDraft } from "./CustomCard";
+import { TURNING_MUSHROOM_SEQUENCE } from "./EssenceBehaviors";
 import { seedRangeBehavior } from "./SeedRange";
 
 // Une règle, pas un prix : le barème des tests laisse passer cette carte.
@@ -17,6 +18,39 @@ function cell(
 }
 
 describe("createCustomCard", () => {
+  it("gives a cell the behaviors its assigned essence comes with", () => {
+    const card = createCustomCard({
+      id: "custom:turning",
+      label: "Turning",
+      cells: [
+        cell(0, 0, { essenceId: "turning-mushroom" }),
+        cell(1, 0, {
+          essenceId: "turning-mushroom",
+          powerIds: [HEAL_POWER.id],
+        }),
+        cell(2, 0),
+      ],
+    });
+
+    expect(card.pattern?.cells).toEqual([
+      {
+        x: 0,
+        y: 0,
+        essenceId: "turning-mushroom",
+        behaviors: [TURNING_MUSHROOM_SEQUENCE],
+      },
+      {
+        x: 1,
+        y: 0,
+        essenceId: "turning-mushroom",
+        behaviors: [TURNING_MUSHROOM_SEQUENCE, HEAL_POWER.behavior],
+      },
+      { x: 2, y: 0 },
+    ]);
+    // Une essence n'est pas un pouvoir : elle a son propre prix.
+    expect(countCardPowers(card.behaviors, card.pattern?.cells)).toBe(1);
+  });
+
   it("gives each cell the essence of its family and the behaviors of its powers", () => {
     const card = createCustomCard({
       id: "custom:test",

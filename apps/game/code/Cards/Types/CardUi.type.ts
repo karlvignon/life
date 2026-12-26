@@ -9,7 +9,13 @@ import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
 
 export type CardIntentMap = {
   "card:select": { cardId: CardId };
+  /** Retirer de la main une carte créée pendant la partie. */
+  "card:discard": { cardId: CardId };
   "card-creator:open": void;
+  /** Ouvrir le créateur sur le dessin d'une carte de la main. */
+  "card-creator:edit": { cardId: CardId };
+  /** Garder ou non la carte dans « Your cards ». */
+  "card-creator:save": void;
   "card-creator:close": void;
   /** Famille des prochaines cellules posées dans le créateur. */
   "card-creator:family": { familyId: EssenceFamilyId };

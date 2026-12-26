@@ -25,7 +25,10 @@ import {
   describePlayRejection,
   PLAY_NOTICE_DURATION_MS,
 } from "../Rendering/presentPlayRejection";
+import { describeCardSave } from "../Rendering/presentCardSave";
+import { isOwnCard } from "../Utilities/CardHand";
 import { selectedPlayerHand } from "../Utilities/SelectedHand";
+import { cardDraftCells } from "@/server/src/content/cards/CustomCard";
 
 /** Synchronise la main affichée et l'aperçu de pose avec l'état du jeu. */
 export class CardsRenderSystem implements System {
@@ -68,7 +71,15 @@ export class CardsRenderSystem implements System {
     if (handChanged) {
       const catalog = world.resources.get(CardCatalogResource);
       view.cardSelector.setCards(
-        hand.cardIds.flatMap((cardId) => catalog.getCard(cardId) ?? []),
+        hand.cardIds.flatMap((cardId) => {
+          const card = catalog.getCard(cardId);
+          if (!card) return [];
+          return {
+            card,
+            editable: cardDraftCells(card) !== null,
+            own: isOwnCard(hand, cardId),
+          };
+        }),
       );
       view.renderedHand = hand;
       view.renderedHandRevision = hand.revision;
@@ -99,8 +110,10 @@ export class CardsRenderSystem implements System {
   }
 
   /**
-   * Un refus de pose du joueur local s'affiche quelques secondes ; une pose
-   * réussie l'efface. Le fait ne vit qu'une frame : la vue garde le message.
+   * Un refus adressé au joueur local (pose, création, retrait) et le sort
+   * d'une carte qu'il a demandé de sauvegarder s'affichent quelques
+   * secondes ; une pose réussie les efface. Le fait ne vit qu'une frame : la
+   * vue garde le message.
    */
   private syncPlayNotice(world: World, view: CardsView): void {
     const facts = CardFacts.of(world);
@@ -109,10 +122,23 @@ export class CardsRenderSystem implements System {
       PlayerIdentityComponentType,
     );
     const isLocal = (fact: { playerId: string }) => fact.playerId === playerId;
-    const refusal = facts.read("card:play-rejected").filter(isLocal).at(-1);
+    const refusal = [
+      ...facts.read("card:play-rejected"),
+      ...facts.read("card:create-rejected"),
+      ...facts.read("card:discard-rejected"),
+    ]
+      .filter(isLocal)
+      .at(-1);
     if (refusal) {
       view.playNoticeRemainingMs = PLAY_NOTICE_DURATION_MS;
       view.cardSelector.syncPlayNotice(describePlayRejection(refusal.reason));
+      return;
+    }
+    const saved = facts.read("card:saved").filter(isLocal).at(-1);
+    if (saved) {
+      const { text, success } = describeCardSave(saved.result);
+      view.playNoticeRemainingMs = PLAY_NOTICE_DURATION_MS;
+      view.cardSelector.syncPlayNotice(text, success);
       return;
     }
     if (view.playNoticeRemainingMs <= 0) return;

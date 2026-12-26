@@ -1,4 +1,5 @@
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { cardSignature } from "../../content/cards/CardSignature";
 import type { CustomCardDraft } from "../../content/cards/CustomCard";
 import { COLLECTION_SIZE } from "../../content/deck";
 import type { Database } from "../db/client";
@@ -17,6 +18,22 @@ export interface CollectionService {
   list(accountId: string): Promise<CustomCardDraft[]>;
   /** Garde cette carte pour ce compte, qui doit exister. */
   add(accountId: string, card: CustomCardDraft): Promise<CardKept>;
+  /**
+   * Garde ce dessin pour ce compte, qui doit exister, sans jamais garder deux
+   * fois le même (`cardSignature`). Il prend la place de la carte gardée
+   * `replacedId`, celle dont il est une nouvelle version ; à défaut, de celle
+   * qui a déjà sa signature. Cette carte garde son identifiant, son rang et
+   * son nom : un deck qui la cite la joue sous son nouveau dessin. Sans carte
+   * à remplacer, il s'ajoute.
+   *
+   * Répond l'identifiant de la carte gardée qui porte le dessin ; `null` s'il
+   * n'a pas pu s'ajouter (collection pleine, identifiant déjà pris).
+   */
+  save(
+    accountId: string,
+    card: CustomCardDraft,
+    replacedId?: string,
+  ): Promise<string | null>;
   /** Ne garde plus cette carte ; faux si le compte ne l'a pas. */
   remove(accountId: string, cardId: string): Promise<boolean>;
 }
@@ -57,6 +74,52 @@ export function createCollectionService(db: Database): CollectionService {
         return added.length > 0 ? "added" : "taken";
       });
     },
+    save(accountId, card, replacedId) {
+      if (!isAccountId(accountId)) throw unknownAccount(accountId);
+      return db.transaction(async (tx) => {
+        // Comme `add` : les gardes d'un compte passent l'une après l'autre.
+        const [account] = await tx
+          .select({ id: accounts.id })
+          .from(accounts)
+          .where(eq(accounts.id, accountId))
+          .for("update");
+        if (!account) throw unknownAccount(accountId);
+        const kept = await tx
+          .select({ draft: createdCards.draft })
+          .from(createdCards)
+          .where(eq(createdCards.accountId, accountId))
+          .orderBy(asc(createdCards.rank));
+        const { target, duplicateIds } = savePlan(
+          kept.map(({ draft }) => draft),
+          card,
+          replacedId,
+        );
+        if (!target) {
+          if (kept.length >= COLLECTION_SIZE) return null;
+          const added = await tx
+            .insert(createdCards)
+            .values({ id: card.id, accountId, draft: card })
+            .onConflictDoNothing()
+            .returning({ id: createdCards.id });
+          return added.length > 0 ? card.id : null;
+        }
+        await tx
+          .update(createdCards)
+          .set({ draft: target })
+          .where(eq(createdCards.id, target.id));
+        if (duplicateIds.length > 0) {
+          await tx
+            .delete(createdCards)
+            .where(
+              and(
+                eq(createdCards.accountId, accountId),
+                inArray(createdCards.id, duplicateIds),
+              ),
+            );
+        }
+        return target.id;
+      });
+    },
     async remove(accountId, cardId) {
       if (!isAccountId(accountId)) return false;
       const removed = await db
@@ -70,6 +133,29 @@ export function createCollectionService(db: Database): CollectionService {
         .returning({ id: createdCards.id });
       return removed.length > 0;
     },
+  };
+}
+
+/**
+ * Ce que la garde d'un dessin change dans une collection : la carte gardée
+ * qui le prend, telle qu'elle devient (`null` s'il s'ajoute), et celles qui
+ * avaient déjà sa signature et ne sont plus gardées. Le même calcul en base
+ * et en mémoire.
+ */
+export function savePlan(
+  kept: ReadonlyArray<CustomCardDraft>,
+  card: CustomCardDraft,
+  replacedId?: string,
+): { target: CustomCardDraft | null; duplicateIds: string[] } {
+  const signature = cardSignature(card.cells);
+  const same = kept.filter(({ cells }) => cardSignature(cells) === signature);
+  const replaced = kept.find(({ id }) => id === replacedId) ?? same[0];
+  if (!replaced) return { target: null, duplicateIds: [] };
+  return {
+    target: { ...card, id: replaced.id, label: replaced.label },
+    duplicateIds: same
+      .filter(({ id }) => id !== replaced.id)
+      .map(({ id }) => id),
   };
 }
 

@@ -10,7 +10,6 @@ import { defineResource } from "../ECS/ComponentType";
  */
 export interface DevSettings {
   reproductibilityMapEnabled: boolean;
-  seedRangeMapEnabled: boolean;
   teamColorsEnabled: boolean;
   chunkRenderDebugEnabled: boolean;
 }
@@ -20,7 +19,6 @@ export function createDevSettings(
 ): DevSettings {
   return {
     reproductibilityMapEnabled: false,
-    seedRangeMapEnabled: false,
     teamColorsEnabled: false,
     chunkRenderDebugEnabled: false,
     ...overrides,

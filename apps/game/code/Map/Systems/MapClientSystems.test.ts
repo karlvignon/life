@@ -40,6 +40,7 @@ import { HoveredGridCellResource } from "../Resources/HoveredGridCell.resource";
 import { MapCameraResource } from "../Resources/MapCamera.resource";
 import { MapDebugOverlaysResource } from "../Resources/MapDebugOverlays.resource";
 import { MapViewportResource } from "../Resources/MapViewport.resource";
+import { SeedRangeExtractionResource } from "../Resources/SeedRangeExtraction.resource";
 import { TileInfoExtractionResource } from "../Resources/TileInfoExtraction.resource";
 import { installMapResources } from "../Resources/installMapResources";
 import {
@@ -52,6 +53,7 @@ import { CameraInputSystem } from "./CameraInput.system";
 import { DebugOverlayExtractionSystem } from "./DebugOverlayExtraction.system";
 import { GridLayoutSystem } from "./GridLayout.system";
 import { HoverInputSystem } from "./HoverInput.system";
+import { SeedRangeExtractionSystem } from "./SeedRangeExtraction.system";
 import { TileInfoExtractionSystem } from "./TileInfoExtraction.system";
 
 const WIDTH = 20;
@@ -106,6 +108,7 @@ function setup() {
     .addSystem(new GridLayoutSystem())
     .addSystem(new HoverInputSystem())
     .addSystem(new TileInfoExtractionSystem())
+    .addSystem(new SeedRangeExtractionSystem())
     .addSystem(new DebugOverlayExtractionSystem());
   return {
     world,
@@ -115,6 +118,7 @@ function setup() {
     viewport: world.resources.get(MapViewportResource),
     hovered: world.resources.get(HoveredGridCellResource),
     tileInfo: world.resources.get(TileInfoExtractionResource),
+    seedRange: world.resources.get(SeedRangeExtractionResource),
     overlays: world.resources.get(MapDebugOverlaysResource),
     run: () => scheduler.run(world),
     spawn(cell: CellSeed): void {
@@ -361,8 +365,57 @@ describe("map.tile-info-extraction", () => {
   });
 });
 
+describe("map.seed-range-extraction", () => {
+  it("covers the free tiles in seed range of the selected team", () => {
+    const game = setup();
+    game.selectTeam(CELL.teamId);
+    game.spawn({ ...CELL, behaviors: [toBehaviorInstance(SEED_RANGE)] });
+    game.spawn({
+      ...CELL,
+      x: 15,
+      y: 8,
+      teamId: "team:red",
+      behaviors: [toBehaviorInstance(SEED_RANGE)],
+    });
+
+    game.run();
+
+    // Carré de rayon 1 autour de la cellule bleue, sans sa propre case.
+    const covered = game.seedRange.snapshot.freeCells;
+    expect(covered).toHaveLength(3 * 3 - 1);
+    expect(covered).not.toContainEqual({ x: CELL.x, y: CELL.y });
+    expect(covered).toContainEqual({ x: CELL.x + 1, y: CELL.y + 1 });
+  });
+
+  it("needs a selected player to show a seed range", () => {
+    const game = setup();
+    game.spawn({ ...CELL, behaviors: [toBehaviorInstance(SEED_RANGE)] });
+
+    game.run();
+
+    expect(game.seedRange.snapshot.freeCells).toEqual([]);
+  });
+
+  it("re-extracts only when the map, the cycle or the team changes", () => {
+    const game = setup();
+    game.selectTeam(CELL.teamId);
+    game.spawn({ ...CELL, behaviors: [toBehaviorInstance(SEED_RANGE)] });
+    game.run();
+    const { revision, snapshot } = game.seedRange;
+
+    game.run();
+    expect(game.seedRange.revision).toBe(revision);
+    expect(game.seedRange.snapshot).toBe(snapshot);
+
+    // Un modificateur de portée peut expirer sans que la carte change.
+    game.world.resources.get(SimulationStepResource).cycle++;
+    game.run();
+    expect(game.seedRange.revision).toBe(revision + 1);
+  });
+});
+
 describe("map.debug-overlay-extraction", () => {
-  it("extracts nothing while both overlays are off", () => {
+  it("extracts nothing while the overlay is off", () => {
     const game = setup();
     game.spawn(CELL);
 
@@ -370,7 +423,6 @@ describe("map.debug-overlay-extraction", () => {
 
     expect(game.overlays).toMatchObject({
       reproductibility: null,
-      seedRange: null,
       revision: 0,
     });
   });
@@ -385,39 +437,6 @@ describe("map.debug-overlay-extraction", () => {
     expect(game.overlays.reproductibility).toEqual({
       livingCells: [{ x: CELL.x, y: CELL.y, score: CELL.reproductionPoints }],
     });
-    expect(game.overlays.seedRange).toBeNull();
-  });
-
-  it("covers the free tiles in seed range of the selected team", () => {
-    const game = setup();
-    game.selectTeam(CELL.teamId);
-    game.spawn({ ...CELL, behaviors: [toBehaviorInstance(SEED_RANGE)] });
-    game.spawn({
-      ...CELL,
-      x: 15,
-      y: 8,
-      teamId: "team:red",
-      behaviors: [toBehaviorInstance(SEED_RANGE)],
-    });
-    game.settings.seedRangeMapEnabled = true;
-
-    game.run();
-
-    // Carré de rayon 1 autour de la cellule bleue, sans sa propre case.
-    const covered = game.overlays.seedRange?.coveredCells ?? [];
-    expect(covered).toHaveLength(3 * 3 - 1);
-    expect(covered).not.toContainEqual({ x: CELL.x, y: CELL.y });
-    expect(covered).toContainEqual({ x: CELL.x + 1, y: CELL.y + 1 });
-  });
-
-  it("needs a selected player for the seed range overlay", () => {
-    const game = setup();
-    game.spawn({ ...CELL, behaviors: [toBehaviorInstance(SEED_RANGE)] });
-    game.settings.seedRangeMapEnabled = true;
-
-    game.run();
-
-    expect(game.overlays.seedRange).toBeNull();
   });
 
   it("re-extracts only when the map or the settings change", () => {

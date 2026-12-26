@@ -55,6 +55,7 @@ réplication de Map : `restoreCells` pour une trame complète,
 | `HoveredGridCellResource`                    | case sous le pointeur, ou aucune                | `map.hover-input`                                              |
 | `MapExtractionResource`                      | cellules à redessiner                           | `map.render-extraction` ; `map.render` consomme la mise à jour |
 | `SporesExtractionResource`                   | spores à dessiner, à la couleur de leur équipe  | `map.spores-extraction`                                        |
+| `SeedRangeExtractionResource`                | cases libres à portée de semis                  | `map.seed-range-extraction`                                    |
 | `TileInfoExtractionResource`                 | infobulle de la case survolée                   | `map.tile-info-extraction`                                     |
 | `MapDebugOverlaysResource`                   | overlays de diagnostic activés                  | `map.debug-overlay-extraction`                                 |
 | `MapViewResource`, `MapOverlayLayerResource` | renderers Pixi et calque d'overlay (`view.ts`)  | `registerMapView` ; systèmes de rendu de Map                   |
@@ -81,21 +82,21 @@ monde ECS du client : il ne sort jamais du processus.
 
 `main.ts` :
 
-| Export                                                                                                 | Usage                                                                         |
-| ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `installMapState(world, width, height)`                                                                | grille, index, révision, journal, gateway, files d'événements                 |
-| `registerMapExtraction(runtime, config)`                                                               | état du joueur local, systèmes d'entrée et d'extraction                       |
-| `restoreCells`, `applyCellChanges`                                                                     | port de réplication : refaire les cellules d'une trame                        |
-| `restoreSpores`, `applySporeChanges`, `SporeRecord`, `SporeChanges`                                    | port de réplication : refaire les spores d'une trame                          |
-| `SporesResource`, `SporesExtractionResource`                                                           | spores de la carte et ce que le rendu en dessine (lecture seule)              |
-| `MapUiEvents`, `MapIntentMap`                                                                          | demander de vider la carte                                                    |
-| `MapFacts`                                                                                             | savoir qu'elle l'a été                                                        |
-| `MapViewportResource`, `HoveredGridCellResource`, `screenToGrid`                                       | traduire un pointeur en case                                                  |
-| `MapCameraResource`, `MapExtractionResource`, `TileInfoExtractionResource`, `MapDebugOverlaysResource` | caméra et extractions, lues par les tests de boucle complète                  |
-| `MapConfig`, `MapViewConfig`                                                                           | taille d'une case, placement de l'infobulle                                   |
-| `MapGridConfig`, `DEFAULT_GRID_WIDTH`, `DEFAULT_GRID_HEIGHT`                                           | dimensions de la carte, réexportées de `apps/server/src/content/mapGrid.ts`   |
-| `MAP_SYSTEMS`                                                                                          | `gridLayout`, `hoverInput`, `sporesExtraction` : s'ordonner par rapport à eux |
-| `installMapResources`                                                                                  | état de la carte et état du joueur local d'un coup, pour un test              |
+| Export                                                                                                                                | Usage                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `installMapState(world, width, height)`                                                                                               | grille, index, révision, journal, gateway, files d'événements                 |
+| `registerMapExtraction(runtime, config)`                                                                                              | état du joueur local, systèmes d'entrée et d'extraction                       |
+| `restoreCells`, `applyCellChanges`                                                                                                    | port de réplication : refaire les cellules d'une trame                        |
+| `restoreSpores`, `applySporeChanges`, `SporeRecord`, `SporeChanges`                                                                   | port de réplication : refaire les spores d'une trame                          |
+| `SporesResource`, `SporesExtractionResource`                                                                                          | spores de la carte et ce que le rendu en dessine (lecture seule)              |
+| `MapUiEvents`, `MapIntentMap`                                                                                                         | demander de vider la carte                                                    |
+| `MapFacts`                                                                                                                            | savoir qu'elle l'a été                                                        |
+| `MapViewportResource`, `HoveredGridCellResource`, `screenToGrid`                                                                      | traduire un pointeur en case                                                  |
+| `MapCameraResource`, `MapExtractionResource`, `TileInfoExtractionResource`, `SeedRangeExtractionResource`, `MapDebugOverlaysResource` | caméra et extractions, lues par les tests de boucle complète                  |
+| `MapConfig`, `MapViewConfig`                                                                                                          | taille d'une case, placement de l'infobulle                                   |
+| `MapGridConfig`, `DEFAULT_GRID_WIDTH`, `DEFAULT_GRID_HEIGHT`                                                                          | dimensions de la carte, réexportées de `apps/server/src/content/mapGrid.ts`   |
+| `MAP_SYSTEMS`                                                                                                                         | `gridLayout`, `hoverInput`, `sporesExtraction` : s'ordonner par rapport à eux |
+| `installMapResources`                                                                                                                 | état de la carte et état du joueur local d'un coup, pour un test              |
 
 `view.ts` : `registerMapView` (renderers Pixi), `MapOverlayLayerResource`
 (calque où Cards dessine au-dessus de la carte), `MapViewResource`.
@@ -115,24 +116,26 @@ Elles sont dans le moteur du serveur, et ne sont pas redécrites ici :
 | vie, mort et naissance des cellules | [`LIFECYCLE.md`](../../../server/src/engine/plants/LIFECYCLE.md), [`BIRTH_COMPETITION.md`](../../../server/src/engine/plants/BIRTH_COMPETITION.md) |
 
 Le client n'en garde que la couverture de la portée de semis d'une équipe
-(`collectSeedRangeCoverage`, `Utilities/SeedRange.ts`), qu'il dessine dans
-un overlay de diagnostic : elle ne décide d'aucune pose.
+(`collectSeedRangeCoverage`, `Utilities/SeedRange.ts`), qu'il dessine en
+permanence en éclaircissant les cases libres : elle ne décide d'aucune pose.
 
 ## Systèmes et ordre
 
-| Système                        | Phase                            | Rôle                                         |
-| ------------------------------ | -------------------------------- | -------------------------------------------- |
-| `map.camera-input`             | Input, avant `map.grid-layout`   | déplace et zoome la caméra                   |
-| `map.grid-layout`              | Input                            | place la carte à l'écran                     |
-| `map.hover-input`              | Input, après `map.grid-layout`   | case survolée, dans le repère de la frame    |
-| `map.render-extraction`        | RenderExtraction                 | cellules changées, pour le rendu             |
-| `map.spores-extraction`        | RenderExtraction                 | spores à dessiner, quand ils ont changé      |
-| `map.tile-info-extraction`     | RenderExtraction                 | infobulle de la case survolée                |
-| `map.debug-overlay-extraction` | RenderExtraction                 | overlays de diagnostic activés               |
-| `map.render`                   | Render (vue)                     | dessine les cellules extraites               |
-| `map.spores-render`            | Render (vue), après `map.render` | dessine les spores extraits                  |
-| `map.debug-overlay-render`     | Render (vue), après `map.render` | dessine les overlays et les flashs de chunks |
-| `map.tile-info-render`         | Render (vue)                     | dessine l'infobulle                          |
+| Système                        | Phase                            | Rôle                                                 |
+| ------------------------------ | -------------------------------- | ---------------------------------------------------- |
+| `map.camera-input`             | Input, avant `map.grid-layout`   | déplace et zoome la caméra                           |
+| `map.grid-layout`              | Input                            | place la carte à l'écran                             |
+| `map.hover-input`              | Input, après `map.grid-layout`   | case survolée, dans le repère de la frame            |
+| `map.render-extraction`        | RenderExtraction                 | cellules changées, pour le rendu                     |
+| `map.seed-range-extraction`    | RenderExtraction                 | cases libres à portée de semis de l'équipe du joueur |
+| `map.spores-extraction`        | RenderExtraction                 | spores à dessiner, quand ils ont changé              |
+| `map.tile-info-extraction`     | RenderExtraction                 | infobulle de la case survolée                        |
+| `map.debug-overlay-extraction` | RenderExtraction                 | overlays de diagnostic activés                       |
+| `map.render`                   | Render (vue)                     | dessine les cellules extraites                       |
+| `map.seed-range-render`        | Render (vue), après `map.render` | dessine la portée de semis                           |
+| `map.spores-render`            | Render (vue), après `map.render` | dessine les spores extraits                          |
+| `map.debug-overlay-render`     | Render (vue), après `map.render` | dessine les overlays et les flashs de chunks         |
+| `map.tile-info-render`         | Render (vue)                     | dessine l'infobulle                                  |
 
 L'ordre des systèmes sans Pixi est fixé par
 `apps/tests/App/FrameContract.test.ts` ; ceux de la vue ne s'instancient pas
@@ -150,6 +153,10 @@ le journal d'Attributes (`AttributeChangeLogResource`) pour redessiner une
 cellule dont la vie a changé. La taille d'une cellule qui pousse se déduit
 du cycle : c'est cette extraction qui la fait grandir à l'écran, sans que
 la trame le signale.
+
+Une cellule de l'équipe du joueur sélectionné a la couleur de son essence. Une
+cellule adverse a la couleur de son équipe, avec au centre un carré à la
+couleur de son essence. Changer de joueur redessine donc toute la carte.
 
 ## Changements structurels
 

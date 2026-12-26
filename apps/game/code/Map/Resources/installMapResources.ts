@@ -34,6 +34,10 @@ import {
   MapExtractionResource,
 } from "./MapExtraction.resource";
 import { MapViewportResource } from "./MapViewport.resource";
+import {
+  emptySeedRangeExtraction,
+  SeedRangeExtractionResource,
+} from "./SeedRangeExtraction.resource";
 import { TileInfoExtractionResource } from "./TileInfoExtraction.resource";
 
 /**
@@ -85,6 +89,7 @@ export function installMapExtractionResources(
   });
   world.resources.add(MapExtractionResource, emptyMapExtraction());
   world.resources.add(SporesExtractionResource, emptySporesExtraction());
+  world.resources.add(SeedRangeExtractionResource, emptySeedRangeExtraction());
   world.resources.add(HoveredGridCellResource, { position: null });
   world.resources.add(TileInfoExtractionResource, {
     view: null,
@@ -93,7 +98,6 @@ export function installMapExtractionResources(
   });
   world.resources.add(MapDebugOverlaysResource, {
     reproductibility: null,
-    seedRange: null,
     revision: 0,
     sourceKey: "",
   });

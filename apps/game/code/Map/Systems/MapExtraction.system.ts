@@ -10,6 +10,7 @@ import {
   CellRevisionResource,
   CellSpatialResource,
 } from "../../Core/Contracts/Cell.contract";
+import type { TeamId } from "@/server/src/content/teams";
 import type { AttributeId } from "@/server/src/content/attributes";
 import {
   AttributeChangeLogResource,
@@ -17,7 +18,11 @@ import {
   createCellAttributeReader,
   ModifierStoreResource,
 } from "../../Attributes/main";
-import { TeamCatalogResource } from "../../Core/Contracts/Player.contract";
+import {
+  SelectedPlayerResource,
+  TeamCatalogResource,
+  TeamMembershipComponentType,
+} from "../../Core/Contracts/Player.contract";
 import { SimulationStepResource } from "../../Core/Contracts/Simulation.contract";
 import type { EntityId } from "../../Core/ECS/EntityId";
 import type { System } from "../../Core/ECS/System";
@@ -36,6 +41,7 @@ import { OwnershipComponentType } from "../../Core/Contracts/Cell.contract";
 import { VitalityComponentType } from "../../Core/Contracts/Cell.contract";
 import { MapExtractionResource } from "../Resources/MapExtraction.resource";
 import { MapViewportResource } from "../Resources/MapViewport.resource";
+import { selectedTeamId } from "../Utilities/SelectedTeam";
 import type { CellVisualState } from "../Types/Render.type";
 
 /** Attributs dont dépend l'apparence d'une cellule : sa jauge de vie. */
@@ -44,14 +50,18 @@ const DISPLAYED_ATTRIBUTES: ReadonlyArray<AttributeId> = [
   "maximumLife",
 ];
 
-type ColorOf = (essenceId: string, teamId: string) => number;
+interface CellColors {
+  readonly fillColor: number;
+  readonly coreColor: number | null;
+}
+type ColorsOf = (essenceId: string, teamId: string) => CellColors;
 type GrowthOf = ReturnType<typeof createCellGrowthReader>;
 
 /**
  * Traduit les changements du monde en mise à jour visuelle : un delta issu
  * du tampon de changements (naissances, morts, variations de vie), ou une
  * image complète quand la structure change (dimensions de grille, mode de
- * couleur). Ne fait rien si rien n'a changé.
+ * couleur, équipe du joueur sélectionné). Ne fait rien si rien n'a changé.
  *
  * La taille d'une cellule qui pousse se déduit du cycle : quand il avance,
  * l'extraction redessine celles qui poussaient encore, sans qu'une règle de
@@ -79,6 +89,10 @@ export class MapExtractionSystem implements System {
     OwnershipComponentType,
     VitalityComponentType,
     DevSettingsResource,
+    // Couleurs : une cellule adverse montre celle de son équipe.
+    SelectedPlayerResource,
+    TeamMembershipComponentType,
+    TeamCatalogResource,
     MapViewportResource,
     SimulationStepResource,
   ] as const;
@@ -102,14 +116,16 @@ export class MapExtractionSystem implements System {
     const revision = world.resources.get(CellRevisionResource).current;
     const teamColors =
       world.resources.tryGet(DevSettingsResource)?.teamColorsEnabled ?? false;
+    const ownTeamId = selectedTeamId(world);
     const structureChanged =
       state.gridWidth !== grid.width ||
       state.gridHeight !== grid.height ||
-      state.teamColors !== teamColors;
+      state.teamColors !== teamColors ||
+      state.selectedTeamId !== ownTeamId;
     if (!structureChanged && state.revision === revision) return;
 
     const changes = world.resources.get(CellChangeLogResource).drain();
-    const colorOf = createColorResolver(world, teamColors);
+    const colorsOf = createColorResolver(world, teamColors, ownTeamId);
     const growthOf = createCellGrowthReader(world);
     const attributes = createCellAttributeReader(world);
 
@@ -121,7 +137,12 @@ export class MapExtractionSystem implements System {
           gridWidth: grid.width,
           gridHeight: grid.height,
           cellSize: world.resources.get(MapViewportResource).cellSize,
-          livingCells: extractLivingCells(world, colorOf, growthOf, attributes),
+          livingCells: extractLivingCells(
+            world,
+            colorsOf,
+            growthOf,
+            attributes,
+          ),
         },
       };
     } else if (changes.length > 0) {
@@ -131,7 +152,15 @@ export class MapExtractionSystem implements System {
         const entity = alive ? spatial.getAt(x, y, grid.width) : undefined;
         return entity === undefined
           ? deadCellVisualState(x, y)
-          : cellVisualState(world, entity, x, y, colorOf, growthOf, attributes);
+          : cellVisualState(
+              world,
+              entity,
+              x,
+              y,
+              colorsOf,
+              growthOf,
+              attributes,
+            );
       });
       state.pendingUpdate = {
         kind: "delta",
@@ -148,6 +177,7 @@ export class MapExtractionSystem implements System {
     state.gridWidth = grid.width;
     state.gridHeight = grid.height;
     state.teamColors = teamColors;
+    state.selectedTeamId = ownTeamId;
   }
 }
 
@@ -208,7 +238,7 @@ function observeGrowth(world: World, elapsedCycles: number): void {
 
 function extractLivingCells(
   world: World,
-  colorOf: ColorOf,
+  colorsOf: ColorsOf,
   growthOf: GrowthOf,
   attributes: CellAttributeReader,
 ): CellVisualState[] {
@@ -223,7 +253,7 @@ function extractLivingCells(
         entity,
         position.x,
         position.y,
-        colorOf,
+        colorsOf,
         growthOf,
         attributes,
       ),
@@ -237,28 +267,49 @@ function cellVisualState(
   entity: EntityId,
   x: number,
   y: number,
-  colorOf: ColorOf,
+  colorsOf: ColorsOf,
   growthOf: GrowthOf,
   attributes: CellAttributeReader,
 ): CellVisualState {
   const { essenceId } = world.requireComponent(entity, EssenceRefComponentType);
   const { teamId } = world.requireComponent(entity, OwnershipComponentType);
+  const { fillColor, coreColor } = colorsOf(essenceId, teamId);
   return livingCellVisualState(
     x,
     y,
-    colorOf(essenceId, teamId),
+    fillColor,
     // Jauge sur la vie maximale courante, modificateurs appliqués.
     lifeRatioOf(
       attributes.current(entity, "life"),
       attributes.current(entity, "maximumLife"),
     ),
     growthOf(entity).ratio,
+    coreColor,
   );
 }
 
-function createColorResolver(world: World, teamColors: boolean): ColorOf {
+/**
+ * Couleurs d'une cellule. Celles de l'équipe du joueur ont la couleur de leur
+ * essence ; une cellule adverse a celle de son équipe, et celle de son essence
+ * au centre. Une cellule neutre n'est adverse de personne. Le réglage de debug
+ * `teamColors` peint toutes les cellules à la seule couleur de leur équipe.
+ */
+function createColorResolver(
+  world: World,
+  teamColors: boolean,
+  ownTeamId: TeamId | null,
+): ColorsOf {
   const essences = world.resources.get(EssenceCatalogResource);
-  const teams = teamColors ? world.resources.tryGet(TeamCatalogResource) : null;
-  return (essenceId, teamId) =>
-    teams?.get(teamId)?.color ?? essences.get(essenceId).color;
+  const teams = world.resources.tryGet(TeamCatalogResource);
+  return (essenceId, teamId) => {
+    const essenceColor = essences.get(essenceId).color;
+    const teamColor = teams?.get(teamId)?.color;
+    if (teamColor === undefined) {
+      return { fillColor: essenceColor, coreColor: null };
+    }
+    if (teamColors) return { fillColor: teamColor, coreColor: null };
+    return ownTeamId !== null && teamId !== ownTeamId
+      ? { fillColor: teamColor, coreColor: essenceColor }
+      : { fillColor: essenceColor, coreColor: null };
+  };
 }

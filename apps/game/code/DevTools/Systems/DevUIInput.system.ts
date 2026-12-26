@@ -68,9 +68,6 @@ export class DevUIInputSystem implements System {
     for (const { enabled } of events.read("reproductibility-map:toggle")) {
       settings.reproductibilityMapEnabled = enabled;
     }
-    for (const { enabled } of events.read("seed-range-map:toggle")) {
-      settings.seedRangeMapEnabled = enabled;
-    }
     for (const { enabled } of events.read("team-colors:toggle")) {
       settings.teamColorsEnabled = enabled;
     }

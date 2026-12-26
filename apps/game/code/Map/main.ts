@@ -5,6 +5,7 @@ import { DebugOverlayExtractionSystem } from "./Systems/DebugOverlayExtraction.s
 import { GridLayoutSystem } from "./Systems/GridLayout.system";
 import { HoverInputSystem } from "./Systems/HoverInput.system";
 import { MapExtractionSystem } from "./Systems/MapExtraction.system";
+import { SeedRangeExtractionSystem } from "./Systems/SeedRangeExtraction.system";
 import { SporesExtractionSystem } from "./Systems/SporesExtraction.system";
 import { TileInfoExtractionSystem } from "./Systems/TileInfoExtraction.system";
 import { DEFAULT_CELL_SIZE, type MapConfig } from "./Types/Map.type";
@@ -26,6 +27,7 @@ export function registerMapExtraction(
     .addSystem(new GridLayoutSystem())
     .addSystem(new HoverInputSystem())
     .addSystem(new MapExtractionSystem())
+    .addSystem(new SeedRangeExtractionSystem())
     .addSystem(new SporesExtractionSystem())
     .addSystem(new TileInfoExtractionSystem())
     .addSystem(new DebugOverlayExtractionSystem());
@@ -36,6 +38,7 @@ export {
   installMapState,
 } from "./Resources/installMapResources";
 export { MapExtractionResource } from "./Resources/MapExtraction.resource";
+export { SeedRangeExtractionResource } from "./Resources/SeedRangeExtraction.resource";
 export { MapDebugOverlaysResource } from "./Resources/MapDebugOverlays.resource";
 export { HoveredGridCellResource } from "./Resources/HoveredGridCell.resource";
 export { TileInfoExtractionResource } from "./Resources/TileInfoExtraction.resource";

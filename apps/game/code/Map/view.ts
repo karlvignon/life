@@ -4,7 +4,7 @@ import { ChunkRenderDebugRenderer } from "./Rendering/ChunkRenderDebug.renderer"
 import { ChunkRenderFlashes } from "./Rendering/ChunkRenderFlashes";
 import { MapRenderer } from "./Rendering/Map.renderer";
 import { ReproductibilityMapRenderer } from "./Rendering/ReproductibilityMap.renderer";
-import { SeedRangeMapRenderer } from "./Rendering/SeedRangeMap.renderer";
+import { SeedRangeRenderer } from "./Rendering/SeedRange.renderer";
 import { SporesRenderer } from "./Rendering/Spores.renderer";
 import { TileInfoRenderer } from "./Rendering/TileInfo.renderer";
 import {
@@ -14,6 +14,7 @@ import {
 import { MapViewportResource } from "./Resources/MapViewport.resource";
 import { DebugOverlayRenderSystem } from "./Systems/DebugOverlayRender.system";
 import { MapRenderSystem } from "./Systems/MapRender.system";
+import { SeedRangeRenderSystem } from "./Systems/SeedRangeRender.system";
 import { SporesRenderSystem } from "./Systems/SporesRender.system";
 import { TileInfoRenderSystem } from "./Systems/TileInfoRender.system";
 import type { MapViewConfig } from "./Types/Map.type";
@@ -33,16 +34,15 @@ export function registerMapView(
   stage.addChildAt(grid, 0);
 
   const reproductibility = new ReproductibilityMapRenderer(cellSize);
-  const seedRange = new SeedRangeMapRenderer(cellSize);
+  const seedRange = new SeedRangeRenderer(cellSize);
   const chunkDebug = new ChunkRenderDebugRenderer(cellSize);
   reproductibility.visible = false;
-  seedRange.visible = false;
   chunkDebug.visible = false;
   // Sous les overlays de diagnostic et les aperçus de placement.
   const spores = new SporesRenderer(cellSize);
   grid
     .getOverlayLayer()
-    .addChild(spores, reproductibility, seedRange, chunkDebug);
+    .addChild(seedRange, spores, reproductibility, chunkDebug);
 
   const tileInfoLayer = createUiLayer(runtime, "tileInfoLayer");
   const tileInfo = new TileInfoRenderer(config.tileInfoLayout);
@@ -61,10 +61,12 @@ export function registerMapView(
       renderedTileInfoRevision: -1,
       renderedOverlaysRevision: -1,
       renderedSporesRevision: -1,
+      renderedSeedRangeRevision: -1,
       renderedScreenRevision: -1,
     })
     .addResource(MapOverlayLayerResource, grid.getOverlayLayer())
     .addSystem(new MapRenderSystem())
+    .addSystem(new SeedRangeRenderSystem())
     .addSystem(new SporesRenderSystem())
     .addSystem(new DebugOverlayRenderSystem())
     .addSystem(new TileInfoRenderSystem())

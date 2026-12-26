@@ -163,7 +163,6 @@ describe("Core on the client", () => {
     const { world } = setup({ devSettings: { teamColorsEnabled: true } });
     expect(world.resources.get(DevSettingsResource)).toEqual({
       reproductibilityMapEnabled: false,
-      seedRangeMapEnabled: false,
       teamColorsEnabled: true,
       chunkRenderDebugEnabled: false,
     });

@@ -38,6 +38,7 @@ import {
   HoveredGridCellResource,
   MapCameraResource,
   MapDebugOverlaysResource,
+  SeedRangeExtractionResource,
   MapExtractionResource,
   MapUiEvents,
   MapViewportResource,
@@ -649,31 +650,35 @@ describe("a whole game without a renderer", () => {
     expect(tileInfo.view).toBeNull();
   });
 
-  it("extracts debug overlays for the selected team only when enabled", () => {
+  it("always extracts the seed range of the selected team", () => {
+    const game = createGame();
+    const seedRange = game.world.resources.get(SeedRangeExtractionResource);
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    game.frame();
+    // Carré de rayon 4 autour de (5,5), moins la case occupée.
+    expect(seedRange.snapshot.freeCells).toHaveLength(9 * 9 - 1);
+
+    game.selectPlayer(THIRD_LOCAL_PLAYER_ID);
+    expect(seedRange.snapshot.freeCells).toHaveLength(0);
+  });
+
+  it("extracts the reproductibility overlay only when enabled", () => {
     const game = createGame();
     const overlays = game.world.resources.get(MapDebugOverlaysResource);
     const settings = game.world.resources.get(DevSettingsResource);
     game.selectCard("mushroom:start");
     game.clickCell(5, 5);
-    expect(overlays.seedRange).toBeNull();
     expect(overlays.reproductibility).toBeNull();
 
-    settings.seedRangeMapEnabled = true;
     settings.reproductibilityMapEnabled = true;
     game.frame();
-    // Carré de rayon 4 autour de (5,5), moins la case occupée.
-    expect(overlays.seedRange?.coveredCells).toHaveLength(9 * 9 - 1);
     expect(overlays.reproductibility?.livingCells).toEqual([
       { x: 5, y: 5, score: expect.any(Number) },
     ]);
 
-    game.selectPlayer(THIRD_LOCAL_PLAYER_ID);
-    expect(overlays.seedRange?.coveredCells).toHaveLength(0);
-
-    settings.seedRangeMapEnabled = false;
     settings.reproductibilityMapEnabled = false;
     game.frame();
-    expect(overlays.seedRange).toBeNull();
     expect(overlays.reproductibility).toBeNull();
   });
 

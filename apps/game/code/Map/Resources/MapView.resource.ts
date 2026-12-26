@@ -4,7 +4,7 @@ import type { ChunkRenderDebugRenderer } from "../Rendering/ChunkRenderDebug.ren
 import type { ChunkRenderFlashes } from "../Rendering/ChunkRenderFlashes";
 import type { MapRenderer } from "../Rendering/Map.renderer";
 import type { ReproductibilityMapRenderer } from "../Rendering/ReproductibilityMap.renderer";
-import type { SeedRangeMapRenderer } from "../Rendering/SeedRangeMap.renderer";
+import type { SeedRangeRenderer } from "../Rendering/SeedRange.renderer";
 import type { SporesRenderer } from "../Rendering/Spores.renderer";
 import type { TileInfoRenderer } from "../Rendering/TileInfo.renderer";
 
@@ -15,12 +15,13 @@ export interface MapView {
   readonly tileInfo: TileInfoRenderer;
   readonly spores: SporesRenderer;
   readonly reproductibility: ReproductibilityMapRenderer;
-  readonly seedRange: SeedRangeMapRenderer;
+  readonly seedRange: SeedRangeRenderer;
   readonly chunkDebug: ChunkRenderDebugRenderer;
   readonly chunkFlashes: ChunkRenderFlashes;
   renderedTileInfoRevision: number;
   renderedOverlaysRevision: number;
   renderedSporesRevision: number;
+  renderedSeedRangeRevision: number;
   renderedScreenRevision: number;
 }
 

@@ -49,7 +49,7 @@ refuse un import venu d'une autre feature qui ne passe pas par `main.ts`.
 
 Attributes n'a aucun système. Le lecteur est appelé de façon synchrone par
 les extractions de Map (`map.render-extraction`, `map.tile-info-extraction`,
-`map.debug-overlay-extraction`) ; les ports de réplication, par
+`map.seed-range-extraction`, `map.debug-overlay-extraction`) ; les ports de réplication, par
 `net.replication-apply` (`apps/game/code/Net/Storage/Snapshot.ts`) et par la
 réplication des cellules de Map (`apps/game/code/Map/Storage/CellReplication.ts`).
 

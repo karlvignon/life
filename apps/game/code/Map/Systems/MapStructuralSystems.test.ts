@@ -19,6 +19,12 @@ import {
   CellSpatialResource,
 } from "../../Core/Contracts/Cell.contract";
 import { Scheduler } from "../../Core/ECS/Scheduler";
+import {
+  SelectedPlayerResource,
+  TeamCatalogResource,
+  TeamMembershipComponentType,
+} from "../../Core/Contracts/Player.contract";
+import { NEUTRAL_TEAM_ID } from "@/server/src/content/teams";
 import { World } from "../../Core/ECS/World";
 import { GridPositionComponentType } from "../../Core/Contracts/Cell.contract";
 import { LivingCellTag } from "../../Core/Contracts/Cell.contract";
@@ -147,6 +153,7 @@ describe("the cells of the map and their extraction", () => {
             y: 1,
             alive: true,
             fillColor: floraColor,
+            coreColor: null,
             lifeRatio: 0.8,
             growthRatio: 1,
           },
@@ -172,6 +179,7 @@ describe("the cells of the map and their extraction", () => {
       y: 0,
       alive: true,
       fillColor: floraColor,
+      coreColor: null,
       lifeRatio: 0.8,
       growthRatio: 1,
     });
@@ -209,6 +217,55 @@ describe("the cells of the map and their extraction", () => {
       );
       extraction.pendingUpdate = null;
     }
+  });
+
+  it("paints enemy cells in their team color around their essence color", () => {
+    const { world, scheduler } = setup();
+    const extraction = world.resources.get(MapExtractionResource);
+    const essenceColor = world.resources
+      .get(EssenceCatalogResource)
+      .get(CELL.essenceId).color;
+    const teams = [
+      { id: "team:blue", label: "Blue", color: 0x0000ff },
+      { id: "team:red", label: "Red", color: 0xff0000 },
+    ];
+    world.resources.add(
+      TeamCatalogResource,
+      new Map(teams.map((team) => [team.id, team])),
+    );
+    const [blue, red] = teams.map(({ id }) => {
+      const entity = world.createEntity();
+      world.addComponent(entity, TeamMembershipComponentType, { teamId: id });
+      return entity;
+    });
+    const selected = { entity: blue };
+    world.resources.add(SelectedPlayerResource, selected);
+    spawnCell(world, CELL);
+    spawnCell(world, { ...CELL, x: 2, lifeId: "life:2", teamId: "team:red" });
+    spawnCell(world, {
+      ...CELL,
+      x: 3,
+      lifeId: "life:3",
+      teamId: NEUTRAL_TEAM_ID,
+    });
+    const colorsAt = (x: number) => {
+      const update = extraction.pendingUpdate as MapRenderUpdate | null;
+      const cells = update?.kind === "full" ? update.snapshot.livingCells : [];
+      const cell = cells.find((candidate) => candidate.x === x);
+      return [cell?.fillColor, cell?.coreColor];
+    };
+
+    scheduler.run(world);
+    expect(colorsAt(1)).toEqual([essenceColor, null]);
+    expect(colorsAt(2)).toEqual([0xff0000, essenceColor]);
+    expect(colorsAt(3)).toEqual([essenceColor, null]);
+
+    // Changer de joueur échange les camps : tout est redessiné.
+    extraction.pendingUpdate = null;
+    selected.entity = red;
+    scheduler.run(world);
+    expect(colorsAt(1)).toEqual([0x0000ff, essenceColor]);
+    expect(colorsAt(2)).toEqual([essenceColor, null]);
   });
 
   it("refuses a cell outside the grid", () => {

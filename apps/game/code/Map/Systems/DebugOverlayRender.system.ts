@@ -31,9 +31,6 @@ export class DebugOverlayRenderSystem implements System {
       } else {
         view.reproductibility.clear();
       }
-      view.seedRange.visible = overlays.seedRange !== null;
-      if (overlays.seedRange) view.seedRange.sync(overlays.seedRange);
-      else view.seedRange.clear();
     }
 
     const chunkDebug =

@@ -137,40 +137,33 @@ describe("DevUIInputSystem", () => {
     const { events, frame, session, settings, view } = setup();
 
     events.emit("reproductibility-map:toggle", { enabled: true });
-    events.emit("seed-range-map:toggle", { enabled: true });
     events.emit("team-colors:toggle", { enabled: true });
     frame();
 
     expect(settings).toMatchObject({
       reproductibilityMapEnabled: true,
-      seedRangeMapEnabled: true,
       teamColorsEnabled: true,
     });
     expect(view()).toMatchObject({
       reproductibilityMapEnabled: true,
-      seedRangeMapEnabled: true,
       teamColorsEnabled: true,
     });
 
     events.emit("team-colors:toggle", { enabled: false });
     frame();
     expect(settings.teamColorsEnabled).toBe(false);
-    expect(settings.seedRangeMapEnabled).toBe(true);
+    expect(settings.reproductibilityMapEnabled).toBe(true);
     expect(view().teamColorsEnabled).toBe(false);
     // Ce sont des réglages d'affichage : le moteur n'en entend rien.
     expect(session.sent).toEqual([]);
   });
 
   it("shows a setting that starts enabled as checked", () => {
-    const { frame, view } = setup({
-      teamColorsEnabled: true,
-      seedRangeMapEnabled: true,
-    });
+    const { frame, view } = setup({ teamColorsEnabled: true });
 
     // Dès l'enregistrement, avant la première frame.
     expect(view()).toMatchObject({
       teamColorsEnabled: true,
-      seedRangeMapEnabled: true,
       reproductibilityMapEnabled: false,
     });
 

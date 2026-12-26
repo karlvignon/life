@@ -13,6 +13,7 @@ import {
   type MapRenderSnapshot,
   type MapRenderUpdate,
 } from "../Types/Render.type";
+import { coreInset } from "./CellCore";
 import { growthInset } from "./GrowthSize";
 import { lifeGaugeHeight, spentLifeColor } from "./LifeGauge";
 
@@ -167,16 +168,19 @@ export class MapRenderer extends Container {
         const top = y * cellSize + inset;
         // Jauge de vie : la couleur vive monte du bas du carré sur un fond
         // assombri qui montre la vie perdue.
-        const gauge = lifeGaugeHeight(size, cell.lifeRatio);
-        if (gauge < size) {
-          graphic
-            .rect(left, top, size, size - gauge)
-            .fill(spentLifeColor(cell.fillColor));
-        }
-        if (gauge > 0) {
-          graphic
-            .rect(left, top + size - gauge, size, gauge)
-            .fill(cell.fillColor);
+        const waterline = top + size - lifeGaugeHeight(size, cell.lifeRatio);
+        fillGauge(graphic, left, top, size, waterline, cell.fillColor);
+        // Le centre d'une cellule adverse suit le même niveau de vie.
+        const core = cell.coreColor === null ? null : coreInset(size);
+        if (core !== null) {
+          fillGauge(
+            graphic,
+            left + core,
+            top + core,
+            size - core * 2,
+            waterline,
+            cell.coreColor!,
+          );
         }
       }
     }
@@ -202,5 +206,23 @@ export class MapRenderer extends Container {
     this.backgroundLayer.clear();
     this.livingCells.clear();
     this.overlayLayer.removeChildren();
+  }
+}
+
+/** Carré vif sous `waterline`, assombri au-dessus. */
+function fillGauge(
+  graphic: Graphics,
+  left: number,
+  top: number,
+  size: number,
+  waterline: number,
+  color: number,
+): void {
+  const spent = Math.min(size, Math.max(0, waterline - top));
+  if (spent > 0) {
+    graphic.rect(left, top, size, spent).fill(spentLifeColor(color));
+  }
+  if (spent < size) {
+    graphic.rect(left, top + spent, size, size - spent).fill(color);
   }
 }

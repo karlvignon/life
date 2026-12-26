@@ -12,10 +12,12 @@ import type { LobbyStatus } from "../content/lobby";
 import {
   DEFAULT_LOBBY_CONFIG,
   HOSTED_SIMULATION_SPEED,
+  presetChoiceOf,
   seatCount,
   type LobbyConfig,
 } from "../content/lobbyConfig";
 import { roomForCard } from "../content/Testing/cardRoom";
+import { RACE_PRESET } from "../content/lobbyPresets/race.preset";
 import { NEUTRAL_OWNER_RANK } from "../content/players";
 import type { MatchSchema } from "../schema/MatchSchema";
 import { startTestServer, type TestServer } from "./Testing/testServer";
@@ -603,6 +605,37 @@ describe("MatchRoom — playing", () => {
     expect(handOf(a)).toEqual(DEFAULT_DECK);
     expect(a.state.winnerTeamId).toBe("");
     expect(a.state.players.get(a.accountId)!.points).toBe(0);
+  });
+
+  it("starts a race where its preset says: both spawns on a row, the tree at the far end", async () => {
+    await serve(true);
+    const preset = presetChoiceOf(RACE_PRESET);
+    // Le preset décide de tout : rien de ce qui est demandé à côté ne compte.
+    const a = await create({ ...SMALL, preset, teamCount: 4 });
+    const b = await quickJoin();
+    await launch(a);
+    await running(a, b);
+
+    expect(a.status().config).toEqual({
+      ...DEFAULT_LOBBY_CONFIG,
+      ...RACE_PRESET.settings,
+      preset,
+    });
+    for (const client of [a, b]) {
+      const placed = (essenceId: string) =>
+        cellsOf(client)
+          .filter((cell) => cell.essenceId === essenceId)
+          .map(({ x, y }) => ({ x, y }))
+          .sort((left, right) => left.x - right.x);
+      expect(placed(SPAWN_FIXTURE.essenceId)).toEqual([
+        { x: 10, y: 10 },
+        { x: 20, y: 10 },
+      ]);
+      expect(placed(SACRED_TREE_ESSENCE_ID)).toEqual([{ x: 15, y: 90 }]);
+    }
+    // L'hôte, première place, part de la première séparation.
+    expect(spawnOf(a)).toMatchObject({ x: 10, y: 10 });
+    expect(spawnOf(b)).toMatchObject({ x: 20, y: 10 });
   });
 
   it("makes each account the player of its seat", async () => {

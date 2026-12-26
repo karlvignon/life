@@ -6,10 +6,16 @@ import {
   LOBBY_CONFIG_KEYS,
   matchSettingsOf,
   fixtureSetupOf,
+  boundLobbyConfig,
+  presetChoiceOf,
+  presetOf,
   resolveLobbyConfig,
   sacredTreesToWinOf,
   seatCount,
 } from "./lobbyConfig";
+import { LOBBY_PRESETS } from "./lobbyPresets/lobbyPresets";
+import { RACE_PRESET } from "./lobbyPresets/race.preset";
+import { planMatchLayout } from "./matchLayout";
 
 describe("lobby config", () => {
   it("defaults every setting declared in the table", () => {
@@ -98,6 +104,72 @@ describe("match settings of a lobby", () => {
     const settings = matchSettingsOf(DEFAULT_LOBBY_CONFIG);
 
     expect(structuredClone(settings)).toEqual(settings);
+  });
+});
+
+describe("preset of a lobby", () => {
+  const RACE = presetChoiceOf(RACE_PRESET);
+
+  it("has none by default: the lobby follows its own settings", () => {
+    expect(DEFAULT_LOBBY_CONFIG.preset).toBe(0);
+    expect(presetOf(DEFAULT_LOBBY_CONFIG)).toBeNull();
+    expect(LOBBY_CONFIG_FIELDS.preset.max).toBe(LOBBY_PRESETS.length);
+    LOBBY_PRESETS.forEach((preset, index) => {
+      expect(presetChoiceOf(preset)).toBe(index + 1);
+      expect(presetOf({ preset: index + 1 })).toBe(preset);
+    });
+  });
+
+  it("decides the whole lobby: its settings, and the default for the others", () => {
+    const asked = {
+      preset: RACE,
+      teamCount: LOBBY_CONFIG_FIELDS.teamCount.max,
+      gridWidth: LOBBY_CONFIG_FIELDS.gridWidth.max,
+      staminaRecoveryPerCycle: 7,
+    };
+
+    const config = resolveLobbyConfig(asked);
+
+    expect(config).toEqual({
+      ...DEFAULT_LOBBY_CONFIG,
+      ...RACE_PRESET.settings,
+      preset: RACE,
+    });
+    // Relue, une configuration résolue ne change plus.
+    expect(resolveLobbyConfig(config)).toEqual(config);
+  });
+
+  it("keeps what was asked beside it, for the form that comes back to it", () => {
+    const asked = { preset: RACE, teamCount: 3, gridWidth: 50 };
+
+    const draft = boundLobbyConfig(asked);
+
+    expect(draft).toEqual({ ...DEFAULT_LOBBY_CONFIG, ...asked });
+    expect(boundLobbyConfig({ ...draft, preset: 0 })).toEqual(
+      resolveLobbyConfig({ ...asked, preset: 0 }),
+    );
+    // Hors de ses bornes, il est lu comme les autres réglages.
+    expect(boundLobbyConfig({ teamCount: 1e9 }).teamCount).toBe(
+      LOBBY_CONFIG_FIELDS.teamCount.max,
+    );
+  });
+
+  it("gives its own fixtures, in place of the scattered ones", () => {
+    const request = {
+      grid: { width: RACE_PRESET.settings.gridWidth!, height: 200 },
+      playerIds: ["ada", "bob"],
+    };
+    const layoutOf = (preset: number, seed: number) =>
+      planMatchLayout(fixtureSetupOf(resolveLobbyConfig({ preset })), {
+        ...request,
+        random: () => seed,
+      });
+
+    expect(fixtureSetupOf(resolveLobbyConfig({ preset: RACE }))).toBe(
+      RACE_PRESET.fixtures,
+    );
+    expect(layoutOf(RACE, 0.1)).toEqual(layoutOf(RACE, 0.8));
+    expect(layoutOf(0, 0.1)).not.toEqual(layoutOf(0, 0.8));
   });
 });
 

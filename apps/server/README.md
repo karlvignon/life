@@ -157,7 +157,9 @@ Leurs cases viennent de fonctions de placement injectées par le lobby :
 fixture (`FixturePlacement`, `content/matchLayout.ts`). Une fonction reçoit
 ce qu'il lui faut pour choisir (`PlacementRequest` : combien, la grille, les
 cases déjà prises, l'aléa) ; la carte s'y ajoutera. Le moteur ne tire aucun
-aléa : il reçoit des positions (`MatchLayout`).
+aléa : il reçoit des positions (`MatchLayout`). Deux placements existent :
+`scatterPlacement` (des cases tirées au hasard, celui d'un lobby sans
+preset) et `fixedPlacement` (des cases écrites d'avance, celui d'un preset).
 
 Un sacred-tree se **capture**. Son comportement `cell.capturable` porte sa
 condition (`surrounded` : ses huit voisines à un même joueur pendant
@@ -178,7 +180,36 @@ Systèmes : `engine/systems/capture.system.ts`, `score.system.ts`,
 
 Le serveur le valide (`resolveLobbyConfig` relit chaque champ et le borne),
 le Schema le transporte (une table clé → nombre) et le formulaire dev
-l'affiche, sans autre changement.
+l'affiche dans son onglet « Custom », sans autre changement.
+
+## Presets de lobby
+
+Un preset (`LobbyPreset`, `content/lobbyPresets/`) crée un lobby tout fait :
+ses réglages (`settings`, le défaut pour ceux qu'il ne dit pas) et les cases
+de ses fixtures (`fixtures`). Le réglage `preset` d'un lobby le choisit :
+0 pour aucun (le lobby suit ses propres réglages, l'onglet « Custom » du
+formulaire dev), n pour le n-ième de `LOBBY_PRESETS`. Un preset décide le
+lobby en entier : `resolveLobbyConfig` ignore les autres réglages demandés
+avec lui, et `fixtureSetupOf` rend ses fixtures. Comme tout réglage, il
+n'est accordé que par un serveur de dev.
+
+| Preset | Carte    | Joueurs | Spawns             | Sacred-trees            |
+| ------ | -------- | ------- | ------------------ | ----------------------- |
+| Race   | 30 × 100 | 2 × 1   | (10, 10), (20, 10) | (15, 90), 1 pour gagner |
+
+Ajouter un preset :
+
+1. Un fichier `content/lobbyPresets/<nom>.preset.ts`. Pour une carte dessinée
+   à la main, `fixedMapPreset` suffit : taille, cases des spawns (dans
+   l'ordre des places), cases des sacred-trees ; il en déduit les équipes et
+   le nombre d'arbres. Un preset d'une autre nature écrit son `LobbyPreset`
+   lui-même, avec ses propres `FixturePlacement`.
+2. Sa ligne **à la fin** de `LOBBY_PRESETS` (`lobbyPresets.ts`) : le réglage
+   `preset` est un rang dans cette liste.
+
+Le formulaire dev en tire un onglet, sans option, et
+`lobbyPresets.test.ts` vérifie chaque preset de la liste (réglages dans
+leurs bornes, fixtures posables sur sa carte).
 
 ## Ajouter une action de joueur
 

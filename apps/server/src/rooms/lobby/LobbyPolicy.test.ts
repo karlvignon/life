@@ -3,17 +3,26 @@ import {
   DEFAULT_LOBBY_CONFIG,
   LOBBY_CONFIG_FIELDS,
   matchSettingsOf,
+  presetChoiceOf,
 } from "../../content/lobbyConfig";
+import { RACE_PRESET } from "../../content/lobbyPresets/race.preset";
 import { isInBounds } from "../../content/grid";
 import { createLobbyPolicy } from "./LobbyPolicy";
 
-/** Une demande valide qui diffère du défaut sur chaque réglage. */
-const REQUESTED = Object.fromEntries(
-  Object.entries(LOBBY_CONFIG_FIELDS).map(([key, field]) => [
-    key,
-    field.default === field.min ? field.max : field.min,
-  ]),
-);
+/**
+ * Une demande valide qui diffère du défaut sur chaque réglage, sans preset :
+ * le lobby suit ce qui est demandé.
+ */
+const REQUESTED = {
+  ...Object.fromEntries(
+    Object.entries(LOBBY_CONFIG_FIELDS).map(([key, field]) => [
+      key,
+      field.default === field.min ? field.max : field.min,
+    ]),
+  ),
+  preset: 0,
+};
+const RACE = presetChoiceOf(RACE_PRESET);
 
 describe("LobbyPolicy", () => {
   it("grants the requested configuration on a dev server", () => {
@@ -81,10 +90,31 @@ describe("LobbyPolicy", () => {
     expect(layoutOf(1)).not.toEqual(layoutOf(2));
   });
 
+  it("grants the preset a dev client asks for, whatever else it asks", () => {
+    const policy = createLobbyPolicy({ dev: true });
+
+    const config = policy.resolve({ ...REQUESTED, preset: RACE });
+
+    expect(config).toEqual({
+      ...DEFAULT_LOBBY_CONFIG,
+      ...RACE_PRESET.settings,
+      preset: RACE,
+    });
+    // Sa disposition est écrite d'avance : l'aléa n'y change rien.
+    const players = ["ada", "bob"];
+    expect(policy.layoutFor(config, players)).toEqual(
+      createLobbyPolicy({ dev: true, random: () => 0.9 }).layoutFor(
+        config,
+        players,
+      ),
+    );
+  });
+
   it("imposes the default configuration otherwise", () => {
     const policy = createLobbyPolicy({ dev: false });
 
     expect(policy.resolve(REQUESTED)).toEqual(DEFAULT_LOBBY_CONFIG);
+    expect(policy.resolve({ preset: RACE })).toEqual(DEFAULT_LOBBY_CONFIG);
     expect(policy.devCommands).toBe(false);
   });
 });

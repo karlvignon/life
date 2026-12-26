@@ -122,6 +122,24 @@ export function scatterPlacement({
 }
 
 /**
+ * Positionnement écrit d'avance : ces cases, dans cet ordre. Pour une carte
+ * dont la disposition ne se tire pas au hasard. Lève une erreur si on lui en
+ * demande plus qu'elle n'en a.
+ */
+export function fixedPlacement(
+  cells: ReadonlyArray<Readonly<CellOffset>>,
+): FixturePlacement {
+  return ({ count }) => {
+    if (count > cells.length) {
+      throw new RangeError(
+        `a fixed placement has ${cells.length} cells, ${count} asked`,
+      );
+    }
+    return cells.slice(0, count).map(({ x, y }) => ({ x, y }));
+  };
+}
+
+/**
  * Disposition de départ d'une partie : les spawns d'abord, un par joueur
  * dans l'ordre donné, puis les sacred-trees, qui évitent les spawns.
  */

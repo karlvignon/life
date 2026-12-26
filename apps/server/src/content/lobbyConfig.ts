@@ -1,4 +1,6 @@
 import { STARTING_SEED_RANGE_VALUE } from "./cards/SeedRange";
+import type { LobbyPreset } from "./lobbyPresets/LobbyPreset";
+import { LOBBY_PRESETS } from "./lobbyPresets/lobbyPresets";
 import { DEFAULT_GRID_HEIGHT, DEFAULT_GRID_WIDTH } from "./mapGrid";
 import { scatterPlacement, type FixtureSetup } from "./matchLayout";
 import {
@@ -25,6 +27,14 @@ export interface LobbyConfigField {
  * règle de partie.
  */
 export const LOBBY_CONFIG_FIELDS = {
+  /** 0 : aucun, le lobby suit ses réglages ; n : le n-ième de `LOBBY_PRESETS`. */
+  preset: {
+    label: "Preset",
+    min: 0,
+    max: LOBBY_PRESETS.length,
+    default: 0,
+    step: 1,
+  },
   teamCount: {
     label: "Teams",
     min: 1,
@@ -92,12 +102,42 @@ export const DEFAULT_LOBBY_CONFIG: LobbyConfig = Object.freeze(
 );
 
 /**
- * Lit une configuration venue d'un client. Rien de ce qu'il envoie n'est
- * digne de confiance : chaque réglage est relu seul, ramené dans ses bornes,
- * et remplacé par son défaut s'il n'est pas un nombre fini. Tout champ
- * inconnu est ignoré.
+ * La configuration du lobby que cette demande crée. Sans preset, ce sont ses
+ * réglages, lus par `boundLobbyConfig`. Avec un preset, c'est lui qui la
+ * décide en entier : ses réglages, et le défaut pour ceux qu'il ne dit pas.
  */
 export function resolveLobbyConfig(raw: unknown): LobbyConfig {
+  const asked = boundLobbyConfig(raw);
+  const preset = presetOf(asked);
+  return preset
+    ? Object.freeze({
+        ...DEFAULT_LOBBY_CONFIG,
+        ...preset.settings,
+        preset: asked.preset,
+      })
+    : asked;
+}
+
+/** La valeur du réglage `preset` qui choisit ce preset. */
+export function presetChoiceOf(preset: LobbyPreset): number {
+  return LOBBY_PRESETS.indexOf(preset) + 1;
+}
+
+/** Le preset que ce lobby a choisi ; `null` s'il suit ses propres réglages. */
+export function presetOf(
+  config: Pick<LobbyConfig, "preset">,
+): LobbyPreset | null {
+  return LOBBY_PRESETS[config.preset - 1] ?? null;
+}
+
+/**
+ * Lit une configuration venue d'un client, telle qu'il la demande. Rien de
+ * ce qu'il envoie n'est digne de confiance : chaque réglage est relu seul,
+ * ramené dans ses bornes, et remplacé par son défaut s'il n'est pas un
+ * nombre fini. Tout champ inconnu est ignoré. Le preset n'est pas appliqué :
+ * c'est le brouillon d'un formulaire, qui garde ses réglages sous un preset.
+ */
+export function boundLobbyConfig(raw: unknown): LobbyConfig {
   const source =
     typeof raw === "object" && raw !== null
       ? (raw as Record<string, unknown>)
@@ -177,10 +217,16 @@ const SACRED_TREE_PLACEMENT = scatterPlacement({
 
 /**
  * Fixtures que ce lobby pose au lancement, et la fonction qui choisit leurs
- * cases : c'est ici qu'un positionnement s'injecte et se remplace. À part de
+ * cases : celles de son preset, ou tirées au hasard d'après ses réglages.
+ * C'est ici qu'un positionnement s'injecte et se remplace. À part de
  * `matchSettingsOf`, qui doit rester une donnée que le client relit.
  */
 export function fixtureSetupOf(config: LobbyConfig): FixtureSetup {
+  return presetOf(config)?.fixtures ?? scatteredFixtures(config);
+}
+
+/** Sans preset : des cases tirées au hasard à chaque partie. */
+function scatteredFixtures(config: LobbyConfig): FixtureSetup {
   return {
     spawns: { place: SPAWN_PLACEMENT },
     sacredTrees: {

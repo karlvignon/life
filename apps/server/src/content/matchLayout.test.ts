@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CellOffset, GridBounds } from "./grid";
 import {
+  fixedPlacement,
   planMatchLayout,
   scatterPlacement,
   type FixturePlacement,
@@ -134,6 +135,39 @@ describe("scatterPlacement", () => {
       );
     },
   );
+});
+
+describe("fixedPlacement", () => {
+  const cells = [
+    { x: 3, y: 1 },
+    { x: 7, y: 1 },
+    { x: 5, y: 9 },
+  ];
+  const request = { grid: GRID, taken: [], random: seeded(1) };
+
+  it("gives its cells in their order, whatever the randomness", () => {
+    const place = fixedPlacement(cells);
+
+    expect(place({ ...request, count: 3 })).toEqual(cells);
+    expect(place({ ...request, count: 2, random: seeded(2) })).toEqual(
+      cells.slice(0, 2),
+    );
+    expect(place({ ...request, count: 0 })).toEqual([]);
+  });
+
+  it("hands out copies: its own cells cannot be changed", () => {
+    const place = fixedPlacement(cells);
+
+    (place({ ...request, count: 1 })[0] as { x: number }).x = 99;
+
+    expect(place({ ...request, count: 1 })).toEqual([cells[0]]);
+  });
+
+  it("refuses to give more cells than it has", () => {
+    expect(() => fixedPlacement(cells)({ ...request, count: 4 })).toThrow(
+      "a fixed placement has 3 cells, 4 asked",
+    );
+  });
 });
 
 describe("planMatchLayout", () => {

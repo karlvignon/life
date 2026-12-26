@@ -1,6 +1,7 @@
+import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import { Container, Graphics, Text } from "pixi.js";
-import type { Player } from "../Model/Player";
-import type { ParentLayoutBounds } from "../Types/PlayerUi.type";
+import type { StaminaSnapshot } from "../Types/PlayerUi.type";
+import { easeStamina } from "./StaminaEasing";
 
 const PANEL_PADDING = 10;
 const PANEL_MARGIN = 16;
@@ -12,7 +13,10 @@ const TEXT_COLOR = 0xf9fafb;
 const TRACK_WIDTH = 28;
 const TRACK_HEIGHT = 160;
 
-/** Représentation verticale de la stamina, remplie du bas vers le haut. */
+/**
+ * Représentation verticale de la stamina, remplie du bas vers le haut. La
+ * jauge et son nombre glissent vers la stamina réelle au lieu de sauter.
+ */
 export class StaminaRenderer extends Container {
   private readonly background = new Graphics();
   private readonly track = new Graphics();
@@ -31,6 +35,9 @@ export class StaminaRenderer extends Container {
     style: { fill: TEXT_COLOR, fontFamily: "monospace", fontSize: 12 },
   });
   private parentBounds: ParentLayoutBounds = { width: 0, height: 0 };
+  /** Stamina montrée à l'écran ; `NaN` tant que rien n'est dessiné. */
+  private displayed = Number.NaN;
+  private maximum = Number.NaN;
 
   constructor() {
     super();
@@ -44,15 +51,39 @@ export class StaminaRenderer extends Container {
     );
   }
 
-  syncFromModel(player: Player): void {
-    const stamina = player.getStaminaSnapshot();
-    const normalized = Math.min(
-      1,
-      Math.max(0, stamina.current / stamina.maximum),
+  /** Montre cette stamina tout de suite : un autre joueur, sans glissement. */
+  sync(stamina: Readonly<StaminaSnapshot>): void {
+    this.draw(stamina.current, stamina);
+  }
+
+  /**
+   * Fait glisser l'affichage vers cette stamina, du temps écoulé depuis la
+   * frame précédente. Ne redessine rien une fois la valeur atteinte.
+   */
+  follow(stamina: Readonly<StaminaSnapshot>, dtMs: number): void {
+    const displayed = easeStamina(
+      this.displayed,
+      stamina.current,
+      stamina.maximum,
+      dtMs,
     );
+    if (displayed === this.displayed && stamina.maximum === this.maximum) {
+      return;
+    }
+    this.draw(displayed, stamina);
+  }
+
+  private draw(displayed: number, stamina: Readonly<StaminaSnapshot>): void {
+    this.displayed = displayed;
+    this.maximum = stamina.maximum;
+    const normalized = Math.min(1, Math.max(0, displayed / stamina.maximum));
     const fillHeight = TRACK_HEIGHT * normalized;
 
-    this.value.text = `${formatStamina(stamina.current)} / ${formatStamina(
+    // En chemin, le nombre garde la précision de la valeur qu'il rejoint.
+    const shown = Number.isInteger(stamina.current)
+      ? Math.round(displayed)
+      : displayed;
+    this.value.text = `${formatStamina(shown)} / ${formatStamina(
       stamina.maximum,
     )}`;
     const contentWidth = Math.max(

@@ -1,12 +1,16 @@
+import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import { Container, Graphics, Text } from "pixi.js";
-import type { Modifier } from "../Utilities/Modifier";
+import type { ModifiableAttributeId } from "@/server/src/content/attributes";
 import type {
   HorizontalAlign,
-  ParentLayoutBounds,
   TileInfoUiLayoutConfig,
   VerticalAlign,
-  TileSnapshot,
 } from "../Types/Map.type";
+import type {
+  TileInfoCellView,
+  TileInfoModifierView,
+  TileInfoView,
+} from "../Types/TileInfo.type";
 import { DEFAULT_TILE_INFO_UI_LAYOUT } from "../Types/Map.type";
 
 const PANEL_WIDTH = 236;
@@ -136,30 +140,24 @@ export class TileInfoRenderer extends Container {
     this.visible = false;
   }
 
-  setSnapshot(
-    snapshot: Readonly<TileSnapshot> | null,
-    modifiers: ReadonlyArray<Modifier> = [],
-  ): void {
-    if (!snapshot) {
+  setView(view: Readonly<TileInfoView> | null): void {
+    if (!view) {
       this.visible = false;
       return;
     }
 
-    const essence = snapshot.alive ? snapshot.essence : null;
-    const accentColor = essence?.color ?? EMPTY_ACCENT;
-    this.titleText.text = essence?.name ?? "Empty cell";
-    this.coordinatesText.text = `X ${snapshot.x}   ·   Y ${snapshot.y}`;
+    const cell = view.cell;
+    const accentColor = cell?.essenceColor ?? EMPTY_ACCENT;
+    this.titleText.text = cell?.essenceName ?? "Empty cell";
+    this.coordinatesText.text = `X ${view.x}   ·   Y ${view.y}`;
 
-    if (essence && snapshot.data) {
-      if (!snapshot.provenance) {
-        throw new Error("A living tile must have a provenance");
-      }
-      const { life, maximumLife } = snapshot.data;
+    if (cell) {
+      const { life, maximumLife } = cell;
       const lifeRatio =
         maximumLife > 0 ? Math.max(0, Math.min(1, life / maximumLife)) : 0;
 
       this.lifeValue.text = `${life} / ${maximumLife}`;
-      this.ownerText.text = `OWNER  ${snapshot.provenance.playerId}`;
+      this.ownerText.text = formatOwnership(cell);
       this.ownerText.visible = true;
       this.setLifeElementsVisible(true);
       this.drawLifeBar(lifeRatio, accentColor);
@@ -169,8 +167,8 @@ export class TileInfoRenderer extends Container {
       this.setLifeElementsVisible(false);
     }
 
-    const baseHeight = essence ? LIVING_PANEL_HEIGHT : DEAD_PANEL_HEIGHT;
-    const panelHeight = this.syncModifiers(modifiers, baseHeight);
+    const baseHeight = cell ? LIVING_PANEL_HEIGHT : DEAD_PANEL_HEIGHT;
+    const panelHeight = this.syncModifiers(view.modifiers, baseHeight);
     this.drawPanel(panelHeight, accentColor);
 
     this.visible = true;
@@ -275,7 +273,7 @@ export class TileInfoRenderer extends Container {
   }
 
   private syncModifiers(
-    modifiers: ReadonlyArray<Modifier>,
+    modifiers: ReadonlyArray<TileInfoModifierView>,
     baseHeight: number,
   ): number {
     const visible = modifiers.length > 0;
@@ -317,18 +315,62 @@ export class TileInfoRenderer extends Container {
   }
 }
 
-export function formatModifier(modifier: Modifier): string {
-  const property = modifier.property === "degrees" ? "Temperature" : "Wind";
-  const value =
-    modifier.mode === "proportional"
-      ? formatSignedValue(modifier.value * 100, "%")
-      : formatSignedValue(
-          modifier.value,
-          modifier.property === "degrees" ? "°C" : "",
-        );
-  const mode = modifier.mode === "proportional" ? "PROP" : "ABS";
+/**
+ * Qui tient la cellule et, si elle se capture, où en est sa capture : une
+ * ligne chacun.
+ */
+export function formatOwnership({
+  playerId,
+  capture,
+}: Pick<TileInfoCellView, "playerId" | "capture">): string {
+  const owner = `OWNER  ${playerId ?? "Neutral"}`;
+  if (!capture) return owner;
+  const progress = `CAPTURE  ${capture.cycles}/${capture.required}`;
+  return capture.playerId === null
+    ? `${owner}\n${progress}`
+    : `${owner}\n${progress} · ${capture.playerId}`;
+}
 
-  return `${property} ${value} ${mode} · ${modifier.author.essence.name} (${modifier.author.x},${modifier.author.y})`;
+/**
+ * Libellé et unité de chaque attribut qu'un modificateur peut viser. Un
+ * attribut `ratio` se lit en pourcentage : 0.5 s'affiche 50 %.
+ */
+const ATTRIBUTE_DISPLAY: Readonly<
+  Record<
+    ModifiableAttributeId,
+    { readonly label: string; readonly unit: string; readonly ratio?: true }
+  >
+> = {
+  degrees: { label: "Temperature", unit: "°C" },
+  windStrength: { label: "Wind", unit: "" },
+  maximumLife: { label: "Max life", unit: "" },
+  damageResistance: { label: "Damage resistance", unit: "%", ratio: true },
+  seedRange: { label: "Seed range", unit: "" },
+  guard: { label: "Guard", unit: "%", ratio: true },
+};
+
+/**
+ * Une ligne par modificateur : ce qu'il change, qui l'a posé, puis son nom et
+ * le temps qu'il lui reste quand un effet l'a posé pour une durée.
+ */
+export function formatModifier(modifier: TileInfoModifierView): string {
+  const { label, unit, ratio } = ATTRIBUTE_DISPLAY[modifier.attribute];
+  const value =
+    modifier.operation === "percent"
+      ? formatSignedValue(modifier.value * 100, "%")
+      : formatSignedValue(modifier.value * (ratio ? 100 : 1), unit);
+  const operation = modifier.operation === "percent" ? "PROP" : "ABS";
+  const parts = [
+    `${label} ${value} ${operation}`,
+    `${modifier.sourceName} (${modifier.sourceX},${modifier.sourceY})`,
+  ];
+  if (modifier.name !== null) parts.push(modifier.name);
+  if (modifier.remainingCycles !== null) {
+    parts.push(
+      `${modifier.remainingCycles} cycle${modifier.remainingCycles === 1 ? "" : "s"} left`,
+    );
+  }
+  return parts.join(" · ");
 }
 
 function formatSignedValue(value: number, unit: string): string {

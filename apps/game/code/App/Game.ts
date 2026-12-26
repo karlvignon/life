@@ -1,0 +1,51 @@
+import type { Application, Ticker } from "pixi.js";
+import { PixiPlatform } from "../Core/Infrastructure/PixiPlatform";
+import type { GameRuntime } from "../Core/Runtime/GameRuntime";
+import { GameClient } from "./GameClient";
+import type { GameConfig } from "./GameConfig";
+import { registerGamePresentation } from "./registerGamePresentation";
+import type { GameSession } from "../Net/main";
+
+export type { GameConfig } from "./GameConfig";
+
+export interface GameOptions {
+  /** Le joueur a demandé à quitter la partie. */
+  readonly onLeave?: () => void;
+}
+
+/**
+ * Relie une Application PixiJS à un client de la partie : une frame par
+ * tick. La session le relie à l'autorité, sur le serveur. L'application
+ * appartient à qui construit le jeu : il la lui rend en l'état à sa
+ * destruction.
+ */
+export class Game {
+  private readonly platform: PixiPlatform;
+  private readonly client: GameClient;
+  private readonly onTick = (ticker: Ticker): void => {
+    this.client.frame(ticker.deltaMS);
+    if (this.client.leaveRequested) this.options.onLeave?.();
+  };
+
+  constructor(
+    private readonly app: Application,
+    config: GameConfig,
+    session: GameSession,
+    private readonly options: GameOptions = {},
+  ) {
+    this.platform = new PixiPlatform(app);
+    this.client = new GameClient(this.platform, config, session);
+    registerGamePresentation(this.runtime, app.stage, this.client.config);
+    this.app.ticker.add(this.onTick);
+  }
+
+  get runtime(): GameRuntime {
+    return this.client.runtime;
+  }
+
+  destroy(): void {
+    this.app.ticker.remove(this.onTick);
+    this.client.destroy();
+    this.platform.destroy();
+  }
+}

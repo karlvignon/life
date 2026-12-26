@@ -1,0 +1,16 @@
+import { BLIND_SEEDING_BEHAVIOR } from "../../behaviors";
+import type { CardDefinition } from "../Card.type";
+import { cardPattern } from "../CardPattern";
+import { seedRangeBehavior, STARTING_SEED_RANGE_VALUE } from "../SeedRange";
+
+export const TREE_START_CARD = Object.freeze({
+  id: "tree:start",
+  familyId: "tree",
+  pattern: cardPattern("x=1;y=1;cells=1"),
+  label: "START",
+  rulesText: `Départ Tree. Pose sans portée préalable et crée une portée de semis de ${STARTING_SEED_RANGE_VALUE} cases.`,
+  behaviors: Object.freeze([
+    seedRangeBehavior(STARTING_SEED_RANGE_VALUE),
+    BLIND_SEEDING_BEHAVIOR,
+  ]),
+}) satisfies CardDefinition;

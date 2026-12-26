@@ -1,30 +1,143 @@
+import { SimulationStepResource } from "../../Core/Contracts/Simulation.contract";
+import {
+  CellGridResource,
+  CellRevisionResource,
+  CellSpatialResource,
+} from "../../Core/Contracts/Cell.contract";
+import {
+  type ActiveModifierEntry,
+  createCellAttributeReader,
+  ModifierStoreResource,
+} from "../../Attributes/main";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
-import { GridResource } from "../Resources/Grid.resource";
+import type { World } from "../../Core/ECS/World";
+import { NEUTRAL_PLAYER_ID } from "@/server/src/content/players";
+import {
+  BehaviorCatalogResource,
+  BehaviorSetComponentType,
+  EssenceCatalogResource,
+  EssenceRefComponentType,
+} from "../../Plants/main";
+import { LifeIdentityComponentType } from "../../Core/Contracts/Cell.contract";
+import { OwnershipComponentType } from "../../Core/Contracts/Cell.contract";
 import { HoveredGridCellResource } from "../Resources/HoveredGridCell.resource";
-import { SpatialIndexResource } from "../Resources/SpatialIndex.resource";
 import { TileInfoExtractionResource } from "../Resources/TileInfoExtraction.resource";
-import { extractLivingCellSnapshot } from "../Storage/LivingCellStorage";
+import { packIndex } from "../Types/Grid.type";
+import { captureProgressOf } from "../Utilities/CaptureProgress";
+import type {
+  TileInfoModifierView,
+  TileInfoView,
+} from "../Types/TileInfo.type";
 
+/** Assemble les données d'infobulle de la case survolée. */
 export class TileInfoExtractionSystem implements System {
   readonly name = "map.tile-info-extraction";
   readonly phase = SystemPhase.RenderExtraction;
-  readonly after = ["map.render-extraction"] as const;
+  readonly reads = [
+    HoveredGridCellResource,
+    CellGridResource,
+    CellSpatialResource,
+    ModifierStoreResource,
+    EssenceCatalogResource,
+    CellRevisionResource,
+    SimulationStepResource,
+    OwnershipComponentType,
+    // Capture en cours d'une cellule capturable.
+    BehaviorCatalogResource,
+    BehaviorSetComponentType,
+  ] as const;
+  readonly writes = [TileInfoExtractionResource] as const;
 
   execute({ world }: Parameters<System["execute"]>[0]): void {
     const target = world.resources.get(HoveredGridCellResource).position;
     const output = world.resources.get(TileInfoExtractionResource);
-    if (!target) {
-      output.snapshot = null;
-      return;
-    }
-    const grid = world.resources.get(GridResource);
-    const entity = grid.contains(target.x, target.y)
-      ? world.resources
-          .get(SpatialIndexResource)
-          .getAt(target.x, target.y, grid.width)
-      : undefined;
-    output.snapshot =
-      entity === undefined ? null : extractLivingCellSnapshot(world, entity);
+    const grid = world.resources.get(CellGridResource);
+    const visible = target !== null && grid.contains(target.x, target.y);
+    // Les modificateurs expirent avec le cycle sans toucher la révision Map.
+    const sourceKey = visible
+      ? [
+          target.x,
+          target.y,
+          world.resources.get(CellRevisionResource).current,
+          world.resources.get(SimulationStepResource).cycle,
+        ].join(":")
+      : "";
+    if (sourceKey === output.sourceKey) return;
+
+    output.sourceKey = sourceKey;
+    output.view = visible ? extractTileInfo(world, target.x, target.y) : null;
+    output.revision++;
   }
+}
+
+function extractTileInfo(world: World, x: number, y: number): TileInfoView {
+  const grid = world.resources.get(CellGridResource);
+  const essences = world.resources.get(EssenceCatalogResource);
+  const store = world.resources.get(ModifierStoreResource);
+  const index = packIndex(x, y, grid.width);
+  const entity = world.resources.get(CellSpatialResource).getByIndex(index);
+  const sourceNameOf = (essenceId: string): string =>
+    essences.has(essenceId) ? essences.get(essenceId).name : essenceId;
+  const cycle = world.resources.get(SimulationStepResource).cycle;
+  const viewOf = ({
+    modifier,
+    expiresAfterCycle,
+  }: ActiveModifierEntry): TileInfoModifierView =>
+    Object.freeze({
+      name: modifier.key,
+      attribute: modifier.attribute,
+      operation: modifier.operation,
+      value: modifier.value,
+      sourceName: sourceNameOf(modifier.sourceEssenceId),
+      sourceX: modifier.sourceX,
+      sourceY: modifier.sourceY,
+      remainingCycles:
+        expiresAfterCycle === null ? null : expiresAfterCycle - cycle + 1,
+    });
+
+  // Modificateurs de la case, puis ceux de la cellule qui l'occupe.
+  const modifiers = store.entriesAt(x, y).map(viewOf);
+  let cell: TileInfoView["cell"] = null;
+  if (entity !== undefined) {
+    const attributes = createCellAttributeReader(world);
+    const { essenceId } = world.requireComponent(
+      entity,
+      EssenceRefComponentType,
+    );
+    const essence = essences.get(essenceId);
+    const { playerId } = world.requireComponent(entity, OwnershipComponentType);
+    const behaviors = world.resources.get(BehaviorCatalogResource);
+    cell = Object.freeze({
+      essenceName: essence.name,
+      essenceColor: essence.color,
+      life: attributes.current(entity, "life"),
+      maximumLife: attributes.current(entity, "maximumLife"),
+      playerId: playerId === NEUTRAL_PLAYER_ID ? null : playerId,
+      capture: captureProgressOf(
+        world.getComponent(entity, BehaviorSetComponentType)?.behaviors ?? [],
+        (id) => behaviors.find(id),
+      ),
+    });
+    const identity = world.getComponent(entity, LifeIdentityComponentType);
+    if (identity)
+      modifiers.push(...store.entriesForCell(identity.lifeId).map(viewOf));
+    // Un modificateur inné a pour auteur la cellule elle-même.
+    for (const modifier of attributes.innateOf(entity)) {
+      modifiers.push(
+        Object.freeze({
+          name: null,
+          attribute: modifier.attribute,
+          operation: modifier.operation,
+          value: modifier.value,
+          sourceName: essence.name,
+          sourceX: x,
+          sourceY: y,
+          remainingCycles: null,
+        }),
+      );
+    }
+  }
+
+  return Object.freeze({ x, y, cell, modifiers: Object.freeze(modifiers) });
 }

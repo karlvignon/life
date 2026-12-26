@@ -5,7 +5,7 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
-import type { PlaceableRotation } from "../Model/Placeable";
+import type { CellRotation } from "@/server/src/content/grid";
 import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
 import type { CardEvents } from "../Types/CardUi.type";
 
@@ -22,7 +22,7 @@ export class RotationControlRenderer extends Container {
   private buttonWidth = 0;
   private buttonHeight = 0;
   private shortcutLabel: string;
-  private placementRotation: PlaceableRotation = 0;
+  private placementRotation: CellRotation = 0;
   private enabled = false;
   private hovered = false;
 
@@ -61,7 +61,7 @@ export class RotationControlRenderer extends Container {
     return this.buttonHeight;
   }
 
-  setState(rotation: PlaceableRotation, enabled: boolean): void {
+  setState(rotation: CellRotation, enabled: boolean): void {
     this.placementRotation = rotation;
     this.updateLabelAndBounds();
     this.enabled = enabled;

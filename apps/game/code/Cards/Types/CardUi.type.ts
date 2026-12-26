@@ -1,39 +1,28 @@
-import type { Essence } from "../../Plants/Components/Essences/Essence.component";
-import type { TypedEventBus } from "../../Core/Infrastructure/TypedEventBus";
+import type { CardPowerId } from "@/server/src/content/cards/CardPower";
+import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
 import type {
   CardId,
   EssenceFamilyId,
-} from "../../../../shared/cards/Card.type";
+  EssenceId,
+} from "@/server/src/content/cards/Card.type";
 import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
 
-export { BehaviorInheritanceScore } from "../../../../shared/cards/Card.type";
-
-export type {
-  CardId,
-  EssenceFamilyId,
-  EssenceId,
-  PatternId,
-} from "../../../../shared/cards/Card.type";
-
-export interface EssenceDefinition {
-  id: EssenceFamilyId;
-  label: string;
-  essence: Essence;
-}
-
-export type CellCreatorEventMap = {
+export type CardIntentMap = {
   "card:select": { cardId: CardId };
-  "essence:select": { essenceId: EssenceFamilyId };
+  "card-creator:open": void;
+  "card-creator:close": void;
+  /** Famille des prochaines cellules posées dans le créateur. */
+  "card-creator:family": { familyId: EssenceFamilyId };
+  /** `null` revient à l'essence de la famille. */
+  "card-creator:essence": { essenceId: EssenceId | null };
+  /** Ajoute ou retire un pouvoir des prochaines cellules. */
+  "card-creator:power": { powerId: CardPowerId };
+  "card-creator:cell": { x: number; y: number };
+  "card-creator:validate": void;
   [GAME_COMMANDS.rotatePlacementClockwise]: void;
-  "map:clear": void;
 };
 
-export type CardEvents = TypedEventBus<CellCreatorEventMap>;
-
-export interface ParentLayoutBounds {
-  width: number;
-  height: number;
-}
+export type CardEvents = EventEmitter<CardIntentMap>;
 
 export interface CreateButtonsUiLayoutConfig {
   marginBottom?: number;

@@ -1,3 +1,4 @@
+import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import {
   Container,
   FederatedPointerEvent,
@@ -5,12 +6,9 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
-import type { PlayerId } from "@/shared/contracts/Player";
+import type { PlayerId } from "@/server/src/content/players";
 import type { PlayerEvents } from "../Types/PlayerUi.type";
-import type {
-  ParentLayoutBounds,
-  PlayerSelectionOption,
-} from "../Types/PlayerUi.type";
+import type { PlayerSelectionOption } from "../Types/PlayerUi.type";
 
 const PANEL_PADDING = 10;
 const PANEL_MARGIN = 12;

@@ -1,13 +1,11 @@
-import type { PlayerId } from "@/shared/contracts/Player";
-import type { TeamId } from "@/shared/contracts/Team";
-import type { TypedEventBus } from "../../Core/Infrastructure/TypedEventBus";
+import type { PlayerId } from "@/server/src/content/players";
+import type { TeamId } from "@/server/src/content/teams";
+import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
 
-export interface PlayerConfig {
-  id?: PlayerId;
-  label?: string;
-  maximumStamina?: number;
-  initialStamina?: number;
-}
+export type {
+  PlayerConfig,
+  RosterPlayerConfig,
+} from "@/server/src/content/roster";
 
 export interface PlayerSelectionOption {
   readonly id: PlayerId;
@@ -21,20 +19,13 @@ export type PlayerEventMap = {
   "player:select": { playerId: PlayerId };
 };
 
-export type PlayerEvents = TypedEventBus<PlayerEventMap>;
+export type PlayerEvents = EventEmitter<PlayerEventMap>;
 
 export interface StaminaSnapshot {
   readonly current: number;
   readonly maximum: number;
 }
 
-export interface ParentLayoutBounds {
-  readonly width: number;
-  readonly height: number;
-}
-
-export const DEFAULT_MAXIMUM_STAMINA = 100;
-export const DEFAULT_PLAYER_ID: PlayerId = "local-player";
-export const SECOND_LOCAL_PLAYER_ID: PlayerId = "local-player-2";
-export const THIRD_LOCAL_PLAYER_ID: PlayerId = "local-player-3";
-export const FOURTH_LOCAL_PLAYER_ID: PlayerId = "local-player-4";
+/** Première et troisième places de l'effectif par défaut : une par équipe. */
+export const DEFAULT_PLAYER_ID: PlayerId = "player-1";
+export const THIRD_LOCAL_PLAYER_ID: PlayerId = "player-3";

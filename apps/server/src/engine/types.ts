@@ -1,0 +1,104 @@
+import type { ErrorCode } from "../contracts/errors";
+import type { ServerEvents } from "../contracts/events";
+import type { ClearMapDto } from "../contracts/messages/clearMap.message";
+import type { CreateCardDto } from "../contracts/messages/createCard.message";
+import type { PlayCardDto } from "../contracts/messages/playCard.message";
+import type { SetCardRulesDto } from "../contracts/messages/setCardRules.message";
+import type { SetSpeedDto } from "../contracts/messages/setSpeed.message";
+import type { SetWeatherOverrideDto } from "../contracts/messages/setWeatherOverride.message";
+import type { CardId } from "../content/cards/Card.type";
+import type { CellIndex } from "../content/grid";
+import type { MatchLayout } from "../content/matchLayout";
+import type { PlayerId } from "../content/players";
+import type { AttributesState } from "./attributes/modifiers";
+import type { BoardState } from "./board/board";
+import type { CardsState } from "./cards/cards";
+import type { ClockState } from "./clock/clock";
+import type { ObjectivesState } from "./objectives/objectives";
+import type { PlantsState } from "./plants/plants";
+import type { PlayerState } from "./player/player";
+import type { MatchRules } from "./rules";
+import type { SeasonState } from "./season/season";
+import type { WeatherState } from "./weather/weather";
+
+/**
+ * État d'une partie : la source de vérité. Donnée seule (objets, tableaux,
+ * `Map`, `Set`), sans classe ni fonction : elle se recopie et se compare
+ * telle quelle.
+ */
+export interface MatchState {
+  readonly rules: MatchRules;
+  /** Nombre de pas achevés. */
+  tick: number;
+  clock: ClockState;
+  season: SeasonState;
+  weather: WeatherState;
+  /** Joueurs par identifiant, dans l'ordre de leur entrée. */
+  players: Map<PlayerId, PlayerState>;
+  cards: CardsState;
+  board: BoardState;
+  attributes: AttributesState;
+  plants: PlantsState;
+  objectives: ObjectivesState;
+  /**
+   * Disposition de départ, une fois ses fixtures posées (`placeFixtures`) ;
+   * `null` pour une partie sans fixture. Vider la carte y ramène.
+   */
+  layout: MatchLayout | null;
+}
+
+/**
+ * Intention d'un joueur, déjà validée en format par la room. `playerId` vient
+ * de l'authentification, jamais du message.
+ */
+export type Command =
+  | ({ type: "playCard"; playerId: PlayerId } & PlayCardDto)
+  | ({
+      type: "createCard";
+      playerId: PlayerId;
+      /** Identifiant de la nouvelle carte, fourni par la room (R8). */
+      cardId: CardId;
+      /** Nom de la nouvelle carte, fourni par la room. */
+      label: string;
+    } & CreateCardDto)
+  | ({ type: "clearMap"; playerId: PlayerId } & ClearMapDto)
+  | ({ type: "setSpeed"; playerId: PlayerId } & SetSpeedDto)
+  | ({ type: "setCardRules"; playerId: PlayerId } & SetCardRulesDto)
+  | ({
+      type: "setWeatherOverride";
+      playerId: PlayerId;
+    } & SetWeatherOverrideDto);
+
+export type CommandType = Command["type"];
+
+/** Fait ponctuel décidé par le moteur, que la room envoie tel quel. */
+export type EngineEvent = {
+  [TName in keyof ServerEvents]: {
+    /** Destinataire ; `null` pour tous les joueurs. */
+    readonly playerId: PlayerId | null;
+    readonly type: TName;
+    readonly payload: ServerEvents[TName];
+  };
+}[keyof ServerEvents];
+
+export type CommandResult =
+  | { ok: true; events?: ReadonlyArray<EngineEvent> }
+  | { ok: false; code: ErrorCode };
+
+export interface Rejection {
+  playerId: PlayerId;
+  commandId: string;
+  code: ErrorCode;
+}
+
+/** Ce qu'un pas a décidé et changé, pour la room et sa projection. */
+export interface StepResult {
+  readonly rejections: ReadonlyArray<Rejection>;
+  readonly events: ReadonlyArray<EngineEvent>;
+  /** Cases dont la cellule a changé, est née ou a disparu. */
+  readonly touchedCells: ReadonlySet<CellIndex>;
+  /** Rangs des modificateurs posés ou retirés. */
+  readonly touchedModifiers: ReadonlySet<number>;
+  /** Cases dont le spore est apparu, a changé d'équipe ou a disparu. */
+  readonly touchedSpores: ReadonlySet<CellIndex>;
+}

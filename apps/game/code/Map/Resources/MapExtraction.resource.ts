@@ -1,28 +1,27 @@
 import { defineResource } from "../../Core/ECS/ComponentType";
-import type { LivingCellSnapshot } from "../Types/LivingCell.type";
+import type { MapRenderUpdate } from "../Types/Render.type";
 
-export interface MapExtractionFrame {
-  readonly revision: number;
-  readonly gridWidth: number;
-  readonly gridHeight: number;
-  readonly livingCells: ReadonlyArray<Readonly<LivingCellSnapshot>>;
-}
-
+/** État de la grille tel que le renderer l'a reçu en dernier. */
 export interface MapExtractionState {
-  frame: Readonly<MapExtractionFrame>;
+  /** Révision Map couverte par la dernière extraction ; -1 avant la première. */
+  revision: number;
+  /** Cycle couvert par la dernière extraction ; -1 avant la première. */
+  cycle: number;
+  gridWidth: number;
+  gridHeight: number;
+  teamColors: boolean;
+  /** Mise à jour visuelle en attente, consommée par le système de rendu. */
+  pendingUpdate: MapRenderUpdate | null;
 }
 
-export function emptyMapExtraction(
-  width: number,
-  height: number,
-): MapExtractionState {
+export function emptyMapExtraction(): MapExtractionState {
   return {
-    frame: Object.freeze({
-      revision: 0,
-      gridWidth: width,
-      gridHeight: height,
-      livingCells: Object.freeze([]),
-    }),
+    revision: -1,
+    cycle: -1,
+    gridWidth: -1,
+    gridHeight: -1,
+    teamColors: false,
+    pendingUpdate: null,
   };
 }
 

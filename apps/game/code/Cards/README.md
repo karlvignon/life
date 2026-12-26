@@ -1,0 +1,179 @@
+# Cards
+
+Les cartes que le joueur tient, joue et crée, vues du client : la main
+répliquée, la sélection, l'aperçu de pose, le créateur de carte et les
+commandes qui partent vers le serveur.
+
+Le client n'a aucune règle de carte. Le contenu (définitions, pouvoirs, coût,
+brouillon de carte créée) est dans `apps/server/src/content/cards/`, que le
+client lit tel quel (`@/server/src/content/cards/...`). Ce qu'une commande a
+le droit de faire se décide dans le moteur du serveur
+(`apps/server/src/engine/commands/` : `playCard.ts`, `createCard.ts`,
+`setCardRules.ts` ; voir `apps/server/README.md`).
+
+## Portes
+
+| Fichier   | Porte                                                                 |
+| --------- | --------------------------------------------------------------------- |
+| `main.ts` | `installCardsState(runtime, options)`, `registerCardsClient(runtime)` |
+| `view.ts` | `registerCardsView(runtime)`, `registerCardCreatorView(runtime)`      |
+
+Dans ce document, un chemin relatif part de ce dossier ; les autres sont
+donnés depuis la racine du dépôt.
+
+## Ce que la feature possède
+
+État de la partie, répliqué. Son seul écrivain est `net.replication-apply`
+(`apps/game/code/Net/Systems/ReplicationApply.system.ts`), par le port de
+réplication de Cards (`Storage/CardReplication.ts`) :
+
+| État                    | Rôle                                                    | Écrit par                                             |
+| ----------------------- | ------------------------------------------------------- | ----------------------------------------------------- |
+| `CardHandComponentType` | main d'un joueur : des identifiants de carte            | `applyCards`                                          |
+| `CardRulesResource`     | règles de partie (coûts désactivés ou non)              | `applyCards`                                          |
+| `CardCatalogResource`   | cartes et familles jouables, résolues                   | `installCardsState`, puis `applyCreatedCards`         |
+| `CreatedCardsResource`  | brouillons des cartes créées reçues depuis le lancement | `applyCreatedCards`                                   |
+| `CardFacts`             | ce que le serveur vient de décider ; vit une frame      | `net.replication-apply`, depuis les faits de la trame |
+
+Une main est privée : le client ne reçoit que celle de son joueur
+(`apps/game/code/Net/Utilities/MatchFrames.ts`).
+
+État du joueur local, sans aucune autorité :
+
+| État                                                               | Rôle                                     | Écrivain                                                                  |
+| ------------------------------------------------------------------ | ---------------------------------------- | ------------------------------------------------------------------------- |
+| `CardCommandQueueResource`                                         | demandes en attente d'envoi              | qui demande (entrées de Cards, DevTools) ; vidée par `net.command-uplink` |
+| `CardSelectionResource`                                            | carte choisie, orientation, case visée   | `cards.selection-input`, `cards.selection-reset`                          |
+| `CardCreatorResource`                                              | brouillon du créateur de carte           | `cards.creator-input`                                                     |
+| `CardUiEvents`                                                     | intentions des widgets (`CardIntentMap`) | l'interface ; lues par les systèmes d'entrée                              |
+| `CardsViewResource`, `CardCreatorViewResource` (dans `Rendering/`) | poignées Pixi                            | `cards.render`, `cards.creator-render`                                    |
+
+Une carte (`apps/server/src/content/cards/Card.ts`) est immuable une fois
+résolue : motif, texte et coût sont fixés à la construction du catalogue. Le
+coût n'est jamais déclaré : il se calcule depuis le contenu
+(`apps/server/src/content/cards/CardCost.ts`).
+
+## Commandes
+
+Toute demande passe par `CardCommandQueueResource`. Une commande
+(`CardCommand`, `Resources/CardCommandQueue.resource.ts`) est une donnée
+sérialisable : identifiants et coordonnées, rien de calculé par l'émetteur.
+
+| Commande      | Données                                    | Déposée par                                                       | Ce que le serveur relit lui-même               |
+| ------------- | ------------------------------------------ | ----------------------------------------------------------------- | ---------------------------------------------- |
+| `play-card`   | `playerId`, `cardId`, `origin`, `rotation` | `cards.play-input`                                                | la main, le motif, le coût, l'équipe du joueur |
+| `create-card` | `playerId`, `cells`                        | `cards.creator-input`                                             | la validité du dessin, son coût                |
+| `set-rules`   | `rules`                                    | DevTools (`apps/game/code/DevTools/Systems/DevUIInput.system.ts`) | —                                              |
+
+`net.command-uplink` (`apps/game/code/Net/Systems/CommandUplink.system.ts`)
+vide la file à chaque frame ; la session
+(`apps/game/code/Lobby/Sessions/MatchSession.ts`) fait de chaque commande un
+message (`playCard`, `createCard`, `setCardRules`, table dans
+`apps/server/src/contracts/messages.ts`).
+
+Le serveur répond à l'émetteur seul (`cardPlayed`, `cardCreated`,
+`commandRejected`, dans `apps/server/src/contracts/events.ts`). La session en
+fait des faits, joints à la trame suivante et republiés dans `CardFacts` :
+
+| Fait                   | Données                        | Lu par         |
+| ---------------------- | ------------------------------ | -------------- |
+| `card:played`          | `playerId`, `cardId`           | `cards.render` |
+| `card:play-rejected`   | `playerId`, `cardId`, `reason` | `cards.render` |
+| `card:created`         | `playerId`, `cardId`           | personne       |
+| `card:create-rejected` | `playerId`, `reason`           | personne       |
+
+`reason` est le code de refus du serveur (`ErrorCode`,
+`apps/server/src/contracts/errors.ts`).
+
+### Jouer une carte
+
+`cards.play-input` ne vérifie ni la main ni le coût : il dit qui joue, quelle
+carte, où et dans quel sens. La case visée est celle du clic.
+
+L'aperçu affiché et la pose du serveur partent de la même projection,
+`projectCard` (`apps/server/src/content/cards/CardPlacement.ts`, réexportée
+par `Utilities/CardPlacement.ts`) : ce qui est montré est ce qui sera posé.
+
+Un refus du joueur local s'affiche au-dessus de sa main pendant
+`PLAY_NOTICE_DURATION_MS`, une phrase par code (`describePlayRejection`,
+`Rendering/presentPlayRejection.ts`) ; une pose réussie l'efface.
+
+### Créer une carte
+
+`CardCreatorResource` tient le brouillon. Ses défauts et son coût se
+calculent avec `customCardIssues` et `customCardCost`
+(`apps/server/src/content/cards/CustomCard.ts`), que le serveur applique à
+son tour : `cards.creator-input` n'envoie qu'un dessin sans défaut. La
+commande ne porte que les cellules ; l'identifiant et le coût viennent du
+serveur.
+
+La carte acceptée revient par la trame, sous forme de brouillon :
+`applyCreatedCards` la refait avec `createCustomCard`, l'ajoute au catalogue
+et à `CreatedCardsResource`, avant que `applyCards` n'aligne la main qui la
+cite.
+
+## API publique
+
+`main.ts` :
+
+| Export                                                                 | Usage                                                                                   |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `installCardsState(runtime, options)`                                  | catalogue, mains, règles, file de commandes, faits ; après Plants et Player             |
+| `registerCardsClient(runtime)`                                         | sélection, créateur, intentions et systèmes d'entrée ; après `installCardsState`        |
+| `CardCommandQueueResource`, `CardCommand`                              | déposer une demande ; Net la vide                                                       |
+| `CardFacts`, `CardFactMap`                                             | réagir à ce que le serveur a décidé                                                     |
+| `CardRulesResource`, `CardRules`                                       | lire les règles de partie                                                               |
+| `CardCatalogResource`, `CardHandComponentType`, `CreatedCardsResource` | lire le catalogue et les mains ; Net les déclare en écriture                            |
+| `applyCards`, `applyCreatedCards`, `CardsReplica`                      | port de réplication, appelé par `applyFrame` (`apps/game/code/Net/Storage/Snapshot.ts`) |
+| `CardSelectionResource`, `CardCreatorResource`                         | lire l'état d'interface                                                                 |
+| `CardUiEvents`, `CardIntentMap`                                        | émettre une intention d'interface                                                       |
+
+`view.ts` :
+
+| Export                             | Usage                                                                                           |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `registerCardsView(runtime)`       | main du joueur actif, aperçu de pose sur le calque de Map, `cards.render` ; après la vue de Map |
+| `registerCardCreatorView(runtime)` | modale du créateur, `cards.creator-render` ; après toutes les autres vues, qu'elle recouvre     |
+
+## Systèmes et ordre
+
+| Système                 | Phase                                | Rôle                                            |
+| ----------------------- | ------------------------------------ | ----------------------------------------------- |
+| `cards.selection-input` | Input, après `map.hover-input`       | carte choisie, orientation, case visée          |
+| `cards.play-input`      | Input, après `cards.selection-input` | clic sur la carte → commande `play-card`        |
+| `cards.creator-input`   | Input                                | brouillon ; validation → commande `create-card` |
+| `cards.selection-reset` | PostSimulation                       | carte vidée (`map:cleared`) → plus de sélection |
+| `cards.render`          | Render (vue)                         | main, aperçu, refus de pose                     |
+| `cards.creator-render`  | Render (vue)                         | modale du créateur                              |
+
+Seules les cartes en main du joueur actif se choisissent ; une carte qui
+n'est plus dans cette main n'est plus sélectionnée.
+
+L'ordre des systèmes hors affichage est fixé par
+`apps/tests/App/FrameContract.test.ts`.
+
+## Changements structurels
+
+Aucun en cours de partie. `installCardsState` donne une main à l'entité de
+chaque joueur ; `applyCards` en remplace ensuite la liste, seulement si elle
+diffère, et avance sa révision. Cards ne crée aucune cellule : celles d'une
+carte jouée arrivent par le port de réplication de Map.
+
+## Dépendances
+
+Core (ECS, contrôles, calques, contrats des joueurs et des cellules dans
+`apps/game/code/Core/Contracts/`), Plants (essences et formes de naissance,
+pour résoudre le catalogue), Map (survol, viewport, calque d'aperçu, fait
+`map:cleared`, intention `map:clear` du bouton qui vide la carte), et le
+contenu du serveur (`apps/server/src/content/cards/`,
+`apps/server/src/contracts/errors.ts`). Les joueurs se lisent par le contrat
+de Core, sans importer Player.
+
+## Autorité
+
+Le client n'envoie que des commandes. Ni coût, ni équipe, ni possession n'y
+figurent, et le `playerId` d'une commande ne voyage pas : il sert à la
+session pour rattacher la réponse du serveur à sa demande. Le serveur
+(`apps/server/src/rooms/MatchRoom.ts`) lit le joueur dans le compte de la
+connexion, n'accepte `set-rules` que d'un serveur de développement
+(`NOT_ALLOWED` sinon) et laisse le moteur décider du reste.

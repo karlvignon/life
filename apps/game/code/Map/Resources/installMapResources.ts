@@ -1,51 +1,111 @@
+import {
+  CellChangeLogResource,
+  CellCommandGatewayResource,
+  CellGridResource,
+  CellRevisionResource,
+  CellSpatialResource,
+} from "../../Core/Contracts/Cell.contract";
+import {
+  createSimulationStep,
+  SimulationStepResource,
+} from "../../Core/Contracts/Simulation.contract";
 import type { World } from "../../Core/ECS/World";
-import { CellCommandGatewayResource } from "../../Core/Contracts/Cell.contract";
+import { GridState } from "./Grid.resource";
+import { MapChangeBuffer } from "./MapChangeBuffer.resource";
+import { MapFacts, MapUiEvents } from "./MapEvents.resource";
+import { MapRevision } from "./MapRevision.resource";
+import { SpatialIndex } from "./SpatialIndex.resource";
+import {
+  emptySpores,
+  emptySporesExtraction,
+  SporesExtractionResource,
+  SporesResource,
+} from "./Spores.resource";
 import {
   queueDespawnLivingCell,
-  queueSpawnLivingCell,
+  queueRestoreLivingCell,
 } from "../Storage/LivingCellStorage";
-import { GridResource, GridState } from "./Grid.resource";
-import {
-  LifeIdSequence,
-  LifeIdSequenceResource,
-} from "./LifeIdSequence.resource";
-import {
-  MapChangeBuffer,
-  MapChangeBufferResource,
-} from "./MapChangeBuffer.resource";
-import {
-  MapCommandQueue,
-  MapCommandQueueResource,
-} from "./MapCommandQueue.resource";
-import { MapRevision, MapRevisionResource } from "./MapRevision.resource";
+import { DEFAULT_CELL_SIZE } from "../Types/Map.type";
+import { HoveredGridCellResource } from "./HoveredGridCell.resource";
+import { MapCameraResource } from "./MapCamera.resource";
+import { MapDebugOverlaysResource } from "./MapDebugOverlays.resource";
 import {
   emptyMapExtraction,
   MapExtractionResource,
 } from "./MapExtraction.resource";
-import { HoveredGridCellResource } from "./HoveredGridCell.resource";
+import { MapViewportResource } from "./MapViewport.resource";
 import { TileInfoExtractionResource } from "./TileInfoExtraction.resource";
-import { MapCycleResource } from "./MapCycle.resource";
-import { ModifierIndex, ModifierIndexResource } from "./ModifierIndex.resource";
-import { SpatialIndex, SpatialIndexResource } from "./SpatialIndex.resource";
 
-export function installMapResources(
+/**
+ * La carte reçue du serveur : grille, index spatial, révision, journal des
+ * changements, spores et passerelle d'apparition d'une cellule. Le client y refait
+ * ce que le serveur lui envoie. Ne dépend ni de l'affichage ni d'un pointeur.
+ */
+export function installMapState(
   world: World,
   width: number,
   height: number,
 ): void {
-  world.resources.add(GridResource, new GridState(width, height));
-  world.resources.add(SpatialIndexResource, new SpatialIndex());
-  world.resources.add(ModifierIndexResource, new ModifierIndex());
-  world.resources.add(MapRevisionResource, new MapRevision());
-  world.resources.add(MapChangeBufferResource, new MapChangeBuffer());
-  world.resources.add(MapCommandQueueResource, new MapCommandQueue());
-  world.resources.add(LifeIdSequenceResource, new LifeIdSequence());
-  world.resources.add(MapExtractionResource, emptyMapExtraction(width, height));
-  world.resources.add(HoveredGridCellResource, { position: null });
-  world.resources.add(TileInfoExtractionResource, { snapshot: null });
-  world.resources.add(MapCycleResource, { current: 0 });
+  world.resources.add(CellGridResource, new GridState(width, height));
+  world.resources.add(CellSpatialResource, new SpatialIndex());
+  world.resources.add(CellRevisionResource, new MapRevision());
+  world.resources.add(CellChangeLogResource, new MapChangeBuffer());
+  world.resources.add(SporesResource, emptySpores());
+  MapUiEvents.install(world);
+  MapFacts.install(world);
+  if (!world.resources.has(SimulationStepResource)) {
+    world.resources.add(SimulationStepResource, createSimulationStep());
+  }
   world.resources.add(CellCommandGatewayResource, {
-    spawn: queueSpawnLivingCell,
+    restore: queueRestoreLivingCell,
     despawn: queueDespawnLivingCell,
   });
+}
+
+/**
+ * Ressources de la part cliente : caméra, viewport, survol et extractions
+ * que lit le rendu. Requiert l'état commun de la carte (`installMapState`).
+ */
+export function installMapExtractionResources(
+  world: World,
+  cellSize = DEFAULT_CELL_SIZE,
+): void {
+  const grid = world.resources.get(CellGridResource);
+  // La caméra démarre centrée sur la carte.
+  world.resources.add(MapCameraResource, {
+    centerX: grid.width / 2,
+    centerY: grid.height / 2,
+    zoom: 1,
+  });
+  world.resources.add(MapViewportResource, {
+    cellSize,
+    scale: 1,
+    originX: 0,
+    originY: 0,
+  });
+  world.resources.add(MapExtractionResource, emptyMapExtraction());
+  world.resources.add(SporesExtractionResource, emptySporesExtraction());
+  world.resources.add(HoveredGridCellResource, { position: null });
+  world.resources.add(TileInfoExtractionResource, {
+    view: null,
+    revision: 0,
+    sourceKey: "",
+  });
+  world.resources.add(MapDebugOverlaysResource, {
+    reproductibility: null,
+    seedRange: null,
+    revision: 0,
+    sourceKey: "",
+  });
+}
+
+/** Carte complète d'une réplique : l'état commun et la part cliente. */
+export function installMapResources(
+  world: World,
+  width: number,
+  height: number,
+  cellSize = DEFAULT_CELL_SIZE,
+): void {
+  installMapState(world, width, height);
+  installMapExtractionResources(world, cellSize);
 }

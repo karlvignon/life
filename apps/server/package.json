@@ -4,18 +4,29 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "dev": "tsx watch src/index.ts",
-    "start": "node dist/index.js"
+    "build": "tsc -p tsconfig.json && esbuild src/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/index.js",
+    "dev": "LIFE_DEV=1 tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "LIFE_DEV=1 tsx src/migrate.ts",
+    "engine:record": "tsx src/engine/Testing/recordReference.ts"
   },
   "dependencies": {
+    "@colyseus/auth": "0.18.2",
     "@colyseus/core": "0.18.8",
     "@colyseus/schema": "5.0.20",
     "@colyseus/ws-transport": "0.18.2",
-    "colyseus": "0.18.3"
+    "colyseus": "0.18.3",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@colyseus/sdk": "^0.18.10",
     "@types/node": "^22.13.10",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.25.12",
     "tsx": "^4.19.3"
   }
 }

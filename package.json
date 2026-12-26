@@ -13,7 +13,12 @@
     "check:cycles": "node scripts/check-import-cycles.mjs",
     "dev": "npm run dev --workspace @life/game",
     "dev:server": "npm run dev --workspace @life/server",
-    "test": "npm run test --workspace @life/game"
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose down",
+    "db:generate": "npm run db:generate --workspace @life/server",
+    "db:migrate": "npm run db:migrate --workspace @life/server",
+    "test": "vitest run",
+    "engine:record": "npm run engine:record --workspace @life/server"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",

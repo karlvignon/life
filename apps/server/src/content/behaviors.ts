@@ -1,0 +1,474 @@
+import { isCellAttributeId } from "./attributes";
+import {
+  validateEffectDefinitions,
+  validateEffectTarget,
+  type EffectDefinition,
+  type EffectTarget,
+} from "./effects";
+import type { EssenceId } from "./essences";
+import type { CellOffset } from "./grid";
+import type { PlayerId } from "./players";
+import {
+  validateModifierDefinition,
+  type ModifierDefinition,
+} from "./modifiers";
+
+/**
+ * Vocabulaire unique des comportements : les règles de jeu des plantes,
+ * écrites en données. Le contenu (cartes, essences) les déclare dans cette
+ * forme et la simulation les interprète telles quelles, sans traduction.
+ *
+ * Un comportement décide *quand* agir ; ce qu'il produit est toujours un
+ * effet (`Effect.ts`) ou un modificateur (`Modifier.ts`).
+ *
+ * Familles, par préfixe de `kind` :
+ *
+ * - `evolution.*` : qui naît, survit ou meurt à chaque cycle ; porté par une
+ *   essence ;
+ * - `weather.*` : réaction à la météo ; porté par une essence ;
+ * - `lifecycle.*` : effets à la naissance, à chaque cycle, à la mort ;
+ * - `cell.*` : ce que la cellule porte en propre (modificateurs innés, suite
+ *   de naissances, marqueur, capture, points).
+ *
+ * Ajouter un comportement : sa forme ici, sa ligne dans
+ * `validateBehaviorDefinition` (le compilateur la réclame), puis son
+ * interprétation dans Plants.
+ */
+
+export const INFINITE_INHERITANCE = -1;
+export const NO_INHERITANCE = 0;
+
+export enum BehaviorInheritanceScore {
+  INFINITE = INFINITE_INHERITANCE,
+  NONE = NO_INHERITANCE,
+}
+
+/** Ce que tout comportement déclare, quelle que soit sa famille. */
+export interface BehaviorDefinitionBase {
+  readonly id: string;
+  /**
+   * Nombre de générations auxquelles le comportement se transmet ;
+   * `INFINITE_INHERITANCE` pour toujours, `NO_INHERITANCE` pour jamais.
+   */
+  readonly inheritableScore: number;
+}
+
+// ---------------------------------------------------------------- evolution
+
+export interface LifeLikeBehaviorDefinition extends BehaviorDefinitionBase {
+  readonly kind: "evolution.life-like";
+  readonly birthNeighborCounts: ReadonlyArray<number>;
+  readonly survivalNeighborCounts: ReadonlyArray<number>;
+}
+
+export interface PatternBirthBehaviorDefinition extends BehaviorDefinitionBase {
+  readonly kind: "evolution.pattern-birth";
+  readonly offsets: ReadonlyArray<Readonly<CellOffset>>;
+  readonly parentScope: "family" | "essence";
+}
+
+/**
+ * Naissance selon la forme attribuée à la famille de la cellule pour la partie
+ * en cours : la règle `evolution.pattern-birth` de cette forme est appliquée.
+ */
+export interface FamilyBirthBehaviorDefinition extends BehaviorDefinitionBase {
+  readonly kind: "evolution.family-birth";
+}
+
+/**
+ * Naissance le long de la suite que porte la cellule : la règle suit le
+ * comportement `cell.relative-sequence` de la cellule, quel qu'il soit.
+ */
+export interface RelativeSequenceEvolutionDefinition extends BehaviorDefinitionBase {
+  readonly kind: "evolution.relative-sequence";
+}
+
+export type EvolutionBehaviorDefinition =
+  | LifeLikeBehaviorDefinition
+  | PatternBirthBehaviorDefinition
+  | FamilyBirthBehaviorDefinition
+  | RelativeSequenceEvolutionDefinition;
+
+// ------------------------------------------------------------------ weather
+
+/**
+ * Dégâts périodiques hors plage de température : `min-degree-damage` frappe
+ * sous `thresholdDegrees`, `max-degree-damage` au-dessus (seuil exclu).
+ */
+export interface DegreeDamageBehaviorDefinition extends BehaviorDefinitionBase {
+  readonly kind: "weather.min-degree-damage" | "weather.max-degree-damage";
+  readonly thresholdDegrees: number;
+  readonly every: number;
+  readonly lifeLoss: number;
+}
+
+export type WeatherBehaviorDefinition = DegreeDamageBehaviorDefinition;
+
+// ---------------------------------------------------------------- lifecycle
+
+/** Effets déclenchés à la naissance, à chaque cycle ou à la mort. */
+export interface LifecycleEffectsDefinition extends BehaviorDefinitionBase {
+  readonly kind: "lifecycle.effects";
+  readonly onBirth?: ReadonlyArray<EffectDefinition>;
+  readonly onCycle?: {
+    /** Période en cycles ; 1 pour agir à chaque cycle. */
+    readonly every: number;
+    readonly effects: ReadonlyArray<EffectDefinition>;
+  };
+  readonly onDeath?: ReadonlyArray<EffectDefinition>;
+}
+
+/** Soin périodique de `target` tant que `requiredNeighbors` sont en place. */
+export interface FormationHealDefinition extends BehaviorDefinitionBase {
+  readonly kind: "lifecycle.formation-heal";
+  readonly every: number;
+  readonly amount: number;
+  readonly target: EffectTarget;
+  readonly requiredNeighbors: ReadonlyArray<EffectTarget>;
+  readonly requiredEssenceId?: EssenceId;
+}
+
+export type LifecycleBehaviorDefinition =
+  LifecycleEffectsDefinition | FormationHealDefinition;
+
+// --------------------------------------------------------------------- cell
+
+/**
+ * Modificateurs innés de la cellule qui porte ce comportement : ils agissent
+ * tant qu'elle le porte et qu'elle est adulte. Une réduction de dégâts est
+ * un `add` sur `damageResistance` : 1 les annule, 0.5 les divise par deux.
+ */
+export interface CellModifiersBehaviorDefinition extends BehaviorDefinitionBase {
+  readonly kind: "cell.modifiers";
+  readonly modifiers: ReadonlyArray<Readonly<ModifierDefinition>>;
+}
+
+/**
+ * Suite de cases où la cellule fait naître, parcourue de naissance en
+ * naissance : une case peut y revenir plusieurs fois. La cellule n'en porte
+ * que la position (`sequence-cursor`).
+ */
+export interface RelativeSequenceDefinition extends BehaviorDefinitionBase {
+  readonly kind: "cell.relative-sequence";
+  readonly offsets: ReadonlyArray<Readonly<CellOffset>>;
+}
+
+/**
+ * Marqueur sans règle propre : d'autres règles regardent si la cellule le
+ * porte (le semis à l'aveugle, par exemple).
+ */
+export interface PassiveBehaviorDefinition extends BehaviorDefinitionBase {
+  readonly kind: "cell.passive";
+}
+
+/**
+ * Ce qu'il faut pour capturer une cellule. Chaque cellule capturable porte
+ * la sienne ; une nouvelle condition est une variante de plus.
+ *
+ * - `surrounded` : ses huit voisines sont des cellules d'un même joueur,
+ *   pendant `cycles` cycles de suite. Un cycle où ce n'est plus vrai, ou plus
+ *   au même joueur, repart de zéro.
+ */
+export type CaptureCondition = {
+  readonly type: "surrounded";
+  readonly cycles: number;
+};
+
+/**
+ * La cellule se capture : le joueur qui remplit `condition` en devient le
+ * propriétaire, et un autre peut la lui reprendre de la même façon.
+ *
+ * `grants` nomme les comportements que la capture active : la cellule les
+ * porte dès sa première capture et les garde ensuite, au service de son
+ * propriétaire du moment.
+ */
+export interface CapturableBehaviorDefinition extends BehaviorDefinitionBase {
+  readonly kind: "cell.capturable";
+  readonly condition: CaptureCondition;
+  /** Identifiants de comportements qu'une cellule peut porter. */
+  readonly grants: ReadonlyArray<string>;
+}
+
+/**
+ * Tant que la cellule le porte, elle vaut `points` points à son
+ * propriétaire. Le score d'un joueur se déduit de ses cellules : il n'est
+ * jamais ajouté ni retiré à la main.
+ */
+export interface ScoreBehaviorDefinition extends BehaviorDefinitionBase {
+  readonly kind: "cell.score";
+  readonly points: number;
+}
+
+export type BehaviorDefinition =
+  | EvolutionBehaviorDefinition
+  | WeatherBehaviorDefinition
+  | LifecycleBehaviorDefinition
+  | CellModifiersBehaviorDefinition
+  | RelativeSequenceDefinition
+  | PassiveBehaviorDefinition
+  | CapturableBehaviorDefinition
+  | ScoreBehaviorDefinition;
+
+/**
+ * Comportements qu'une carte peut donner à ses cellules. Les règles
+ * d'évolution et de météo appartiennent aux essences : une cellule ne les
+ * porte pas.
+ */
+export type CellBehaviorDefinition =
+  | LifecycleBehaviorDefinition
+  | CellModifiersBehaviorDefinition
+  | RelativeSequenceDefinition
+  | PassiveBehaviorDefinition
+  | CapturableBehaviorDefinition
+  | ScoreBehaviorDefinition;
+
+const CELL_BEHAVIOR_KINDS: ReadonlySet<BehaviorDefinition["kind"]> = new Set<
+  CellBehaviorDefinition["kind"]
+>([
+  "lifecycle.effects",
+  "lifecycle.formation-heal",
+  "cell.modifiers",
+  "cell.relative-sequence",
+  "cell.passive",
+  "cell.capturable",
+  "cell.score",
+]);
+
+/** Vrai pour un comportement qu'une cellule peut porter. */
+export function isCellBehaviorDefinition(
+  definition: Readonly<BehaviorDefinition>,
+): definition is CellBehaviorDefinition {
+  return CELL_BEHAVIOR_KINDS.has(definition.kind);
+}
+
+/**
+ * Semis à l'aveugle : la cellule posée n'a pas besoin d'une alliée à portée.
+ * Interprété par les règles de semis ; la portée, elle, est l'attribut
+ * `seedRange`.
+ */
+export const BLIND_SEEDING_BEHAVIOR: PassiveBehaviorDefinition = Object.freeze({
+  id: "blind-seeding",
+  kind: "cell.passive",
+  inheritableScore: NO_INHERITANCE,
+});
+export const BLIND_SEEDING_BEHAVIOR_ID = BLIND_SEEDING_BEHAVIOR.id;
+
+// ----------------------------------------------------------------- instance
+
+/**
+ * Progression propre à une cellule : la seule part d'un comportement qui
+ * change au fil de la partie. Sa configuration reste dans sa définition de
+ * catalogue.
+ */
+export type BehaviorState =
+  | {
+      /** Position dans une suite de naissances (`cell.relative-sequence`). */
+      readonly kind: "sequence-cursor";
+      readonly cursor: number;
+    }
+  | {
+      /**
+       * Capture en cours (`cell.capturable`) : le joueur qui remplit la
+       * condition, et depuis combien de cycles de suite. Absent quand
+       * personne ne la remplit.
+       */
+      readonly kind: "capture-progress";
+      readonly playerId: PlayerId;
+      readonly cycles: number;
+    };
+
+/**
+ * Comportement porté par une cellule : son identifiant de catalogue, le
+ * budget d'héritage qu'il lui reste et sa progression. Forme sérialisable,
+ * échangée entre les features et, à terme, avec le serveur.
+ */
+export interface BehaviorInstance {
+  readonly behaviorId: string;
+  readonly inheritanceRemaining: number;
+  readonly state?: Readonly<BehaviorState>;
+}
+
+// ------------------------------------------------------- modificateurs innés
+
+/**
+ * Fonction pure : modificateurs innés déclarés par des comportements. Seuls
+ * les comportements `cell.modifiers` en portent.
+ */
+export function innateModifiers(
+  definitions: Iterable<Readonly<BehaviorDefinition>>,
+): Array<Readonly<ModifierDefinition>> {
+  const modifiers: Array<Readonly<ModifierDefinition>> = [];
+  for (const definition of definitions) {
+    if (definition.kind === "cell.modifiers") {
+      modifiers.push(...definition.modifiers);
+    }
+  }
+  return modifiers;
+}
+
+// --------------------------------------------------------------- validation
+
+/**
+ * Valide un comportement. À appeler à la frontière : le contenu d'une carte
+ * créée par un joueur n'est pas digne de confiance.
+ */
+export function validateBehaviorDefinition(
+  definition: Readonly<BehaviorDefinition>,
+): void {
+  if (!definition.id.trim()) {
+    throw new RangeError("behavior id must not be empty");
+  }
+  if (
+    !Number.isSafeInteger(definition.inheritableScore) ||
+    definition.inheritableScore < INFINITE_INHERITANCE
+  ) {
+    throw new RangeError("invalid behavior inheritance score");
+  }
+  switch (definition.kind) {
+    case "evolution.life-like":
+      validateNeighborCounts(definition.birthNeighborCounts);
+      validateNeighborCounts(definition.survivalNeighborCounts);
+      return;
+    case "evolution.pattern-birth":
+      validateOffsets(definition.offsets);
+      return;
+    case "evolution.family-birth":
+    case "evolution.relative-sequence":
+    case "cell.passive":
+      return;
+    case "weather.min-degree-damage":
+    case "weather.max-degree-damage":
+      if (!Number.isFinite(definition.thresholdDegrees)) {
+        throw new RangeError("weather threshold must be finite");
+      }
+      validateInterval(definition.every);
+      if (!Number.isFinite(definition.lifeLoss) || definition.lifeLoss < 0) {
+        throw new RangeError(
+          "weather life loss must be non-negative and finite",
+        );
+      }
+      return;
+    case "lifecycle.effects":
+      validateEffectDefinitions(definition.onBirth ?? []);
+      validateEffectDefinitions(definition.onDeath ?? []);
+      if (definition.onCycle) {
+        validateInterval(definition.onCycle.every);
+        validateEffectDefinitions(definition.onCycle.effects);
+      }
+      return;
+    case "lifecycle.formation-heal":
+      validateInterval(definition.every);
+      if (!Number.isFinite(definition.amount) || definition.amount < 0) {
+        throw new RangeError("formation heal amount must be non-negative");
+      }
+      validateEffectTarget(definition.target);
+      validateOffsets(definition.requiredNeighbors);
+      definition.requiredNeighbors.forEach(validateEffectTarget);
+      return;
+    case "cell.modifiers":
+      validateCellModifiers(definition.modifiers);
+      return;
+    case "cell.relative-sequence":
+      validateSequence(definition.offsets);
+      definition.offsets.forEach(validateEffectTarget);
+      return;
+    case "cell.capturable":
+      validateCaptureCondition(definition.condition);
+      if (
+        new Set(definition.grants).size !== definition.grants.length ||
+        definition.grants.some((id) => !id.trim() || id === definition.id)
+      ) {
+        throw new RangeError(
+          "granted behavior ids must be unique, non-empty and not the behavior itself",
+        );
+      }
+      return;
+    case "cell.score":
+      if (!Number.isSafeInteger(definition.points) || definition.points < 0) {
+        throw new RangeError("score points must be a non-negative integer");
+      }
+      return;
+    default:
+      throw new RangeError(
+        `unknown behavior kind: ${String((definition as { kind: unknown }).kind)}`,
+      );
+  }
+}
+
+/** Valide un comportement donné à une cellule par une carte. */
+export function validateCellBehaviorDefinition(
+  definition: Readonly<CellBehaviorDefinition>,
+): void {
+  // Ce qui arrive d'un client n'a pas forcément le type qu'il annonce.
+  if (!CELL_BEHAVIOR_KINDS.has(definition.kind)) {
+    throw new RangeError(
+      `a cell cannot carry a behavior of kind ${String(definition.kind)}`,
+    );
+  }
+  validateBehaviorDefinition(definition);
+}
+
+function validateCaptureCondition(condition: Readonly<CaptureCondition>): void {
+  switch (condition.type) {
+    case "surrounded":
+      validateInterval(condition.cycles);
+      return;
+    default:
+      throw new RangeError(
+        `unknown capture condition: ${String((condition as { type: unknown }).type)}`,
+      );
+  }
+}
+
+/** Un modificateur inné se porte sur une cellule : pas d'attribut de case. */
+export function validateCellModifiers(
+  modifiers: ReadonlyArray<Readonly<ModifierDefinition>>,
+): void {
+  for (const modifier of modifiers) {
+    validateModifierDefinition(modifier);
+    if (!isCellAttributeId(modifier.attribute)) {
+      throw new RangeError(
+        `${modifier.attribute} is not a cell attribute: a cell cannot carry it`,
+      );
+    }
+  }
+}
+
+/** Une suite se parcourt dans l'ordre : elle peut repasser par un décalage. */
+function validateSequence(offsets: ReadonlyArray<Readonly<CellOffset>>): void {
+  if (offsets.length === 0) throw new RangeError("offsets must not be empty");
+  for (const { x, y } of offsets) {
+    if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) {
+      throw new RangeError("offsets must be safe integers");
+    }
+  }
+}
+
+/** Un ensemble de cases : chaque décalage n'y figure qu'une fois. */
+function validateOffsets(offsets: ReadonlyArray<Readonly<CellOffset>>): void {
+  validateSequence(offsets);
+  const keys = new Set<string>();
+  for (const { x, y } of offsets) {
+    const key = `${x},${y}`;
+    if (keys.has(key)) throw new RangeError("offsets must be unique");
+    keys.add(key);
+  }
+}
+
+function validateNeighborCounts(counts: ReadonlyArray<number>): void {
+  const unique = new Set(counts);
+  if (
+    unique.size !== counts.length ||
+    counts.some(
+      (value) => !Number.isSafeInteger(value) || value < 0 || value > 8,
+    )
+  ) {
+    throw new RangeError("neighbor counts must be unique integers from 0 to 8");
+  }
+}
+
+function validateInterval(every: number): void {
+  if (!Number.isSafeInteger(every) || every <= 0) {
+    throw new RangeError("behavior interval must be a positive safe integer");
+  }
+}

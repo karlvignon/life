@@ -1,0 +1,22 @@
+import type { CardId } from "@/server/src/content/cards/Card.type";
+import type { PlayerId } from "@/server/src/content/players";
+import type { ErrorCode } from "@/server/src/contracts/errors";
+import { defineFrameEvents } from "../../Core/Events/FrameEvents";
+
+/**
+ * Ce que l'autorité vient de décider des cartes, tel que le client l'a reçu.
+ * Vit une frame.
+ */
+export type CardFactMap = {
+  "card:played": { playerId: PlayerId; cardId: CardId };
+  "card:play-rejected": {
+    playerId: PlayerId;
+    cardId: CardId;
+    /** Le code de refus du serveur. */
+    reason: ErrorCode;
+  };
+  "card:created": { playerId: PlayerId; cardId: CardId };
+  "card:create-rejected": { playerId: PlayerId; reason: string };
+};
+
+export const CardFacts = defineFrameEvents<CardFactMap>("cards.facts");

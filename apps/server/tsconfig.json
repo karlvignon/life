@@ -1,11 +1,9 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
+    // Pas de DOM : le serveur est typé comme il tourne, hors navigateur.
     "lib": ["ES2020"],
-    "types": ["node"],
-    "allowImportingTsExtensions": false,
-    "noEmit": false,
-    "outDir": "dist"
+    "types": ["node"]
   },
   "include": ["src"]
 }

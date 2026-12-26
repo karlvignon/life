@@ -13,6 +13,8 @@ import {
   type MapRenderSnapshot,
   type MapRenderUpdate,
 } from "../Types/Render.type";
+import { growthInset } from "./GrowthSize";
+import { lifeGaugeHeight, spentLifeColor } from "./LifeGauge";
 
 export class MapRenderer extends Container {
   readonly cellSize: number;
@@ -41,19 +43,6 @@ export class MapRenderer extends Container {
 
   getOverlayLayer(): Container {
     return this.overlayLayer;
-  }
-
-  screenToGrid(
-    globalX: number,
-    globalY: number,
-  ): { x: number; y: number } | null {
-    const local = this.toLocal({ x: globalX, y: globalY });
-    const x = Math.floor(local.x / this.cellSize);
-    const y = Math.floor(local.y / this.cellSize);
-
-    return x >= 0 && y >= 0 && x < this.gridWidth && y < this.gridHeight
-      ? { x, y }
-      : null;
   }
 
   applyUpdate(update: MapRenderUpdate): ReadonlyArray<ChunkCoord> {
@@ -110,15 +99,20 @@ export class MapRenderer extends Container {
     this.backgroundLayer.clear();
 
     const cellSize = this.cellSize;
+    const width = this.gridWidth * cellSize;
+    const height = this.gridHeight * cellSize;
+    if (width === 0 || height === 0) return;
 
-    for (let y = 0; y < this.gridHeight; y++) {
-      for (let x = 0; x < this.gridWidth; x++) {
-        this.backgroundLayer
-          .rect(x * cellSize, y * cellSize, cellSize, cellSize)
-          .fill(DEAD_CELL_COLOR)
-          .stroke({ width: 1, color: DEAD_CELL_BORDER_COLOR });
-      }
+    // Un aplat et un quadrillage : le coût suit le nombre de lignes et de
+    // colonnes, pas le nombre de cases.
+    this.backgroundLayer.rect(0, 0, width, height).fill(DEAD_CELL_COLOR);
+    for (let x = 0; x <= this.gridWidth; x++) {
+      this.backgroundLayer.moveTo(x * cellSize, 0).lineTo(x * cellSize, height);
     }
+    for (let y = 0; y <= this.gridHeight; y++) {
+      this.backgroundLayer.moveTo(0, y * cellSize).lineTo(width, y * cellSize);
+    }
+    this.backgroundLayer.stroke({ width: 1, color: DEAD_CELL_BORDER_COLOR });
   }
 
   private redrawAllChunks(): ReadonlyArray<ChunkCoord> {
@@ -165,9 +159,25 @@ export class MapRenderer extends Container {
           continue;
         }
 
-        graphic
-          .rect(x * cellSize, y * cellSize, cellSize, cellSize)
-          .fill(cell.fillColor);
+        // Une cellule qui pousse occupe un carré centré, plus petit que sa
+        // case.
+        const inset = growthInset(cellSize, cell.growthRatio);
+        const size = cellSize - inset * 2;
+        const left = x * cellSize + inset;
+        const top = y * cellSize + inset;
+        // Jauge de vie : la couleur vive monte du bas du carré sur un fond
+        // assombri qui montre la vie perdue.
+        const gauge = lifeGaugeHeight(size, cell.lifeRatio);
+        if (gauge < size) {
+          graphic
+            .rect(left, top, size, size - gauge)
+            .fill(spentLifeColor(cell.fillColor));
+        }
+        if (gauge > 0) {
+          graphic
+            .rect(left, top + size - gauge, size, gauge)
+            .fill(cell.fillColor);
+        }
       }
     }
 

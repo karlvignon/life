@@ -1,31 +1,4 @@
-import type { PlayerId } from "@/shared/contracts/Player";
-import type { Essence } from "../../Plants/Components/Essences/Essence.component";
-import type { Pattern } from "../../Cards/Factory/PatternFactory/Pattern.component";
-import type { TileDataProperties } from "../Components/TileData.component";
-import type { TileBehavior } from "../../Plants/Components/Behaviors/TileBehavior.component";
-import type { PlaceableRotation } from "../../Cards/Model/Placeable";
-
-export type TileProvenance =
-  | {
-      readonly kind: "player-placement";
-      readonly playerId: PlayerId;
-    }
-  | {
-      readonly kind: "simulation-birth";
-      readonly playerId: PlayerId;
-    };
-
-export interface TileSnapshot {
-  x: number;
-  y: number;
-  alive: boolean;
-  essence: Essence | null;
-  data: TileDataProperties | null;
-  provenance: TileProvenance | null;
-  behaviors: ReadonlyArray<TileBehavior>;
-  rotation: PlaceableRotation;
-  lifeId: string | null;
-}
+import type { MapGridConfig } from "@/server/src/content/mapGrid";
 
 export type HorizontalAlign = "start" | "center" | "end";
 export type VerticalAlign = "start" | "center" | "end";
@@ -40,11 +13,6 @@ export interface TileInfoUiLayoutConfig {
   maxHeight?: number;
 }
 
-export interface ParentLayoutBounds {
-  width: number;
-  height: number;
-}
-
 export const DEFAULT_TILE_INFO_UI_LAYOUT: TileInfoUiLayoutConfig = {
   anchor: { x: 1, y: 0 },
   horizontalAlign: "end",
@@ -54,24 +22,20 @@ export const DEFAULT_TILE_INFO_UI_LAYOUT: TileInfoUiLayoutConfig = {
   maxHeight: 320,
 };
 
-export interface MapConfig {
+export interface MapConfig extends MapGridConfig {
+  /** Taille d'une case à l'écran, en pixels. */
   cellSize?: number;
-  /** Essence appliquée au motif initial. */
-  defaultEssence?: Essence;
-  /** Motif initial placé au centre de la grille au premier layout. */
-  initialPattern?: Pattern;
+}
+
+export interface MapViewConfig {
   tileInfoLayout?: TileInfoUiLayoutConfig;
 }
 
 export const DEFAULT_CELL_SIZE = 16;
 
-export function computeGridSize(
-  viewWidth: number,
-  viewHeight: number,
-  cellSize: number,
-): { gridWidth: number; gridHeight: number } {
-  return {
-    gridWidth: Math.max(0, Math.floor(viewWidth / cellSize)),
-    gridHeight: Math.max(0, Math.floor(viewHeight / cellSize)),
-  };
-}
+/** Vitesse de déplacement de la caméra, en pixels écran par seconde. */
+export const CAMERA_PAN_SPEED = 600;
+/** Facteur de zoom appliqué par seconde de touche maintenue. */
+export const CAMERA_ZOOM_RATE = 2;
+export const CAMERA_MIN_ZOOM = 0.25;
+export const CAMERA_MAX_ZOOM = 4;

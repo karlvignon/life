@@ -5,13 +5,10 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
-import type { Card } from "../Model/Card";
-import {
-  transformToCardViewData,
-  type CardViewData,
-} from "./utils/presentCard.dto";
+import type { Card } from "@/server/src/content/cards/Card";
+import { transformToCardViewData, type CardViewData } from "./presentCard";
 import type { CardEvents } from "../Types/CardUi.type";
-import type { CardId, EssenceFamilyId } from "../Types/CardUi.type";
+import type { CardId } from "@/server/src/content/cards/CardCatalog.type";
 
 export const CARD_VIEW_WIDTH = 150;
 export const CARD_VIEW_HEIGHT = 210;
@@ -56,9 +53,10 @@ export type CardHoverChanged = (
 /** Carte Pixi purement visuelle, alimentee par un snapshot de presentation. */
 export class CardRenderer extends Container {
   private readonly card: Card;
-  private readonly data: CardViewData;
+  private data: CardViewData;
   private readonly events: CardEvents;
   private readonly chrome = new Graphics();
+  private readonly content = new Container();
   private readonly onHoverChanged?: CardHoverChanged;
   private active = false;
   private hovered = false;
@@ -76,23 +74,8 @@ export class CardRenderer extends Container {
     this.onHoverChanged = onHoverChanged;
     this.label = `card:${this.data.id}`;
 
-    const titleText = this.createTitleText();
-    const preview = this.createPatternPreview();
-    const familyText = this.createFamilyText();
-    const { rulesText, flavorText } = this.createRulesText();
-    const footer = this.createFooter();
-    const costText = this.createCostText();
-
-    this.addChild(
-      this.chrome,
-      preview,
-      titleText,
-      familyText,
-      rulesText,
-      flavorText,
-      footer,
-      costText,
-    );
+    this.addChild(this.chrome, this.content);
+    this.rebuildContent();
     this.redrawChrome();
 
     this.eventMode = "static";
@@ -105,10 +88,6 @@ export class CardRenderer extends Container {
 
   getCardId(): CardId {
     return this.data.id;
-  }
-
-  getEssenceId(): EssenceFamilyId {
-    return this.data.familyId;
   }
 
   get width(): number {
@@ -134,14 +113,6 @@ export class CardRenderer extends Container {
 
     this.active = active;
     this.redrawChrome();
-  }
-
-  setAvailable(available: boolean): void {
-    this.visible = available;
-    this.eventMode = available ? "static" : "none";
-    if (!available && this.hovered) {
-      this.setHovered(false, false);
-    }
   }
 
   setHovered(hovered: boolean, notify = true): void {
@@ -175,6 +146,22 @@ export class CardRenderer extends Container {
   private readonly onPointerOut = (): void => {
     this.setHovered(false);
   };
+
+  private rebuildContent(): void {
+    for (const child of this.content.removeChildren()) {
+      child.destroy({ children: true });
+    }
+    const { rulesText, flavorText } = this.createRulesText();
+    this.content.addChild(
+      this.createPatternPreview(),
+      this.createTitleText(),
+      this.createFamilyText(),
+      rulesText,
+      flavorText,
+      this.createFooter(),
+      this.createCostText(),
+    );
+  }
 
   private createTitleText(): Text {
     const title = new Text({
@@ -212,10 +199,10 @@ export class CardRenderer extends Container {
   }
 
   private createFamilyText(): Text {
-    const essenceLabel =
-      this.data.familyLabel === this.data.essence.name
-        ? this.data.familyLabel
-        : `${this.data.familyLabel} · ${this.data.essence.name}`;
+    const essenceLabel = [
+      this.data.familyLabel,
+      ...this.data.assignedEssenceNames,
+    ].join(" · ");
     const family = new Text({
       text: essenceLabel,
       style: {
@@ -252,18 +239,19 @@ export class CardRenderer extends Container {
     const gridHeight = height * cellSize + Math.max(0, height - 1) * gap;
     const startX = PREVIEW_X + (PREVIEW_WIDTH - gridWidth) / 2;
     const startY = PREVIEW_Y + (PREVIEW_HEIGHT - gridHeight) / 2;
-    const livingCells = new Set(
-      this.data.pattern.cells.map(({ x, y }) => `${x}:${y}`),
+    const cellColors = new Map(
+      this.data.pattern.cells.map(({ x, y, color }) => [`${x}:${y}`, color]),
     );
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        const isAlive = livingCells.has(`${x}:${y}`);
+        const cellColor = cellColors.get(`${x}:${y}`);
+        const isAlive = cellColor !== undefined;
         const cellX = startX + x * (cellSize + gap);
         const cellY = startY + y * (cellSize + gap);
         const radius = Math.min(2, cellSize / 4);
         grid.roundRect(cellX, cellY, cellSize, cellSize, radius).fill({
-          color: isAlive ? this.data.essence.color : 0x1e293b,
+          color: cellColor ?? 0x1e293b,
           alpha: isAlive ? 1 : 0.7,
         });
         if (isAlive && cellSize >= 4) {

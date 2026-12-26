@@ -1,17 +1,34 @@
 import { ComponentStore } from "./ComponentStore";
-import type { ComponentType } from "./ComponentType";
+import type { AccessProbe, ComponentType, TagType } from "./ComponentType";
 import { EntityManager } from "./EntityManager";
 import type { EntityId } from "./EntityId";
 import { Query, type QuerySource } from "./Query";
 import { ResourceStore } from "./ResourceStore";
 import { CommandBuffer } from "./CommandBuffer";
 
+type RemovalObserver = (entity: EntityId, component: unknown) => void;
+
 export class World implements QuerySource {
   readonly entities = new EntityManager();
   readonly resources = new ResourceStore();
 
   private readonly componentStores = new Map<symbol, ComponentStore<unknown>>();
+  private readonly removalObservers = new Map<symbol, RemovalObserver[]>();
   private queryDepth = 0;
+  private probe: AccessProbe | null = null;
+
+  /**
+   * Sonde d'accès de test : note chaque composant ou ressource touché.
+   * Null en jeu.
+   */
+  get accessProbe(): AccessProbe | null {
+    return this.probe;
+  }
+
+  set accessProbe(probe: AccessProbe | null) {
+    this.probe = probe;
+    this.resources.accessProbe = probe;
+  }
 
   createEntity(): EntityId {
     this.assertStructuralMutationAllowed();
@@ -23,9 +40,19 @@ export class World implements QuerySource {
     if (!this.entities.destroy(entity)) {
       return false;
     }
-    for (const store of this.componentStores.values()) {
+    const removed: Array<() => void> = [];
+    for (const [key, store] of this.componentStores) {
+      const observers = this.removalObservers.get(key);
+      if (observers && store.has(entity)) {
+        const component = store.get(entity);
+        removed.push(() => {
+          for (const observer of observers) observer(entity, component);
+        });
+      }
       store.delete(entity);
     }
+    // L'entité a entièrement disparu quand ses observateurs réagissent.
+    for (const notify of removed) notify();
     return true;
   }
 
@@ -34,6 +61,7 @@ export class World implements QuerySource {
     type: ComponentType<T>,
     component: T,
   ): void {
+    this.probe?.note(type, "write");
     this.assertEntityExists(entity);
     const store = this.getOrCreateStore(type);
     if (!store.has(entity)) {
@@ -43,19 +71,50 @@ export class World implements QuerySource {
   }
 
   removeComponent<T>(entity: EntityId, type: ComponentType<T>): boolean {
+    this.probe?.note(type, "write");
     const store = this.getStore(type);
     if (!store?.has(entity)) {
       return false;
     }
     this.assertStructuralMutationAllowed();
-    return store.delete(entity);
+    const component = store.get(entity) as T;
+    store.delete(entity);
+    for (const observer of this.removalObservers.get(type.key) ?? []) {
+      observer(entity, component);
+    }
+    return true;
+  }
+
+  addTag(entity: EntityId, tag: TagType): void {
+    this.addComponent(entity, tag, true);
+  }
+
+  /**
+   * Réagit au retrait d'un composant, y compris par destruction de son
+   * entité : nettoyage, désinscription. L'observateur s'exécute au moment du
+   * retrait, donc au flush pour une commande différée. Renvoie de quoi se
+   * désabonner.
+   */
+  observeRemoved<T>(
+    type: ComponentType<T>,
+    observer: (entity: EntityId, component: T) => void,
+  ): () => void {
+    const observers = this.removalObservers.get(type.key) ?? [];
+    this.removalObservers.set(type.key, observers);
+    observers.push(observer as RemovalObserver);
+    return () => {
+      const index = observers.indexOf(observer as RemovalObserver);
+      if (index >= 0) observers.splice(index, 1);
+    };
   }
 
   hasComponent<T>(entity: EntityId, type: ComponentType<T>): boolean {
+    this.probe?.note(type, "read");
     return this.getStore(type)?.has(entity) ?? false;
   }
 
   getComponent<T>(entity: EntityId, type: ComponentType<T>): T | undefined {
+    this.probe?.note(type, "read");
     return this.getStore(type)?.get(entity);
   }
 
@@ -75,6 +134,7 @@ export class World implements QuerySource {
     if (types.length === 0) {
       throw new Error("A query needs at least one component type");
     }
+    if (this.probe) for (const type of types) this.probe.note(type, "read");
     return new Query(this, types);
   }
 
@@ -111,6 +171,7 @@ export class World implements QuerySource {
       store.clear();
     }
     this.componentStores.clear();
+    this.removalObservers.clear();
     this.resources.clear();
   }
 

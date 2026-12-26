@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { toBehaviorInstance } from "../../content/behaviorInstances";
 import { CARD_POWERS, SPORE_POWER } from "../../content/cards/CardPower";
 import {
@@ -39,6 +39,17 @@ import {
 import { syncMatch } from "./match.sync";
 import { readEngine, readSchema } from "./Testing/readMatch";
 import { createSchemaLink } from "./Testing/schemaLink";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "../../content/cards/CardCostTable",
+  () => import("../../content/Testing/ruleCardCosts"),
+);
+vi.mock("../../content/cards/Card.catalog", async (original) =>
+  (await import("../../content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 const ADA = "account-ada";
 const BOB = "account-bob";

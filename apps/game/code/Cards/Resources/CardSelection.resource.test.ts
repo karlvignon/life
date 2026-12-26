@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CARD_DEFINITIONS } from "@/server/src/content/cards/Card.catalog";
 import {
   declaredSeedRange,
@@ -7,6 +7,17 @@ import {
 import { createEssenceCatalog } from "../../Plants/main";
 import { CardCatalog } from "./CardCatalog.resource";
 import { CardSelection } from "./CardSelection.resource";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "@/server/src/content/cards/CardCostTable",
+  () => import("@/server/src/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/server/src/content/cards/Card.catalog", async (original) =>
+  (await import("@/server/src/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 function positions(cells: ReadonlyArray<{ x: number; y: number }> = []) {
   return cells.map(({ x, y }) => ({ x, y }));

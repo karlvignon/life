@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppFlow, type AppScreen } from "@/game/code/App/AppFlow";
 import { GameClient } from "@/game/code/App/GameClient";
 import { FakePlatform } from "@/game/code/Core/Runtime/FakePlatform";
@@ -51,6 +51,17 @@ import {
   worldStateOf,
   type ComparableGame,
 } from "../Net/worldState";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "@/server/src/content/cards/CardCostTable",
+  () => import("@/server/src/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/server/src/content/cards/Card.catalog", async (original) =>
+  (await import("@/server/src/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 const SMALL = { ...DEFAULT_LOBBY_CONFIG, gridWidth: 12, gridHeight: 12 };
 const SOLO: LobbyConfig = { ...SMALL, teamCount: 1, playersPerTeam: 1 };

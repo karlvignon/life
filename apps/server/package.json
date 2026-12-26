@@ -8,8 +8,7 @@
     "dev": "LIFE_DEV=1 tsx watch src/index.ts",
     "start": "node dist/index.js",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "LIFE_DEV=1 tsx src/migrate.ts",
-    "engine:record": "tsx src/engine/Testing/recordReference.ts"
+    "db:migrate": "LIFE_DEV=1 tsx src/migrate.ts"
   },
   "dependencies": {
     "@colyseus/auth": "0.18.6",

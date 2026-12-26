@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GameClient } from "@/game/code/App/GameClient";
 import { PreSimulationStage } from "@/game/code/Core/Contracts/Simulation.contract";
 import { RecordingScheduler } from "@/game/code/Core/ECS/Testing/AccessRecorder";
@@ -9,6 +9,17 @@ import { GameRuntime } from "@/game/code/Core/Runtime/GameRuntime";
 import { LocalSession } from "../LocalSession";
 import { BUSY_GAME, BUSY_SCRIPT, BUSY_SCRIPT_TICKS } from "../Net/busyGame";
 import { SERVICE_COVERAGE } from "./serviceCoverage";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "@/server/src/content/cards/CardCostTable",
+  () => import("@/server/src/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/server/src/content/cards/Card.catalog", async (original) =>
+  (await import("@/server/src/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 /**
  * Contrat de frame du client : l'ordre de ses systèmes, la façon dont il est

@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import type { ErrorCode } from "../../contracts/errors";
-import { CARD_COST } from "../../content/cards/CardCost";
+import { CARD_COST, cellCost } from "../../content/cards/CardCost";
 import { CARD_POWERS } from "../../content/cards/CardPower";
 import {
   CUSTOM_CARD_GRID_SIZE,
@@ -77,7 +77,7 @@ describe("createCard", () => {
     // Le catalogue de la partie la connaît, au coût recalculé de son dessin.
     const card = matchContent(engine.state).cards.getCard("card:abc")!;
     expect(card.label).toBe("Ma carte");
-    expect(card.staminaCost).toBe(CELLS.length * CARD_COST.cell);
+    expect(card.staminaCost).toBe(cellCost("mushroom") + cellCost("flora"));
   });
 
   it("garde sa propre copie du dessin", () => {

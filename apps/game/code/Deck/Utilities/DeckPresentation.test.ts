@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_COST } from "@/server/src/content/cards/CardCost";
+import { cellCost } from "@/server/src/content/cards/CardCost";
 import {
   customCardCost,
   type CustomCardDraft,
@@ -101,7 +101,7 @@ describe("presentDeck", () => {
         removable: true,
       },
     ]);
-    expect(view.ownCards[0]!.cost).toBe(OWN.cells.length * CARD_COST.cell);
+    expect(view.ownCards[0]!.cost).toBe(OWN.cells.length * cellCost("flora"));
   });
 
   it("lets no card in once the deck is full, but any card out", () => {
@@ -135,8 +135,13 @@ describe("presentDeck", () => {
     expect(presentDeck(state()).save.enabled).toBe(false);
     expect(presentDeck(state({ deck: changed })).save.enabled).toBe(true);
     // Le même deck dans un autre ordre est un autre deck.
+    const collection = { cards: [OWN], deck: ids.slice(0, 2) };
+    const reversed = [...collection.deck].reverse();
     expect(
-      presentDeck(state({ deck: [...DEFAULT_DECK].reverse() })).save.enabled,
+      presentDeck(state({ collection, deck: collection.deck })).save.enabled,
+    ).toBe(false);
+    expect(
+      presentDeck(state({ collection, deck: reversed })).save.enabled,
     ).toBe(true);
   });
 

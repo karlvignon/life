@@ -106,7 +106,9 @@ export class Card {
   /** Toujours calculé depuis le contenu de la carte, jamais déclaré. */
   get staminaCost(): number {
     return computeCardCost({
-      cellCount: this.pattern.getCells().length,
+      cellFamilyIds: this.pattern
+        .getCells()
+        .map(({ essence }) => essence.familyId),
       assignedEssenceCount: this.assignedEssences.length,
       powerCount: this.config.powerCount ?? 0,
     });

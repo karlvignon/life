@@ -51,8 +51,8 @@ const CROSS_NEIGHBORS: ReadonlyArray<CardEffectTarget> = Object.freeze([
 
 // Valeurs des pouvoirs : chacune sert à la fois à l'effet et à son texte de
 // règle, qui ne peut donc pas annoncer autre chose que ce qui s'applique.
-const POISON_DAMAGE = 10;
-const EXPLOSIVE_DAMAGE = 100;
+export const POISON_DAMAGE = 1;
+export const EXPLOSIVE_DAMAGE = 12;
 const DUPLICATION_GENERATIONS = 2;
 const HEAL_PERIOD_IN_CYCLES = 10;
 const HEAL_AMOUNT = 5;

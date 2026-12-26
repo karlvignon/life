@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GameClient } from "@/game/code/App/GameClient";
 import { ModifierStoreResource } from "@/game/code/Attributes/main";
 import {
@@ -66,13 +66,17 @@ import {
   DEFAULT_CARD_SEED_RANGE_VALUE,
 } from "@/server/src/content/cards/Card.catalog";
 import { SELECTABLE_ESSENCE_FAMILY_IDS } from "@/server/src/content/cards/CardCatalog";
-import { CARD_COST } from "@/server/src/content/cards/CardCost";
+import { CARD_COST, cellCost } from "@/server/src/content/cards/CardCost";
 import {
   CARD_POWERS,
   DUPLICATION_POWER,
+  EXPLOSIVE_DAMAGE,
+  POISON_DAMAGE,
   POISON_POWER,
 } from "@/server/src/content/cards/CardPower";
 import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
+import { COLD_DAMAGE } from "@/server/src/content/catalogs/builtinBehaviors";
+import { FAMILY_LIFE } from "@/server/src/content/essences";
 import { FIXTURE_SPAWN_CARD } from "@/server/src/content/cards/Fixture/spawn.card";
 import { TURNING_MUSHROOM_CARD } from "@/server/src/content/cards/Mushroom/turning-mushroom.card";
 import {
@@ -88,6 +92,17 @@ import type { PlayerSeed } from "@/server/src/engine/player/player";
 import { computeSeasonalWeather } from "@/server/src/engine/weather/weather";
 import { LocalSession, type LocalSessionOptions } from "../LocalSession";
 import { SERVICE_COVERAGE } from "./serviceCoverage";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "@/server/src/content/cards/CardCostTable",
+  () => import("@/server/src/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/server/src/content/cards/Card.catalog", async (original) =>
+  (await import("@/server/src/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 const CELL_SIZE = 16;
 const GRID = { gridWidth: 20, gridHeight: 15 };
@@ -349,7 +364,7 @@ describe("a whole game without a renderer", () => {
       teamId: "blue",
     });
     expect(game.cellCount()).toBe(1);
-    expect(game.costOf("mushroom:start")).toBe(CARD_COST.cell);
+    expect(game.costOf("mushroom:start")).toBe(cellCost("mushroom"));
     expect(game.stamina()).toBe(100 - game.costOf("mushroom:start"));
   });
 
@@ -411,8 +426,10 @@ describe("a whole game without a renderer", () => {
 
   it("rejects a card the player cannot afford, unless costs are disabled", () => {
     // Juste assez pour la carte START, pas pour la croix qui suit.
-    const game = createGame({ player: { initialStamina: 2 * CARD_COST.cell } });
-    const afterStart = 2 * CARD_COST.cell - game.costOf("tree:start");
+    const game = createGame({
+      player: { initialStamina: 2 * cellCost("tree") },
+    });
+    const afterStart = 2 * cellCost("tree") - game.costOf("tree:start");
     expect(game.costOf("tree:five-cell-cross")).toBeGreaterThan(afterStart);
     game.selectCard("tree:start");
     game.clickCell(5, 5);
@@ -770,7 +787,7 @@ describe("a whole game without a renderer", () => {
     expect(game.cellCount()).toBe(1 + parents.length);
     expect(game.cellAt(9 + birth.x, 5 + birth.y)).toBeNull();
     expect(game.costOf("flora:flora-birth")).toBe(
-      parents.length * CARD_COST.cell,
+      parents.length * cellCost("flora"),
     );
     expect(game.stamina()).toBe(
       100 - game.costOf("flora:start") - game.costOf("flora:flora-birth"),
@@ -866,7 +883,7 @@ describe("a whole game without a renderer", () => {
         },
       ],
     });
-    const cost = 3 * CARD_COST.cell + CARD_COST.assignedEssence;
+    const cost = 3 * cellCost("mushroom") + CARD_COST.assignedEssence;
     expect(game.costOf("custom:sprout-line")).toBe(cost);
 
     game.selectCard("mushroom:start");
@@ -939,7 +956,11 @@ describe("a whole game without a renderer", () => {
     const game = createGame(MIXED_CARD_GAME);
     // Les essences de famille sont gratuites, quelle que soit la famille.
     const cost =
-      4 * CARD_COST.cell + CARD_COST.assignedEssence + CARD_COST.power;
+      2 * cellCost("mushroom") +
+      cellCost("flora") +
+      cellCost("tree") +
+      CARD_COST.assignedEssence +
+      CARD_COST.power;
     expect(game.costOf("custom:mixed")).toBe(cost);
     expect(game.cardInHand("custom:mixed")).toMatchObject({
       // La carte prend la famille de sa première cellule.
@@ -1037,16 +1058,11 @@ describe("a whole game without a renderer", () => {
     }
   });
 
-  it("deals each player a birth pattern card per family, the toxic bloom and the spore trail, not the spawn card", () => {
+  it("deals each player the cards marked for the starting hand, not the spawn card", () => {
     const game = createGame({ initialHand: undefined });
 
-    expect(STARTING_HAND).toEqual([
-      "mushroom:mushroom-birth",
-      "flora:flora-birth",
-      "flora:toxic-bloom",
-      "flora:spore-trail",
-      "tree:tree-birth",
-    ]);
+    expect(STARTING_HAND).toContain("tree:tree-birth");
+    expect(STARTING_HAND).not.toContain("fixture:spawn");
     for (const playerId of [DEFAULT_PLAYER_ID, THIRD_LOCAL_PLAYER_ID]) {
       expect(game.hand(playerId).cardIds).toEqual(STARTING_HAND);
     }
@@ -1063,7 +1079,7 @@ describe("a whole game without a renderer", () => {
   it("uses up the spawn card once placed, and opens the map to the other cards", () => {
     const game = createGame({ initialHand: OPENING_HAND });
     const spawnCost = game.costOf("fixture:spawn");
-    expect(spawnCost).toBe(CARD_COST.cell);
+    expect(spawnCost).toBe(cellCost("fixture"));
 
     // Sans portée préalable : la cellule tombe au centre de la grille 3×3.
     game.selectCard("fixture:spawn");
@@ -1188,7 +1204,7 @@ describe("a whole game without a renderer", () => {
     emit("card-creator:cell", { x: 3, y: 3 });
     emit("card-creator:cell", { x: 3, y: 3 });
     game.frame();
-    const cost = 3 * CARD_COST.cell + CARD_COST.assignedEssence;
+    const cost = 3 * cellCost("mushroom") + CARD_COST.assignedEssence;
     expect(creator.cost).toBe(cost);
 
     emit("card-creator:validate", undefined);
@@ -1223,7 +1239,7 @@ describe("a whole game without a renderer", () => {
     game.act();
     expect(game.cardInHand("custom:2")).toMatchObject({
       familyId: "tree",
-      staminaCost: CARD_COST.cell,
+      staminaCost: cellCost("tree"),
     });
   });
 
@@ -1255,7 +1271,7 @@ describe("a whole game without a renderer", () => {
       { x: 3, y: 0, familyId: "flora", powerIds: [POISON_POWER.id] },
     ]);
     // Le pouvoir est payé une fois, pour deux cellules qui le portent.
-    const cost = 4 * CARD_COST.cell + CARD_COST.power;
+    const cost = cellCost("mushroom") + 3 * cellCost("flora") + CARD_COST.power;
     expect(creator.cost).toBe(cost);
 
     step("card-creator:validate", undefined);
@@ -1276,7 +1292,7 @@ describe("a whole game without a renderer", () => {
     expect(game.behaviorIdsAt(8, 6)).toContain(poisonId);
     expect(game.behaviorIdsAt(9, 6)).toContain(poisonId);
 
-    // Le poison de la cellule agit : 10 dégâts par cycle sur ses voisines.
+    // Le poison de la cellule agit à chaque cycle sur ses voisines.
     const life = (x: number, y: number) =>
       game.world.requireComponent(
         game.world.resources
@@ -1286,7 +1302,7 @@ describe("a whole game without a renderer", () => {
       ).life;
     const before = life(7, 6);
     game.advanceCycles(1);
-    expect(life(7, 6)).toBe(before - 10);
+    expect(life(7, 6)).toBe(before - POISON_DAMAGE);
   });
 
   it("creates nothing while the card is incomplete, cancelled or never opened", () => {
@@ -1437,10 +1453,11 @@ describe("a whole game without a renderer", () => {
     const lifeAt = (x: number, y: number) =>
       componentAt(game, x, y, VitalityComponentType).life;
     const full = lifeAt(5, 5);
+    const flora = lifeAt(7, 5);
 
     // Le poison frappe ses deux voisines ; la Fixture annule tous ses dégâts.
     game.advanceCycles(3);
-    expect(lifeAt(7, 5)).toBe(full - 30);
+    expect(lifeAt(7, 5)).toBe(flora - 3 * POISON_DAMAGE);
     expect(lifeAt(5, 5)).toBe(full);
   });
 
@@ -1487,11 +1504,11 @@ describe("a whole game without a renderer", () => {
     game.advanceCycles(1);
     expect(lifeOfNeighbor()).toBe(full);
 
-    // Adulte au cycle 2, il retire 10 points de vie par cycle.
+    // Adulte au cycle 2, il frappe à chaque cycle.
     game.advanceCycles(1);
-    expect(lifeOfNeighbor()).toBe(full - 10);
+    expect(lifeOfNeighbor()).toBe(full - POISON_DAMAGE);
     game.advanceCycles(1);
-    expect(lifeOfNeighbor()).toBe(full - 20);
+    expect(lifeOfNeighbor()).toBe(full - 2 * POISON_DAMAGE);
   });
 
   it("gives no death effect to a cell that dies while growing", () => {
@@ -1515,10 +1532,10 @@ describe("a whole game without a renderer", () => {
       game.clickCell(9, 5);
       game.advanceCycles(explosiveAge);
 
-      // Le prochain coup de poison (10 dégâts) l'achève : sa vie est forcée
+      // Le prochain coup de poison l'achève : sa vie est forcée
       // dans le moteur, le client la découvre avec sa mort.
       const { board } = game.session.engine.state;
-      board.cells.get(5 * board.width + 8)!.life = 10;
+      board.cells.get(5 * board.width + 8)!.life = POISON_DAMAGE;
       game.advanceCycles(1);
       expect(game.cellAt(8, 5)).toBeNull();
       return game;
@@ -1531,10 +1548,14 @@ describe("a whole game without a renderer", () => {
     const witness = componentAt(young, 9, 5, VitalityComponentType);
     expect(witness.life).toBe(witness.maximumLife);
 
-    // Morte adulte : l'explosion emporte ses deux voisines.
+    // Morte adulte : l'explosion frappe ses deux voisines.
     const adult = killExplosive(GROWTH);
-    expect(adult.cellAt(7, 5)).toBeNull();
-    expect(adult.cellAt(9, 5)).toBeNull();
+    const left = FAMILY_LIFE.flora! - EXPLOSIVE_DAMAGE;
+    for (const x of [7, 9]) {
+      if (left <= 0) expect(adult.cellAt(x, 5)).toBeNull();
+      else
+        expect(componentAt(adult, x, 5, VitalityComponentType).life).toBe(left);
+    }
   });
 
   it("holds the birth effect of a cell until it is grown, then applies it once", () => {
@@ -1654,11 +1675,21 @@ describe("a whole game without a renderer", () => {
     game.advanceCycles(9);
     expect(extraction.pendingUpdate).toBeNull();
 
-    // Au cycle 10, le froid (< 25 °C) retire 10 points de vie au champignon.
+    // Au cycle 10, le froid (< 25 °C) blesse le champignon.
     game.advanceCycles(1);
     expect(extraction.pendingUpdate).toMatchObject({
       kind: "delta",
-      delta: { changedCells: [{ x: 5, y: 5, alive: true, lifeRatio: 0.9 }] },
+      delta: {
+        changedCells: [
+          {
+            x: 5,
+            y: 5,
+            alive: true,
+            lifeRatio:
+              (FAMILY_LIFE.mushroom! - COLD_DAMAGE) / FAMILY_LIFE.mushroom!,
+          },
+        ],
+      },
     });
   });
 
@@ -1671,7 +1702,10 @@ describe("a whole game without a renderer", () => {
     game.clickCell(9, 6);
     extraction.pendingUpdate = null;
 
-    // Le poison retire 10 points de vie par cycle aux 8 cases voisines.
+    // Le poison frappe à chaque cycle les 8 cases voisines.
+    const life = FAMILY_LIFE.flora!;
+    const cyclesToDie = Math.ceil(life / POISON_DAMAGE);
+    expect(cyclesToDie).toBeGreaterThan(3);
     game.advanceCycles(2);
     const update = extraction.pendingUpdate as MapRenderUpdate | null;
     expect(update?.kind).toBe("delta");
@@ -1679,20 +1713,30 @@ describe("a whole game without a renderer", () => {
       update?.kind === "delta"
         ? update.delta.changedCells.find(({ x, y }) => x === 8 && y === 6)
         : undefined;
-    expect(start).toMatchObject({ alive: true, lifeRatio: 0.8 });
+    expect(start).toMatchObject({
+      alive: true,
+      lifeRatio: (life - 2 * POISON_DAMAGE) / life,
+    });
 
     extraction.pendingUpdate = null;
     game.advanceCycles(1);
     expect(extraction.pendingUpdate).toMatchObject({
       kind: "delta",
       delta: {
-        changedCells: [{ x: 8, y: 6, alive: true, lifeRatio: 0.7 }],
+        changedCells: [
+          {
+            x: 8,
+            y: 6,
+            alive: true,
+            lifeRatio: (life - 3 * POISON_DAMAGE) / life,
+          },
+        ],
       },
     });
 
     // À 0 point de vie, la case est extraite comme morte.
     extraction.pendingUpdate = null;
-    game.advanceCycles(7);
+    game.advanceCycles(cyclesToDie - 3);
     expect(game.cellAt(8, 6)).toBeNull();
     const last = extraction.pendingUpdate as MapRenderUpdate | null;
     expect(

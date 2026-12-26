@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { DECK_SIZE, DEFAULT_DECK } from "../deck";
+import { FAMILY_LIFE } from "../essences";
+import { createMatchContent } from "../matchContent";
+import { CARD_DEFINITIONS, ESSENCE_DEFINITIONS } from "./Card.catalog";
+import { CARD_COST, cellCost, countCardPowers } from "./CardCost";
+import { CardCatalog } from "./CardCatalog";
+
+/** Le contenu du jeu tel qu'il est livré, avec son vrai barème. */
+describe("cards of the game", () => {
+  const { essences } = createMatchContent();
+  const catalog = new CardCatalog(essences, {
+    selectableFamilyIds: ESSENCE_DEFINITIONS.map(({ id }) => id),
+  });
+
+  it("cost what their content is worth, never above the maximum", () => {
+    for (const definition of CARD_DEFINITIONS) {
+      const card = catalog.getCard(definition.id)!;
+      const cells = card.pattern
+        .getCells()
+        .reduce((sum, { essence }) => sum + cellCost(essence.familyId), 0);
+      expect(card.staminaCost, card.id).toBe(
+        cells +
+          card.assignedEssences.length * CARD_COST.assignedEssence +
+          countCardPowers(definition.behaviors, definition.pattern?.cells) *
+            CARD_COST.power,
+      );
+      expect(card.staminaCost, card.id).toBeGreaterThan(0);
+      expect(card.staminaCost, card.id).toBeLessThanOrEqual(CARD_COST.maximum);
+    }
+  });
+
+  it("give a new player a deck to start with", () => {
+    expect(DEFAULT_DECK.length).toBeGreaterThan(0);
+    expect(DEFAULT_DECK.length).toBeLessThanOrEqual(DECK_SIZE);
+  });
+
+  it("put cells on the map with the life of their family, whatever their essence", () => {
+    const families = new Set<string>();
+    for (const card of catalog.cards) {
+      for (const { essence } of card.pattern.getCells()) {
+        const life = FAMILY_LIFE[essence.familyId];
+        if (life === undefined) continue;
+        families.add(essence.familyId);
+        expect(essence.initialState, essence.id).toMatchObject({
+          life,
+          maximumLife: life,
+        });
+      }
+    }
+    expect([...families].sort()).toEqual(Object.keys(FAMILY_LIFE).sort());
+  });
+});

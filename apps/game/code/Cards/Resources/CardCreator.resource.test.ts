@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_COST } from "@/server/src/content/cards/CardCost";
+import { CARD_COST, cellCost } from "@/server/src/content/cards/CardCost";
 import {
   cardPowersOfFamily,
   EXPLOSIVE_POWER,
@@ -42,12 +42,12 @@ describe("CardCreator", () => {
       { x: 1, y: 2, familyId: "mushroom" },
       { x: 3, y: 0, familyId: "mushroom" },
     ]);
-    expect(creator.cost).toBe(2 * CARD_COST.cell);
+    expect(creator.cost).toBe(2 * cellCost("mushroom"));
     expect(creator.issues).toEqual([]);
 
     creator.toggleCell(1, 2);
     expect(creator.cells).toEqual([{ x: 3, y: 0, familyId: "mushroom" }]);
-    expect(creator.cost).toBe(CARD_COST.cell);
+    expect(creator.cost).toBe(cellCost("mushroom"));
   });
 
   it("places no cell before a family is picked", () => {
@@ -72,12 +72,14 @@ describe("CardCreator", () => {
       { x: 1, y: 0, familyId: "mushroom", essenceId: "mushroom-sprout" },
       { x: 2, y: 0, familyId: "mushroom", essenceId: "mushroom-sprout" },
     ]);
-    expect(creator.cost).toBe(3 * CARD_COST.cell + CARD_COST.assignedEssence);
+    expect(creator.cost).toBe(
+      3 * cellCost("mushroom") + CARD_COST.assignedEssence,
+    );
 
     // Sans case qui la porte, l'essence n'est plus payée.
     creator.toggleCell(1, 0);
     creator.toggleCell(2, 0);
-    expect(creator.cost).toBe(CARD_COST.cell);
+    expect(creator.cost).toBe(cellCost("mushroom"));
 
     creator.selectEssence(null);
     creator.toggleCell(3, 3);
@@ -107,8 +109,16 @@ describe("CardCreator", () => {
       { x: 1, y: 0, familyId: "flora" },
       { x: 2, y: 0, familyId: "tree" },
     ]);
-    expect(creator.cost).toBe(3 * CARD_COST.cell + CARD_COST.assignedEssence);
-    expect(creator.issues).toEqual([]);
+    expect(creator.cost).toBe(
+      cellCost("mushroom") +
+        cellCost("flora") +
+        cellCost("tree") +
+        CARD_COST.assignedEssence,
+    );
+    // Le prix suit le barème : seul le dessin est jugé ici.
+    expect(creator.issues.filter((issue) => issue !== "over-budget")).toEqual(
+      [],
+    );
   });
 
   it("gives new cells the selected powers, each charged once for the card", () => {
@@ -140,7 +150,7 @@ describe("CardCreator", () => {
       },
       { x: 0, y: 1, ...flora },
     ]);
-    expect(creator.cost).toBe(5 * CARD_COST.cell + 2 * CARD_COST.power);
+    expect(creator.cost).toBe(5 * cellCost("flora") + 2 * CARD_COST.power);
 
     // Sans cellule qui le porte, un pouvoir n'est plus payé.
     creator.selectFamily("mushroom");
@@ -149,7 +159,7 @@ describe("CardCreator", () => {
     creator.togglePower(POISON_POWER.id);
     creator.togglePower(EXPLOSIVE_POWER.id);
     creator.toggleCell(3, 0);
-    expect(creator.cost).toBe(4 * CARD_COST.cell + CARD_COST.power);
+    expect(creator.cost).toBe(4 * cellCost("flora") + CARD_COST.power);
   });
 
   it("replaces a cell that differs from the selection, and removes it otherwise", () => {
@@ -285,7 +295,7 @@ describe("presentCardCreator", () => {
     ]);
     expect(view).toMatchObject({
       familySelected: true,
-      cost: CARD_COST.cell + CARD_COST.assignedEssence,
+      cost: cellCost("mushroom") + CARD_COST.assignedEssence,
       hint: "",
       canCreate: true,
     });

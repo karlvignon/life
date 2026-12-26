@@ -12,6 +12,9 @@ export const FAMILY_BIRTH_BEHAVIOR_ID = "family-birth";
 /** Annule tous les dégâts subis : porté par les Fixtures. */
 export const FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID = "fixture-damage-immunity";
 
+/** Vie que le froid retire à un champignon, à chaque coup. */
+export const COLD_DAMAGE = 1;
+
 export const BUILTIN_BEHAVIOR_DEFINITIONS: ReadonlyArray<BehaviorDefinition> = [
   {
     id: "conway-b3-s23",
@@ -62,7 +65,7 @@ export const BUILTIN_BEHAVIOR_DEFINITIONS: ReadonlyArray<BehaviorDefinition> = [
     inheritableScore: 0,
     thresholdDegrees: 25,
     every: 10,
-    lifeLoss: 10,
+    lifeLoss: COLD_DAMAGE,
   },
   {
     id: "tree-temperature-aura",

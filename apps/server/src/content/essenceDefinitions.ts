@@ -1,5 +1,5 @@
 import { clampAttribute } from "./attributes";
-import type { EssenceId } from "./essences";
+import { DEFAULT_LIFE, FAMILY_LIFE, type EssenceId } from "./essences";
 
 export interface InitialCellState {
   readonly life: number;
@@ -44,17 +44,19 @@ export function defineEssence(
     modifierBehaviorIds?: ReadonlyArray<string>;
   }>,
 ): Readonly<EssenceDefinition> {
+  const familyId = input.familyId ?? input.id;
+  const familyLife = FAMILY_LIFE[familyId] ?? DEFAULT_LIFE;
   const definition: EssenceDefinition = {
     id: input.id,
-    familyId: input.familyId ?? input.id,
+    familyId,
     priority: input.priority ?? 0,
     name: input.name,
     color: input.color,
     reproductionCost: input.reproductionCost ?? 1,
     assignable: input.assignable ?? false,
     initialState: {
-      life: input.initialState?.life ?? 100,
-      maximumLife: input.initialState?.maximumLife ?? 100,
+      life: input.initialState?.life ?? familyLife,
+      maximumLife: input.initialState?.maximumLife ?? familyLife,
       reproductionPoints: input.initialState?.reproductionPoints ?? 10,
     },
     evolutionBehaviorIds: [...(input.evolutionBehaviorIds ?? [])],

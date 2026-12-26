@@ -1,21 +1,9 @@
 import type { AttributeId } from "../attributes";
 import type { EssenceId } from "../essences";
 import type { CardBehaviorDefinition } from "./Card.type";
+import { CARD_COST } from "./CardCostTable";
 
-/**
- * Barème unique du coût en stamina d'une carte. Aucune carte ne déclare son
- * coût : il est toujours calculé depuis son contenu avec ces valeurs.
- */
-export const CARD_COST = Object.freeze({
-  /** Chaque cellule posée sur le motif. */
-  cell: 5,
-  /** Chaque essence assignée à la carte, en plus des essences de famille. */
-  assignedEssence: 20,
-  /** Chaque pouvoir de carte (voir CARD_POWER_BEHAVIOR_KINDS). */
-  power: 20,
-  /** Coût au-delà duquel une carte est refusée. */
-  maximum: 100,
-});
+export { CARD_COST };
 
 /**
  * Comportements de carte comptés comme un pouvoir payant. Les autres (semis à
@@ -35,20 +23,26 @@ export const FREE_CARD_ATTRIBUTES: ReadonlyArray<AttributeId> = Object.freeze([
   "seedRange",
 ]);
 
+/** Prix d'une cellule de cette famille. */
+export function cellCost(familyId: string): number {
+  return CARD_COST.cells[familyId] ?? CARD_COST.otherCell;
+}
+
 export interface CardCostInput {
-  readonly cellCount: number;
+  /** Famille de chaque cellule du motif : chacune se paie, même répétée. */
+  readonly cellFamilyIds: ReadonlyArray<string>;
   readonly assignedEssenceCount?: number;
   readonly powerCount?: number;
 }
 
 /** Une carte vide coûte 0 : la création part de là. */
 export function computeCardCost({
-  cellCount,
+  cellFamilyIds,
   assignedEssenceCount = 0,
   powerCount = 0,
 }: CardCostInput): number {
   return (
-    cellCount * CARD_COST.cell +
+    cellFamilyIds.reduce((sum, familyId) => sum + cellCost(familyId), 0) +
     assignedEssenceCount * CARD_COST.assignedEssence +
     powerCount * CARD_COST.power
   );

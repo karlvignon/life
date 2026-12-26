@@ -55,7 +55,7 @@ export type CustomCardIssue =
 /** Coût courant du brouillon : 0 tant qu'aucune cellule n'est posée. */
 export function customCardCost(draft: CustomCardDraft): number {
   return computeCardCost({
-    cellCount: draft.cells.length,
+    cellFamilyIds: draft.cells.map(({ familyId }) => familyId),
     assignedEssenceCount: assignedEssenceIds(draft.cells, FAMILY_ESSENCE_IDS)
       .length,
     powerCount: new Set(draft.cells.flatMap(({ powerIds }) => powerIds ?? []))

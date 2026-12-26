@@ -4,6 +4,7 @@ import { DEFAULT_CARD_SEED_RANGE_VALUE } from "./Card.catalog";
 import {
   assignedEssenceIds,
   CARD_COST,
+  cellCost,
   computeCardCost,
   countCardPowers,
   FREE_CARD_ATTRIBUTES,
@@ -57,18 +58,26 @@ function gridCells(count: number) {
   );
 }
 
+/** Ce que le dessin a de faux, son prix mis à part : il suit le barème. */
+function drawingIssues(card: CustomCardDraft) {
+  return customCardIssues(card).filter((issue) => issue !== "over-budget");
+}
+
 describe("computeCardCost", () => {
   it("starts at zero and adds up cells, assigned essences and powers", () => {
-    expect(computeCardCost({ cellCount: 0 })).toBe(0);
-    expect(computeCardCost({ cellCount: 3 })).toBe(3 * CARD_COST.cell);
+    expect(computeCardCost({ cellFamilyIds: [] })).toBe(0);
+    // Chaque cellule se paie au prix de sa famille, même répétée.
+    expect(
+      computeCardCost({ cellFamilyIds: ["mushroom", "flora", "mushroom"] }),
+    ).toBe(2 * cellCost("mushroom") + cellCost("flora"));
     expect(
       computeCardCost({
-        cellCount: 2,
+        cellFamilyIds: ["tree", "tree"],
         assignedEssenceCount: 1,
         powerCount: 2,
       }),
     ).toBe(
-      2 * CARD_COST.cell + CARD_COST.assignedEssence + 2 * CARD_COST.power,
+      2 * cellCost("tree") + CARD_COST.assignedEssence + 2 * CARD_COST.power,
     );
   });
 
@@ -183,20 +192,22 @@ describe("custom card", () => {
     ];
 
     expect(customCardCost(draft({ cells }))).toBe(
-      4 * CARD_COST.cell + CARD_COST.assignedEssence,
+      4 * cellCost("mushroom") + CARD_COST.assignedEssence,
     );
-    expect(customCardIssues(draft({ cells }))).toEqual([]);
+    expect(drawingIssues(draft({ cells }))).toEqual([]);
   });
 
-  it("lets each cell pick its family for free", () => {
+  it("makes each cell cost the price of its own family", () => {
     const cells = [
       cell(0, 0),
       cell(1, 0, { familyId: "flora" }),
       cell(2, 0, { familyId: "tree" }),
     ];
 
-    expect(customCardCost(draft({ cells }))).toBe(3 * CARD_COST.cell);
-    expect(customCardIssues(draft({ cells }))).toEqual([]);
+    expect(customCardCost(draft({ cells }))).toBe(
+      cellCost("mushroom") + cellCost("flora") + cellCost("tree"),
+    );
+    expect(drawingIssues(draft({ cells }))).toEqual([]);
     // Une famille inconnue, ou fermée à la création, est refusée.
     expect(
       customCardIssues(draft({ cells: [cell(0, 0, { familyId: "ghost" })] })),
@@ -216,7 +227,7 @@ describe("custom card", () => {
     ];
 
     expect(customCardCost(draft({ cells }))).toBe(
-      4 * CARD_COST.cell + 3 * CARD_COST.power,
+      3 * cellCost("flora") + cellCost("mushroom") + 3 * CARD_COST.power,
     );
     // Chaque pouvoir est ouvert à la famille de sa cellule.
     expect(customCardIssues(draft({ cells }))).not.toContain(
@@ -248,8 +259,8 @@ describe("custom card", () => {
     const affordable = gridCells(
       Math.min(
         gridSlots,
-        CARD_COST.cell > 0
-          ? Math.floor(CARD_COST.maximum / CARD_COST.cell)
+        cellCost("mushroom") > 0
+          ? Math.floor(CARD_COST.maximum / cellCost("mushroom"))
           : gridSlots,
       ),
     );
@@ -266,7 +277,7 @@ describe("custom card", () => {
     }));
     const cost = customCardCost(draft({ cells: fullest }));
     expect(cost).toBe(
-      gridSlots * (CARD_COST.cell + CARD_COST.assignedEssence) +
+      gridSlots * (cellCost("flora") + CARD_COST.assignedEssence) +
         powerIds.length * CARD_COST.power,
     );
     expect(isOverBudget(fullest)).toBe(cost > CARD_COST.maximum);
@@ -318,48 +329,5 @@ describe("custom card", () => {
     expect(card.pattern?.cells.every((cell) => !("behaviors" in cell))).toBe(
       true,
     );
-  });
-
-  it("gives each cell the essence of its family and the behaviors of its powers", () => {
-    const card = createCustomCard(
-      draft({
-        cells: [
-          // Lue en premier (haut-gauche) : sa famille devient celle de la carte.
-          cell(0, 0, { familyId: "flora", powerIds: [POISON_POWER.id] }),
-          cell(1, 0, { familyId: "flora" }),
-          cell(0, 1),
-          cell(1, 1, {
-            essenceId: "mushroom-sprout",
-            powerIds: [HEAL_POWER.id],
-          }),
-        ],
-      }),
-    );
-
-    expect(card.familyId).toBe("flora");
-    expect(card.pattern?.cells).toEqual([
-      { x: 0, y: 0, behaviors: [POISON_POWER.behavior] },
-      { x: 1, y: 0 },
-      { x: 0, y: 1, essenceId: "mushroom" },
-      {
-        x: 1,
-        y: 1,
-        essenceId: "mushroom-sprout",
-        behaviors: [HEAL_POWER.behavior],
-      },
-    ]);
-    // Les pouvoirs restent sur leurs cases : la carte ne porte que sa portée.
-    expect(card.behaviors).toEqual([
-      seedRangeBehavior(DEFAULT_CARD_SEED_RANGE_VALUE),
-    ]);
-    // Le motif marque les cases à pouvoir ; le texte en donne la légende.
-    expect(card.patternAnnotations).toEqual([
-      { x: 0, y: 0, label: POISON_POWER.glyph },
-      { x: 1, y: 1, label: HEAL_POWER.glyph },
-    ]);
-    for (const { glyph, label } of [POISON_POWER, HEAL_POWER]) {
-      expect(card.rulesText).toContain(`${glyph} = ${label}`);
-    }
-    expect(countCardPowers(card.behaviors, card.pattern?.cells)).toBe(2);
   });
 });

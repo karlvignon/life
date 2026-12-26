@@ -1,11 +1,22 @@
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { readFileSync, writeFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
 import {
   REFERENCE_TRACES,
   referencePath,
   replay,
   type ReferenceTrace,
 } from "./trace";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "../../content/cards/CardCostTable",
+  () => import("../../content/Testing/ruleCardCosts"),
+);
+vi.mock("../../content/cards/Card.catalog", async (original) =>
+  (await import("../../content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 /**
  * Le moteur rejoue des parties enregistrées et doit passer par les mêmes
@@ -18,7 +29,7 @@ import {
  * hasard, avec et sans coût de stamina, avec et sans pousse.
  *
  * Une règle changée exprès change ces traces : `npm run engine:record` les
- * réécrit depuis le moteur courant (`recordReference.ts`). À ne lancer
+ * réécrit depuis le moteur courant. À ne lancer
  * qu'après avoir vérifié que le changement est bien celui voulu.
  */
 describe("parties de référence", () => {
@@ -27,6 +38,12 @@ describe("parties de référence", () => {
       readFileSync(referencePath(name), "utf8"),
     ) as ReferenceTrace;
     const digests = replay(trace);
+    // Drapeau de `npm run engine:record`, pas un réglage du serveur.
+    // eslint-disable-next-line no-restricted-globals
+    if (process.env.RECORD_REFERENCE === "1") {
+      writeFileSync(referencePath(name), JSON.stringify({ ...trace, digests }));
+      return;
+    }
 
     // Le premier pas qui diffère dit où chercher.
     const first = digests.findIndex(

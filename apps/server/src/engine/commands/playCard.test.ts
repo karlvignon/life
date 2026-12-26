@@ -1,4 +1,4 @@
-import { describe, expect, it, test } from "vitest";
+import { describe, expect, it, test, vi } from "vitest";
 import {
   SPORE_TRAIL_BEHAVIOR,
   SPORE_TRAIL_CARD,
@@ -21,6 +21,17 @@ import {
   stepWithoutCycle,
 } from "../Testing/fixtures";
 import type { Command } from "../types";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "../../content/cards/CardCostTable",
+  () => import("../../content/Testing/ruleCardCosts"),
+);
+vi.mock("../../content/cards/Card.catalog", async (original) =>
+  (await import("../../content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 type PlayCard = Extract<Command, { type: "playCard" }>;
 

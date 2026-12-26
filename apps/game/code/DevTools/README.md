@@ -1,8 +1,18 @@
 # DevTools
 
 Panneau de debug : mesures de frame et réglages de la partie en cours. La
-feature n'a pas de simulation ; tout vient de `view.ts`, enregistré seulement
-si `devOptions.display.devUi` est activé.
+feature est purement cliente et n'a aucune règle de jeu ; tout vient de
+`view.ts`, enregistré seulement si `devOptions.display.devUi` est activé.
+
+## Portes
+
+| Fichier   | Porte                                        |
+| --------- | -------------------------------------------- |
+| `main.ts` | aucun enregistrement, un type (`DevOptions`) |
+| `view.ts` | `registerDevTools(runtime)`                  |
+
+Dans ce document, un chemin relatif part de ce dossier ; les autres sont
+donnés depuis la racine du dépôt.
 
 ## Ce que la feature possède
 
@@ -14,9 +24,13 @@ si `devOptions.display.devUi` est activé.
 | `DevUIViewResource`          | poignées Pixi du panneau              | `dev-tools.ui-render`                      |
 | `DevUiEvents`                | intentions des widgets                | le panneau ; lues par `dev-tools.ui-input` |
 
-`DevSettingsResource` est déclarée dans `Core/Contracts/DevSettings.contract.ts` :
-Map la lit sans dépendre de DevTools, et sans DevTools elle garde sa valeur de
-lancement.
+Tout cet état est local au client : rien n'en est répliqué, et l'autorité
+n'en a aucun.
+
+`DevSettingsResource` est déclarée dans
+`apps/game/code/Core/Contracts/DevSettings.contract.ts` (un contrat de
+Core) : Map la lit sans dépendre de DevTools, et sans DevTools elle garde sa
+valeur de lancement.
 
 ## Une seule source par réglage
 
@@ -24,18 +38,35 @@ Le panneau ne garde aucune copie d'un réglage. Chaque case et chaque curseur
 se dessine depuis l'état de son propriétaire (`Utilities/DevUIViewData.ts`),
 et un clic n'est qu'une demande :
 
-| Réglage               | Propriétaire | Le panneau lit            | Le panneau demande par                    |
-| --------------------- | ------------ | ------------------------- | ----------------------------------------- |
-| vitesse de simulation | Core         | `SimulationSpeedResource` | `SimulationControlEvents`                 |
-| override météo        | Weather      | `WeatherOverrideResource` | `WeatherUiEvents`                         |
-| cartes sans stamina   | Cards        | `CardRulesResource`       | commande `set-rules`                      |
-| drapeaux d'affichage  | DevTools     | `DevSettingsResource`     | écriture directe (il en est propriétaire) |
+| Réglage               | Propriétaire  | Le panneau lit            | Le panneau demande par                    | Part en commande   |
+| --------------------- | ------------- | ------------------------- | ----------------------------------------- | ------------------ |
+| vitesse de simulation | Core          | `SimulationSpeedResource` | `SimulationControlEvents`                 | `set-speed`        |
+| override météo        | Weather       | `WeatherOverrideResource` | `WeatherUiEvents`                         | `weather-override` |
+| cartes sans stamina   | Cards         | `CardRulesResource`       | `CardCommandQueueResource` (`set-rules`)  | `set-rules`        |
+| drapeaux d'affichage  | DevTools      | `DevSettingsResource`     | écriture directe (il en est propriétaire) | —                  |
+| quitter la partie     | l'application | —                         | `SessionRequestsResource.leave`           | —                  |
+
+Les trois premiers réglages appartiennent à l'autorité. Le panneau les lit
+dans l'état répliqué ; sa demande est ramassée par `net.command-uplink`
+(`apps/game/code/Net/Systems/CommandUplink.system.ts`) et envoyée au serveur.
+Ce sont des commandes de réglage : le serveur ne les accepte qu'en
+développement (`LIFE_DEV`), sinon il les refuse (`NOT_ALLOWED`).
 
 Conséquences : un réglage activé au lancement s'affiche coché ; si le
-propriétaire refuse une demande, la case ne bouge pas.
+propriétaire refuse une demande, la case ne bouge pas ; une demande acceptée
+ne se voit qu'une fois revenue dans une trame.
 
 Tant que l'override météo est coupé, ses curseurs suivent la météo du moment :
 l'activer part du temps qu'il fait.
+
+## Quitter la partie
+
+Le bouton « Leave game » émet `game:leave`. `dev-tools.ui-input` pose alors
+`SessionRequestsResource.leave`
+(`apps/game/code/Core/Runtime/ClientResources.ts`) : ce n'est pas une demande
+faite à la partie mais à l'application, qui la lit après la frame
+(`GameClient.leaveRequested`, `apps/game/code/App/GameClient.ts`) et rend la
+main à l'écran des lobbies.
 
 ## Systèmes et ordre
 
@@ -45,8 +76,10 @@ l'activer part du temps qu'il fait.
 | `dev-tools.ui-extraction` | RenderExtraction | lisse les mesures, dérive la vue immuable            |
 | `dev-tools.ui-render`     | Render           | dessine la vue ; ne lit ni n'écrit aucun état de jeu |
 
-Les demandes partent en phase Input et leurs propriétaires les appliquent en
-PreSimulation : la vue extraite dans la même frame montre déjà le résultat.
+Les trois tournent chez le client seulement. Les demandes partent en phase
+Input ; `net.command-uplink` les met en partance en PreSimulation, l'autorité
+les applique dans son pas suivant, et la vue extraite montre le résultat à
+la frame où la trame arrive.
 
 ## Changements structurels
 
@@ -54,4 +87,5 @@ Aucun.
 
 ## Dépendances
 
-Core, Cards, Weather (par leurs `main`). Aucune feature ne dépend de DevTools.
+Core (parts partagée et cliente), Cards et Weather (parts partagées, par
+leurs `main`). Aucune feature ne dépend de DevTools.

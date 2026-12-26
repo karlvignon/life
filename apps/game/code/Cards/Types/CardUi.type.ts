@@ -1,31 +1,11 @@
-import type { CardPowerId } from "@/shared/cards/CardPower";
+import type { CardPowerId } from "@/server/src/content/cards/CardPower";
 import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
-import type { EssenceDefinition } from "../../Plants/main";
 import type {
   CardId,
   EssenceFamilyId,
   EssenceId,
-} from "@/shared/cards/Card.type";
+} from "@/server/src/content/cards/Card.type";
 import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
-
-export { BehaviorInheritanceScore } from "@/shared/cards/Card.type";
-
-export type {
-  CardId,
-  EssenceFamilyId,
-  EssenceId,
-} from "@/shared/cards/Card.type";
-
-/** Famille d'essences proposée dans le sélecteur, avec son essence type. */
-export interface EssenceFamily {
-  readonly id: EssenceFamilyId;
-  readonly label: string;
-  readonly essence: Readonly<EssenceDefinition>;
-  /** Faux pour une famille jouable qu'un joueur ne peut pas choisir en créant une carte. */
-  readonly creatable: boolean;
-  /** Essences qu'une carte créée peut assigner à ses cases, en plus. */
-  readonly assignableEssences: ReadonlyArray<Readonly<EssenceDefinition>>;
-}
 
 export type CardIntentMap = {
   "card:select": { cardId: CardId };

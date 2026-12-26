@@ -1,14 +1,16 @@
-import { defineRoom, defineServer } from "colyseus";
-import { WebSocketTransport } from "@colyseus/ws-transport";
-import { GameRoom } from "./rooms/GameRoom.js";
+import { createGameServer } from "./app.config";
+import { readServerEnv } from "./ServerEnv";
+import { openDatabase } from "./services/db/client";
+import { createServices } from "./services/services";
 
-const port = Number(process.env.PORT ?? 2567);
-
-const server = defineServer({
-  transport: new WebSocketTransport(),
-  rooms: {
-    game: defineRoom(GameRoom),
-  },
+const env = readServerEnv();
+const { db } = openDatabase(env.databaseUrl);
+const server = createGameServer({
+  dev: env.dev,
+  services: createServices({ db, jwtSecret: env.jwtSecret }),
 });
 
-await server.listen(port);
+await server.listen(env.port, env.host);
+console.log(
+  `life server listening on ${env.host}:${env.port}${env.dev ? " (dev)" : ""}`,
+);

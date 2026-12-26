@@ -2,8 +2,8 @@ import type {
   CardId,
   EssenceFamilyId,
   EssenceId,
-} from "@/shared/cards/Card.type";
-import type { CardPowerId } from "@/shared/cards/CardPower";
+} from "@/server/src/content/cards/Card.type";
+import type { CardPowerId } from "@/server/src/content/cards/CardPower";
 import {
   customCardCost,
   customCardIssues,
@@ -11,7 +11,7 @@ import {
   type CustomCardCellDraft,
   type CustomCardDraft,
   type CustomCardIssue,
-} from "@/shared/cards/CustomCard";
+} from "@/server/src/content/cards/CustomCard";
 import { defineResource } from "../../Core/ECS/ComponentType";
 
 /**

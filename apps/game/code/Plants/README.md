@@ -1,105 +1,106 @@
 # Plants
 
-Les règles du vivant : quelles cellules naissent, poussent, agissent et
-meurent à chaque pas de simulation. Le vocabulaire (essences, comportements,
-formes de naissance, durées de pousse) est dans `apps/shared/contracts` :
-cartes, essences et simulation déclarent et lisent les comportements dans la
-même forme (`Behavior.ts`), sans traduction.
+Ce que le client sait d'une plante : l'essence, les comportements et le cycle
+de naissance de chaque cellule, les catalogues qui les décrivent, et la
+pousse qui s'en déduit. Le client ne fait vivre aucune cellule : il reçoit
+le résultat de chaque pas.
 
-Règles détaillées : `LIFECYCLE.md` (naissance, effets, mort) et
-`BIRTH_COMPETITION.md` (qui obtient une case disputée).
+Le vocabulaire (essences, comportements, formes de naissance, durées de
+pousse) est dans `apps/server/src/content/` : cartes, essences et moteur
+déclarent et lisent les comportements dans la même forme
+(`apps/server/src/content/behaviors.ts`), sans traduction.
+
+Les règles du vivant (quelles cellules naissent, poussent, agissent et
+meurent à chaque cycle) sont dans le moteur du serveur :
+`apps/server/src/engine/plants/` et les systèmes `growth`, `evolution`,
+`weatherEffects` et `lifecycle` de `apps/server/src/engine/systems/`. Elles
+sont décrites dans
+[`LIFECYCLE.md`](../../../server/src/engine/plants/LIFECYCLE.md) (naissance,
+effets, mort) et
+[`BIRTH_COMPETITION.md`](../../../server/src/engine/plants/BIRTH_COMPETITION.md)
+(qui obtient une case disputée).
+
+Dans ce document, un chemin relatif part de ce dossier ; les autres sont
+donnés depuis la racine du dépôt.
 
 ## Ce que la feature possède
 
-| État                                                | Rôle                                              | Écrivain                                            |
-| --------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------- |
-| `EssenceRef`                                        | essence de la cellule                             | à la naissance (`plantCellComponents`)              |
-| `BehaviorSet`                                       | comportements portés, avec leur budget d'héritage | à la naissance ; `placeCells` sur une case reprise  |
-| `LifecycleState`                                    | cycle de naissance, d'où se déduit la pousse      | à la naissance                                      |
-| `NewbornTag`                                        | effets de naissance pas encore exécutés           | posé à la naissance, retiré par `plants.lifecycle`  |
-| `DyingTag`                                          | condamnée pendant ce pas                          | `plants.generation-merge`, `plants.weather-effects` |
-| `EssenceCatalogResource`, `BehaviorCatalogResource` | définitions, immuables                            | fixées au lancement                                 |
-| `PlantsBalanceResource`                             | formes de naissance et durées de pousse           | fixées au lancement                                 |
-| `EvolutionPipelineResource` (privée)                | données d'un pas, passées d'un système au suivant | les systèmes Plants, dans l'ordre                   |
+| État                                                | Rôle                                              | Écrivain                                                                |
+| --------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------- |
+| `EssenceRefComponentType`                           | essence de la cellule                             | `net.replication-apply`, quand la cellule apparaît                      |
+| `BehaviorSetComponentType`                          | comportements portés, avec leur budget d'héritage | `net.replication-apply`, quand la cellule apparaît et quand elle change |
+| `LifecycleStateComponentType`                       | cycle de naissance, d'où se déduit la pousse      | `net.replication-apply`, quand la cellule apparaît                      |
+| `EssenceCatalogResource`, `BehaviorCatalogResource` | définitions, immuables                            | fixées au lancement (`installPlantsState`)                              |
+| `PlantsBalanceResource`                             | formes de naissance et durées de pousse           | fixées au lancement (`installPlantsState`)                              |
+
+`net.replication-apply`
+(`apps/game/code/Net/Systems/ReplicationApply.system.ts`) écrit à travers la
+réplication des cellules de Map (`apps/game/code/Map/Storage/`) :
+`plantCellReplicaComponents` décrit l'essence, les comportements et le cycle
+de naissance d'une cellule qui apparaît, `plantCellBehaviors` les
+comportements d'une cellule déjà connue. Map les pose sans les connaître.
 
 Plants ne possède ni la vie ni la reproductibilité d'une cellule : ce sont
-des attributs, lus et modifiés par le moteur d'Attributes. Elle lui fournit
-les modificateurs innés d'une cellule par le port `InnateModifierSource`.
+des attributs, répliqués par Attributes. Elle lui fournit les modificateurs
+innés d'une cellule par le port `InnateModifierSourceResource`
+(`Behaviors/Modifiers/InnateModifiers.ts`) : le client calcule ainsi les
+mêmes valeurs courantes que le serveur, sans que ces modificateurs voyagent.
 
-`DyingTag` a deux écrivains, et c'est voulu : poser un tag deux fois revient
-à le poser une fois. L'évolution et la météo condamnent sans se coordonner ;
-`plants.lifecycle` seul exécute les effets de mort et détruit la cellule.
+## API publique
 
-## API publique (`main.ts`)
+`main.ts` :
 
-| Export                                                  | Usage                                                                 |
-| ------------------------------------------------------- | --------------------------------------------------------------------- |
-| `registerPlantsFeature(runtime, options)`               | catalogues, équilibrage, pipeline                                     |
-| `plantCellComponents`, `plantCellBehaviors`             | ce que Plants apporte à une cellule ; Map les pose sans les connaître |
-| `createCellGrowthReader`, `effectiveReproductionPoints` | où en est la pousse d'une cellule                                     |
-| catalogues, clés de composants, `toBehaviorInstance`    | lecture par Map, Cards et les tests                                   |
+| Export                                                                               | Usage                                                                                                       |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `installPlantsState(runtime, options)`                                               | catalogues, équilibrage, source des modificateurs innés ; requiert Attributes                               |
+| `plantCellReplicaComponents`, `plantCellBehaviors`                                   | ce que Plants apporte à une cellule reçue de l'autorité                                                     |
+| `createCellGrowthReader`, `effectiveReproductionPoints`                              | où en est la pousse d'une cellule : rendu et calques de debug de Map                                        |
+| `EssenceRefComponentType`, `BehaviorSetComponentType`, `LifecycleStateComponentType` | clés de composants, lues par Map                                                                            |
+| `EssenceCatalogResource`, `BehaviorCatalogResource`, `PlantsBalanceResource`         | clés de ressources, lues par Map et Cards                                                                   |
+| `createBehaviorCatalog`, `createEssenceCatalog`, `toBehaviorInstance`                | réexportés de `apps/server/src/content/` ; hors de Plants, servent aux tests qui montent un monde à la main |
+| `PLANTS_INNATE_MODIFIER_SOURCE`                                                      | la source que pose `installPlantsState`, pour ces mêmes tests                                               |
 
-Plants n'a pas de vue.
+`installPlantsState` est appelé par `apps/game/code/App/installGameState.ts`,
+qui lui remet l'équilibrage et les comportements du contenu des cartes.
 
-## Le pas de simulation
+Plants n'a ni système ni vue : ses cellules sont dessinées par Map.
 
-Tous les systèmes sont en phase Simulation et ne tournent que pendant la
-frame qui exécute un cycle (`runIf: simulationStepActive`), sauf
-`plants.lifecycle`, qui traite aussi à chaque frame les nouveau-nés et les
-cellules qu'un attribut a vidées de leur vie.
+## Pousse
 
-| Ordre | Système                       | Rôle                                                                      |
-| ----- | ----------------------------- | ------------------------------------------------------------------------- |
-| 1     | `plants.evolution`            | fige l'état des cellules, calcule la génération suivante par essence      |
-| 2     | `plants.growth`               | cellules arrivées à taille adulte : leurs modificateurs innés agissent    |
-| 3     | `plants.birth-competition`    | départage les naissances qui visent la même case                          |
-| 4     | `plants.behavior-inheritance` | comportements transmis aux naissances acceptées                           |
-| 5     | `plants.generation-merge`     | coûts de reproduction, naissances, condamnations (`DyingTag`)             |
-| 6     | `plants.weather-effects`      | dégâts et soins de la météo ; condamne les cellules laissées sans vie     |
-| 7     | `plants.lifecycle`            | effets de cycle, de naissance et de mort, en cascade ; détruit les mortes |
+Rien n'est répliqué pour la pousse : elle se déduit du cycle reçu.
+`createCellGrowthReader` (`Utilities/CellGrowth.ts`) lit le cycle de
+naissance de la cellule, le cycle courant et la durée de pousse de sa
+famille (`PlantsBalanceResource`), et les remet à `cellGrowth`
+(`apps/server/src/content/growth.ts`), la fonction dont se sert aussi le
+moteur du serveur. Sans `PlantsBalanceResource`, toute cellule est adulte.
 
-Chaque système déclare le précédent en `after` (`SystemNames.ts`). Deux
-points de synchronisation (`flushCommandsBefore`) : avant la météo, pour
-qu'elle voie les naissances et les condamnations du pas ; avant le cycle de
-vie, pour qu'il voie celles de la météo.
+Tant qu'une cellule pousse, ses modificateurs innés n'agissent pas
+(`behaviorsActive`).
 
-## Changements structurels
-
-- Naissance et mort : par `CellCommandGatewayResource`, donc par le
-  `CommandBuffer`. Plants ne crée ni ne détruit d'entité elle-même.
-- `DyingTag` et `NewbornTag` : posés et retirés par `CommandBuffer`. Une pose
-  de tag par mort, une par naissance.
-
-## Systèmes minces, règles pures
-
-Les règles sont des fonctions sans monde ECS, testées seules. Celles d'un pas
-d'évolution ont un fichier chacune dans `Behaviors/Evolution/` :
-`GenerationComputation` (ce que chaque essence propose), `BirthCompetition`
-(qui obtient une case disputée), `BehaviorInheritance` (ce que reçoit le
-nouveau-né), `GenerationMerge` (qui occupe quelle case après le pas),
-`RelativeSequence` (suite de naissances) ; `EvolutionTypes` porte les données
-qu'elles s'échangent. S'y ajoutent `Behaviors/Lifecycle/LifecycleEffects.ts`
-(effets d'un hook), `Behaviors/Weather/WeatherEffects.ts` et
-`Utilities/CellGrowth.ts`.
-`Behaviors/Lifecycle/LifecycleResolution.ts` applique les effets en cascade ;
-l'ensemble des cellules tuées pendant une résolution est une valeur locale à
-l'exécution, pas un état du monde.
-
-## Comportements : définition et progression
+## Comportements : définition et instance
 
 Une définition de comportement (`BehaviorCatalogResource`) porte toute la
 configuration et ne change jamais. Une cellule ne porte qu'une
 `BehaviorInstance` : l'identifiant de la définition, le budget d'héritage qui
 lui reste et, si le comportement progresse, sa progression (`BehaviorState`,
-aujourd'hui le curseur d'une suite de naissances). `toBehaviorInstance` crée
-l'instance de départ d'une cellule posée depuis une carte ; l'héritage fait
-avancer la progression (`inheritBehaviorState`).
+aujourd'hui le curseur d'une suite de naissances). Le client reçoit ces
+instances dans les trames et ne les fait pas avancer ;
+`Components/BehaviorSet.component.ts` refuse des identifiants en double ou
+vides et un budget invalide.
 
-Le catalogue réunit les comportements intégrés
-(`Definitions/catalogs/builtinBehaviors.ts`) et ceux que déclare le contenu
-des cartes ; il valide et fige chaque définition à sa construction.
+Le catalogue (`apps/server/src/content/catalogs/BehaviorCatalog.ts`) réunit
+les comportements intégrés
+(`apps/server/src/content/catalogs/builtinBehaviors.ts`) et ceux que déclare
+le contenu des cartes ; il valide et fige chaque définition à sa
+construction.
+
+## Changements structurels
+
+Aucun par Plants elle-même : elle décrit les composants d'une cellule
+(`Storage/plantCellComponents.ts`), Map les met en file dans le
+`CommandBuffer` de la trame.
 
 ## Dépendances
 
-Core, Attributes (lecture et application des effets). Plants ne connaît ni
-Map, ni Cards, ni Player : elle agit sur les cellules par le gateway.
+Core, Attributes (le port des modificateurs innés) et le contenu du serveur
+(`apps/server/src/content/`). Plants ne connaît ni Map, ni Cards, ni Player.

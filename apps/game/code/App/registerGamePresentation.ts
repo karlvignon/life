@@ -10,7 +10,7 @@ import type { GameConfig } from "./GameConfig";
 
 /**
  * Racine de composition de l'affichage, à appeler après
- * `registerGameSimulation`. L'ordre d'appel fixe l'empilement des calques.
+ * `registerClient`. L'ordre d'appel fixe l'empilement des calques.
  */
 export function registerGamePresentation(
   runtime: GameRuntime,

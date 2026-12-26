@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   BIRTH_FAMILY_IDS,
   DEFAULT_FAMILY_BIRTH_SHAPE,
-} from "@/shared/contracts/BirthShape";
-import { DEFAULT_FAMILY_GROWTH_CYCLES } from "@/shared/contracts/Growth";
+} from "@/server/src/content/birthShapes";
+import { DEFAULT_FAMILY_GROWTH_CYCLES } from "@/server/src/content/growth";
 import {
   PlantsBalance,
   type PlantsBalanceConfig,

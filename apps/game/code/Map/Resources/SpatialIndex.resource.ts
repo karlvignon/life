@@ -44,28 +44,11 @@ export class SpatialIndex implements CellSpatialAccess {
     this.byEntity.set(entity, index);
   }
 
-  unbindIndex(index: CellIndex): EntityId | undefined {
-    const entity = this.byCell.get(index);
-    if (entity === undefined) return undefined;
-    this.byCell.delete(index);
-    this.byEntity.delete(entity);
-    return entity;
-  }
-
   unbindEntity(entity: EntityId): CellIndex | undefined {
     const index = this.byEntity.get(entity);
     if (index === undefined) return undefined;
     this.byEntity.delete(entity);
     this.byCell.delete(index);
     return index;
-  }
-
-  entries(): ReadonlyArray<readonly [CellIndex, EntityId]> {
-    return [...this.byCell.entries()].sort(([left], [right]) => left - right);
-  }
-
-  clear(): void {
-    this.byCell.clear();
-    this.byEntity.clear();
   }
 }

@@ -1,70 +1,115 @@
 # Player
 
-Joueurs, équipes et stamina. Une entité par joueur ; les composants et les
-ressources lus par les autres features sont déclarés dans
-`Core/Contracts/Player.contract.ts`.
+Joueurs, équipes et stamina, tels que le client les réplique : une entité
+par joueur, le joueur local actif, et le HUD (sélecteur de joueur, jauge de
+stamina). Les composants et les ressources lus par les autres features sont
+déclarés dans `apps/game/code/Core/Contracts/Player.contract.ts`.
+
+Le client n'a aucune règle de stamina. La dépense et la récupération sont
+dans le moteur du serveur : `apps/server/src/engine/player/stamina.ts` et
+`apps/server/src/engine/systems/stamina.system.ts` (voir
+`apps/server/README.md`). Les valeurs d'équilibrage sont dans
+`apps/server/src/content/playerBalance.ts`.
+
+## Portes
+
+| Fichier   | Porte                                                                          |
+| --------- | ------------------------------------------------------------------------------ |
+| `main.ts` | `installPlayerState(runtime, config)`, `registerPlayerClient(runtime, config)` |
+| `view.ts` | `registerPlayerHud(runtime)`                                                   |
+
+Dans ce document, un chemin relatif part de ce dossier ; les autres sont
+donnés depuis la racine du dépôt.
 
 ## Ce que la feature possède
 
-| État                               | Rôle                                      | Écrivain                                     |
-| ---------------------------------- | ----------------------------------------- | -------------------------------------------- |
-| `PlayerIdentity`, `TeamMembership` | qui est le joueur, dans quelle équipe     | personne après la création                   |
-| `Stamina`                          | réserve dépensée pour jouer               | `player.stamina-recovery` et `StaminaLedger` |
-| `PlayerIndexResource`              | `playerId → EntityId`                     | personne après la création                   |
-| `TeamCatalogResource`              | équipes de la partie                      | personne après la création                   |
-| `SelectedPlayerResource`           | joueur local actif (état d'entrée client) | `player.selection`                           |
-| `PlayerBalanceResource` (privée)   | vitesse de récupération                   | fixée au lancement                           |
-| `PlayerUiEvents`                   | intention `player:select`                 | l'interface ; lue par `player.selection`     |
+| État                                                            | Rôle                                      | Écrivain                                                |
+| --------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------- |
+| `PlayerIdentityComponentType`, `TeamMembershipComponentType`    | qui est le joueur, dans quelle équipe     | personne après la création                              |
+| `StaminaComponentType`                                          | réserve dépensée pour jouer               | `net.replication-apply`, par `applyPlayers`             |
+| `PlayerIndexResource`                                           | `playerId → EntityId`                     | personne après la création                              |
+| `TeamCatalogResource`                                           | équipes de la partie                      | personne après la création                              |
+| `ControlledPlayersResource`                                     | joueurs que ce client peut incarner       | fixée à l'enregistrement (reçue du serveur à l'arrivée) |
+| `SelectedPlayerResource`                                        | joueur local actif (état d'entrée client) | `player.selection`                                      |
+| `PlayerUiEvents`                                                | intention `player:select`                 | l'interface ; lue par `player.selection`                |
+| `PlayerHudViewResource` (`Resources/PlayerHudView.resource.ts`) | poignées Pixi du HUD                      | `player.hud-render`                                     |
 
-Les valeurs d'équilibrage sont dans `Definitions/PlayerBalance.ts` : stamina
-maximale par défaut (la réserve démarre pleine) et récupération par seconde.
+Seule la stamina courante se réplique (`Storage/PlayerReplication.ts`), par
+`net.replication-apply`
+(`apps/game/code/Net/Systems/ReplicationApply.system.ts`). Identité, équipe
+et stamina maximale viennent des règles de la partie, reçues une fois à
+l'arrivée (`SessionWelcome`, `apps/game/code/Net/Types/Protocol.type.ts`).
 
-## API publique (`main.ts`)
+## Effectif
 
-| Export                                 | Usage                                                    |
-| -------------------------------------- | -------------------------------------------------------- |
-| `registerPlayerFeature(runtime, opts)` | effectif, équipes, équilibrage, systèmes                 |
-| `StaminaLedgerResource`                | `canSpend` / `spend` : seul chemin de dépense de stamina |
-| `PlayerUiEvents`                       | file d'intentions de l'interface                         |
+`installPlayerState` monte l'effectif depuis sa configuration
+(`PlayerRosterConfig`) :
 
-`view.ts` enregistre le HUD (`registerPlayerHud`).
+- `players` donne les joueurs tels quels. C'est le cas en partie : ce sont
+  les comptes assis, dans l'ordre des places, lus dans l'état de la room par
+  `welcomeOf` (`apps/game/code/Net/Utilities/MatchFrames.ts`).
+- Sans `players`, l'effectif se déduit d'une forme (`RosterShape` :
+  `teamCount` équipes de `playersPerTeam` joueurs ; deux équipes de deux par
+  défaut). `createRoster` (`apps/server/src/content/roster.ts`) nomme les
+  joueurs `player-1`…`player-N`, dans l'ordre des places, équipe par équipe.
+- Les équipes viennent de la forme dans les deux cas, sauf si `teams` les
+  donne : d'abord une palette nommée, puis des équipes numérotées
+  (`createTeams`, même fichier).
 
-## Dépenser de la stamina
+`spawnPlayers` (`Storage/PlayerRoster.ts`) valide tout l'effectif avant de
+créer la première entité : identifiant et libellé non vides, pas de doublon,
+équipe connue, stamina valide (`createStamina`, `Utilities/Stamina.ts` ; la
+réserve démarre pleine si `initialStamina` est absent).
 
-Une feature qui fait payer une action passe par `StaminaLedgerResource` et la
-déclare en écriture ; elle ne touche jamais `StaminaComponentType`.
+## API publique
 
-- `canSpend(world, playerId, cost)` répond sans rien modifier.
-- `spend(world, commands, playerId, cost)` débite tout de suite, pour que la
-  dépense suivante de la même phase voie le nouveau solde, et inscrit son
-  remboursement dans le `CommandBuffer` : si la phase échoue, la stamina
-  revient.
-- Les deux reçoivent des données de commande : joueur inconnu, coût négatif ou
-  non fini sont des refus (`false`), jamais des exceptions.
+`main.ts` :
+
+| Export                                               | Usage                                                                                   |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `installPlayerState(runtime, config)`                | effectif et équipes ; renvoie les joueurs dans l'ordre                                  |
+| `registerPlayerClient(runtime, config)`              | joueurs incarnés, joueur sélectionné, `player.selection` ; après `installPlayerState`   |
+| `applyPlayers`, `PlayerReplica`                      | port de réplication, appelé par `applyFrame` (`apps/game/code/Net/Storage/Snapshot.ts`) |
+| `PlayerUiEvents`                                     | demander un changement de joueur actif                                                  |
+| `PlayerConfig`, `PlayerBalanceConfig`, `RosterShape` | types de configuration, repris par `apps/game/code/App/GameRules.ts`                    |
+| `PlayerRosterConfig`, `PlayerClientConfig`           | types des configurations des deux portes                                                |
+
+`view.ts` : `registerPlayerHud(runtime)` enregistre le sélecteur de joueur,
+la jauge de stamina et `player.hud-render`. À appeler après
+`registerPlayerClient`.
 
 ## Systèmes et ordre
 
-| Système                   | Phase                         | Quand                                |
-| ------------------------- | ----------------------------- | ------------------------------------ |
-| `player.selection`        | Input                         | à chaque frame, s'il y a une demande |
-| `player.stamina-recovery` | PreSimulation, étape `Upkeep` | à chaque frame, au temps réel écoulé |
+| Système             | Phase        | Rôle                                                    |
+| ------------------- | ------------ | ------------------------------------------------------- |
+| `player.selection`  | Input        | change le joueur actif, s'il y a une demande            |
+| `player.hud-render` | Render (vue) | sélecteur de joueur et jauge de stamina du joueur actif |
 
-La récupération suit le temps réel, pas la vitesse de simulation : elle passe
-avant l'étape `Commands`, donc une action jouée dans la frame voit la stamina
-à jour.
+`player.selection` ne passe que sur un joueur que le client peut incarner
+(`ControlledPlayersResource`) ; le sélecteur ne propose que ceux-là. Le
+premier joueur incarné est sélectionné au lancement.
+
+La jauge glisse vers la stamina reçue au lieu de sauter
+(`Rendering/StaminaEasing.ts`) ; au changement de joueur actif, elle se pose
+directement sur la sienne.
+
+L'ordre des systèmes hors affichage est fixé par
+`apps/tests/App/FrameContract.test.ts`.
 
 ## Changements structurels
 
-Aucun en cours de partie. Les entités des joueurs sont créées à
-l'enregistrement par `Storage/PlayerRoster.ts`, qui valide tout l'effectif
-avant de créer la première.
+Aucun en cours de partie. Les entités des joueurs sont créées par
+`installPlayerState`.
 
 ## Dépendances
 
-Core seulement.
+Core, et le contenu du serveur (`apps/server/src/content/` : `roster.ts`,
+`playerBalance.ts`, `players.ts`, `teams.ts`).
 
-## Prêt pour l'autorité
+## Autorité
 
-Une commande porte son `playerId`. `SelectedPlayerResource` ne sert qu'à
-savoir quel joueur local tient la souris : aucun système de simulation n'en
-déduit l'auteur d'une action.
+Le client ne dépense rien : il envoie une commande, et le nouveau solde lui
+revient dans la trame. `SelectedPlayerResource` ne sert qu'à savoir quel
+joueur local tient la souris. Le serveur ne s'y fie pas : il lit le joueur
+d'une commande dans le compte de la connexion
+(`apps/server/src/rooms/MatchRoom.ts`).

@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { resolveDamage } from "@/shared/contracts/Effect";
+import { resolveDamage } from "@/server/src/content/effects";
 import {
   aggregateAttribute,
   type ModifierDefinition,
-} from "@/shared/contracts/Modifier";
+} from "@/server/src/content/modifiers";
 import {
   validateBehaviorDefinition,
   type BehaviorDefinition,
   type CellModifiersBehaviorDefinition,
-} from "@/shared/contracts/Behavior";
+} from "@/server/src/content/behaviors";
 import {
   BUILTIN_BEHAVIOR_DEFINITIONS,
   FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID,
-} from "../../Definitions/catalogs/builtinBehaviors";
-import { BUILTIN_ESSENCE_DEFINITIONS } from "../../Definitions/catalogs/builtinEssences";
-import { defineEssence } from "../../Definitions/EssenceDefinition";
+} from "@/server/src/content/catalogs/builtinBehaviors";
+import { BUILTIN_ESSENCE_DEFINITIONS } from "@/server/src/content/catalogs/builtinEssences";
+import { defineEssence } from "@/server/src/content/essenceDefinitions";
 import { BehaviorCatalog, EssenceCatalog } from "../../main";
 import { innateModifiers } from "./InnateModifiers";
 

@@ -4,10 +4,8 @@ import { WeatherSnapshotResource } from "../../Core/Contracts/Weather.contract";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
 import type { World } from "../../Core/ECS/World";
-import {
-  FrameStatsResource,
-  SimulationSpeedResource,
-} from "../../Core/Runtime/RuntimeResources";
+import { FrameStatsResource } from "../../Core/Runtime/ClientResources";
+import { SimulationSpeedResource } from "../../Core/Runtime/RuntimeResources";
 import { WeatherOverrideResource } from "../../Weather/main";
 import {
   DevUIMetricsResource,

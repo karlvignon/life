@@ -7,7 +7,7 @@ import {
   PlatformResource,
   ScreenSizeResource,
   UiLayersResource,
-} from "../Runtime/RuntimeResources";
+} from "../Runtime/ClientResources";
 
 /** Échantillonne l'état continu de la plateforme en début de frame. */
 export class InputSystem implements System {

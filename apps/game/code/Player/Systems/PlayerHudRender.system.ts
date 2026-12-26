@@ -5,8 +5,9 @@ import {
 } from "../../Core/Contracts/Player.contract";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
+import { DeltaTimeResource } from "../../Core/Runtime/RuntimeResources";
 import { layoutUiLayer } from "../../Core/view";
-import { ScreenSizeResource } from "../../Core/Runtime/RuntimeResources";
+import { ScreenSizeResource } from "../../Core/Runtime/ClientResources";
 import { PlayerHudViewResource } from "../Resources/PlayerHudView.resource";
 
 export class PlayerHudRenderSystem implements System {
@@ -17,6 +18,7 @@ export class PlayerHudRenderSystem implements System {
     PlayerIdentityComponentType,
     StaminaComponentType,
     ScreenSizeResource,
+    DeltaTimeResource,
   ] as const;
   readonly writes = [PlayerHudViewResource] as const;
 
@@ -24,7 +26,10 @@ export class PlayerHudRenderSystem implements System {
     const view = world.resources.get(PlayerHudViewResource);
     const screen = world.resources.get(ScreenSizeResource);
     const { entity } = world.resources.get(SelectedPlayerResource);
-    const stamina = world.requireComponent(entity, StaminaComponentType);
+    const { current, maximum } = world.requireComponent(
+      entity,
+      StaminaComponentType,
+    );
 
     if (view.renderedScreenRevision !== screen.revision) {
       layoutUiLayer(view.layer, screen);
@@ -36,14 +41,15 @@ export class PlayerHudRenderSystem implements System {
       view.selector.syncSelectedPlayer(
         world.requireComponent(entity, PlayerIdentityComponentType).playerId,
       );
-    }
-    if (
-      view.renderedPlayer !== entity ||
-      view.renderedStamina !== stamina.current
-    ) {
-      view.stamina.sync({ current: stamina.current, maximum: stamina.maximum });
+      // Un autre joueur : sa stamina s'affiche telle quelle, sans glisser
+      // depuis celle du précédent.
+      view.stamina.sync({ current, maximum });
       view.renderedPlayer = entity;
-      view.renderedStamina = stamina.current;
+      return;
     }
+    view.stamina.follow(
+      { current, maximum },
+      world.resources.get(DeltaTimeResource).milliseconds,
+    );
   }
 }

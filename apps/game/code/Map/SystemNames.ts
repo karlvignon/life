@@ -2,5 +2,4 @@
 export const MAP_SYSTEMS = Object.freeze({
   gridLayout: "map.grid-layout",
   hoverInput: "map.hover-input",
-  clear: "map.clear",
 } as const);

@@ -1,5 +1,5 @@
-import type { ModifiableAttributeId } from "@/shared/contracts/Attribute";
-import type { ModifierOperation } from "@/shared/contracts/Modifier";
+import type { ModifiableAttributeId } from "@/server/src/content/attributes";
+import type { ModifierOperation } from "@/server/src/content/modifiers";
 
 export interface TileInfoModifierView {
   /** Nom donné par l'effet qui l'a posé ; null pour un modificateur inné. */

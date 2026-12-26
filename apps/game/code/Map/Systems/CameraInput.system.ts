@@ -4,9 +4,9 @@ import { MAP_SYSTEMS } from "../SystemNames";
 import { SystemPhase } from "../../Core/ECS/System";
 import {
   ControlsResource,
-  DeltaTimeResource,
   InputStateResource,
-} from "../../Core/Runtime/RuntimeResources";
+} from "../../Core/Runtime/ClientResources";
+import { DeltaTimeResource } from "../../Core/Runtime/RuntimeResources";
 import {
   GAME_COMMANDS,
   type KeyboardGameCommand,

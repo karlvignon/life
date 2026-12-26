@@ -1,17 +1,20 @@
-import type { EssenceId } from "@/shared/cards/Card.type";
-import { CARD_COST } from "@/shared/cards/CardCost";
+import type { EssenceId } from "@/server/src/content/cards/Card.type";
+import { CARD_COST } from "@/server/src/content/cards/CardCost";
 import {
   cardPowersOfFamily,
   getCardPower,
   type CardPowerId,
-} from "@/shared/cards/CardPower";
+} from "@/server/src/content/cards/CardPower";
 import {
   CUSTOM_CARD_GRID_SIZE,
   type CustomCardIssue,
-} from "@/shared/cards/CustomCard";
+} from "@/server/src/content/cards/CustomCard";
 import type { CardCatalog } from "../Resources/CardCatalog.resource";
 import type { CardCreator } from "../Resources/CardCreator.resource";
-import type { EssenceFamily, EssenceFamilyId } from "../Types/CardUi.type";
+import type {
+  EssenceFamily,
+  EssenceFamilyId,
+} from "@/server/src/content/cards/CardCatalog.type";
 
 /** Couleur d'une cellule dont la famille n'est plus au catalogue. */
 const UNKNOWN_CELL_COLOR = 0x64748b;

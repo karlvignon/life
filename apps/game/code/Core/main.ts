@@ -1,52 +1,52 @@
+import {
+  createSimulationStep,
+  SimulationControlEvents,
+  SimulationStepResource,
+} from "./Contracts/Simulation.contract";
 import { FrameEventQueuesResource } from "./Events/FrameEvents";
-import { Controls } from "./Resources/Controls.resource";
-import { GameClock } from "./Resources/GameClock.resource";
 import type { GameRuntime } from "./Runtime/GameRuntime";
-import type { GamePlatform, HitTarget } from "./Runtime/Platform";
-import {
-  ControlsResource,
-  FrameStatsResource,
-  GameClockResource,
-  InputStateResource,
-  PlatformResource,
-  ScreenSizeResource,
-  SimulationSpeedResource,
-  UiLayersResource,
-  type InputState,
-} from "./Runtime/RuntimeResources";
-import {
-  createDevSettings,
-  DevSettingsResource,
-  type DevSettings,
-} from "./Contracts/DevSettings.contract";
-import { SimulationControlEvents } from "./Contracts/Simulation.contract";
-import { isInsideUiLayer } from "./Runtime/UiLayers";
-import { FrameEndSystem, RenderTimerSystem } from "./Systems/FrameEnd.system";
-import { GameCycleSystem } from "./Systems/GameCycle.system";
-import { installSimulationStep } from "./Systems/SimulationStep.system";
-import { InputSystem } from "./Systems/Input.system";
-import type { GameControlsConfig } from "./Types/Controls.type";
+import { SimulationSpeedResource } from "./Runtime/RuntimeResources";
+import { EventFlushSystem } from "./Systems/EventFlush.system";
 import {
   DEFAULT_MAX_SPEED,
   DEFAULT_MIN_SPEED,
   DEFAULT_SPEED,
   type SimulationSpeedConfig,
-} from "./Types/SimulationSpeed.type";
+} from "@/server/src/content/simulationSpeed";
+import {
+  createDevSettings,
+  DevSettingsResource,
+  type DevSettings,
+} from "./Contracts/DevSettings.contract";
+import { Controls } from "./Resources/Controls.resource";
+import {
+  ControlsResource,
+  FrameStatsResource,
+  InputStateResource,
+  PlatformResource,
+  ScreenSizeResource,
+  SessionRequestsResource,
+  UiLayersResource,
+  type InputState,
+} from "./Runtime/ClientResources";
+import type { GamePlatform, HitTarget } from "./Runtime/Platform";
+import { isInsideUiLayer } from "./Runtime/UiLayers";
+import { FrameEndSystem, RenderTimerSystem } from "./Systems/FrameEnd.system";
+import { InputSystem } from "./Systems/Input.system";
+import type { GameControlsConfig } from "./Types/Controls.type";
 
-export interface CoreFeatureConfig {
+export interface CoreStateConfig {
   readonly simulation?: SimulationSpeedConfig;
-  readonly controls?: GameControlsConfig;
-  readonly devSettings?: Partial<DevSettings>;
 }
 
 /**
- * Installe les ressources de runtime partagées par toutes les features :
- * plateforme, entrées, horloge, vitesse et file d'intentions de l'interface.
+ * Part de Core que l'autorité et ses répliques ont toutes : les files
+ * d'événements et leur vidage en fin de frame, la vitesse de simulation et
+ * le pas courant. L'autorité les fait avancer ; une réplique les reçoit.
  */
-export function registerCoreFeature(
+export function installCoreState(
   runtime: GameRuntime,
-  platform: GamePlatform,
-  config: CoreFeatureConfig = {},
+  config: CoreStateConfig = {},
 ): void {
   const minimum = config.simulation?.minSpeed ?? DEFAULT_MIN_SPEED;
   const maximum = Math.max(
@@ -54,6 +54,41 @@ export function registerCoreFeature(
     config.simulation?.maxSpeed ?? DEFAULT_MAX_SPEED,
   );
   const initial = config.simulation?.initialSpeed ?? DEFAULT_SPEED;
+
+  runtime
+    .addResource(FrameEventQueuesResource, new Set())
+    .addSystem(new EventFlushSystem())
+    .addResource(SimulationSpeedResource, {
+      stepsPerSecond: Math.min(maximum, Math.max(minimum, initial)),
+      minimum,
+      maximum,
+    });
+  if (!runtime.world.resources.has(SimulationStepResource)) {
+    runtime.addResource(SimulationStepResource, createSimulationStep());
+  }
+  SimulationControlEvents.install(runtime.world);
+}
+
+export { CORE_SYSTEMS } from "./SystemNames";
+export {
+  applySimulationClock,
+  type SimulationClockState,
+} from "./Runtime/SimulationClock";
+
+export interface CoreClientConfig {
+  readonly controls?: GameControlsConfig;
+  readonly devSettings?: Partial<DevSettings>;
+}
+
+/**
+ * Part cliente de Core : la plateforme, l'écran, les entrées du joueur local
+ * et ses réglages d'affichage. À appeler après `installCoreState`.
+ */
+export function registerCoreClient(
+  runtime: GameRuntime,
+  platform: GamePlatform,
+  config: CoreClientConfig = {},
+): void {
   const input: InputState = {
     pointer: null,
     pointerPresses: [],
@@ -75,22 +110,12 @@ export function registerCoreFeature(
       renderStartedAtMs: 0,
       lastRenderDurationMs: 0,
     })
-    .addResource(FrameEventQueuesResource, new Set())
-    .addResource(SimulationSpeedResource, {
-      stepsPerSecond: Math.min(maximum, Math.max(minimum, initial)),
-      minimum,
-      maximum,
-    })
-    .addResource(GameClockResource, new GameClock())
     .addResource(ControlsResource, new Controls(config.controls))
+    .addResource(SessionRequestsResource, { leave: false })
     .addResource(DevSettingsResource, createDevSettings(config.devSettings))
     .addSystem(new InputSystem())
-    .addSystem(new GameCycleSystem())
     .addSystem(new RenderTimerSystem())
     .addSystem(new FrameEndSystem());
-
-  installSimulationStep(runtime);
-  SimulationControlEvents.install(runtime.world);
 
   // Les événements discrets de l'hôte sont mis en file pour la phase Input.
   const offPointerDown = platform.onPointerDown((press) => {
@@ -109,6 +134,3 @@ export function registerCoreFeature(
     offKeyDown();
   });
 }
-
-export { CORE_SYSTEMS } from "./SystemNames";
-export { installSimulationStep } from "./Systems/SimulationStep.system";

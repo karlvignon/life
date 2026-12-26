@@ -1,0 +1,327 @@
+# Cycle de vie d'une cellule
+
+Ce document décrit le cycle de vie réel d'une cellule tel que le moteur
+l'exécute : les systèmes de `../systems/`, appelés dans l'ordre par
+`GameEngine.step` (`../engine.ts`). Une case de la grille est soit **vide**,
+soit occupée par une cellule **vivante** : un `CellState` de
+`state.board.cells` (`../board/board.ts`), avec son essence et ses données.
+
+Un client ne rejoue rien de ce qui suit : il reçoit le résultat, cellule par
+cellule, dans l'état de la partie. Dans ce document, un chemin relatif part
+de ce dossier (`apps/server/src/engine/plants/`) ; les autres sont donnés
+depuis la racine du dépôt.
+
+## État d'une cellule vivante
+
+Une cellule vivante possède :
+
+- une essence (`essenceId`), qui définit ses propriétés initiales et ses
+  règles d'évolution, de météo et de cycle de vie ;
+- ses bases d'attributs : `life`, `maximumLife` et `reproductionPoints` ;
+- un joueur propriétaire et son équipe (`playerId`, `teamId`) ;
+- une rotation (`rotationDegrees`) ;
+- des comportements propres, éventuellement hérités de ses parents
+  (`behaviors`) ;
+- son cycle de naissance (`bornAtCycle`), d'où se déduit sa pousse ;
+- un `lifeId`, unique pour son incarnation actuelle.
+
+Le `lifeId` identifie une vie, et non une position. Une cellule qui meurt puis
+renaît sur la même case reçoit donc un nouvel identifiant. Il permet notamment
+de rattacher les effets et les modificateurs à la cellule qui les a produits,
+et il est le même dans le moteur et chez les clients.
+
+`state.board.cells` est indexé par case : il dit quelle case est occupée.
+
+## Vue d'ensemble
+
+```text
+Case vide
+   │
+   │ pose d'un joueur, naissance d'évolution ou effet de hook
+   ▼
+Naissance ── onBirth ──► effets mis en file puis résolus
+   │
+   ▼
+Cellule vivante
+   │
+   ├── à chaque cycle : évolution, météo, onCycle
+   │
+   ├── survie ────────────────────────────────┐
+   │                                          │
+   └── dégâts, évolution, météo, remplacement │
+       ▼                                      │
+     Mort ── onDeath ──► effets résolus       │
+       │                                      │
+       ▼                                      │
+     Case vide ◄──────────────────────────────┘
+```
+
+## 1. Naissance
+
+Une nouvelle incarnation est créée dans les cas suivants :
+
+- pose par un joueur (commande `playCard`, `../commands/playCard.ts`) ;
+- naissance produite par les règles d'évolution (`evolutionSystem`) ;
+- effet de cycle de vie `spawn-essence`.
+
+Toutes passent par `createCell` puis `insertCell` (`../board/board.ts`). La
+naissance pose l'essence, les bases, le propriétaire, la rotation et les
+comportements, attribue un nouveau `lifeId` et marque la cellule `newborn`.
+`lifecycleSystem` exécute alors ses comportements `onBirth` et retire la
+marque. Une cellule posée par un joueur ou née de l'évolution est sur la
+carte aussitôt ; celle que fait naître un effet prend sa case tout de suite
+mais n'existe qu'à la fin de la résolution (voir « Cascade »).
+
+Poser la **même essence** sur une cellule déjà vivante ne constitue pas une
+nouvelle vie : son `lifeId`, son âge et ses bases sont conservés ; seuls le
+propriétaire, la rotation et les comportements changent. Une pose de joueur
+sur une autre essence est refusée (`ESSENCE_CONFLICT`). Seul un effet
+`spawn-essence` dont la collision vaut `replace` remplace une cellule :
+l'occupante meurt d'abord, effets de mort compris, puis la nouvelle naît.
+
+### Pousse
+
+Une famille peut avoir une durée de pousse (`growthCycles`, réglée au
+lancement). Tant qu'une cellule pousse (`./growth.ts`, sur les règles de
+`apps/server/src/content/growth.ts`) :
+
+- sa reproductibilité effective vaut 0 : elle ne paie aucune naissance ;
+- ses comportements sont sans effet : pas de `onCycle` ni de `onDeath`, et
+  ses `onBirth` attendent sa taille adulte (elle reste `newborn` jusque-là) ;
+- ses modificateurs innés n'agissent pas.
+
+Le cycle où elle devient adulte, `growthSystem` fait rétablir ses invariants
+par le moteur d'attributs. Une famille sans pousse est adulte dès sa
+naissance.
+
+### Naissance par évolution et héritage
+
+Lors d'une naissance d'évolution, `evolutionSystem` enchaîne ces étapes,
+des fonctions pures de `./evolution/` :
+
+1. arbitrer les propositions concurrentes de naissance
+   (`resolveBirthCompetition`, voir
+   [`BIRTH_COMPETITION.md`](./BIRTH_COMPETITION.md)) ;
+2. choisir les comportements hérités (`inheritBehaviorSet`) ;
+3. débiter le coût de reproduction des parents qui survivent au pas, par un
+   effet `attribute:add` sur `reproductionPoints` ;
+4. initialiser la reproductibilité du nouveau-né au minimum de ce qui reste
+   à ses parents ;
+5. attribuer le propriétaire et la rotation déterminés par l'arbitrage, et
+   faire naître la cellule avec ses comportements hérités, avant tout
+   `onBirth`.
+
+Tout se calcule sur l'instantané pris au début de l'évolution : les parents
+qu'elle élimine sont encore là pendant l'héritage. Ils ne meurent pas
+sur-le-champ : ils sont condamnés (`state.plants.condemned`) et restent en
+vie jusqu'à `lifecycleSystem`.
+
+## 2. Déroulement d'un cycle
+
+Un pas du moteur ouvre au plus un cycle. Les systèmes d'un cycle sont appelés
+à chaque pas et se gardent eux-mêmes (`if (!state.clock.cycleOpened) return;`) :
+ils ne font quelque chose que le pas où un cycle s'ouvre. Leur ordre est
+celui de `GameEngine.step` : l'entretien du cycle, les commandes des joueurs,
+puis `growthSystem`, `evolutionSystem`, `weatherEffectsSystem` et
+`lifecycleSystem`.
+
+### 2.1 Expiration des modificateurs
+
+Avant les commandes (`modifierExpirationSystem`), les modificateurs
+temporaires arrivés à expiration sont retirés. Une cellule qui
+en portait un sur sa vie maximale voit sa vie ramenée sous son nouveau
+plafond (voir « Invariants »).
+
+### 2.2 Évolution et reproduction
+
+`growthSystem` rétablit d'abord les invariants des cellules devenues adultes
+à ce cycle.
+
+`evolutionSystem` fige ensuite l'état des cellules (essence, reproductibilité
+effective, propriétaire, rotation, comportements) et regroupe les cellules
+compatibles par famille et par équipe. Chaque essence propose ses
+survivants, ses morts et ses naissances (`./evolution/generations.ts`).
+
+Puis les compétitions de naissance sont arbitrées
+(`./evolution/competition.ts`), les comportements hérités choisis
+(`./evolution/inheritance.ts`), les générations fusionnées
+(`./evolution/merge.ts`), et le résultat appliqué :
+
+- les coûts de reproduction sont débités ;
+- les cellules que l'évolution ne conserve pas sont condamnées ;
+- les naissances acceptées sont posées sur la carte.
+
+Une évolution ne remplace jamais directement une cellule vivante par une autre
+essence : une case déjà occupée ne peut pas recevoir une naissance d'évolution.
+
+### 2.3 Météo
+
+`weatherEffectsSystem` passe après l'évolution : il voit ses nouveau-nés et
+ses condamnées. Chaque cellule non condamnée applique les répercussions météo
+définies par son essence (`./weatherEffects.ts`). Les modificateurs présents
+sur sa case transforment d'abord les valeurs météo (`degrees`,
+`windStrength`), puis l'essence en tire un effet `damage` ou `heal`, appliqué
+comme n'importe quel autre effet.
+
+Une cellule que cet effet laisse sans vie est condamnée à son tour.
+
+La condition de survie porte sur une vie **strictement positive**. Une valeur
+de vie égale à zéro signifie donc la mort.
+
+### 2.4 Effets de cycle de vie
+
+`lifecycleSystem` passe en dernier et résout tout en cascade
+(`./lifecycle.ts`) :
+
+1. **`onCycle`** des cellules déjà vivantes au début du cycle. Une cellule
+   née pendant ce pas n'en reçoit pas avant le cycle suivant. Les
+   comportements de l'essence sont évalués avant les comportements propres à
+   la cellule. Un `onCycle` peut n'agir que tous les `every` cycles.
+2. **`onBirth`** des cellules marquées `newborn`, dont les naissances
+   d'évolution de ce pas.
+3. **Morts** : les cellules condamnées par l'évolution ou la météo exécutent
+   leurs `onDeath`, puis sont retirées.
+4. Les cellules qu'un invariant d'attribut a laissées sans vie meurent de la
+   même façon.
+
+Les effets produits sont placés dans une file et résolus dans leur ordre de
+création.
+
+Hors d'un pas de cycle, `lifecycleSystem` agit quand même s'il reste des
+nouveau-nés ou des cellules vidées de leur vie : une cellule posée par un
+joueur exécute ses `onBirth` au pas où elle apparaît, sans attendre le cycle
+suivant.
+
+## 3. Mort
+
+La transition de mort (`LifecycleResolution.kill`) suit cet ordre :
+
+1. noter la cellule morte pour la résolution en cours : elle ne reçoit plus
+   d'effet ;
+2. exécuter ses comportements `onDeath` et mettre leurs effets en file ;
+3. la retirer de la carte : sa case est libre tout de suite ;
+4. résoudre la file d'effets ;
+5. à la fin de la résolution (`settle`), retirer les modificateurs dont la
+   durée dépend de son `lifeId` et ceux qu'elle portait.
+
+Une cellule meurt dans les situations suivantes :
+
+| Origine      | Situation                                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| dégâts       | un effet instantané laisse la cellule sans vie, ou un invariant ramène sa vie à zéro (vie maximale tombée à zéro) |
+| évolution    | les règles d'évolution ne conservent pas la cellule                                                               |
+| météo        | l'effet météo laisse la cellule sans vie                                                                          |
+| remplacement | un effet `spawn-essence` de collision `replace` prend sa case                                                     |
+
+« Sans vie » n'est décidé qu'à un endroit : le moteur d'attributs le signale
+(`EffectOutcome.lethal` pour un effet, `state.attributes.depleted` pour un
+invariant) et `lifecycleSystem` fait mourir la cellule, hooks de mort compris. Aucune
+règle de jeu ne compare elle-même `life` à zéro.
+
+La cellule donnée à `onDeath` reste lisible une fois sa case libérée. Chaque
+effet garde sa source : identité (`lifeId`), position, essence, propriétaire,
+rotation et comportements.
+
+## 4. Effets
+
+Les hooks `onBirth`, `onCycle` et `onDeath` sont purs
+(`./lifecycleEffects.ts`) : ils lisent la cellule et un lecteur de l'essence
+présente sur une case, puis retournent des effets. La météo et la
+reproduction décrivent leurs conséquences de la même façon.
+
+Tout effet sur un attribut passe par un point d'entrée unique, `applyEffect`
+(`../attributes/effects.ts`), avec la case visée, la cellule qui l'occupe et,
+s'il y en a une, la cellule source. Il rend un `EffectOutcome` : appliqué ou
+non, ampleur réelle, létal ou non, et le modificateur à poser ou à retirer. Aucune règle de
+jeu n'écrit un attribut elle-même : `life`, `maximumLife` et
+`reproductionPoints` ne s'écrivent que dans `../attributes/writes.ts`.
+
+| Effet             | Nature     | Résultat                                                                                                                                                                                                                                            |
+| ----------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spawn-essence`   | monde      | crée une cellule si la cible est vide, ou la remplace si la collision vaut `replace`; l'option `inheritSourceBehaviors` transmet les behaviors héritables de la source                                                                              |
+| `damage`          | instantané | retire à `life` le montant réduit par la `damageResistance` courante de la cible (`resolveDamage` : 1 annule, 0.5 divise par deux)                                                                                                                  |
+| `heal`            | instantané | rend de la vie sans dépasser `maximumLife` courant                                                                                                                                                                                                  |
+| `attribute:add`   | instantané | ajoute une valeur à la base de `life`, `maximumLife` ou `reproductionPoints`, dans les bornes de l'attribut                                                                                                                                         |
+| `modifier:add`    | à durée    | pose un modificateur : sur la case visée pour un attribut de case (`degrees`, `windStrength`), même vide ; sur la cellule qui l'occupe pour un attribut de cellule (`maximumLife`, `damageResistance`, `seedRange`), sans suite si la case est vide |
+| `modifier:remove` | à durée    | retire les modificateurs de ce nom sur la case visée et sur sa cellule                                                                                                                                                                              |
+
+Un effet instantané écrit une base, une fois. Un modificateur ne touche
+jamais la base : la valeur courante d'un attribut vaut
+`(base + Σ add) × (1 + Σ percent)`, bornée par sa définition
+(`apps/server/src/content/attributes.ts`, `apps/server/src/content/modifiers.ts`). Elle ne dépend pas de l'ordre de pose.
+`life` et `reproductionPoints` sont des ressources : elles ne reçoivent que des
+effets instantanés, leur valeur courante est leur base.
+
+Les effets instantanés s'appliquent tout de suite. La pose et le retrait d'un
+modificateur sont différés à la fin de la résolution : un modificateur posé
+pendant un pas agit à partir du suivant.
+
+### Durée, empilement, retrait
+
+Un modificateur à durée vit `cycles` cycles, tant que sa cellule source est
+en vie (`while-source-alive`, par défaut), ou sans échéance (`permanent`). Un
+modificateur porté par une cellule disparaît toujours avec elle.
+
+Empilement : un même nom (`key`), posé par la même source sur la même cible,
+**remplace** le précédent et repart pour sa durée entière. Une cellule qui
+repose son modificateur à chaque cycle n'en a donc jamais qu'un. Des sources
+ou des noms différents se cumulent.
+
+Les modificateurs innés (comportements `cell.modifiers`) ne sont pas stockés :
+ils agissent tant que la cellule porte le comportement et qu'elle est adulte.
+
+### Invariants
+
+Le moteur les tient à chaque écriture, quelle que soit la règle qui la
+demande :
+
+- `life` reste entre 0 et `maximumLife` courant ; `reproductionPoints` et
+  `maximumLife` ne descendent pas sous 0 ;
+- quand `maximumLife` courant baisse (base réduite, modificateur posé, retiré
+  ou échu, source morte, modificateurs innés qui s'activent à la taille
+  adulte), `life` est ramenée sous le nouveau plafond. Elle n'est pas rendue
+  si le plafond remonte ;
+- une cellule ne naît pas hors de ces bornes : la création est refusée.
+
+### Cascade
+
+Les effets peuvent en déclencher d'autres : un dégât qui tue exécute aussitôt
+les `onDeath` de sa victime, qui peuvent à leur tour blesser, soigner ou
+faire naître. La file est vidée jusqu'à stabilisation. Un budget de sécurité
+limite la cascade à `max(1000, largeur × hauteur × 20)` effets afin d'éviter
+une boucle infinie.
+
+Une cellule née d'un effet pendant une résolution prend sa case tout de
+suite, mais n'est ni lisible ni remplaçable avant la fin de la résolution :
+ses `onBirth` s'exécutent au pas suivant, où ils peuvent à leur tour produire
+des effets.
+
+Un effet visant une position hors de la carte est ignoré. Les dégâts et soins
+sur une case vide sont également ignorés.
+
+## 5. Cas particulier hors cycle normal
+
+Vider la carte (commande `clearMap`, `../commands/clearMap.ts`) retire toutes
+les cellules et efface tous les modificateurs, **sans exécuter `onDeath`**.
+Ce n'est pas un événement de gameplay.
+
+Chez un client, aucune règle ne tourne : sa réplique recrée ou retire les
+cellules que le moteur a décidées (`applyCellChanges`, dans
+`apps/game/code/Map/Storage/CellReplication.ts`), sans `onBirth` ni `onDeath`.
+
+## 6. Réplication et rendu
+
+Aucune règle de jeu ne prévient un observateur. Le moteur note seulement ce
+qu'un pas a touché : les cases (`state.board.touched`) et les modificateurs
+(`state.attributes.touched`), que `GameEngine.step` rend dans son résultat
+(`touchedCells`, `touchedModifiers`) et vide.
+
+- La room recopie ces cases et ces modificateurs dans l'état de la partie
+  (`syncMatch`, `apps/server/src/rooms/sync/match.sync.ts`).
+- Chez le client, ce qui a changé est appliqué par `net.replication-apply`,
+  puis l'extraction de la carte (`map.render-extraction`) redessine les
+  cellules concernées et leur jauge.
+
+Un changement de reproductibilité ou un modificateur météo ne redessine rien
+sur la carte ; l'infobulle d'une case liste ses modificateurs avec leur
+source, leur nom et leur durée restante.

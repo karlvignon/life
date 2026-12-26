@@ -1,4 +1,4 @@
-import type { EssenceId } from "@/shared/contracts/Essence";
+import type { EssenceId } from "@/server/src/content/essences";
 import { defineComponent } from "../../Core/ECS/ComponentType";
 
 export interface EssenceRefComponent {

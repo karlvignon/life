@@ -5,10 +5,10 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
-import type { Card } from "../Definitions/Card";
+import type { Card } from "@/server/src/content/cards/Card";
 import { transformToCardViewData, type CardViewData } from "./presentCard";
 import type { CardEvents } from "../Types/CardUi.type";
-import type { CardId } from "../Types/CardUi.type";
+import type { CardId } from "@/server/src/content/cards/CardCatalog.type";
 
 export const CARD_VIEW_WIDTH = 150;
 export const CARD_VIEW_HEIGHT = 210;

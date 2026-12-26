@@ -1,4 +1,4 @@
-import type { CardId } from "@/shared/cards/Card.type";
+import type { CardId } from "@/server/src/content/cards/Card.type";
 import { defineComponent } from "../../Core/ECS/ComponentType";
 
 /**

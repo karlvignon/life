@@ -12,6 +12,7 @@ const DISABLED_COLOR = 0x6b7280;
 const PANEL_WIDTH = 224;
 const CONTROL_WIDTH = PANEL_WIDTH - PANEL_PADDING * 2;
 const CHECKBOX_SIZE = 16;
+const LEAVE_BUTTON_HEIGHT = 26;
 
 export class DevUIRenderer extends Container {
   private readonly background: Graphics;
@@ -43,6 +44,8 @@ export class DevUIRenderer extends Container {
   private readonly teamColorsCheckbox = new Graphics();
   private readonly teamColorsCheckmark = new Graphics();
   private readonly teamColorsLabel: Text;
+  private readonly leaveButton = new Container();
+  private readonly leaveLabel: Text;
   private view: DevUIViewData | null = null;
 
   constructor(private readonly events: DevEvents) {
@@ -123,6 +126,24 @@ export class DevUIRenderer extends Container {
       },
     });
 
+    this.leaveLabel = new Text({
+      text: "Leave game",
+      style: {
+        fill: TEXT_COLOR,
+        fontFamily: "monospace",
+        fontSize: 13,
+      },
+    });
+    this.leaveLabel.anchor.set(0.5);
+    this.leaveLabel.position.set(CONTROL_WIDTH / 2, LEAVE_BUTTON_HEIGHT / 2);
+    this.leaveButton.addChild(
+      new Graphics()
+        .roundRect(0, 0, CONTROL_WIDTH, LEAVE_BUTTON_HEIGHT, 4)
+        .fill(PANEL_BACKGROUND)
+        .stroke({ width: 1, color: TEXT_COLOR }),
+      this.leaveLabel,
+    );
+
     this.statsText.position.set(PANEL_PADDING, PANEL_PADDING);
     this.overrideLabel.position.set(CHECKBOX_SIZE + 7, 0);
     this.overrideToggle.addChild(
@@ -169,6 +190,7 @@ export class DevUIRenderer extends Container {
       this.reproductibilityMapToggle,
       this.seedRangeMapToggle,
       this.teamColorsToggle,
+      this.leaveButton,
     );
     this.position.set(12, 12);
     this.bindEvents();
@@ -256,6 +278,9 @@ export class DevUIRenderer extends Container {
         x >= 0 && x <= CONTROL_WIDTH && y >= 0 && y <= CHECKBOX_SIZE,
     };
     this.teamColorsToggle.on("pointerdown", this.onToggleTeamColors);
+    this.leaveButton.eventMode = "static";
+    this.leaveButton.cursor = "pointer";
+    this.leaveButton.on("pointerdown", this.onLeaveGame);
   }
 
   private unbindEvents(): void {
@@ -267,7 +292,12 @@ export class DevUIRenderer extends Container {
     );
     this.seedRangeMapToggle.off("pointerdown", this.onToggleSeedRangeMap);
     this.teamColorsToggle.off("pointerdown", this.onToggleTeamColors);
+    this.leaveButton.off("pointerdown", this.onLeaveGame);
   }
+
+  private readonly onLeaveGame = (): void => {
+    this.events.emit("game:leave", {});
+  };
 
   private readonly onToggleOverride = (): void => {
     if (!this.view) {
@@ -354,6 +384,10 @@ export class DevUIRenderer extends Container {
     );
     this.seedRangeMapToggle.position.set(PANEL_PADDING, seedRangeMapY);
     this.teamColorsToggle.position.set(PANEL_PADDING, teamColorsY);
+    this.leaveButton.position.set(
+      PANEL_PADDING,
+      teamColorsY + CHECKBOX_SIZE + 12,
+    );
   }
 
   private drawCheckbox(enabled: boolean): void {
@@ -385,7 +419,7 @@ export class DevUIRenderer extends Container {
   }
 
   private drawBackground(): void {
-    const height = this.teamColorsToggle.y + CHECKBOX_SIZE + PANEL_PADDING;
+    const height = this.leaveButton.y + LEAVE_BUTTON_HEIGHT + PANEL_PADDING;
 
     this.background.clear();
     this.background

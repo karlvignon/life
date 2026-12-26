@@ -5,6 +5,8 @@ import type { MapRenderUpdate } from "../Types/Render.type";
 export interface MapExtractionState {
   /** Révision Map couverte par la dernière extraction ; -1 avant la première. */
   revision: number;
+  /** Cycle couvert par la dernière extraction ; -1 avant la première. */
+  cycle: number;
   gridWidth: number;
   gridHeight: number;
   teamColors: boolean;
@@ -15,6 +17,7 @@ export interface MapExtractionState {
 export function emptyMapExtraction(): MapExtractionState {
   return {
     revision: -1,
+    cycle: -1,
     gridWidth: -1,
     gridHeight: -1,
     teamColors: false,

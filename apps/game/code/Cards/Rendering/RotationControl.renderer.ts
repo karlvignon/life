@@ -5,7 +5,7 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
-import type { CellRotation } from "@/shared/contracts/Grid";
+import type { CellRotation } from "@/server/src/content/grid";
 import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
 import type { CardEvents } from "../Types/CardUi.type";
 

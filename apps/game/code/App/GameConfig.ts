@@ -1,35 +1,69 @@
-import type { CardId } from "@/shared/cards/Card.type";
-import type { CustomCardDraft } from "@/shared/cards/CustomCard";
-import type { CardRules } from "../Cards/main";
-import type { CoreFeatureConfig } from "../Core/main";
+import type { PlayerId } from "@/server/src/content/players";
+import type { GameRulesConfig } from "./GameRules";
+import type { CoreClientConfig } from "../Core/main";
 import type { DevOptions } from "../DevTools/main";
 import type { MapConfig, MapViewConfig } from "../Map/main";
-import type { PlantsBalanceConfig } from "../Plants/main";
-import type { PlayerBalanceConfig, PlayerConfig } from "../Player/main";
-import type { SeasonConfig } from "../Season/main";
 import type { WeatherPanelConfig } from "../Weather/main";
 
 /**
- * Données d'équilibrage de la partie. Chaque valeur appartient à une feature :
- * la racine de composition lui remet sa part.
+ * Configuration d'un client : les règles de la partie, plus ce qui ne
+ * regarde que lui (contrôles, affichage, outils de debug).
  */
-export type GameDataConfig = PlayerBalanceConfig & PlantsBalanceConfig;
-
-export interface GameConfig extends CoreFeatureConfig {
-  gameData?: GameDataConfig;
+export interface GameConfig
+  extends CoreClientConfig, Omit<GameRulesConfig, "map"> {
   map?: MapConfig & MapViewConfig;
   weatherPanel?: WeatherPanelConfig;
   devOptions?: DevOptions;
-  season?: SeasonConfig;
-  /** Surcharge du premier joueur local. */
-  player?: PlayerConfig;
-  /** Cartes créées par les joueurs, ajoutées au catalogue au lancement. */
-  customCards?: ReadonlyArray<CustomCardDraft>;
   /**
-   * Cartes en main de chaque joueur au lancement ; par défaut, celles que
-   * leur définition marque `inStartingHand` (Spawn, Birth pattern, ToxicBloom).
+   * Joueurs que ce client peut incarner ; tout l'effectif par défaut. En
+   * ligne, c'est l'autorité qui l'attribue.
    */
-  initialHand?: ReadonlyArray<CardId>;
-  /** Règles de partie des cartes au lancement ; coûts normaux par défaut. */
-  cardRules?: Partial<CardRules>;
+  controlledPlayers?: ReadonlyArray<PlayerId>;
+}
+
+/** Les règles contenues dans une configuration de client. */
+export function gameRulesOf(config: GameConfig): GameRulesConfig {
+  return {
+    simulation: config.simulation,
+    gameData: config.gameData,
+    map: config.map && {
+      gridWidth: config.map.gridWidth,
+      gridHeight: config.map.gridHeight,
+    },
+    season: config.season,
+    roster: config.roster,
+    player: config.player,
+    players: config.players,
+    customCards: config.customCards,
+    initialHand: config.initialHand,
+    cardRules: config.cardRules,
+  };
+}
+
+/**
+ * Configuration d'un client une fois les règles reçues de l'autorité : les
+ * siennes sont remplacées en bloc, ses réglages d'affichage sont gardés.
+ */
+export function withGameRules(
+  config: GameConfig,
+  rules: GameRulesConfig,
+): GameConfig {
+  return {
+    ...config,
+    simulation: rules.simulation,
+    gameData: rules.gameData,
+    map: {
+      cellSize: config.map?.cellSize,
+      tileInfoLayout: config.map?.tileInfoLayout,
+      gridWidth: rules.map?.gridWidth,
+      gridHeight: rules.map?.gridHeight,
+    },
+    season: rules.season,
+    roster: rules.roster,
+    player: rules.player,
+    players: rules.players,
+    customCards: rules.customCards,
+    initialHand: rules.initialHand,
+    cardRules: rules.cardRules,
+  };
 }

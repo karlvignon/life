@@ -1,0 +1,23 @@
+# Postgres du développement : `npm run db:up`.
+# Les identifiants ci-dessous ne servent qu'en local ; le serveur lit
+# DATABASE_URL (apps/server/src/ServerEnv.ts).
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: life
+      POSTGRES_PASSWORD: life
+      POSTGRES_DB: life
+    ports:
+      # 5113 côté machine : ne heurte pas un Postgres déjà installé.
+      - "127.0.0.1:5113:5432"
+    volumes:
+      - life-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U life -d life"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+volumes:
+  life-postgres:

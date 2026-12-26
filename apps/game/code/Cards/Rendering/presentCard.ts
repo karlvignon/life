@@ -1,6 +1,9 @@
-import type { CellOffset } from "@/shared/contracts/Grid";
-import type { Card } from "../Definitions/Card";
-import type { CardId, EssenceFamilyId } from "../Types/CardUi.type";
+import type { CellOffset } from "@/server/src/content/grid";
+import type { Card } from "@/server/src/content/cards/Card";
+import type {
+  CardId,
+  EssenceFamilyId,
+} from "@/server/src/content/cards/CardCatalog.type";
 
 export interface CardPatternViewData {
   readonly bounds: Readonly<{ width: number; height: number }>;

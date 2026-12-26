@@ -1,0 +1,180 @@
+import type { ActiveModifierEntry } from "@/server/src/content/activeModifiers";
+import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
+import type { MatchState } from "@/server/src/engine/types";
+import { ModifierStoreResource } from "@/game/code/Attributes/main";
+import {
+  CardHandComponentType,
+  CardRulesResource,
+  CreatedCardsResource,
+} from "@/game/code/Cards/main";
+import {
+  type CellRecord,
+  GridPositionComponentType,
+  LifeIdentityComponentType,
+  LivingCellTag,
+  OwnershipComponentType,
+  ReproductionComponentType,
+  RotationComponentType,
+  VitalityComponentType,
+} from "@/game/code/Core/Contracts/Cell.contract";
+import {
+  PlayerIdentityComponentType,
+  StaminaComponentType,
+} from "@/game/code/Core/Contracts/Player.contract";
+import { SimulationStepResource } from "@/game/code/Core/Contracts/Simulation.contract";
+import { WeatherSnapshotResource } from "@/game/code/Core/Contracts/Weather.contract";
+import type { World } from "@/game/code/Core/ECS/World";
+import { SimulationSpeedResource } from "@/game/code/Core/Runtime/RuntimeResources";
+import type { SessionState } from "@/game/code/Net/main";
+import {
+  BehaviorSetComponentType,
+  EssenceRefComponentType,
+  LifecycleStateComponentType,
+} from "@/game/code/Plants/main";
+import { WeatherOverrideResource } from "@/game/code/Weather/main";
+
+/**
+ * Une partie sous une forme qui se compare d'un bout à l'autre : ce que le
+ * moteur tient, et ce que le monde d'un client en a refait. Cellules et
+ * modificateurs sont triés : leur ordre de parcours dépend de l'histoire de
+ * chaque côté, pas leur contenu.
+ */
+export interface ComparableGame {
+  readonly clock: SessionState["clock"];
+  readonly weather: SessionState["weather"];
+  readonly cardRules: SessionState["cards"]["rules"];
+  /** Stamina de chaque joueur. */
+  readonly stamina: Readonly<Record<string, number>>;
+  /** Main de chaque joueur. */
+  readonly hands: Readonly<Record<string, ReadonlyArray<string>>>;
+  readonly cells: ReadonlyArray<CellRecord>;
+  readonly modifiers: ReadonlyArray<ActiveModifierEntry>;
+  readonly createdCards: ReadonlyArray<CustomCardDraft>;
+}
+
+/** Sans les champs absents ni les objets gelés : seules les données comptent. */
+const plain = <TValue>(value: TValue): TValue =>
+  JSON.parse(JSON.stringify(value)) as TValue;
+
+/** Brouillon sans ses champs vides : absents ou vides, c'est la même carte. */
+function tidyDraft(draft: CustomCardDraft): CustomCardDraft {
+  return {
+    id: draft.id,
+    label: draft.label,
+    cells: draft.cells.map(({ x, y, familyId, essenceId, powerIds }) => ({
+      x,
+      y,
+      familyId,
+      ...(essenceId && { essenceId }),
+      ...(powerIds?.length && { powerIds: [...powerIds] }),
+    })),
+  };
+}
+
+const byPosition = (left: CellRecord, right: CellRecord) =>
+  left.y - right.y || left.x - right.x;
+
+/** Ce que le monde d'un client montre de la partie. */
+export function worldStateOf(world: World): ComparableGame {
+  const { resources } = world;
+  return plain({
+    clock: {
+      cycle: resources.get(SimulationStepResource).cycle,
+      stepsPerSecond: resources.get(SimulationSpeedResource).stepsPerSecond,
+    },
+    weather: {
+      snapshot: resources.get(WeatherSnapshotResource),
+      override: resources.get(WeatherOverrideResource).value,
+    },
+    cardRules: { ...resources.get(CardRulesResource) },
+    stamina: Object.fromEntries(
+      [...world.query(PlayerIdentityComponentType, StaminaComponentType)].map(
+        ([, { playerId }, stamina]) => [playerId, stamina.current],
+      ),
+    ),
+    hands: Object.fromEntries(
+      [...world.query(PlayerIdentityComponentType, CardHandComponentType)].map(
+        ([, { playerId }, hand]) => [playerId, hand.cardIds],
+      ),
+    ),
+    cells: cellsOf(world).sort(byPosition),
+    modifiers: [...resources.get(ModifierStoreResource).snapshot()].sort(
+      (a, b) => a.id - b.id,
+    ),
+    createdCards: resources.get(CreatedCardsResource).map(tidyDraft),
+  });
+}
+
+/** Chaque cellule vivante du monde, dans son état complet. */
+function cellsOf(world: World): CellRecord[] {
+  const cells: CellRecord[] = [];
+  for (const [entity, , { x, y }] of world.query(
+    LivingCellTag,
+    GridPositionComponentType,
+  )) {
+    const vitality = world.requireComponent(entity, VitalityComponentType);
+    const ownership = world.requireComponent(entity, OwnershipComponentType);
+    cells.push({
+      x,
+      y,
+      lifeId: world.requireComponent(entity, LifeIdentityComponentType).lifeId,
+      essenceId: world.requireComponent(entity, EssenceRefComponentType)
+        .essenceId,
+      life: vitality.life,
+      maximumLife: vitality.maximumLife,
+      reproductionPoints: world.requireComponent(
+        entity,
+        ReproductionComponentType,
+      ).points,
+      playerId: ownership.playerId,
+      teamId: ownership.teamId,
+      rotationDegrees: world.requireComponent(entity, RotationComponentType)
+        .degrees,
+      behaviors: world.requireComponent(entity, BehaviorSetComponentType)
+        .behaviors,
+      bornAtCycle: world.requireComponent(entity, LifecycleStateComponentType)
+        .bornAtCycle,
+    });
+  }
+  return cells;
+}
+
+/** Ce que le moteur tient de la partie, sous la même forme. */
+export function matchStateOf(state: MatchState): ComparableGame {
+  const players = [...state.players.values()];
+  return plain({
+    clock: {
+      cycle: state.clock.cycle,
+      stepsPerSecond: state.clock.stepsPerSecond,
+    },
+    weather: {
+      snapshot: state.weather.snapshot,
+      override: state.weather.override,
+    },
+    cardRules: state.cards.rules,
+    stamina: Object.fromEntries(
+      players.map(({ id, stamina }) => [id, stamina]),
+    ),
+    hands: Object.fromEntries(players.map(({ id, hand }) => [id, hand])),
+    cells: [...state.board.cells.values()]
+      .map((cell): CellRecord => ({
+        x: cell.x,
+        y: cell.y,
+        lifeId: cell.lifeId,
+        essenceId: cell.essenceId,
+        life: cell.life,
+        maximumLife: cell.maximumLife,
+        reproductionPoints: cell.reproductionPoints,
+        playerId: cell.playerId,
+        teamId: cell.teamId,
+        rotationDegrees: cell.rotationDegrees,
+        behaviors: cell.behaviors,
+        bornAtCycle: cell.bornAtCycle,
+      }))
+      .sort(byPosition),
+    modifiers: [...state.attributes.modifiers.values()].sort(
+      (a, b) => a.id - b.id,
+    ),
+    createdCards: state.cards.created.map(tidyDraft),
+  });
+}

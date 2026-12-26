@@ -81,39 +81,31 @@ Trois moyens, du plus fort au plus faible :
    nom visé doit être enregistré, sinon la compilation échoue : on ne les
    utilise donc qu'à l'intérieur d'une feature, ou vers une feature dont on
    dépend déjà. Chaque feature exporte ses noms (`CORE_SYSTEMS`,
-   `MAP_SYSTEMS`, `SEASON_SYSTEMS`, `WEATHER_SYSTEMS`) : on importe la
+   `MAP_SYSTEMS`, `SEASON_SYSTEMS`, `CARDS_SYSTEMS`) : on importe la
    constante, on ne recopie pas la chaîne.
 3. Une **étape nommée** de `PreSimulation`, pour se placer sans nommer une
    feature dont on ne dépend pas. `PreSimulationStage`
    (`Core/Contracts/Simulation.contract.ts`) est la seule source de priorités
    hors de Core :
 
-   | Étape         | Contenu                                           |
-   | ------------- | ------------------------------------------------- |
-   | `Clock`       | l'horloge avance, le cycle courant est connu      |
-   | `Step`        | la porte de pas décide si ce cycle reste à jouer  |
-   | `Environment` | saison puis météo du cycle                        |
-   | `Upkeep`      | récupérations et expirations                      |
-   | `Commands`    | commandes des joueurs, avant le pas de simulation |
+   | Étape         | Contenu                                                   |
+   | ------------- | --------------------------------------------------------- |
+   | `Clock`       | les trames reçues sont appliquées, le cycle est connu     |
+   | `Environment` | saison du cycle                                           |
+   | `Commands`    | les demandes du joueur partent vers le serveur            |
 
 Une priorité numérique libre (`30`, `-90`…) n'est permise qu'aux bornes de
-frame de Core. `App/FrameContract.test.ts` fige l'ordre complet de la
-simulation et échoue si une feature déclare un nombre hors de ces étapes.
+frame de Core. `apps/tests/App/FrameContract.test.ts` fige l'ordre complet
+de la frame du client et échoue si une feature déclare un nombre hors de ces
+étapes.
 
 ## Pas de simulation
 
-La simulation avance par cycles, moins souvent que les frames. `Core` possède
-`SimulationStepResource { cycle, active, steppedCycle }` :
-
-- `core.game-clock` est le seul producteur de `cycle` ;
-- `core.simulation-step` (la porte) met `active` à vrai pendant exactement
-  une frame par cycle ;
-- un système qui ne travaille qu'une fois par cycle déclare
-  `runIf = simulationStepActive` au lieu de comparer des cycles lui-même.
-
-Un test qui assemble des features sans Core appelle
-`installSimulationStep(runtime)`, pose `cycle` à la main puis fait tourner une
-frame.
+La simulation avance par cycles sur le serveur
+(`apps/server/src/engine/systems/clock.system.ts`). Le client n'en joue
+aucun : `SimulationStepResource.cycle` est le dernier cycle reçu, écrit par
+`net.replication-apply` (`applySimulationClock`), et tout système qui dépend
+du cycle le lit là.
 
 ## Enregistrement
 

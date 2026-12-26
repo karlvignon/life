@@ -1,4 +1,4 @@
-import type { WeatherTransition } from "@/shared/contracts/Weather";
+import type { WeatherTransition } from "@/server/src/content/weather";
 import { defineResource } from "../ECS/ComponentType";
 
 /**

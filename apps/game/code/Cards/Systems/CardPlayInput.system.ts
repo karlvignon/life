@@ -10,7 +10,7 @@ import { SystemPhase } from "../../Core/ECS/System";
 import {
   ControlsResource,
   InputStateResource,
-} from "../../Core/Runtime/RuntimeResources";
+} from "../../Core/Runtime/ClientResources";
 import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
 import { MapViewportResource, screenToGrid } from "../../Map/main";
 import { CardCommandQueueResource } from "../Resources/CardCommandQueue.resource";
@@ -20,7 +20,7 @@ import { CARDS_SYSTEMS } from "../SystemNames";
 /**
  * Traduit un clic sur la carte en commande `play-card` : qui joue, quelle
  * carte, où, dans quel sens. Ne vérifie ni la main ni le coût : c'est le
- * travail de `cards.commands`.
+ * travail du serveur (`engine/commands/playCard.ts`).
  */
 export class CardPlayInputSystem implements System {
   readonly name = CARDS_SYSTEMS.playInput;

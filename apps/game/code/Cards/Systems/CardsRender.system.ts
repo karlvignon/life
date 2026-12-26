@@ -8,9 +8,9 @@ import {
 } from "../../Core/Contracts/Player.contract";
 import {
   ControlsResource,
-  DeltaTimeResource,
   ScreenSizeResource,
-} from "../../Core/Runtime/RuntimeResources";
+} from "../../Core/Runtime/ClientResources";
+import { DeltaTimeResource } from "../../Core/Runtime/RuntimeResources";
 import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
 import { MapViewportResource } from "../../Map/main";
 import { CardHandComponentType } from "../Components/CardHand.component";
@@ -25,7 +25,7 @@ import {
   describePlayRejection,
   PLAY_NOTICE_DURATION_MS,
 } from "../Rendering/presentPlayRejection";
-import { selectedPlayerHand } from "../Utilities/CardHand";
+import { selectedPlayerHand } from "../Utilities/SelectedHand";
 
 /** Synchronise la main affichée et l'aperçu de pose avec l'état du jeu. */
 export class CardsRenderSystem implements System {

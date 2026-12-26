@@ -16,6 +16,8 @@ export type DevUIEventMap = {
   "weather-override:toggle": { enabled: boolean };
   "weather-override:wind-change": { windStrength: number };
   "weather-override:degrees-change": { degrees: number };
+  /** Quitter la partie, pour retrouver l'écran des lobbies. */
+  "game:leave": Record<string, never>;
 };
 
 export type DevEvents = EventEmitter<DevUIEventMap>;

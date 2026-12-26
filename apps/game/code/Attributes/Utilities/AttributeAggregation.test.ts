@@ -7,14 +7,14 @@ import {
   isModifiableAttributeId,
   isStoredCellAttributeId,
   isTileAttributeId,
-} from "@/shared/contracts/Attribute";
-import { resolveDamage } from "@/shared/contracts/Effect";
+} from "@/server/src/content/attributes";
+import { resolveDamage } from "@/server/src/content/effects";
 import {
   aggregateAttribute,
   validateModifierDefinition,
   validateModifierLifetime,
   type ModifierDefinition,
-} from "@/shared/contracts/Modifier";
+} from "@/server/src/content/modifiers";
 
 const add = (
   value: number,

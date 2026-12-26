@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CARD_COST } from "@/shared/cards/CardCost";
+import { CARD_COST } from "@/server/src/content/cards/CardCost";
 import {
   cardPowersOfFamily,
   EXPLOSIVE_POWER,
   POISON_POWER,
-} from "@/shared/cards/CardPower";
-import { CUSTOM_CARD_GRID_SIZE } from "@/shared/cards/CustomCard";
+} from "@/server/src/content/cards/CardPower";
+import { CUSTOM_CARD_GRID_SIZE } from "@/server/src/content/cards/CustomCard";
 import { createEssenceCatalog } from "../../Plants/main";
 import { presentCardCreator } from "../Rendering/presentCardCreator";
 import { CardCatalog } from "./CardCatalog.resource";

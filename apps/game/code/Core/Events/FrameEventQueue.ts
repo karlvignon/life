@@ -12,7 +12,7 @@ export interface EventEmitter<TEventMap extends object> {
  * File d'intentions vidée à chaque fin de frame.
  *
  * Les widgets y déposent des intentions entre deux frames ; les systèmes de la
- * phase Input les lisent, puis `core.frame-end` vide la file. Aucun callback
+ * phase Input les lisent, puis `core.event-flush` vide la file. Aucun callback
  * n'est exécuté à l'émission : seul un système réagit à un événement.
  */
 export class FrameEventQueue<

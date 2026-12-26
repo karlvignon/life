@@ -1,3 +1,5 @@
+import type { MapGridConfig } from "@/server/src/content/mapGrid";
+
 export type HorizontalAlign = "start" | "center" | "end";
 export type VerticalAlign = "start" | "center" | "end";
 
@@ -20,12 +22,9 @@ export const DEFAULT_TILE_INFO_UI_LAYOUT: TileInfoUiLayoutConfig = {
   maxHeight: 320,
 };
 
-export interface MapConfig {
+export interface MapConfig extends MapGridConfig {
   /** Taille d'une case à l'écran, en pixels. */
   cellSize?: number;
-  /** Dimensions de la carte en cases : fixes, indépendantes de la fenêtre. */
-  gridWidth?: number;
-  gridHeight?: number;
 }
 
 export interface MapViewConfig {
@@ -33,8 +32,6 @@ export interface MapViewConfig {
 }
 
 export const DEFAULT_CELL_SIZE = 16;
-export const DEFAULT_GRID_WIDTH = 100;
-export const DEFAULT_GRID_HEIGHT = 100;
 
 /** Vitesse de déplacement de la caméra, en pixels écran par seconde. */
 export const CAMERA_PAN_SPEED = 600;

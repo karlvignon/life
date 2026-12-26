@@ -1,4 +1,4 @@
-import type { ModifierDefinition } from "@/shared/contracts/Modifier";
+import type { ModifierDefinition } from "@/server/src/content/modifiers";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import type { EntityId } from "../../Core/ECS/EntityId";
 import type { World } from "../../Core/ECS/World";

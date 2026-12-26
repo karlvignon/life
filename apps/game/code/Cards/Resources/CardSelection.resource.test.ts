@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CARD_DEFINITIONS } from "@/shared/cards/Card.catalog";
-import { declaredSeedRange, seedRangeBehavior } from "@/shared/cards/SeedRange";
+import { CARD_DEFINITIONS } from "@/server/src/content/cards/Card.catalog";
+import {
+  declaredSeedRange,
+  seedRangeBehavior,
+} from "@/server/src/content/cards/SeedRange";
 import { createEssenceCatalog } from "../../Plants/main";
 import { CardCatalog } from "./CardCatalog.resource";
 import { CardSelection } from "./CardSelection.resource";

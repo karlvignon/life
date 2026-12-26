@@ -6,7 +6,7 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
-import type { PlayerId } from "@/shared/contracts/Player";
+import type { PlayerId } from "@/server/src/content/players";
 import type { PlayerEvents } from "../Types/PlayerUi.type";
 import type { PlayerSelectionOption } from "../Types/PlayerUi.type";
 

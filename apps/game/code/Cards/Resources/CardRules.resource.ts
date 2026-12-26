@@ -2,8 +2,8 @@ import { defineResource } from "../../Core/ECS/ComponentType";
 
 /**
  * Règles de partie des cartes. Elles font autorité : un coût se lit ici et
- * dans le catalogue, jamais dans une commande. Seul écrivain : `cards.commands`
- * (commande `set-rules`).
+ * dans le catalogue, jamais dans une commande. Le serveur les change
+ * (commande `set-rules`) ; ici, seule la réplication les écrit.
  */
 export interface CardRules {
   /** Les cartes se jouent sans dépenser de stamina. */

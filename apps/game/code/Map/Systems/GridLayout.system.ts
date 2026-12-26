@@ -1,7 +1,7 @@
 import type { System } from "../../Core/ECS/System";
 import { MAP_SYSTEMS } from "../SystemNames";
 import { SystemPhase } from "../../Core/ECS/System";
-import { ScreenSizeResource } from "../../Core/Runtime/RuntimeResources";
+import { ScreenSizeResource } from "../../Core/Runtime/ClientResources";
 import { MapCameraResource } from "../Resources/MapCamera.resource";
 import { MapViewportResource } from "../Resources/MapViewport.resource";
 

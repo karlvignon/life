@@ -1,82 +1,157 @@
 # Core
 
-Le socle commun : noyau ECS, boucle de frame, plateforme, entrées, horloge de
-simulation et contrats partagés. Core n'importe aucune feature.
+Le socle du client : noyau ECS, boucle de frame, files d'événements,
+contrats lus par plusieurs features, plateforme et entrées du joueur local.
+Core n'importe aucune feature, et tout y est public pour les autres.
+
+Le monde du client est une réplique : il n'a aucune règle de jeu. L'horloge
+de la partie (production des cycles, bornes de vitesse) est dans le moteur du
+serveur : `apps/server/src/engine/clock/clock.ts` et
+`apps/server/src/engine/systems/clock.system.ts` ; le pas de durée fixe de
+l'hôte est `apps/server/src/rooms/FixedTimestep.ts`. Voir
+`docs/ARCHITECTURE.md` §13 et `apps/server/README.md`.
+
+Dans ce document, un chemin relatif part de ce dossier ; les autres sont
+donnés depuis la racine du dépôt.
+
+## Portes
+
+| Porte                                                       | Rôle                                                                    |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `main.ts` : `installCoreState(runtime, config)`             | files d'événements et leur vidage, cycle et vitesse reçus de l'autorité |
+| `main.ts` : `registerCoreClient(runtime, platform, config)` | plateforme, écran, entrées, contrôles, réglages d'affichage             |
+| `view.ts` : `registerCoreView(runtime, stage)`              | scène Pixi ; à appeler après `registerCoreClient`, avant toute vue      |
+
+`installCoreState` est appelée par `installGameState`
+(`apps/game/code/App/installGameState.ts`), `registerCoreClient` par
+`registerClient` (`apps/game/code/App/registerClient.ts`), `registerCoreView`
+par `apps/game/code/App/registerGamePresentation.ts`.
+
+`main.ts` exporte aussi `CORE_SYSTEMS`, et le port de réplication de
+l'horloge (`Runtime/SimulationClock.ts`) : `applySimulationClock`, par lequel
+`net.replication-apply` écrit le cycle et la vitesse.
+
+`main.ts` ne charge pas Pixi ; seul `view.ts` enregistre la scène.
+`apps/tests/App/HeadlessClient.test.ts` vérifie que le client entier tourne
+sans Pixi.
 
 ## Organisation
 
-| Dossier                 | Contenu                                                                                     |
-| ----------------------- | ------------------------------------------------------------------------------------------- |
-| `ECS/`                  | `World`, composants, tags, requêtes, `CommandBuffer`, `Scheduler` (voir `ECS/Scheduler.md`) |
-| `Contracts/`            | composants et ressources lus par plusieurs features, un fichier par domaine propriétaire    |
-| `Events/`               | files d'événements de frame (`defineFrameEvents`)                                           |
-| `Runtime/`              | `GameRuntime`, plateforme abstraite, ressources de runtime                                  |
-| `Rendering/`, `view.ts` | calques Pixi ; jamais chargés par la simulation                                             |
-| `Infrastructure/`       | plateforme Pixi                                                                             |
-
-`main.ts` enregistre la simulation et ne charge pas Pixi ; `view.ts` enregistre
-la scène. `App/HeadlessSimulation.test.ts` vérifie que la simulation tourne
-sans Pixi.
+| Dossier                 | Contenu                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ECS/`                  | `World`, composants, tags, requêtes, `CommandBuffer`, `Scheduler` (voir `ECS/Scheduler.md`) ; `ECS/Testing/AccessRecorder.ts` pour le contrat de frame |
+| `Contracts/`            | composants et ressources lus par plusieurs features, un fichier par domaine propriétaire                                                               |
+| `Events/`               | files d'événements de frame (`defineFrameEvents`)                                                                                                      |
+| `Runtime/`              | `GameRuntime`, ressources (`RuntimeResources.ts`, `ClientResources.ts`), plateforme abstraite (`GamePlatform`, `FakePlatform`), `SimulationClock.ts`   |
+| `Resources/`, `Types/`  | contrôles du joueur local (`Controls`, `GAME_COMMANDS`)                                                                                                |
+| `Systems/`              | `InputSystem`, `RenderTimerSystem`, `FrameEndSystem`, `EventFlushSystem`                                                                               |
+| `Rendering/`, `view.ts` | calques Pixi (`createUiLayer`, `layoutUiLayer`, `StageResource`), `ParentLayoutBounds`                                                                 |
+| `Infrastructure/`       | plateforme Pixi (`PixiPlatform`)                                                                                                                       |
 
 ## Ce que Core possède
 
-| État                                       | Rôle                                  | Écrivain                                                       |
-| ------------------------------------------ | ------------------------------------- | -------------------------------------------------------------- |
-| `SimulationStepResource`                   | cycle courant, pas ouvert ou non      | `core.game-clock` (`cycle`), `core.simulation-step` (`active`) |
-| `SimulationSpeedResource`                  | cycles par seconde et bornes          | `core.game-clock`                                              |
-| `GameClockResource`                        | temps accumulé vers le prochain cycle | `core.game-clock`                                              |
-| `InputStateResource`                       | pointeur et touches de la frame       | `core.input`, vidé par `core.frame-end`                        |
-| `ScreenSizeResource`, `FrameStatsResource` | écran, mesures de frame               | `core.input`, `core.render-timer`, `core.frame-end`            |
-| `SimulationControlEvents`                  | intention `simulation:set-speed`      | qui demande ; lue par `core.game-clock`                        |
+Reçu de l'autorité :
+
+| État                      | Rôle                                 | Écrivain                                                                         |
+| ------------------------- | ------------------------------------ | -------------------------------------------------------------------------------- |
+| `SimulationStepResource`  | dernier cycle produit par l'autorité | `net.replication-apply`, par `applySimulationClock`                              |
+| `SimulationSpeedResource` | cycles par seconde, et bornes        | `net.replication-apply`, par `applySimulationClock` ; bornes fixées au lancement |
+
+Le client ne produit aucun cycle : il reçoit le numéro du dernier, dans une
+trame (`apps/game/code/Net/Systems/ReplicationApply.system.ts`).
+
+Propre au client :
+
+| État                                                       | Rôle                                               | Écrivain                                                                         |
+| ---------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `DeltaTimeResource`                                        | durée de la frame                                  | `GameRuntime.tick`                                                               |
+| `FrameEventQueuesResource`                                 | files d'événements du monde                        | `defineFrameEvents(...).install` ; vidées par `core.event-flush`                 |
+| `SimulationControlEvents`                                  | intention `simulation:set-speed`                   | qui demande (`dev-tools.ui-input`) ; lue par `net.command-uplink`                |
+| `InputStateResource`                                       | pointeur et touches de la frame                    | `core.input`, vidé par `core.frame-end`                                          |
+| `ScreenSizeResource`, `FrameStatsResource`                 | écran, mesures de frame                            | `core.input`, `core.render-timer`, `core.frame-end`                              |
+| `PlatformResource`, `UiLayersResource`, `ControlsResource` | plateforme, racines d'interface, contrôles         | fixés à l'enregistrement ; `createUiLayer` (calques)                             |
+| `SessionRequestsResource`                                  | ce que le joueur demande à l'application (`leave`) | `dev-tools.ui-input` ; lue par `GameClient` (`apps/game/code/App/GameClient.ts`) |
+| `StageResource`                                            | racine de la scène Pixi                            | `registerCoreView`                                                               |
 
 Les contrats de `Contracts/` appartiennent chacun à une feature, nommée en
-tête du fichier avec ses écrivains : Core les héberge pour que leurs lecteurs
-ne dépendent pas du propriétaire.
+tête du fichier : Core les héberge pour que leurs lecteurs ne dépendent pas
+du propriétaire. `Contracts/Simulation.contract.ts` est celui de Core ;
+`Contracts/DevSettings.contract.ts` porte les drapeaux d'affichage de
+DevTools, que `registerCoreClient` installe à leur valeur de lancement.
 
 ## La frame
+
+Une frame du client est `GameClient.frame()`
+(`apps/game/code/App/GameClient.ts`) : la session avance, les trames reçues
+sont remises au monde (`receiveFrames`), `GameRuntime.tick` fait tourner les
+phases, puis les commandes du joueur partent (`drainCommands`).
 
 Six phases, dans l'ordre : `Input`, `PreSimulation`, `Simulation`,
 `PostSimulation`, `RenderExtraction`, `Render`. Les commandes structurelles
 d'une phase sont appliquées à sa fin, ou abandonnées si un système échoue.
+Aucun système du client ne tourne en `Simulation`.
 
-`PreSimulation` est découpée en étapes nommées (`PreSimulationStage`) :
+`PreSimulation` est découpée en étapes nommées (`PreSimulationStage`,
+`Contracts/Simulation.contract.ts`) :
 
-| Étape         | Ce qui s'y passe                                         |
-| ------------- | -------------------------------------------------------- |
-| `Clock`       | l'horloge applique la vitesse demandée, produit le cycle |
-| `Step`        | la porte de pas ouvre ou non le pas de simulation        |
-| `Environment` | saison, puis météo                                       |
-| `Upkeep`      | récupération de stamina, expiration des modificateurs    |
-| `Commands`    | commandes de jeu : cartes, vidage                        |
+| Étape         | Système                                                     |
+| ------------- | ----------------------------------------------------------- |
+| `Clock`       | `net.replication-apply` applique les trames reçues          |
+| `Environment` | `season.progress` recalcule la saison depuis le cycle reçu  |
+| `Commands`    | `net.command-uplink` met les demandes du joueur en partance |
 
-Règles d'ordre, vérifiées par `App/FrameContract.test.ts` :
+Les systèmes de Core bornent la frame :
 
-- seul Core écrit une priorité numérique (`core.input`, `core.render-timer`,
-  `core.frame-end`, bornes de la frame) ; une feature se place par étape ;
+| Système             | Phase    | Rôle                                                 |
+| ------------------- | -------- | ---------------------------------------------------- |
+| `core.input`        | `Input`  | premier : pointeur, touches tenues, écran, fréquence |
+| `core.render-timer` | `Render` | premier : début de la mesure du rendu                |
+| `core.event-flush`  | `Render` | en fin de frame : vide toutes les files d'événements |
+| `core.frame-end`    | `Render` | dernier : vide les entrées du joueur, clôt la mesure |
+
+Règles d'ordre :
+
+- seul Core écrit une priorité numérique ; une feature se place par étape de
+  `PreSimulation` ;
 - à l'intérieur d'une étape ou d'une phase, l'ordre se déclare par `after` /
-  `before`, avec les noms exportés (`CORE_SYSTEMS`, `MAP_SYSTEMS`…) ;
-- un système qui ne tourne qu'une fois par cycle déclare
-  `runIf = simulationStepActive` ;
+  `before`, avec les noms exportés (`MAP_SYSTEMS`, `CARDS_SYSTEMS`…) ;
+- un système porte le nom de sa feature (`map.hover-input`) ;
 - les accès réels d'un système sont inclus dans ses `reads` / `writes`, et un
   type n'a d'écrivains que dans une feature, sauf exception listée.
 
+`apps/tests/App/FrameContract.test.ts` fige l'ordre complet des systèmes du
+client et vérifie ces règles, sur un client mené par `apps/tests/LocalSession.ts` ;
+les façades de service admises sont dans `apps/tests/App/serviceCoverage.ts`.
+
 ## Événements de frame
 
-`defineFrameEvents<TMap>(name)` crée la file typée d'une feature. Deux usages :
+`defineFrameEvents<TEventMap>(name)` crée la file typée d'une feature. Deux usages :
 
 - intentions : n'importe qui émet, la feature propriétaire est seule à lire ;
 - faits : la feature propriétaire est seule à émettre, ses dépendants lisent
   plus tard dans la même frame.
 
-`core.frame-end` vide toutes les files : un événement vit une frame.
+`core.event-flush` (`Systems/EventFlush.system.ts`) vide toutes les files en
+fin de frame : un événement vit une frame.
+
+Un fait décidé par l'autorité ne traverse pas le réseau par sa file : il
+arrive dans une trame, et `net.replication-apply` le republie dans la file de
+la feature propriétaire.
 
 ## Vitesse de simulation
 
-`SimulationControlEvents` porte `simulation:set-speed`. `core.game-clock`
-ramène la valeur dans les bornes fixées au lancement, refuse une valeur non
-finie, et l'applique avant de faire avancer l'horloge. Au plus un cycle est
-produit par frame.
+Le client ne change pas la vitesse lui-même. `SimulationControlEvents` porte
+l'intention `simulation:set-speed` ; `net.command-uplink` l'envoie en
+commande `set-speed`, et la vitesse en vigueur revient dans une trame.
+
+La règle est au serveur : la commande est appliquée par
+`apps/server/src/engine/commands/setSpeed.ts`, qui ramène la valeur dans les
+bornes de la partie (`resolveSpeedBounds`,
+`apps/server/src/engine/clock/clock.ts`). C'est une commande de réglage : la
+room ne l'accepte que d'un serveur de développement.
 
 ## Dépendances
 
-Aucune.
+Aucune feature. Core lit les valeurs par défaut de
+`apps/server/src/content/simulationSpeed.ts` ; ses contrats lisent des types
+de `apps/server/src/content/`.

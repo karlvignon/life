@@ -2,25 +2,34 @@ import { describe, expect, it } from "vitest";
 import {
   CARD_DEFINITIONS,
   ESSENCE_DEFINITIONS,
-} from "@/shared/cards/Card.catalog";
-import type { CardDefinition } from "@/shared/cards/Card.type";
-import { CARD_COST, countCardPowers } from "@/shared/cards/CardCost";
-import { cardPattern } from "@/shared/cards/CardPattern";
-import { DUPLICATION_POWER, POISON_POWER } from "@/shared/cards/CardPower";
+} from "@/server/src/content/cards/Card.catalog";
+import type { CardDefinition } from "@/server/src/content/cards/Card.type";
+import {
+  CARD_COST,
+  countCardPowers,
+} from "@/server/src/content/cards/CardCost";
+import { cardPattern } from "@/server/src/content/cards/CardPattern";
+import {
+  DUPLICATION_POWER,
+  POISON_POWER,
+} from "@/server/src/content/cards/CardPower";
 import {
   createCustomCard,
   customCardCost,
   type CustomCardCellDraft,
   type CustomCardDraft,
-} from "@/shared/cards/CustomCard";
-import { declaredSeedRange, seedRangeBehavior } from "@/shared/cards/SeedRange";
+} from "@/server/src/content/cards/CustomCard";
+import {
+  declaredSeedRange,
+  seedRangeBehavior,
+} from "@/server/src/content/cards/SeedRange";
 import {
   BIRTH_SHAPES,
   DEFAULT_FAMILY_BIRTH_SHAPE,
   defaultBirthShapeOf,
   layoutBirthShape,
   type BirthShapeId,
-} from "@/shared/contracts/BirthShape";
+} from "@/server/src/content/birthShapes";
 import { createBehaviorCatalog, createEssenceCatalog } from "../../Plants/main";
 import { CardCatalog } from "./CardCatalog.resource";
 

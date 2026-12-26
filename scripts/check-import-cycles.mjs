@@ -3,10 +3,14 @@ import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const sourceRoot = join(repositoryRoot, "apps/game/code");
-const sourceFiles = collectTypeScriptFiles(sourceRoot).filter(
-  (file) => !file.endsWith(".test.ts"),
-);
+const appsRoot = join(repositoryRoot, "apps");
+// Les sources des deux paquets : un cycle peut passer de l'un à l'autre.
+const sourceRoot = appsRoot;
+const sourceFiles = ["game/code", "server/src"]
+  .map((root) => join(appsRoot, root))
+  .filter((root) => existsSync(root))
+  .flatMap(collectTypeScriptFiles)
+  .filter((file) => !file.endsWith(".test.ts"));
 const sourceSet = new Set(sourceFiles);
 const graph = new Map(
   sourceFiles.map((file) => [
@@ -69,11 +73,18 @@ function resolveImports(file) {
   const resolved = [];
   for (const match of contents.matchAll(imports)) {
     const specifier = match[1];
-    if (!specifier?.startsWith(".")) continue;
-    const base = resolve(dirname(file), specifier);
-    const candidates = extname(base)
-      ? [base]
-      : [`${base}.ts`, join(base, "index.ts")];
+    const base = specifier?.startsWith(".")
+      ? resolve(dirname(file), specifier)
+      : specifier?.startsWith("@/")
+        ? join(appsRoot, specifier.slice(2))
+        : null;
+    if (base === null) continue;
+    // `Foo.resource` a une extension sans être un fichier : on essaie les deux.
+    const candidates = [
+      ...(extname(base) ? [base] : []),
+      `${base}.ts`,
+      join(base, "index.ts"),
+    ];
     const target = candidates.find((candidate) => existsSync(candidate));
     if (target) resolved.push(target);
   }

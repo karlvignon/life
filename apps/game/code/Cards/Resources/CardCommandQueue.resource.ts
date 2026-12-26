@@ -1,14 +1,14 @@
-import type { CardId } from "@/shared/cards/Card.type";
-import type { CustomCardCellDraft } from "@/shared/cards/CustomCard";
-import type { CellOffset, CellRotation } from "@/shared/contracts/Grid";
-import type { PlayerId } from "@/shared/contracts/Player";
+import type { CardId } from "@/server/src/content/cards/Card.type";
+import type { CustomCardCellDraft } from "@/server/src/content/cards/CustomCard";
+import type { CellOffset, CellRotation } from "@/server/src/content/grid";
+import type { PlayerId } from "@/server/src/content/players";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import type { CardRules } from "./CardRules.resource";
 
 /**
  * Demande adressée à Cards. Donnée sérialisable : des identifiants et des
  * coordonnées, rien de calculé par l'émetteur. Ni coût ni possession n'y
- * figurent : `cards.commands` les relit dans l'état qui fait autorité.
+ * figurent : le serveur les relit dans l'état qui fait autorité.
  */
 export type CardCommand =
   | {

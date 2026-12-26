@@ -1,5 +1,5 @@
-import type { PlayerId } from "@/shared/contracts/Player";
-import type { TeamId, TeamReference } from "@/shared/contracts/Team";
+import type { PlayerId } from "@/server/src/content/players";
+import type { TeamId, TeamReference } from "@/server/src/content/teams";
 import { defineComponent, defineResource } from "../ECS/ComponentType";
 import type { EntityId } from "../ECS/EntityId";
 import type { World } from "../ECS/World";
@@ -12,11 +12,12 @@ import type { World } from "../ECS/World";
  * | ------------------------ | ------------------------------------------------ |
  * | `PlayerIdentity`         | personne après la création                       |
  * | `TeamMembership`         | personne après la création                       |
- * | `Stamina`                | Player seul : récupération, et `StaminaLedger`   |
- * |                          | pour toute dépense demandée par une autre feature |
+ * | `Stamina`                | la réplication (`applyPlayers`) : le serveur     |
+ * |                          | seul la dépense et la récupère                   |
  * | `PlayerIndexResource`    | personne après la création                       |
  * | `TeamCatalogResource`    | personne après la création                       |
  * | `SelectedPlayerResource` | `player.selection`                               |
+ * | `ControlledPlayersResource` | personne après la création                    |
  *
  * `SelectedPlayerResource` est un état d'entrée du client : quel joueur local
  * tient la souris. Une commande porte toujours son `playerId` ; la simulation
@@ -50,6 +51,14 @@ export interface SelectedPlayer {
 
 export const SelectedPlayerResource = defineResource<SelectedPlayer>(
   "core.selected-player",
+);
+/**
+ * Joueurs que ce client peut incarner : tous dans une partie locale, le sien
+ * seulement en ligne. État d'entrée du client, comme `SelectedPlayer` :
+ * l'autorité vérifie de son côté qui envoie chaque commande.
+ */
+export const ControlledPlayersResource = defineResource<ReadonlySet<PlayerId>>(
+  "core.controlled-players",
 );
 export const PlayerIndexResource =
   defineResource<Map<PlayerId, EntityId>>("core.player-index");

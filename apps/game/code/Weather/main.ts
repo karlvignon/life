@@ -1,64 +1,47 @@
-import { WeatherSnapshotResource } from "../Core/Contracts/Weather.contract";
 import { SeasonStateResource } from "../Core/Contracts/Season.contract";
+import { WeatherSnapshotResource } from "../Core/Contracts/Weather.contract";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
-import {
-  SeasonalWeatherResource,
-  WeatherConfigResource,
-} from "./Resources/Weather.resource";
 import {
   WeatherOverrideResource,
   WeatherUiEvents,
 } from "./Resources/WeatherOverride.resource";
-import { SeasonalWeatherSystem } from "./Systems/SeasonalWeather.system";
-import { WeatherPublishSystem } from "./Systems/WeatherPublish.system";
-import {
-  computeSeasonalWeather,
-  DEFAULT_WEATHER_CONFIG,
-  type WeatherConfig,
-} from "./Utilities/WeatherMath";
-
-export interface WeatherFeatureConfig {
-  readonly variation?: WeatherConfig;
-}
 
 /**
- * Ressources et systèmes de simulation. Requiert la feature Season,
- * enregistrée avant : la météo initiale se calcule sur sa transition.
+ * Météo reçue du serveur : celle du cycle courant, l'override en vigueur et
+ * les intentions qui le demandent. Requiert la feature Season, enregistrée
+ * avant.
+ *
+ * La météo posée ici est neutre : la première trame la remplace.
  */
-export function registerWeatherFeature(
-  runtime: GameRuntime,
-  config: WeatherFeatureConfig = {},
-): void {
-  const variation = config.variation ?? DEFAULT_WEATHER_CONFIG;
+export function installWeatherState(runtime: GameRuntime): void {
   const season = runtime.world.resources.tryGet(SeasonStateResource);
   if (!season) {
     throw new Error(
-      "registerWeatherFeature requires the Season feature: call registerSeasonFeature first",
+      "installWeatherState requires the Season feature: call registerSeasonFeature first",
     );
   }
   const { transition } = season;
-  const initial = computeSeasonalWeather(transition, variation);
-  const seasonal = {
-    cycle: transition.currentCycle,
-    season: transition.currentSeason.name,
-    ...initial,
-  };
   runtime
-    .addResource(WeatherConfigResource, variation)
-    .addResource(SeasonalWeatherResource, seasonal)
-    .addResource(WeatherSnapshotResource, Object.freeze({ ...seasonal }))
-    .addResource(WeatherOverrideResource, { value: null })
-    .addSystem(new SeasonalWeatherSystem())
-    .addSystem(new WeatherPublishSystem());
+    .addResource(
+      WeatherSnapshotResource,
+      Object.freeze({
+        cycle: transition.currentCycle,
+        season: transition.currentSeason.name,
+        windStrength: 0,
+        degrees: 0,
+      }),
+    )
+    .addResource(WeatherOverrideResource, { value: null });
   WeatherUiEvents.install(runtime.world);
 }
 
-export { computeSeasonalWeather };
-export type { WeatherConfig };
-export type { WeatherPanelConfig } from "./Types/WeatherPanel.type";
 export {
   WeatherOverrideResource,
   WeatherUiEvents,
 } from "./Resources/WeatherOverride.resource";
 export type { WeatherIntentMap } from "./Resources/WeatherOverride.resource";
-export { WEATHER_SYSTEMS } from "./SystemNames";
+export {
+  applyWeather,
+  type WeatherReplica,
+} from "./Utilities/WeatherReplication";
+export type { WeatherPanelConfig } from "./Types/WeatherPanel.type";

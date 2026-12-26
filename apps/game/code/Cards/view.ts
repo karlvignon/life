@@ -1,6 +1,6 @@
 import { createUiLayer } from "../Core/view";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
-import { ControlsResource } from "../Core/Runtime/RuntimeResources";
+import { ControlsResource } from "../Core/Runtime/ClientResources";
 import { GAME_COMMANDS } from "../Core/Types/Controls.type";
 import { MapUiEvents } from "../Map/main";
 import { MapOverlayLayerResource } from "../Map/view";

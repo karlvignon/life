@@ -14,6 +14,8 @@ Ce plan les remplace. Chaque lot correspond à une feature implémentée ; chaqu
 
 **État** : tous les lots sont exécutés (voir « Exécution » en fin de document, avec les écarts au plan). Rien n'est commité.
 
+**Suite** : le code réseau, tenu hors périmètre ici, est l'objet de `docs/SERVER_SPLIT_PLAN.md` : séparation `game` / `server` / `shared`, autorité sur le serveur, lobbies. Les chemins `apps/game/code/…` cités plus bas sont ceux d'avant cette séparation.
+
 ## Références
 
 | Code | Document |
@@ -317,7 +319,7 @@ Hors périmètre : brancher Colyseus. Ce lot produit les commandes sérialisable
 
 - Réécrire le stockage du noyau (archétypes, chunks) : aucune mesure ne le demande (ECS-R 8 ; ECS-4 Step 9).
 - Transformer cartes, saison ou météo en entités.
-- Le code réseau (Colyseus, `apps/server`).
+- Le code réseau (Colyseus, `apps/server`) : fait depuis, voir `docs/SERVER_SPLIT_PLAN.md`.
 - La sémantique du moteur d'attributs (durées, empilement).
 
 ## Vérification

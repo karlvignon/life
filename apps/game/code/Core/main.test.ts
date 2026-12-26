@@ -1,35 +1,37 @@
 import { Container } from "pixi.js";
-import { defineFrameEvents } from "./Events/FrameEvents";
 import { describe, expect, it } from "vitest";
-import {
-  SimulationControlEvents,
-  SimulationStepResource,
-} from "./Contracts/Simulation.contract";
+import { DevSettingsResource } from "./Contracts/DevSettings.contract";
 import { SystemPhase } from "./ECS/System";
-import { registerCoreFeature, type CoreFeatureConfig } from "./main";
-import { createUiLayer, registerCoreView } from "./view";
-import { FakePlatform } from "./Runtime/FakePlatform";
-import { GameRuntime } from "./Runtime/GameRuntime";
+import { defineFrameEvents } from "./Events/FrameEvents";
+import {
+  installCoreState,
+  registerCoreClient,
+  type CoreClientConfig,
+  type CoreStateConfig,
+} from "./main";
 import {
   FrameStatsResource,
   InputStateResource,
   ScreenSizeResource,
-  SimulationSpeedResource,
   UiLayersResource,
   type PointerPress,
-} from "./Runtime/RuntimeResources";
-import { DevSettingsResource } from "./Contracts/DevSettings.contract";
+} from "./Runtime/ClientResources";
+import { FakePlatform } from "./Runtime/FakePlatform";
+import { GameRuntime } from "./Runtime/GameRuntime";
+import { SimulationSpeedResource } from "./Runtime/RuntimeResources";
+import { createUiLayer, registerCoreView } from "./view";
 
-function setup(config?: CoreFeatureConfig) {
+function setup(config: CoreStateConfig & CoreClientConfig = {}) {
   const platform = new FakePlatform(320, 240);
   const runtime = new GameRuntime();
   const stage = new Container();
-  registerCoreFeature(runtime, platform, config);
+  installCoreState(runtime, config);
+  registerCoreClient(runtime, platform, config);
   registerCoreView(runtime, stage);
   return { platform, runtime, stage, world: runtime.world };
 }
 
-describe("registerCoreFeature", () => {
+describe("Core on the client", () => {
   it("samples the pointer, the screen and the frame rate every frame", () => {
     const { platform, runtime, world } = setup();
     const input = world.resources.get(InputStateResource);
@@ -139,7 +141,7 @@ describe("registerCoreFeature", () => {
     expect(seen).toEqual([[1, 2], []]);
   });
 
-  it("clamps the initial simulation speed into its bounds", () => {
+  it("clamps the simulation speed it starts with into its bounds", () => {
     const fast = setup({
       simulation: { minSpeed: 1, maxSpeed: 5, initialSpeed: 50 },
     });
@@ -155,53 +157,6 @@ describe("registerCoreFeature", () => {
       minimum: 4,
       maximum: 4,
     });
-  });
-
-  it("applies a requested speed inside its bounds, on the same frame", () => {
-    const { runtime, world } = setup({
-      simulation: { minSpeed: 1, maxSpeed: 5, initialSpeed: 1 },
-    });
-    const control = SimulationControlEvents.of(world);
-    const speed = world.resources.get(SimulationSpeedResource);
-    const step = world.resources.get(SimulationStepResource);
-
-    control.emit("simulation:set-speed", { stepsPerSecond: 4 });
-    runtime.tick(250);
-    expect(speed.stepsPerSecond).toBe(4);
-    // La nouvelle vitesse vaut dès cette frame : 250 ms suffisent pour un cycle.
-    expect(step.cycle).toBe(1);
-
-    control.emit("simulation:set-speed", { stepsPerSecond: 50 });
-    runtime.tick(0);
-    expect(speed.stepsPerSecond).toBe(5);
-
-    control.emit("simulation:set-speed", { stepsPerSecond: -3 });
-    runtime.tick(0);
-    expect(speed.stepsPerSecond).toBe(1);
-  });
-
-  it("refuses a speed that is not a finite number", () => {
-    const { runtime, world } = setup({ simulation: { initialSpeed: 2 } });
-    const control = SimulationControlEvents.of(world);
-    const speed = world.resources.get(SimulationSpeedResource);
-
-    control.emit("simulation:set-speed", { stepsPerSecond: Number.NaN });
-    control.emit("simulation:set-speed", { stepsPerSecond: Infinity });
-    runtime.tick(0);
-
-    expect(speed.stepsPerSecond).toBe(2);
-  });
-
-  it("owns the simulation clock: one cycle at most per frame", () => {
-    const { runtime, world } = setup({ simulation: { initialSpeed: 2 } });
-    const cycle = world.resources.get(SimulationStepResource);
-
-    runtime.tick(499);
-    expect(cycle.cycle).toBe(0);
-    runtime.tick(1);
-    expect(cycle.cycle).toBe(1);
-    runtime.tick(10_000);
-    expect(cycle.cycle).toBe(2);
   });
 
   it("applies dev setting overrides over the defaults", () => {

@@ -1,4 +1,5 @@
 import {
+  ControlledPlayersResource,
   PlayerIdentityComponentType,
   TeamCatalogResource,
   TeamMembershipComponentType,
@@ -16,18 +17,22 @@ import type { PlayerSelectionOption } from "./Types/PlayerUi.type";
 export function registerPlayerHud(runtime: GameRuntime): void {
   const world = runtime.world;
   const teams = world.resources.get(TeamCatalogResource);
+  const controlled = world.resources.get(ControlledPlayersResource);
+  // Le sélecteur ne propose que les joueurs que ce client peut incarner.
   const options: PlayerSelectionOption[] = [
     ...world.query(PlayerIdentityComponentType, TeamMembershipComponentType),
-  ].map(([, identity, membership]) => {
-    const team = teams.get(membership.teamId)!;
-    return {
-      id: identity.playerId,
-      label: identity.label,
-      teamId: team.id,
-      teamLabel: team.label,
-      teamColor: team.color,
-    };
-  });
+  ]
+    .filter(([, identity]) => controlled.has(identity.playerId))
+    .map(([, identity, membership]) => {
+      const team = teams.get(membership.teamId)!;
+      return {
+        id: identity.playerId,
+        label: identity.label,
+        teamId: team.id,
+        teamLabel: team.label,
+        teamColor: team.color,
+      };
+    });
 
   const layer = createUiLayer(runtime, "playerHudLayer");
   const selector = new PlayerSelectorRenderer(
@@ -42,7 +47,6 @@ export function registerPlayerHud(runtime: GameRuntime): void {
       selector,
       stamina,
       renderedPlayer: null,
-      renderedStamina: Number.NaN,
       renderedScreenRevision: -1,
     })
     .addSystem(new PlayerHudRenderSystem());

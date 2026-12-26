@@ -1,25 +1,34 @@
-import type { CardPlayRejection } from "../Resources/CardFacts.resource";
+import type { ErrorCode } from "@/server/src/contracts/errors";
 
 /** Durée d'affichage d'un refus, en millisecondes de temps réel. */
 export const PLAY_NOTICE_DURATION_MS = 2_500;
 
-const MESSAGES: Readonly<Record<CardPlayRejection, string>> = Object.freeze({
-  "insufficient-stamina": "Pas assez de stamina",
-  "out-of-seed-range": "Hors de portée de semis",
-  "out-of-bounds": "Hors de la carte",
-  "essence-conflict": "Case occupée par une autre essence",
-  "occupied-pending": "Case déjà prise",
-  "not-in-hand": "Cette carte n'est plus en main",
-  "unknown-card": "Carte inconnue",
-  "unknown-player": "Joueur inconnu",
-  "missing-player": "Joueur inconnu",
-  "empty-placement": "Pose impossible",
-  "duplicate-position": "Pose impossible",
-  "invalid-command": "Pose impossible",
-  "invalid-placement": "Pose impossible",
+/** Une phrase par code de refus du serveur (`contracts/errors.ts`). */
+const MESSAGES: Readonly<Record<ErrorCode, string>> = Object.freeze({
+  PLAYER_NOT_FOUND: "Joueur inconnu",
+  NOT_ALLOWED: "Action non autorisée",
+  CARD_NOT_IN_HAND: "Cette carte n'est plus en main",
+  CARD_UNKNOWN: "Carte inconnue",
+  NOT_ENOUGH_STAMINA: "Pas assez de stamina",
+  PLACEMENT_EMPTY: "Pose impossible",
+  CELL_OUT_OF_BOUNDS: "Hors de la carte",
+  CELL_DUPLICATED: "Pose impossible",
+  ESSENCE_CONFLICT: "Case occupée par une autre essence",
+  OUT_OF_SEED_RANGE: "Hors de portée de semis",
+  PLACEMENT_INVALID: "Pose impossible",
+  CARD_NO_CELL: "Carte sans cellule",
+  CARD_CELL_OUTSIDE_GRID: "Cellule hors de la grille",
+  CARD_CELL_DUPLICATED: "Deux cellules sur la même case",
+  CARD_FAMILY_NOT_ALLOWED: "Famille non autorisée",
+  CARD_ESSENCE_NOT_ALLOWED: "Essence non autorisée",
+  CARD_POWER_NOT_ALLOWED: "Pouvoir non autorisé",
+  CARD_OVER_BUDGET: "Carte trop chère",
+  CARD_ID_TAKEN: "Carte déjà créée",
+  CARD_INVALID: "Carte impossible",
+  COLLECTION_FULL: "Collection pleine",
 });
 
 /** Phrase montrée au joueur quand sa carte n'a pas été jouée. */
-export function describePlayRejection(reason: CardPlayRejection): string {
+export function describePlayRejection(reason: ErrorCode): string {
   return MESSAGES[reason];
 }

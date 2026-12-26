@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { growthAge, growthRatio, isGrown } from "@/shared/contracts/Growth";
+import { growthAge, growthRatio, isGrown } from "@/server/src/content/growth";
 import { behaviorsActive, effectiveReproductionPoints } from "./CellGrowth";
 
 describe("growth", () => {

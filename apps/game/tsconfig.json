@@ -2,8 +2,12 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "paths": {
-      "@/*": ["../*"]
+      "@/*": [
+        "../*"
+      ]
     }
   },
-  "include": ["code", "../shared/cards/Fixture", "../shared/cards/Flora", "../shared/cards/GameOfLife", "../shared/cards/HighLife", "../shared/cards/Mushroom", "../shared/cards/Static", "../shared/cards/Tree", "../shared/cards/Card.type.ts", "../shared/contracts", "../shared/cards/Card.catalog.ts", "../shared/cards/CardPattern.ts", "../shared/cards/CardCost.ts", "../shared/cards/CustomCard.ts"]
+  "include": [
+    "code"
+  ]
 }

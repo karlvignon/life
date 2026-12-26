@@ -3,5 +3,4 @@ export const CARDS_SYSTEMS = {
   selectionInput: "cards.selection-input",
   playInput: "cards.play-input",
   creatorInput: "cards.creator-input",
-  commands: "cards.commands",
 } as const;

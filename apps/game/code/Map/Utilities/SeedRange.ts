@@ -1,7 +1,7 @@
 import { CellGridResource } from "../../Core/Contracts/Cell.contract";
 import { createCellAttributeReader } from "../../Attributes/main";
 import type { World } from "../../Core/ECS/World";
-import type { TeamId } from "@/shared/contracts/Team";
+import type { TeamId } from "@/server/src/content/teams";
 import { GridPositionComponentType } from "../../Core/Contracts/Cell.contract";
 import { LivingCellTag } from "../../Core/Contracts/Cell.contract";
 import { OwnershipComponentType } from "../../Core/Contracts/Cell.contract";

@@ -1,24 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { CARD_DEFINITIONS } from "@/shared/cards/Card.catalog";
-import { CARD_POWERS } from "@/shared/cards/CardPower";
+import { CARD_DEFINITIONS } from "@/server/src/content/cards/Card.catalog";
+import { CARD_POWERS } from "@/server/src/content/cards/CardPower";
 import {
   validateBehaviorDefinition,
   validateCellBehaviorDefinition,
   type CellBehaviorDefinition,
-} from "@/shared/contracts/Behavior";
+} from "@/server/src/content/behaviors";
 import {
   EFFECT_LIMITS,
   validateEffectDefinition,
   validateEffectDefinitions,
   type EffectDefinition,
-} from "@/shared/contracts/Effect";
+} from "@/server/src/content/effects";
 import { createBehaviorCatalog, createEssenceCatalog } from "../main";
 import {
   defineEssence,
   validateEssenceDefinition,
   type InitialCellState,
-} from "./EssenceDefinition";
-import { toBehaviorInstance } from "../Behaviors/toBehaviorInstance";
+} from "@/server/src/content/essenceDefinitions";
+import { toBehaviorInstance } from "@/server/src/content/behaviorInstances";
 
 const SELF = { x: 0, y: 0 };
 

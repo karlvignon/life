@@ -1,8 +1,8 @@
-import type { BehaviorInstance } from "@/shared/contracts/Behavior";
-import type { EssenceId } from "@/shared/contracts/Essence";
-import type { CellIndex, GridBounds } from "@/shared/contracts/Grid";
-import type { PlayerId } from "@/shared/contracts/Player";
-import type { TeamId } from "@/shared/contracts/Team";
+import type { BehaviorInstance } from "@/server/src/content/behaviors";
+import type { EssenceId } from "@/server/src/content/essences";
+import type { CellIndex, GridBounds } from "@/server/src/content/grid";
+import type { PlayerId } from "@/server/src/content/players";
+import type { TeamId } from "@/server/src/content/teams";
 import {
   defineComponent,
   defineResource,
@@ -19,18 +19,21 @@ import type { World } from "../ECS/World";
  *
  * | Clé                    | Propriétaire | Écrivain                                   |
  * | ---------------------- | ------------ | ------------------------------------------ |
- * | `LivingCellTag`        | Map          | gateway de cellule (naissance, mort)       |
- * | `GridPosition`         | Map          | gateway, fixé à la naissance               |
- * | `Ownership`            | Map          | gateway ; `placeCells` sur une case reprise |
- * | `Rotation`             | Map          | gateway ; `placeCells` sur une case reprise |
- * | `LifeIdentity`         | Map          | gateway, fixé à la naissance               |
- * | `Vitality`             | Attributes   | applicateur d'effets (bases `life`…)       |
- * | `Reproduction`         | Attributes   | applicateur d'effets (base `reproduction`) |
+ * | `LivingCellTag`        | Map          | gateway de cellule (apparition, disparition) |
+ * | `GridPosition`         | Map          | gateway, fixé à l'apparition               |
+ * | `Ownership`            | Map          | gateway ; réplication d'une case reprise   |
+ * | `Rotation`             | Map          | gateway ; réplication d'une case reprise   |
+ * | `LifeIdentity`         | Map          | gateway, fixé à l'apparition               |
+ * | `Vitality`             | Attributes   | `restoreCellAttributeBases` (bases `life`…) |
+ * | `Reproduction`         | Attributes   | `restoreCellAttributeBases`                |
  * | `CellGrid`             | Map          | fixé au lancement                          |
  * | `CellSpatial`          | Map          | gateway                                    |
- * | `CellCommandGateway`   | Map          | service : seul chemin de naissance et mort |
- * | `CellRevision`         | Map          | signalement, toute règle qui change une cellule |
+ * | `CellCommandGateway`   | Map          | service : seul chemin d'apparition et de disparition |
+ * | `CellRevision`         | Map          | signalement, à chaque cellule changée      |
  * | `CellChangeLog`        | Map          | signalement ; vidé par l'extraction de rendu |
+ *
+ * Sur le client, tout écrivain agit pour la réplication
+ * (`net.replication-apply`) : les règles sont sur le serveur.
  *
  * `lifeId` est l'identité stable d'une cellule ; `EntityId` n'est qu'un
  * identifiant local au monde ECS.
@@ -77,19 +80,32 @@ export const RotationComponentType =
 export const LifeIdentityComponentType =
   defineComponent<LifeIdentityComponent>("core.life-identity");
 
-export interface LivingCellData {
+/**
+ * État complet d'une cellule, tel que l'autorité l'envoie à une réplique et
+ * tel qu'on le compare d'une machine à l'autre. Donnée seule : aucune
+ * référence au monde ECS, `lifeId` pour identité.
+ */
+export interface CellRecord {
   readonly x: number;
   readonly y: number;
+  readonly lifeId: string;
   readonly essenceId: EssenceId;
   readonly life: number;
   readonly maximumLife: number;
   readonly reproductionPoints: number;
   readonly playerId: PlayerId;
   readonly teamId: TeamId;
-  readonly rotationDegrees?: number;
-  readonly behaviors?: ReadonlyArray<Readonly<BehaviorInstance>>;
-  readonly behaviorIds?: ReadonlyArray<string>;
-  readonly lifeId?: string;
+  readonly rotationDegrees: number;
+  readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
+  readonly bornAtCycle: number;
+}
+
+/** Cellules qui ont changé, et cases qui se sont vidées. */
+export interface CellChanges {
+  /** Cellules apparues ou modifiées, dans leur état complet. */
+  readonly upserts: ReadonlyArray<CellRecord>;
+  /** Index (`packIndex`) des cases qui n'ont plus de cellule. */
+  readonly removed: ReadonlyArray<CellIndex>;
 }
 
 export interface CellGridAccess extends GridBounds {
@@ -107,7 +123,7 @@ export interface CellSpatialAccess {
 }
 
 export interface CellCommandGateway {
-  spawn(world: World, commands: CommandBuffer, data: LivingCellData): EntityId;
+  restore(world: World, commands: CommandBuffer, record: CellRecord): EntityId;
   despawn(world: World, commands: CommandBuffer, entity: EntityId): boolean;
 }
 

@@ -1,6 +1,7 @@
-import type { WeatherOverride } from "@/shared/contracts/Weather";
+import type { WeatherOverride } from "@/server/src/content/weather";
 import { CardCommandQueueResource } from "../../Cards/main";
 import { DevSettingsResource } from "../../Core/Contracts/DevSettings.contract";
+import { SessionRequestsResource } from "../../Core/Runtime/ClientResources";
 import { SimulationControlEvents } from "../../Core/Contracts/Simulation.contract";
 import { WeatherSnapshotResource } from "../../Core/Contracts/Weather.contract";
 import type { System } from "../../Core/ECS/System";
@@ -23,7 +24,7 @@ import {
  * Traduit les intentions du panneau de debug. DevTools ne possède que les
  * drapeaux d'affichage (`DevSettings`) ; tout le reste est une demande
  * adressée au propriétaire : vitesse à Core, règles à Cards, override à
- * Weather.
+ * Weather, départ de la partie à l'application.
  */
 export class DevUIInputSystem implements System {
   readonly name = "dev-tools.ui-input";
@@ -36,6 +37,7 @@ export class DevUIInputSystem implements System {
   ] as const;
   readonly writes = [
     DevSettingsResource,
+    SessionRequestsResource,
     SimulationControlEvents.resource,
     CardCommandQueueResource,
     WeatherUiEvents.resource,
@@ -65,6 +67,9 @@ export class DevUIInputSystem implements System {
     }
     for (const { enabled } of events.read("team-colors:toggle")) {
       settings.teamColorsEnabled = enabled;
+    }
+    if (events.read("game:leave").length > 0) {
+      world.resources.get(SessionRequestsResource).leave = true;
     }
 
     // Les réglages de la frame s'appliquent à l'override affiché, puis

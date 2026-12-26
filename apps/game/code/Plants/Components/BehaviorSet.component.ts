@@ -1,4 +1,4 @@
-import type { BehaviorInstance } from "@/shared/contracts/Behavior";
+import type { BehaviorInstance } from "@/server/src/content/behaviors";
 import { defineComponent } from "../../Core/ECS/ComponentType";
 
 export type { BehaviorInstance };
@@ -32,15 +32,4 @@ export function createBehaviorSet(
     });
   });
   return Object.freeze({ behaviors: Object.freeze(frozen) });
-}
-
-export function createBehaviorSetFromIds(
-  behaviorIds: ReadonlyArray<string>,
-): Readonly<BehaviorSetComponent> {
-  return createBehaviorSet(
-    behaviorIds.map((behaviorId) => ({
-      behaviorId,
-      inheritanceRemaining: 0,
-    })),
-  );
 }

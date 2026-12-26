@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SeasonWeatherSnapshot } from "@/shared/contracts/Weather";
+import type { SeasonWeatherSnapshot } from "@/server/src/content/weather";
 import { SeasonCalendar } from "./SeasonCalendar.resource";
 
 describe("SeasonCalendar", () => {

@@ -1,0 +1,309 @@
+import type { ActiveModifierEntry } from "@/server/src/content/activeModifiers";
+import { decodeBehaviorInstances } from "@/server/src/content/behaviorInstances";
+import type { BehaviorInstance } from "@/server/src/content/behaviors";
+import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
+import { unpackIndex } from "@/server/src/content/grid";
+import { lifeIdOf } from "@/server/src/content/lives";
+import {
+  matchSettingsOf,
+  resolveLobbyConfig,
+  type LobbyConfig,
+} from "@/server/src/content/lobbyConfig";
+import type { PlayerId } from "@/server/src/content/players";
+import type { RosterPlayerConfig } from "@/server/src/content/roster";
+import { SIMULATION_TICK_MS } from "@/server/src/content/simulationSpeed";
+import type { TeamId } from "@/server/src/content/teams";
+import type { SeasonName } from "@/server/src/content/weather";
+import type {
+  CellSchema,
+  CreatedCardSchema,
+  MatchSchema,
+  ModifierSchema,
+} from "@/server/src/schema/MatchSchema";
+import type { CellRecord } from "../../Core/Contracts/Cell.contract";
+import type {
+  GameFact,
+  ReplicationFrame,
+  SessionState,
+  SessionWelcome,
+  WorldDelta,
+} from "../Types/Protocol.type";
+
+/**
+ * Lecture de l'état synchronisé d'une room (`MatchSchema`) : ce que le
+ * client en refait pour ses répliques. C'est le pendant de `syncMatch` côté
+ * serveur, et le seul endroit du client qui connaît la forme du Schema.
+ */
+
+/** Clés (`cells`, `modifiers`) de ce que l'état reçu a changé. */
+export interface TouchedKeys {
+  readonly cells: Iterable<string>;
+  readonly modifiers: Iterable<string>;
+}
+
+export interface FrameOptions {
+  /** Ce qui a changé depuis la trame précédente ; `null` : tout relire. */
+  readonly touched: TouchedKeys | null;
+  /** Cartes créées que les trames précédentes ont déjà données. */
+  readonly knownCreatedCards: number;
+  /** Ce que le serveur a annoncé depuis la trame précédente. */
+  readonly facts?: ReadonlyArray<GameFact>;
+}
+
+/** Configuration du lobby, telle que l'état de la room la porte. */
+export function lobbyConfigOf(state: MatchSchema): LobbyConfig {
+  return resolveLobbyConfig(Object.fromEntries(state.config.entries()));
+}
+
+/** Joueurs de la partie, dans l'ordre de leur rang. */
+function playersOf(state: MatchSchema): RosterPlayerConfig[] {
+  return [...state.players.entries()]
+    .sort(([, left], [, right]) => left.rank - right.rank)
+    .map(([id, player]) => ({
+      id,
+      label: player.label,
+      teamId: player.teamId,
+      maximumStamina: player.maximumStamina,
+      initialStamina: player.stamina,
+    }));
+}
+
+/**
+ * Ce qu'il faut pour monter le monde d'un client sur une partie lancée :
+ * ses règles, lues dans la configuration de la room, et ses joueurs, qui
+ * sont les comptes assis. `playerId` est celui que ce client incarne.
+ */
+export function welcomeOf(
+  state: MatchSchema,
+  playerId: PlayerId,
+): SessionWelcome {
+  return {
+    rules: {
+      ...matchSettingsOf(lobbyConfigOf(state)),
+      players: playersOf(state),
+      cardRules: {
+        staminaCostsDisabled: state.cardRules.staminaCostsDisabled,
+      },
+    },
+    controlledPlayers: [playerId],
+    tickMs: SIMULATION_TICK_MS,
+  };
+}
+
+/** Trame que les répliques du client appliquent, lue dans l'état reçu. */
+export function frameOf(
+  state: MatchSchema,
+  { touched, knownCreatedCards, facts }: FrameOptions,
+): ReplicationFrame {
+  const world = touched
+    ? changedWorldOf(state, touched, knownCreatedCards)
+    : wholeWorldOf(state);
+  return {
+    tick: state.tick,
+    state: sessionStateOf(state),
+    ...(world && { world }),
+    ...(facts && facts.length > 0 && { facts }),
+  };
+}
+
+function sessionStateOf(state: MatchSchema): SessionState {
+  const { weather } = state;
+  const players = [...state.players.entries()];
+  return {
+    clock: {
+      cycle: state.clock.cycle,
+      stepsPerSecond: state.clock.stepsPerSecond,
+    },
+    players: players.map(([playerId, { stamina }]) => ({ playerId, stamina })),
+    cards: {
+      // Une main est privée : seule celle que ce client a reçue est là.
+      hands: players.flatMap(([playerId, { hand }]) =>
+        hand ? [{ playerId, cardIds: [...hand] }] : [],
+      ),
+      rules: { staminaCostsDisabled: state.cardRules.staminaCostsDisabled },
+    },
+    weather: {
+      snapshot: {
+        cycle: weather.cycle,
+        season: weather.season as SeasonName,
+        windStrength: weather.windStrength,
+        degrees: weather.degrees,
+      },
+      override: weather.hasOverride
+        ? {
+            enabled: weather.overrideEnabled,
+            windStrength: weather.overrideWindStrength,
+            degrees: weather.overrideDegrees,
+          }
+        : null,
+    },
+  };
+}
+
+function wholeWorldOf(state: MatchSchema): WorldDelta {
+  const read = cellReader(state);
+  const upserts: CellRecord[] = [];
+  state.cells.forEach((cell, key) => upserts.push(read(cell, key)));
+  const added: ActiveModifierEntry[] = [];
+  const width = widthOf(state);
+  state.modifiers.forEach((modifier, key) =>
+    added.push(modifierOf(modifier, key, width)),
+  );
+  return {
+    full: true,
+    cells: { upserts, removed: [] },
+    // Dans l'ordre de pose, comme chez l'autorité.
+    modifiers: { added: added.sort((a, b) => a.id - b.id), removed: [] },
+    createdCards: [...state.createdCards].map(draftOf),
+  };
+}
+
+function changedWorldOf(
+  state: MatchSchema,
+  touched: TouchedKeys,
+  knownCreatedCards: number,
+): WorldDelta | null {
+  const read = cellReader(state);
+  const upserts: CellRecord[] = [];
+  const removedCells: number[] = [];
+  for (const key of touched.cells) {
+    const cell = state.cells.get(key);
+    if (cell) upserts.push(read(cell, key));
+    else removedCells.push(Number(key));
+  }
+  const width = widthOf(state);
+  const added: ActiveModifierEntry[] = [];
+  const removedModifiers: number[] = [];
+  for (const key of touched.modifiers) {
+    const modifier = state.modifiers.get(key);
+    if (modifier) added.push(modifierOf(modifier, key, width));
+    else removedModifiers.push(Number(key));
+  }
+  const createdCards = [...state.createdCards]
+    .slice(knownCreatedCards)
+    .map(draftOf);
+  if (
+    upserts.length +
+      removedCells.length +
+      added.length +
+      removedModifiers.length +
+      createdCards.length ===
+    0
+  ) {
+    return null;
+  }
+  return {
+    full: false,
+    cells: { upserts, removed: removedCells },
+    modifiers: {
+      added: added.sort((a, b) => a.id - b.id),
+      removed: removedModifiers,
+    },
+    createdCards,
+  };
+}
+
+function widthOf(state: MatchSchema): number {
+  return lobbyConfigOf(state).gridWidth;
+}
+
+/**
+ * Lecteur des cellules de cet état. Une cellule désigne son joueur par son
+ * rang, et sa case par sa clé : l'identité et l'équipe du joueur, comme sa
+ * position, s'en déduisent.
+ */
+function cellReader(
+  state: MatchSchema,
+): (cell: CellSchema, key: string) => CellRecord {
+  const width = widthOf(state);
+  const owners: { playerId: PlayerId; teamId: TeamId }[] = [];
+  state.players.forEach((player, playerId) => {
+    owners[player.rank] = { playerId, teamId: player.teamId };
+  });
+  return (cell, key) => {
+    const owner = owners[cell.owner];
+    if (!owner) throw new Error(`cell ${key} belongs to an unknown player`);
+    return {
+      ...unpackIndex(Number(key), width),
+      lifeId: lifeIdOf(cell.sequence),
+      essenceId: cell.essenceId,
+      life: cell.life,
+      maximumLife: cell.maximumLife,
+      reproductionPoints: cell.reproductionPoints,
+      playerId: owner.playerId,
+      teamId: owner.teamId,
+      rotationDegrees: cell.rotationDegrees,
+      behaviors: behaviorsOf(cell.behaviors),
+      bornAtCycle: cell.bornAtCycle,
+    };
+  };
+}
+
+/** Comportements déjà décodés, par leur chaîne : beaucoup de cellules la partagent. */
+const decodedBehaviors = new Map<string, ReadonlyArray<BehaviorInstance>>();
+const DECODED_BEHAVIORS_LIMIT = 4096;
+
+function behaviorsOf(encoded: string): ReadonlyArray<BehaviorInstance> {
+  let behaviors = decodedBehaviors.get(encoded);
+  if (!behaviors) {
+    if (decodedBehaviors.size >= DECODED_BEHAVIORS_LIMIT) {
+      decodedBehaviors.clear();
+    }
+    behaviors = Object.freeze(
+      decodeBehaviorInstances(encoded).map((behavior) =>
+        Object.freeze(behavior),
+      ),
+    );
+    decodedBehaviors.set(encoded, behaviors);
+  }
+  return behaviors;
+}
+
+function modifierOf(
+  modifier: ModifierSchema,
+  key: string,
+  width: number,
+): ActiveModifierEntry {
+  return {
+    id: Number(key),
+    target:
+      modifier.tile >= 0
+        ? { kind: "tile", ...unpackIndex(modifier.tile, width) }
+        : { kind: "cell", lifeId: lifeIdOf(modifier.cell) },
+    modifier: {
+      attribute:
+        modifier.attribute as ActiveModifierEntry["modifier"]["attribute"],
+      operation:
+        modifier.operation as ActiveModifierEntry["modifier"]["operation"],
+      value: modifier.value,
+      key: modifier.key,
+      sourceLifeId: lifeIdOf(modifier.source),
+      sourceEssenceId: modifier.sourceEssenceId,
+      sourceX: modifier.sourceX,
+      sourceY: modifier.sourceY,
+    },
+    expiresAfterCycle:
+      modifier.expiresAfterCycle < 0 ? null : modifier.expiresAfterCycle,
+    boundToSourceLifeId:
+      modifier.boundTo === 0 ? null : lifeIdOf(modifier.boundTo),
+  };
+}
+
+type DraftCell = CustomCardDraft["cells"][number];
+
+/** Brouillon de la carte créée : de quoi la refaire comme chez l'autorité. */
+function draftOf(card: CreatedCardSchema): CustomCardDraft {
+  return {
+    id: card.id,
+    label: card.label,
+    cells: [...card.cells].map((cell) => ({
+      x: cell.x,
+      y: cell.y,
+      familyId: cell.familyId as DraftCell["familyId"],
+      ...(cell.essenceId && { essenceId: cell.essenceId }),
+      ...(cell.powerIds.length > 0 && {
+        powerIds: [...cell.powerIds] as NonNullable<DraftCell["powerIds"]>,
+      }),
+    })),
+  };
+}

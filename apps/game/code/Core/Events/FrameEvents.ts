@@ -3,7 +3,7 @@ import type { World } from "../ECS/World";
 import { FrameEventQueue } from "./FrameEventQueue";
 
 /**
- * Files d'événements installées dans ce monde. `core.frame-end` les vide
+ * Files d'événements installées dans ce monde. `core.event-flush` les vide
  * toutes : un événement vit une frame, quelle que soit sa feature.
  */
 export const FrameEventQueuesResource = defineResource<Set<{ clear(): void }>>(

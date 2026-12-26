@@ -2,12 +2,12 @@ import type {
   SeasonWeatherSnapshot,
   WeatherRange,
   WeatherTransition,
-} from "@/shared/contracts/Weather";
+} from "@/server/src/content/weather";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import {
   DEFAULT_SEASON_DURATION_IN_CYCLES,
   DEFAULT_SEASONS,
-} from "../constants";
+} from "@/server/src/content/seasons";
 
 function assertValidCycle(cycle: number): void {
   if (!Number.isSafeInteger(cycle) || cycle < 0) {
@@ -58,14 +58,6 @@ export class SeasonCalendar {
       (this.getCurrentSeasonIndex(cycle) + 1) % this.seasons.length;
 
     return this.seasons[nextSeasonIndex];
-  }
-
-  getSeasons(): ReadonlyArray<SeasonWeatherSnapshot> {
-    return this.seasons;
-  }
-
-  getSeasonDurationInCycles(): number {
-    return this.seasonDurationInCycles;
   }
 
   getCycleInCurrentSeason(cycle: number): number {

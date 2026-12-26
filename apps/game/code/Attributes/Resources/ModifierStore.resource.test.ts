@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { ActiveModifierRecord } from "../Types/ActiveModifier.type";
+import type {
+  ActiveModifierEntry,
+  ActiveModifierRecord,
+} from "@/server/src/content/activeModifiers";
 import { ModifierStore } from "./ModifierStore.resource";
 
 const record = (
@@ -25,16 +28,44 @@ const shield = (overrides: Partial<ActiveModifierRecord> = {}) =>
     ...overrides,
   });
 
+/** Une entrée telle que le serveur l'envoie : sur une case. */
+const onTile = (
+  id: number,
+  x: number,
+  y: number,
+  modifier = record(),
+  expiresAfterCycle: number | null = null,
+): ActiveModifierEntry => ({
+  id,
+  target: { kind: "tile", x, y },
+  modifier,
+  expiresAfterCycle,
+  boundToSourceLifeId: null,
+});
+
+/** Une entrée telle que le serveur l'envoie : sur une cellule. */
+const onCell = (
+  id: number,
+  lifeId: string,
+  modifier = shield(),
+): ActiveModifierEntry => ({
+  id,
+  target: { kind: "cell", lifeId },
+  modifier,
+  expiresAfterCycle: null,
+  boundToSourceLifeId: null,
+});
+
 const keys = (records: ReadonlyArray<ActiveModifierRecord>) =>
   records.map(({ key }) => key);
 
 describe("ModifierStore", () => {
-  it("keeps tile and cell modifiers apart, in the order they were added", () => {
+  it("keeps tile and cell modifiers apart, in the order they were received", () => {
     const store = new ModifierStore();
-    store.addAt(2, 3, record({ key: "first" }));
-    store.addAt(2, 3, record({ key: "second" }));
-    store.addAt(3, 2, record({ key: "elsewhere" }));
-    store.addToCell("life:7", shield());
+    store.insertReplicated(onTile(1, 2, 3, record({ key: "first" })));
+    store.insertReplicated(onTile(2, 2, 3, record({ key: "second" })));
+    store.insertReplicated(onTile(3, 3, 2, record({ key: "elsewhere" })));
+    store.insertReplicated(onCell(4, "life:7"));
 
     expect(keys(store.getAt(2, 3))).toEqual(["first", "second"]);
     expect(keys(store.getAt(3, 2))).toEqual(["elsewhere"]);
@@ -44,88 +75,41 @@ describe("ModifierStore", () => {
     expect(store.size).toBe(4);
   });
 
-  it("refuses an attribute on the wrong kind of target", () => {
+  it("replays no stacking rule: what the server sent is what it holds", () => {
     const store = new ModifierStore();
-    expect(() => store.addAt(0, 0, shield())).toThrow(RangeError);
-    expect(() => store.addToCell("life:1", record())).toThrow(RangeError);
-    expect(store.size).toBe(0);
+    // Même nom, même source, même case : le serveur aurait retiré le premier.
+    store.insertReplicated(onTile(1, 1, 1));
+    store.insertReplicated(onTile(2, 1, 1));
+
+    expect(store.getAt(1, 1)).toHaveLength(2);
   });
 
-  it("removes a name from a target, for one author or for all", () => {
+  it("replaces the entry of a rank it already holds", () => {
     const store = new ModifierStore();
-    store.addAt(1, 1, record({ sourceLifeId: "life:1" }));
-    // Posé par une autre cellule, et sans lien avec sa vie.
-    store.addAt(1, 1, record({ sourceLifeId: "life:2" }));
-    store.addAt(1, 1, record({ key: "other", sourceLifeId: "life:1" }));
-    store.addToCell("life:9", shield({ sourceLifeId: "life:1" }));
-    store.addToCell("life:9", shield({ sourceLifeId: "life:2" }));
+    store.insertReplicated(onTile(1, 1, 1, record({ value: -2 })));
+    store.insertReplicated(onTile(1, 4, 4, record({ value: -5 })));
 
-    store.removeAt(1, 1, "aura", "life:1");
-    expect(store.getAt(1, 1).map(({ sourceLifeId }) => sourceLifeId)).toEqual([
-      "life:2",
-      "life:1",
-    ]);
-    store.removeAt(1, 1, "aura");
-    expect(keys(store.getAt(1, 1))).toEqual(["other"]);
+    expect(store.getAt(1, 1)).toEqual([]);
+    expect(store.getAt(4, 4).map(({ value }) => value)).toEqual([-5]);
+    expect(store.size).toBe(1);
+  });
 
-    store.removeFromCell("life:9", "shield", "life:2");
-    expect(
-      store.getForCell("life:9").map(({ sourceLifeId }) => sourceLifeId),
-    ).toEqual(["life:1"]);
-    store.removeFromCell("life:9", "shield");
+  it("removes an entry by its rank, and returns it", () => {
+    const store = new ModifierStore();
+    store.insertReplicated(onTile(1, 1, 1));
+    store.insertReplicated(onCell(2, "life:9"));
+
+    expect(store.removeReplicated(2)).toMatchObject({ id: 2 });
     expect(store.getForCell("life:9")).toEqual([]);
-  });
-
-  it("drops the modifiers bound to a dead source, and only those", () => {
-    const store = new ModifierStore();
-    store.addAt(1, 1, record({ key: "bound" }), { sourceLifeId: "life:1" });
-    store.addAt(1, 1, record({ key: "left-behind" }));
-    store.addToCell("life:9", shield({ key: "bound-shield" }), {
-      sourceLifeId: "life:1",
-    });
-    store.addToCell("life:9", shield({ key: "other-source" }), {
-      sourceLifeId: "life:2",
-    });
-
-    store.removeSource("life:1");
-
-    expect(keys(store.getAt(1, 1))).toEqual(["left-behind"]);
-    expect(keys(store.getForCell("life:9"))).toEqual(["other-source"]);
-  });
-
-  it("drops the modifiers a dead cell was carrying", () => {
-    const store = new ModifierStore();
-    store.addToCell("life:9", shield());
-    store.addToCell("life:10", shield());
-    store.addAt(1, 1, record());
-
-    store.removeCell("life:9");
-
-    expect(store.getForCell("life:9")).toEqual([]);
-    expect(store.getForCell("life:10")).toHaveLength(1);
-    expect(store.getAt(1, 1)).toHaveLength(1);
-  });
-
-  it("expires a modifier once its last cycle is over", () => {
-    const store = new ModifierStore();
-    store.addAt(1, 1, record({ key: "timed" }), { expiresAfterCycle: 5 });
-    store.addToCell("life:9", shield({ key: "timed-shield" }), {
-      expiresAfterCycle: 5,
-    });
-    store.addAt(1, 1, record({ key: "forever" }));
-
-    store.expireBeforeCycle(5);
-    expect(store.size).toBe(3);
-    store.expireBeforeCycle(6);
-    expect(keys(store.getAt(1, 1))).toEqual(["forever"]);
-    expect(store.getForCell("life:9")).toEqual([]);
-    expect(() => store.expireBeforeCycle(-1)).toThrow(RangeError);
+    expect(keys(store.getAt(1, 1))).toEqual(["aura"]);
+    expect(store.removeReplicated(2)).toBeUndefined();
+    expect(store.size).toBe(1);
   });
 
   it("empties itself on clear", () => {
     const store = new ModifierStore();
-    store.addAt(1, 1, record(), { sourceLifeId: "life:1" });
-    store.addToCell("life:9", shield());
+    store.insertReplicated(onTile(1, 1, 1));
+    store.insertReplicated(onCell(2, "life:9"));
 
     store.clear();
 
@@ -134,81 +118,44 @@ describe("ModifierStore", () => {
     expect(store.snapshot()).toEqual([]);
   });
 
-  it("survives a JSON round trip: its state is plain data", () => {
+  it("replaces its state on restore, in the order of the ranks", () => {
     const store = new ModifierStore();
-    store.addAt(1, 1, record({ key: "bound" }), { sourceLifeId: "life:1" });
-    store.addAt(4, 0, record({ key: "timed" }), { expiresAfterCycle: 5 });
-    store.addToCell("life:9", shield(), { sourceLifeId: "life:2" });
-    // Un trou dans les rangs : l'ordre de pose doit quand même survivre.
-    store.removeAt(4, 0, "timed");
-    store.addAt(1, 1, record({ key: "late" }));
+    store.insertReplicated(onTile(9, 3, 3, record({ key: "stale" })));
 
-    const wire = JSON.stringify(store.snapshot());
-    const restored = new ModifierStore();
-    restored.restore(JSON.parse(wire));
+    store.restore([
+      onTile(5, 1, 1, record({ key: "late" })),
+      onTile(2, 1, 1, record({ key: "early" })),
+      onCell(3, "life:9"),
+    ]);
 
-    expect(restored.snapshot()).toEqual(store.snapshot());
-    expect(JSON.stringify(restored.snapshot())).toBe(wire);
-    expect(keys(restored.getAt(1, 1))).toEqual(["bound", "late"]);
-    expect(keys(restored.getForCell("life:9"))).toEqual(["shield"]);
-
-    // Les index sont reconstruits : les durées de vie jouent encore.
-    restored.removeSource("life:1");
-    expect(keys(restored.getAt(1, 1))).toEqual(["late"]);
-    restored.removeSource("life:2");
-    expect(restored.getForCell("life:9")).toEqual([]);
-
-    // Et la numérotation reprend après le dernier rang restauré.
-    const before = Math.max(...store.snapshot().map(({ id }) => id));
-    restored.addAt(0, 0, record());
-    expect(restored.snapshot().at(-1)!.id).toBe(before + 1);
-  });
-
-  it("replaces its state on restore, and refuses a duplicated entry", () => {
-    const source = new ModifierStore();
-    source.addAt(1, 1, record());
-    const store = new ModifierStore();
-    store.addAt(3, 3, record({ key: "stale" }));
-
-    store.restore(source.snapshot());
     expect(store.getAt(3, 3)).toEqual([]);
-    expect(keys(store.getAt(1, 1))).toEqual(["aura"]);
-
-    const [entry] = source.snapshot();
-    expect(() => store.restore([entry!, entry!])).toThrow(RangeError);
+    expect(keys(store.getAt(1, 1))).toEqual(["early", "late"]);
+    expect(store.snapshot().map(({ id }) => id)).toEqual([2, 3, 5]);
   });
 
-  it("replaces a modifier its source places again, with its new duration", () => {
+  it("refuses a duplicated entry on restore", () => {
     const store = new ModifierStore();
-    store.addAt(1, 1, record(), { expiresAfterCycle: 3 });
-    store.addAt(1, 1, record({ value: -5 }), { expiresAfterCycle: 9 });
-    store.addToCell("life:7", shield());
-    store.addToCell("life:7", shield());
+    const entry = onTile(1, 1, 1);
 
-    // Jamais cumulé avec lui-même : la dernière pose fait foi.
-    expect(store.getAt(1, 1).map(({ value }) => value)).toEqual([-5]);
-    expect(store.getForCell("life:7")).toHaveLength(1);
-    expect(store.size).toBe(2);
-    // L'ancienne échéance ne le fait plus tomber.
-    expect(store.expireBeforeCycle(4)).toEqual([]);
-    expect(store.expireBeforeCycle(10)).toHaveLength(1);
+    expect(() => store.restore([entry, entry])).toThrow(RangeError);
   });
 
-  it("cumulates two sources, two names or two targets", () => {
+  it("holds its own copy of what it received", () => {
     const store = new ModifierStore();
-    store.addAt(1, 1, record());
-    store.addAt(1, 1, record({ sourceLifeId: "life:2" }));
-    store.addAt(1, 1, record({ key: "other" }));
-    store.addAt(2, 1, record());
+    const entry = onTile(1, 1, 1);
+    store.insertReplicated(entry);
 
-    expect(store.getAt(1, 1)).toHaveLength(3);
-    expect(store.getAt(2, 1)).toHaveLength(1);
+    const [held] = store.snapshot();
+    expect(held).toEqual(entry);
+    expect(held).not.toBe(entry);
+    expect(Object.isFrozen(held)).toBe(true);
+    expect(Object.isFrozen(held!.modifier)).toBe(true);
   });
 
   it("exposes its entries with their deadline, for whoever observes them", () => {
     const store = new ModifierStore();
-    store.addAt(1, 1, record(), { expiresAfterCycle: 3 });
-    store.addToCell("life:7", shield());
+    store.insertReplicated(onTile(1, 1, 1, record(), 3));
+    store.insertReplicated(onCell(2, "life:7"));
 
     expect(store.entriesAt(1, 1)).toMatchObject([
       { target: { kind: "tile", x: 1, y: 1 }, expiresAfterCycle: 3 },

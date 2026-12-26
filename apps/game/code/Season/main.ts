@@ -4,7 +4,7 @@ import {
   DEFAULT_SEASON_DURATION_IN_CYCLES,
   DEFAULT_SEASONS,
   type SeasonConfig,
-} from "./constants";
+} from "@/server/src/content/seasons";
 import {
   SeasonCalendar,
   SeasonCalendarResource,
@@ -25,5 +25,5 @@ export function registerSeasonFeature(
     .addSystem(new SeasonProgressSystem());
 }
 
-export type { SeasonConfig } from "./constants";
+export type { SeasonConfig } from "@/server/src/content/seasons";
 export { SEASON_SYSTEMS } from "./SystemNames";

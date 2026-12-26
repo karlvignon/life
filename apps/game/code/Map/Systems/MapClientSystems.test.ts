@@ -1,13 +1,11 @@
-import { seedRangeBehavior } from "@/shared/cards/SeedRange";
+import { seedRangeBehavior } from "@/server/src/content/cards/SeedRange";
 import { describe, expect, it } from "vitest";
+import { cellRecord, type CellSeed } from "../Testing/cellRecord";
 import {
   InnateModifierSourceResource,
-  installAttributeResources,
+  installAttributeState,
 } from "../../Attributes/main";
-import {
-  CellCommandGatewayResource,
-  type LivingCellData,
-} from "../../Core/Contracts/Cell.contract";
+import { CellCommandGatewayResource } from "../../Core/Contracts/Cell.contract";
 import {
   createDevSettings,
   DevSettingsResource,
@@ -22,10 +20,10 @@ import { World } from "../../Core/ECS/World";
 import { Controls } from "../../Core/Resources/Controls.resource";
 import {
   ControlsResource,
-  DeltaTimeResource,
   InputStateResource,
   ScreenSizeResource,
-} from "../../Core/Runtime/RuntimeResources";
+} from "../../Core/Runtime/ClientResources";
+import { DeltaTimeResource } from "../../Core/Runtime/RuntimeResources";
 import {
   DEFAULT_GAME_CONTROLS,
   GAME_COMMANDS,
@@ -62,7 +60,7 @@ const CELL_SIZE = 16;
 const SCREEN = { width: 400, height: 300 };
 const SEED_RANGE = seedRangeBehavior(1);
 
-const CELL: LivingCellData = {
+const CELL: CellSeed = {
   x: 2,
   y: 3,
   essenceId: "flora",
@@ -82,7 +80,7 @@ function keyOf(command: keyof typeof DEFAULT_GAME_CONTROLS): string {
 
 function setup() {
   const world = new World();
-  installAttributeResources(world);
+  installAttributeState(world);
   installMapResources(world, WIDTH, HEIGHT, CELL_SIZE);
   const behaviors = createBehaviorCatalog([SEED_RANGE]);
   world.resources.add(BehaviorCatalogResource, behaviors);
@@ -119,11 +117,11 @@ function setup() {
     tileInfo: world.resources.get(TileInfoExtractionResource),
     overlays: world.resources.get(MapDebugOverlaysResource),
     run: () => scheduler.run(world),
-    spawn(cell: LivingCellData): void {
+    spawn(cell: CellSeed): void {
       const commands = world.commands();
       world.resources
         .get(CellCommandGatewayResource)
-        .spawn(world, commands, cell);
+        .restore(world, commands, cellRecord(cell));
       commands.flush();
     },
     selectTeam(teamId: string): void {

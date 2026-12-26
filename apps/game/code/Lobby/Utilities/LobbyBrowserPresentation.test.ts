@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_LOBBY_CONFIG } from "@/server/src/content/lobbyConfig";
+import {
+  emptySeats,
+  type LobbyPhase,
+  type LobbyView,
+} from "@/server/src/content/lobby";
+import { LOBBIES_PER_PAGE, presentBrowser } from "./LobbyBrowserPresentation";
+
+const CONFIG = { ...DEFAULT_LOBBY_CONFIG, teamCount: 2, playersPerTeam: 1 };
+
+/** Un lobby dont les `taken` premières places sont prises, chacune par un compte. */
+function lobby(roomId: string, phase: LobbyPhase, taken: number): LobbyView {
+  const seats = emptySeats(CONFIG).map((seat, index) =>
+    index < taken
+      ? {
+          ...seat,
+          playerId: `${roomId}-account-${index}`,
+          occupied: true,
+          connected: true,
+        }
+      : seat,
+  );
+  return { roomId, phase, config: CONFIG, seats };
+}
+
+const picks = (detail: {
+  teams: ReadonlyArray<{ seats: ReadonlyArray<{ selectable: boolean }> }>;
+}) => detail.teams.flatMap((team) => team.seats.map((seat) => seat.selectable));
+
+describe("presentBrowser", () => {
+  it("tells the state and the room left of each lobby, open ones first", () => {
+    const { rows, subtitle } = presentBrowser(
+      [
+        lobby("live", "playing", 2),
+        lobby("full", "waiting", 2),
+        lobby("wait", "waiting", 1),
+      ],
+      null,
+      0,
+    );
+
+    expect(rows).toMatchObject([
+      { roomId: "wait", state: "Waiting", seats: "1/2", joinable: true },
+      { roomId: "live", state: "In game", seats: "2/2 full", joinable: false },
+      { roomId: "full", state: "Waiting", seats: "2/2 full", joinable: false },
+    ]);
+    expect(subtitle).toBe("3 open, 1 you can join");
+  });
+
+  it("shows the seats of the selected lobby, the free ones to pick", () => {
+    const { detail, rows } = presentBrowser(
+      [lobby("a", "waiting", 2), lobby("b", "waiting", 1)],
+      "b",
+      0,
+    );
+
+    expect(rows.map((row) => row.selected)).toEqual([true, false]);
+    expect(detail).toMatchObject({ hint: "Pick a free seat to join" });
+    expect(picks(detail!)).toEqual([false, true]);
+  });
+
+  it("keeps a running game closed to an account that does not play it", () => {
+    const live = lobby("live", "playing", 2);
+    // Son joueur est parti : sa place l'attend, elle n'est pas libre.
+    const away = {
+      ...live,
+      seats: live.seats.map((seat, index) =>
+        index === 1 ? { ...seat, connected: false } : seat,
+      ),
+    };
+
+    const { detail, rows } = presentBrowser([away], "live", 0, "someone-else");
+
+    expect(rows).toMatchObject([{ joinable: false }]);
+    expect(detail).toMatchObject({ hint: "In game" });
+    expect(picks(detail!)).toEqual([false, false]);
+  });
+
+  it("lets an account back into the game it plays, at its own seat", () => {
+    const mine = lobby("mine", "playing", 2);
+    const me = mine.seats[1]!.playerId;
+
+    const { detail, rows, subtitle } = presentBrowser(
+      [lobby("wait", "waiting", 1), mine],
+      "mine",
+      0,
+      me,
+    );
+
+    // Sa partie d'abord.
+    expect(rows).toMatchObject([
+      { roomId: "mine", joinable: true },
+      { roomId: "wait", joinable: true },
+    ]);
+    expect(subtitle).toBe("2 open, 2 you can join");
+    expect(detail).toMatchObject({ hint: "Pick your seat to come back" });
+    expect(picks(detail!)).toEqual([false, true]);
+    expect(detail!.teams.flatMap((team) => team.seats)[1]).toMatchObject({
+      seat: 1,
+      status: "you",
+    });
+  });
+
+  it("forgets a selected lobby that closed", () => {
+    expect(presentBrowser([], "gone", 0).detail).toBeNull();
+  });
+
+  it("pages a long list, and stays within it when it shrinks", () => {
+    const many = Array.from({ length: LOBBIES_PER_PAGE + 1 }, (_, index) =>
+      lobby(`room-${index}`, "waiting", 1),
+    );
+
+    expect(presentBrowser(many, null, 1)).toMatchObject({
+      page: 1,
+      pageCount: 2,
+      rows: [{ roomId: `room-${LOBBIES_PER_PAGE}` }],
+    });
+    expect(presentBrowser(many.slice(1), null, 1)).toMatchObject({
+      page: 0,
+      pageCount: 1,
+    });
+  });
+});

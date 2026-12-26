@@ -4,15 +4,17 @@ import { SystemPhase } from "../../Core/ECS/System";
 import {
   ControlsResource,
   InputStateResource,
-} from "../../Core/Runtime/RuntimeResources";
+} from "../../Core/Runtime/ClientResources";
 import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
-import { HoveredGridCellResource, MAP_SYSTEMS } from "../../Map/main";
+import { HoveredGridCellResource } from "../../Map/main";
+import { MAP_SYSTEMS } from "../../Map/main";
 import { CardHandComponentType } from "../Components/CardHand.component";
 import { CardCatalogResource } from "../Resources/CardCatalog.resource";
 import { CardSelectionResource } from "../Resources/CardSelection.resource";
 import { CardUiEvents } from "../Resources/CardUiEvents.resource";
 import { CARDS_SYSTEMS } from "../SystemNames";
-import { isCardInHand, selectedPlayerHand } from "../Utilities/CardHand";
+import { isCardInHand } from "../Utilities/CardHand";
+import { selectedPlayerHand } from "../Utilities/SelectedHand";
 
 /**
  * État d'interface du joueur local : carte choisie, orientation, case visée.

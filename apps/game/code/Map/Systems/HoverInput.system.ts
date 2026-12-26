@@ -2,7 +2,7 @@ import { CellGridResource } from "../../Core/Contracts/Cell.contract";
 import type { System } from "../../Core/ECS/System";
 import { MAP_SYSTEMS } from "../SystemNames";
 import { SystemPhase } from "../../Core/ECS/System";
-import { InputStateResource } from "../../Core/Runtime/RuntimeResources";
+import { InputStateResource } from "../../Core/Runtime/ClientResources";
 import { HoveredGridCellResource } from "../Resources/HoveredGridCell.resource";
 import { MapViewportResource } from "../Resources/MapViewport.resource";
 import { screenToGrid } from "../Utilities/Viewport";

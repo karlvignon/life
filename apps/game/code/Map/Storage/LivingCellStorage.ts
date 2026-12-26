@@ -1,53 +1,57 @@
 import {
   CellChangeLogResource,
   CellGridResource,
+  type CellRecord,
   CellRevisionResource,
   CellSpatialResource,
   GridPositionComponentType,
   LifeIdentityComponentType,
-  type LivingCellData,
   LivingCellTag,
   OwnershipComponentType,
   ReproductionComponentType,
   RotationComponentType,
   VitalityComponentType,
 } from "../../Core/Contracts/Cell.contract";
-import { SimulationStepResource } from "../../Core/Contracts/Simulation.contract";
-import { clampAttribute } from "@/shared/contracts/Attribute";
 import type { CommandBuffer } from "../../Core/ECS/CommandBuffer";
 import type { EntityId } from "../../Core/ECS/EntityId";
 import type { World } from "../../Core/ECS/World";
-import { plantCellComponents } from "../../Plants/main";
+import { plantCellReplicaComponents } from "../../Plants/main";
 import { packIndex } from "../Types/Grid.type";
-import { LifeIdSequenceResource } from "../Resources/LifeIdSequence.resource";
 
-export function queueSpawnLivingCell(
+/**
+ * Recrée une cellule décidée par le serveur : même identité, même cycle de
+ * naissance, mêmes valeurs. Aucune règle n'est revalidée (une vie au-dessus
+ * de la vie maximale de base est légitime sous un modificateur) ; seule la
+ * case doit exister et être libre.
+ */
+export function queueRestoreLivingCell(
   world: World,
   commands: CommandBuffer,
-  input: LivingCellData,
+  record: CellRecord,
 ): EntityId {
-  validateLivingCellData(input);
-  // Essence, comportements, âge : Plants décrit ce qu'elle apporte, et
-  // refuse ici des comportements invalides, avant toute commande.
-  const plantComponents = plantCellComponents(
-    input,
-    world.resources.tryGet(SimulationStepResource)?.cycle ?? 0,
-  );
   const grid = world.resources.get(CellGridResource);
-  if (!grid.contains(input.x, input.y)) {
-    throw new RangeError(`Cell (${input.x},${input.y}) is outside the grid`);
+  if (!grid.contains(record.x, record.y)) {
+    throw new RangeError(`Cell (${record.x},${record.y}) is outside the grid`);
   }
+  if (
+    world.resources
+      .get(CellSpatialResource)
+      .hasCell(packIndex(record.x, record.y, grid.width))
+  ) {
+    throw new Error(`Cell (${record.x},${record.y}) is already occupied`);
+  }
+  return queueCellEntity(world, commands, record);
+}
 
+/** Réserve la case et met en file l'entité avec tous ses composants. */
+function queueCellEntity(
+  world: World,
+  commands: CommandBuffer,
+  input: CellRecord,
+): EntityId {
+  const grid = world.resources.get(CellGridResource);
   const index = packIndex(input.x, input.y, grid.width);
   const spatial = world.resources.get(CellSpatialResource);
-  if (spatial.hasCell(index)) {
-    throw new Error(`Cell (${input.x},${input.y}) is already occupied`);
-  }
-
-  const lifeIds = world.resources.get(LifeIdSequenceResource);
-  const lifeId = input.lifeId ?? lifeIds.next();
-  if (input.lifeId) lifeIds.observe(input.lifeId);
-
   const entity = commands.createEntity();
   commands.stageResourceMutation(
     () => spatial.bind(index, entity),
@@ -75,10 +79,15 @@ export function queueSpawnLivingCell(
     .addComponent(
       entity,
       RotationComponentType,
-      Object.freeze({ degrees: input.rotationDegrees ?? 0 }),
+      Object.freeze({ degrees: input.rotationDegrees }),
     )
-    .addComponent(entity, LifeIdentityComponentType, Object.freeze({ lifeId }));
-  for (const { type, value } of plantComponents) {
+    .addComponent(
+      entity,
+      LifeIdentityComponentType,
+      Object.freeze({ lifeId: input.lifeId }),
+    );
+  // Essence, comportements, âge : Plants décrit ce qu'elle apporte.
+  for (const { type, value } of plantCellReplicaComponents(input)) {
     commands.addComponent(entity, type, value);
   }
   commands.defer(() => {
@@ -112,7 +121,7 @@ export function queueDespawnLivingCell(
     () => spatial.unbindEntity(entity),
     () => spatial.bind(index, entity),
   );
-  // Ses modificateurs partent avec elle : Attributes observe sa disparition.
+  // Ses modificateurs partent par la même trame (`applyModifierChanges`).
   commands.destroyEntity(entity).defer(() => {
     world.resources.get(CellChangeLogResource).push({
       x: position.x,
@@ -123,40 +132,4 @@ export function queueDespawnLivingCell(
     world.resources.get(CellRevisionResource).increment();
   });
   return true;
-}
-
-export function validateLivingCellData(input: LivingCellData): void {
-  if (!Number.isSafeInteger(input.x) || !Number.isSafeInteger(input.y)) {
-    throw new RangeError("cell coordinates must be safe integers");
-  }
-  for (const [label, value] of [
-    ["life", input.life],
-    ["maximumLife", input.maximumLife],
-    ["reproductionPoints", input.reproductionPoints],
-    ["rotationDegrees", input.rotationDegrees ?? 0],
-  ] as const) {
-    if (!Number.isFinite(value))
-      throw new RangeError(`${label} must be finite`);
-  }
-  // Les invariants du moteur d'attributs valent dès la création.
-  for (const attribute of [
-    "life",
-    "maximumLife",
-    "reproductionPoints",
-  ] as const) {
-    if (clampAttribute(attribute, input[attribute]) !== input[attribute]) {
-      throw new RangeError(`${attribute} is out of bounds`);
-    }
-  }
-  if (input.life > input.maximumLife) {
-    throw new RangeError("life must not exceed maximumLife");
-  }
-  for (const [label, value] of [
-    ["essenceId", input.essenceId],
-    ["playerId", input.playerId],
-    ["teamId", input.teamId],
-    ...(input.lifeId === undefined ? [] : [["lifeId", input.lifeId] as const]),
-  ] as const) {
-    if (!value.trim()) throw new RangeError(`${label} must not be empty`);
-  }
 }

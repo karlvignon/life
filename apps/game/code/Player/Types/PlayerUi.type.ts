@@ -1,18 +1,11 @@
-import type { PlayerId } from "@/shared/contracts/Player";
-import type { TeamId } from "@/shared/contracts/Team";
+import type { PlayerId } from "@/server/src/content/players";
+import type { TeamId } from "@/server/src/content/teams";
 import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
 
-export interface PlayerConfig {
-  id?: PlayerId;
-  label?: string;
-  maximumStamina?: number;
-  initialStamina?: number;
-}
-
-export interface LocalPlayerConfig extends PlayerConfig {
-  readonly id: PlayerId;
-  readonly teamId: TeamId;
-}
+export type {
+  PlayerConfig,
+  RosterPlayerConfig,
+} from "@/server/src/content/roster";
 
 export interface PlayerSelectionOption {
   readonly id: PlayerId;
@@ -33,7 +26,6 @@ export interface StaminaSnapshot {
   readonly maximum: number;
 }
 
-export const DEFAULT_PLAYER_ID: PlayerId = "local-player";
-export const SECOND_LOCAL_PLAYER_ID: PlayerId = "local-player-2";
-export const THIRD_LOCAL_PLAYER_ID: PlayerId = "local-player-3";
-export const FOURTH_LOCAL_PLAYER_ID: PlayerId = "local-player-4";
+/** Première et troisième places de l'effectif par défaut : une par équipe. */
+export const DEFAULT_PLAYER_ID: PlayerId = "player-1";
+export const THIRD_LOCAL_PLAYER_ID: PlayerId = "player-3";

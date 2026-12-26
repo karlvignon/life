@@ -2,7 +2,7 @@ import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
 import type { MapIntentMap } from "../../Map/main";
 import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import { Container, Graphics } from "pixi.js";
-import type { Card } from "../Definitions/Card";
+import type { Card } from "@/server/src/content/cards/Card";
 import {
   CARD_VIEW_HEIGHT,
   CARD_VIEW_WIDTH,
@@ -13,12 +13,12 @@ import { ButtonRenderer } from "./Button.renderer";
 import { ClearButtonRenderer } from "./ClearButton.renderer";
 import { PlayNoticeRenderer } from "./PlayNotice.renderer";
 import { RotationControlRenderer } from "./RotationControl.renderer";
-import type { CellRotation } from "@/shared/contracts/Grid";
+import type { CellRotation } from "@/server/src/content/grid";
 import {
   DEFAULT_CREATE_BUTTONS_UI_LAYOUT,
-  type CardId,
   type CreateButtonsUiLayoutConfig,
 } from "../Types/CardUi.type";
+import { type CardId } from "@/server/src/content/cards/CardCatalog.type";
 
 const HORIZONTAL_MARGIN = 12;
 const MINIMUM_CARD_STRIDE = 28;

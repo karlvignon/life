@@ -10,7 +10,7 @@ import {
   CellRevisionResource,
   CellSpatialResource,
 } from "../../Core/Contracts/Cell.contract";
-import type { AttributeId } from "@/shared/contracts/Attribute";
+import type { AttributeId } from "@/server/src/content/attributes";
 import {
   AttributeChangeLogResource,
   type CellAttributeReader,
@@ -18,6 +18,7 @@ import {
   ModifierStoreResource,
 } from "../../Attributes/main";
 import { TeamCatalogResource } from "../../Core/Contracts/Player.contract";
+import { SimulationStepResource } from "../../Core/Contracts/Simulation.contract";
 import type { EntityId } from "../../Core/ECS/EntityId";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
@@ -52,6 +53,11 @@ type GrowthOf = ReturnType<typeof createCellGrowthReader>;
  * image complète quand la structure change (dimensions de grille, mode de
  * couleur). Ne fait rien si rien n'a changé.
  *
+ * La taille d'une cellule qui pousse se déduit du cycle : quand il avance,
+ * l'extraction redessine celles qui poussaient encore, sans qu'une règle de
+ * jeu le signale. C'est aussi ce qui les fait grandir chez une réplique, où
+ * aucune règle ne tourne.
+ *
  * Le rendu observe le moteur d'attributs : une cellule dont la vie ou la vie
  * maximale vient de changer est redessinée, sans qu'aucune règle de jeu ait à
  * le demander.
@@ -74,6 +80,7 @@ export class MapExtractionSystem implements System {
     VitalityComponentType,
     DevSettingsResource,
     MapViewportResource,
+    SimulationStepResource,
   ] as const;
   readonly writes = [
     MapExtractionResource,
@@ -84,9 +91,15 @@ export class MapExtractionSystem implements System {
 
   execute({ world }: Parameters<System["execute"]>[0]): void {
     observeAttributeChanges(world);
+    const state = world.resources.get(MapExtractionResource);
+    const cycle = world.resources.tryGet(SimulationStepResource)?.cycle ?? 0;
+    if (state.cycle !== cycle) {
+      // La première extraction est une image complète : rien à signaler.
+      if (state.cycle >= 0) observeGrowth(world, cycle - state.cycle);
+      state.cycle = cycle;
+    }
     const grid = world.resources.get(CellGridResource);
     const revision = world.resources.get(CellRevisionResource).current;
-    const state = world.resources.get(MapExtractionResource);
     const teamColors =
       world.resources.tryGet(DevSettingsResource)?.teamColorsEnabled ?? false;
     const structureChanged =
@@ -155,6 +168,33 @@ function observeAttributeChanges(world: World): void {
     const position = world.getComponent(entity, GridPositionComponentType);
     const essence = world.getComponent(entity, EssenceRefComponentType);
     if (!position || !essence) continue;
+    buffer.push({
+      x: position.x,
+      y: position.y,
+      alive: true,
+      essenceId: essence.essenceId,
+    });
+    redraw = true;
+  }
+  if (redraw) world.resources.get(CellRevisionResource).increment();
+}
+
+/**
+ * Signale les cellules dont la taille a changé depuis la dernière
+ * extraction : celles qui poussaient encore `elapsedCycles` plus tôt. Une
+ * cellule apparue entre-temps est déjà signalée par sa naissance.
+ */
+function observeGrowth(world: World, elapsedCycles: number): void {
+  const growthOf = createCellGrowthReader(world);
+  const buffer = world.resources.get(CellChangeLogResource);
+  let redraw = false;
+  for (const [entity, , position, essence] of world.query(
+    LivingCellTag,
+    GridPositionComponentType,
+    EssenceRefComponentType,
+  )) {
+    const { age, growthCycles } = growthOf(entity);
+    if (age < 1 || age - elapsedCycles >= growthCycles) continue;
     buffer.push({
       x: position.x,
       y: position.y,

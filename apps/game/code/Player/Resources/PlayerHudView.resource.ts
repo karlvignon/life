@@ -9,7 +9,6 @@ export interface PlayerHudView {
   readonly selector: PlayerSelectorRenderer;
   readonly stamina: StaminaRenderer;
   renderedPlayer: EntityId | null;
-  renderedStamina: number;
   renderedScreenRevision: number;
 }
 

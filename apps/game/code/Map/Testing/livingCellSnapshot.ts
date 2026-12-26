@@ -1,13 +1,12 @@
 import {
   GridPositionComponentType,
+  type CellRecord,
   LifeIdentityComponentType,
-  type LivingCellData,
   OwnershipComponentType,
   ReproductionComponentType,
   RotationComponentType,
   VitalityComponentType,
 } from "../../Core/Contracts/Cell.contract";
-import type { BehaviorInstance } from "@/shared/contracts/Behavior";
 import type { EntityId } from "../../Core/ECS/EntityId";
 import type { World } from "../../Core/ECS/World";
 import {
@@ -16,17 +15,9 @@ import {
 } from "../../Plants/main";
 
 /** Vue à plat d'une cellule vivante, pour les assertions de test. */
-export interface LivingCellSnapshot extends Required<
-  Omit<
-    LivingCellData,
-    "behaviors" | "behaviorIds" | "rotationDegrees" | "lifeId"
-  >
-> {
+export interface LivingCellSnapshot extends Omit<CellRecord, "bornAtCycle"> {
   readonly entityId: EntityId;
-  readonly rotationDegrees: number;
   readonly behaviorIds: ReadonlyArray<string>;
-  readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
-  readonly lifeId: string;
 }
 
 export function extractLivingCellSnapshot(

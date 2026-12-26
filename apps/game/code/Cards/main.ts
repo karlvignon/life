@@ -1,4 +1,7 @@
-import type { CardDefinition, CardId } from "@/shared/cards/Card.type";
+import type {
+  CardDefinition,
+  CardId,
+} from "@/server/src/content/cards/Card.type";
 import { PlayerIdentityComponentType } from "../Core/Contracts/Player.contract";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
 import { EssenceCatalogResource, PlantsBalanceResource } from "../Plants/main";
@@ -12,27 +15,27 @@ import {
   CardCommandQueue,
   CardCommandQueueResource,
 } from "./Resources/CardCommandQueue.resource";
-import {
-  CardCreator,
-  CardCreatorResource,
-} from "./Resources/CardCreator.resource";
 import { CardFacts } from "./Resources/CardFacts.resource";
 import {
   type CardRules,
   CardRulesResource,
   createCardRules,
 } from "./Resources/CardRules.resource";
+import { CreatedCardsResource } from "./Resources/CreatedCards.resource";
+import { createCardHand } from "./Utilities/CardHand";
+import {
+  CardCreator,
+  CardCreatorResource,
+} from "./Resources/CardCreator.resource";
 import {
   CardSelection,
   CardSelectionResource,
 } from "./Resources/CardSelection.resource";
 import { CardUiEvents } from "./Resources/CardUiEvents.resource";
-import { CardCommandsSystem } from "./Systems/CardCommands.system";
 import { CardCreatorInputSystem } from "./Systems/CardCreatorInput.system";
 import { CardPlayInputSystem } from "./Systems/CardPlayInput.system";
 import { CardSelectionInputSystem } from "./Systems/CardSelectionInput.system";
 import { CardSelectionResetSystem } from "./Systems/CardSelectionReset.system";
-import { createCardHand } from "./Utilities/CardHand";
 
 export interface CardsFeatureOptions extends CardCatalogOptions {
   /**
@@ -50,11 +53,12 @@ export interface CardsFeatureOptions extends CardCatalogOptions {
 }
 
 /**
- * Catalogue de cartes, main de chaque joueur, commandes et état d'interface
- * du joueur local. Requiert Plants (essences), Map (pose) et Player (joueurs,
- * stamina). Le contrat de la feature est dans `README.md`.
+ * Ce que l'autorité et ses répliques savent toutes des cartes : le
+ * catalogue, la main de chaque joueur, les règles de partie, la file des
+ * commandes et les faits. Requiert Plants (essences) et Player (joueurs). Le
+ * contrat de la feature est dans `README.md`.
  */
-export function registerCardsFeature(
+export function installCardsState(
   runtime: GameRuntime,
   {
     initialHand,
@@ -63,7 +67,6 @@ export function registerCardsFeature(
     ...options
   }: CardsFeatureOptions = {},
 ): void {
-  CardUiEvents.install(runtime.world);
   CardFacts.install(runtime.world);
   const balance = runtime.world.resources.get(PlantsBalanceResource);
   const catalog = new CardCatalog(
@@ -85,15 +88,9 @@ export function registerCardsFeature(
   }
   runtime
     .addResource(CardCatalogResource, catalog)
-    .addResource(CardSelectionResource, new CardSelection(catalog.families[0]))
-    .addResource(CardCreatorResource, new CardCreator())
+    .addResource(CreatedCardsResource, [])
     .addResource(CardCommandQueueResource, new CardCommandQueue())
-    .addResource(CardRulesResource, createCardRules(rules))
-    .addSystem(new CardSelectionInputSystem())
-    .addSystem(new CardPlayInputSystem())
-    .addSystem(new CardCreatorInputSystem())
-    .addSystem(new CardCommandsSystem())
-    .addSystem(new CardSelectionResetSystem());
+    .addResource(CardRulesResource, createCardRules(rules));
 }
 
 function resolveInitialHand(
@@ -116,20 +113,40 @@ function resolveInitialHand(
 export {
   CardCatalogResource,
   CardCommandQueueResource,
-  CardCreatorResource,
   CardRulesResource,
-  CardSelectionResource,
+  CreatedCardsResource,
 };
 export { CardHandComponentType } from "./Components/CardHand.component";
 export type { CardCommand } from "./Resources/CardCommandQueue.resource";
-export {
-  CardFacts,
-  type CardFactMap,
-  type CardPlayRejection,
-} from "./Resources/CardFacts.resource";
+export { CardFacts, type CardFactMap } from "./Resources/CardFacts.resource";
 export type { CardRules } from "./Resources/CardRules.resource";
+export {
+  applyCards,
+  applyCreatedCards,
+  type CardHandReplica,
+  type CardsReplica,
+} from "./Storage/CardReplication";
 export { CARDS_SYSTEMS } from "./SystemNames";
 export type { CardCatalogOptions };
-export type { CardId } from "@/shared/cards/Card.type";
+export type { CardId } from "@/server/src/content/cards/Card.type";
+
+/**
+ * Part cliente des cartes : la carte sélectionnée, le brouillon du créateur
+ * et les entrées qui en font des commandes. À appeler après
+ * `installCardsState`.
+ */
+export function registerCardsClient(runtime: GameRuntime): void {
+  const catalog = runtime.world.resources.get(CardCatalogResource);
+  CardUiEvents.install(runtime.world);
+  runtime
+    .addResource(CardSelectionResource, new CardSelection(catalog.families[0]))
+    .addResource(CardCreatorResource, new CardCreator())
+    .addSystem(new CardSelectionInputSystem())
+    .addSystem(new CardPlayInputSystem())
+    .addSystem(new CardCreatorInputSystem())
+    .addSystem(new CardSelectionResetSystem());
+}
+
+export { CardCreatorResource, CardSelectionResource };
 export { CardUiEvents };
 export type { CardIntentMap } from "./Types/CardUi.type";

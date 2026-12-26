@@ -1,0 +1,649 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { AppFlow, type AppScreen } from "@/game/code/App/AppFlow";
+import { GameClient } from "@/game/code/App/GameClient";
+import { FakePlatform } from "@/game/code/Core/Runtime/FakePlatform";
+import {
+  connectColyseus,
+  memoryReconnectionStore,
+  type ColyseusConnection,
+  type LobbySession,
+  type ReconnectionStore,
+} from "@/game/code/Lobby/main";
+import { appliedTick, type GameSession } from "@/game/code/Net/main";
+import {
+  startTestServer,
+  type TestServer,
+} from "@/server/src/rooms/Testing/testServer";
+import {
+  DEFAULT_LOBBY_CONFIG,
+  seatCount,
+  type LobbyConfig,
+} from "@/server/src/content/lobbyConfig";
+import {
+  readyToStart,
+  seatIndexOf,
+  type LobbyView,
+} from "@/server/src/content/lobby";
+import type { ErrorCode } from "@/server/src/contracts/errors";
+import { CELL_ATTRIBUTE_PRECISION } from "@/server/src/schema/MatchSchema";
+import type { CellRecord } from "@/game/code/Core/Contracts/Cell.contract";
+import type { GameCommand, GameFact } from "@/game/code/Net/main";
+import {
+  matchStateOf,
+  worldStateOf,
+  type ComparableGame,
+} from "../Net/worldState";
+
+const SMALL = {
+  gridWidth: 12,
+  gridHeight: 12,
+  staminaRecoveryPerCycle: DEFAULT_LOBBY_CONFIG.staminaRecoveryPerCycle,
+};
+const SOLO: LobbyConfig = { ...SMALL, teamCount: 1, playersPerTeam: 1 };
+const DUEL: LobbyConfig = { ...SMALL, teamCount: 2, playersPerTeam: 1 };
+const CELLS = [
+  { x: 1, y: 1, familyId: "mushroom" },
+  { x: 2, y: 1, familyId: "mushroom" },
+];
+
+/** La carte de départ : elle se pose n'importe où, et ouvre une portée de semis. */
+const SPAWN = "fixture:spawn";
+const birth = (
+  playerId: string,
+  cardId: string,
+  x: number,
+  y: number,
+): GameCommand => ({
+  kind: "play-card",
+  playerId,
+  cardId,
+  origin: { x, y },
+  rotation: 0,
+});
+const spawn = (playerId: string, x: number, y: number) =>
+  birth(playerId, SPAWN, x, y);
+
+const ATTRIBUTES = ["life", "maximumLife", "reproductionPoints"] as const;
+const withoutAttributes = (cell: CellRecord) =>
+  Object.fromEntries(
+    Object.entries(cell).filter(
+      ([field]) => !(ATTRIBUTES as ReadonlyArray<string>).includes(field),
+    ),
+  );
+
+/**
+ * Temps qu'une room doit avoir tenu pour que le SDK s'y reconnecte seul
+ * (`reconnection.minUptime`, 5 s), plus une marge.
+ */
+const SDK_MIN_UPTIME_MS = 5_300;
+
+let server: TestServer | undefined;
+const cleanups: (() => unknown)[] = [];
+
+async function serve(): Promise<TestServer> {
+  server = await startTestServer({ dev: true });
+  return server;
+}
+
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  await server?.stop();
+  server = undefined;
+});
+
+async function until(condition: () => boolean, what: string): Promise<void> {
+  const deadline = Date.now() + 4000;
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
+let players = 0;
+
+/**
+ * Un client de ce serveur, connecté à un compte qu'il vient d'ouvrir : chaque
+ * appel est un autre joueur.
+ */
+async function signedIn(
+  url: string,
+  store?: ReconnectionStore,
+): Promise<ColyseusConnection> {
+  const connection = connectColyseus(url, store);
+  players += 1;
+  const outcome = await connection.accounts.register({
+    email: `player-${players}@life.test`,
+    password: "a password",
+    displayName: `Player ${players}`,
+  });
+  if (!outcome.ok) throw new Error(`sign-up refused: ${outcome.issue}`);
+  return connection;
+}
+
+/** Le matchmaker d'un nouveau joueur de ce serveur. */
+const newPlayer = async (url: string, store?: ReconnectionStore) =>
+  (await signedIn(url, store)).matchmaker;
+
+function track(lobby: LobbySession): LobbySession {
+  cleanups.push(() => lobby.leave().catch(() => undefined));
+  return lobby;
+}
+
+/** Entre dans le premier lobby de la liste, à sa première place libre. */
+async function joinFirst(url: string): Promise<LobbySession> {
+  const matchmaker = await newPlayer(url);
+  const directory = await matchmaker.browse();
+  await until(() => directory.lobbies.length > 0, "a listed lobby");
+  const [{ roomId, seats }] = directory.lobbies as [LobbyView];
+  await directory.leave();
+  const free = seats.findIndex((seat) => !seat.occupied);
+  return track(await matchmaker.join(roomId, free));
+}
+
+/** Lance la partie de cette salle, une fois toutes ses places prises. */
+async function launch(host: LobbySession): Promise<void> {
+  await until(
+    () => host.membership !== null && readyToStart(host.membership.view),
+    "a full room",
+  );
+  host.launch();
+}
+
+/** La session de jeu d'une salle, dès que sa partie démarre. */
+async function started(lobby: LobbySession): Promise<GameSession> {
+  let session: GameSession | undefined;
+  lobby.onStart((value) => (session = value));
+  await until(() => session !== undefined, "the game to start");
+  return session!;
+}
+
+/** Un client sans écran sur cette session. */
+function play(session: GameSession): GameClient {
+  const client = new GameClient(new FakePlatform(), {}, session);
+  cleanups.push(() => client.destroy());
+  return client;
+}
+
+const tickOf = (client: GameClient) => appliedTick(client.runtime.world);
+
+describe("lobby list", () => {
+  it("follows each lobby: its seats, its game, its end", async () => {
+    const { url } = await serve();
+    const watcher = await (await newPlayer(url)).browse();
+    cleanups.push(() => watcher.leave());
+    expect(watcher.lobbies).toEqual([]);
+    const listed = () => watcher.lobbies[0];
+    const taken = () =>
+      listed()?.seats.filter((seat) => seat.occupied).length ?? 0;
+
+    const a = track(await (await newPlayer(url)).create(DUEL));
+    await until(() => taken() === 1, "the lobby to be listed");
+    expect(listed()).toMatchObject({ phase: "waiting", config: DUEL });
+
+    const b = await joinFirst(url);
+    await until(() => taken() === 2, "the second player to be listed");
+    await launch(a);
+    await until(() => listed()?.phase === "playing", "the game to be listed");
+
+    // En partie, la place de qui s'en va reste la sienne : elle l'attend.
+    await b.leave();
+    await until(
+      () => listed()?.seats[1]?.connected === false,
+      "the absent player to be listed",
+    );
+    expect(taken()).toBe(2);
+    expect(listed()?.phase).toBe("playing");
+
+    await a.leave();
+    await until(() => watcher.lobbies.length === 0, "the lobby to go away");
+  });
+
+  it("gives a seat to the first who asks", async () => {
+    const { url } = await serve();
+    const matchmaker = await newPlayer(url);
+    const a = track(await matchmaker.create({ ...DUEL, playersPerTeam: 2 }));
+    await until(() => a.membership !== null, "the room");
+    const { roomId } = a.membership!.view;
+    const wanted = 3;
+
+    const results = await Promise.allSettled([
+      newPlayer(url).then((other) => other.join(roomId, wanted)),
+      newPlayer(url).then((other) => other.join(roomId, wanted)),
+    ]);
+
+    const seated = results.flatMap((result) =>
+      result.status === "fulfilled" ? [track(result.value)] : [],
+    );
+    expect(seated).toHaveLength(1);
+    const [winner] = seated;
+    await until(
+      () =>
+        winner!.membership !== null &&
+        seatIndexOf(winner!.membership.view, winner!.membership.playerId) ===
+          wanted,
+      "the chosen seat",
+    );
+  });
+});
+
+describe("online game", () => {
+  it("tells a client its seat while the room waits", async () => {
+    const { url } = await serve();
+    const connection = await signedIn(url);
+    const account = await connection.accounts.restore();
+
+    const lobby = track(
+      await connection.matchmaker.create(DEFAULT_LOBBY_CONFIG),
+    );
+    await until(() => lobby.membership !== null, "the state of the room");
+
+    const { view, playerId } = lobby.membership!;
+    // Son joueur, c'est son compte ; sa place porte son pseudo.
+    expect(playerId).toBe(account!.id);
+    expect(view.phase).toBe("waiting");
+    expect(view.config).toEqual(DEFAULT_LOBBY_CONFIG);
+    expect(view.seats).toHaveLength(seatCount(DEFAULT_LOBBY_CONFIG));
+    expect(view.seats.filter((seat) => seat.occupied)).toEqual([
+      expect.objectContaining({
+        playerId,
+        label: account!.displayName,
+        connected: true,
+        host: true,
+      }),
+    ]);
+  });
+
+  it("gives two clients the game the server runs", async () => {
+    const { url, matchOf } = await serve();
+    // Assez de place pour que deux équipes poussent côte à côte.
+    const a = track(
+      await (
+        await newPlayer(url)
+      ).create({ ...DUEL, gridWidth: 20, gridHeight: 15 }),
+    );
+    const b = await joinFirst(url);
+    await launch(a);
+    const [sessionA, sessionB] = await Promise.all([started(a), started(b)]);
+    const [clientA, clientB] = [play(sessionA), play(sessionB)];
+    const [playerA] = sessionA.welcome.controlledPlayers;
+    const [playerB] = sessionB.welcome.controlledPlayers;
+    const roomId = a.membership!.view.roomId;
+    const frame = () => {
+      clientA.frame(16);
+      clientB.frame(16);
+      return true;
+    };
+    const shown = (client: GameClient) => worldStateOf(client.runtime.world);
+
+    expect(new Set([playerA, playerB]).size).toBe(2);
+    expect([playerA, playerB]).toEqual(
+      a.membership!.view.seats.map((seat) => seat.playerId),
+    );
+
+    // Une partie qui bouge : vite, une carte créée, des cellules qui vivent.
+    sessionA.send({ kind: "set-speed", stepsPerSecond: 20 });
+    sessionA.send({ kind: "create-card", playerId: playerA!, cells: CELLS });
+    sessionA.send(spawn(playerA!, 6, 5));
+    sessionB.send(spawn(playerB!, 11, 7));
+    await until(
+      () => frame() && shown(clientA).cells.length === 2,
+      "both starting cells",
+    );
+    // Chacun sème dans la portée que sa cellule de départ vient d'ouvrir.
+    sessionA.send(birth(playerA!, "flora:flora-birth", 4, 2));
+    sessionB.send(birth(playerB!, "mushroom:mushroom-birth", 12, 9));
+    // Adultes, les arbres refroidissent leurs voisines : des modificateurs.
+    sessionB.send(birth(playerB!, "tree:tree-birth", 13, 4));
+    await until(
+      () =>
+        frame() &&
+        shown(clientA).cells.length > 6 &&
+        shown(clientA).modifiers.length > 0,
+      "a living game on the first client",
+    );
+    const cycle = shown(clientA).clock.cycle;
+    await until(
+      () => frame() && shown(clientA).clock.cycle > cycle + 10,
+      "a few cycles",
+    );
+
+    /** Arrête la partie, puis attend que chacun montre où elle en est. */
+    const settle = async (session: GameSession) => {
+      session.send({ kind: "set-speed", stepsPerSecond: 0 });
+      await until(
+        () => frame() && matchOf(roomId)!.clock.stepsPerSecond === 0,
+        "the game to stop",
+      );
+      const reached = matchOf(roomId)!.tick + 2;
+      await until(
+        () =>
+          frame() && tickOf(clientA) >= reached && tickOf(clientB) >= reached,
+        "both clients up to date",
+      );
+      return matchStateOf(matchOf(roomId)!);
+    };
+    /** Chaque client montre la partie du serveur. */
+    const expectShown = (served: ComparableGame) => {
+      for (const [client, player] of [
+        [clientA, playerA!],
+        [clientB, playerB!],
+      ] as const) {
+        const world = shown(client);
+        // Un client ne reçoit que sa main ; les attributs d'une cellule
+        // voyagent au dix-millième.
+        expect({
+          ...world,
+          hands: { [player]: world.hands[player] },
+          cells: world.cells.map(withoutAttributes),
+        }).toEqual({
+          ...served,
+          hands: { [player]: served.hands[player] },
+          cells: served.cells.map(withoutAttributes),
+        });
+        world.cells.forEach((cell, index) => {
+          for (const attribute of ATTRIBUTES) {
+            expect(
+              Math.abs(cell[attribute] - served.cells[index]![attribute]),
+            ).toBeLessThanOrEqual(CELL_ATTRIBUTE_PRECISION);
+          }
+        });
+      }
+    };
+
+    const lively = await settle(sessionB);
+    expect(lively.cells.length).toBeGreaterThan(6);
+    expect(lively.modifiers.length).toBeGreaterThan(0);
+    expect(lively.createdCards).toHaveLength(1);
+    expectShown(lively);
+
+    // Puis tout disparaît d'un coup : rien ne reste chez les clients.
+    sessionA.send({ kind: "clear-map" });
+    await until(
+      () => frame() && matchOf(roomId)!.board.cells.size === 0,
+      "the map to be cleared",
+    );
+    const cleared = await settle(sessionA);
+    expect(cleared.cells).toEqual([]);
+    expect(cleared.modifiers).toEqual([]);
+    expectShown(cleared);
+  });
+
+  it("tells a client why its card was not played", async () => {
+    const { url } = await serve();
+    const lobby = track(await (await newPlayer(url)).create(SOLO));
+    await launch(lobby);
+    const session = await started(lobby);
+    const client = play(session);
+    const [player] = session.welcome.controlledPlayers;
+    const facts: GameFact[] = [];
+    const frame = () => {
+      for (const { facts: told } of session.drainFrames()) {
+        facts.push(...(told ?? []));
+      }
+      client.frame(16);
+      return true;
+    };
+
+    session.send({
+      kind: "play-card",
+      playerId: player!,
+      cardId: "no-such-card",
+      origin: { x: 2, y: 2 },
+      rotation: 0,
+    });
+    session.send(spawn(player!, 3, 3));
+
+    await until(() => frame() && facts.length >= 2, "both answers");
+    expect(facts).toEqual([
+      {
+        type: "card:play-rejected",
+        payload: {
+          playerId: player,
+          cardId: "no-such-card",
+          reason: "CARD_NOT_IN_HAND" satisfies ErrorCode,
+        },
+      },
+      { type: "card:played", payload: { playerId: player, cardId: SPAWN } },
+    ]);
+  });
+
+  it("comes back into the game it left, from the list", async () => {
+    const { url } = await serve();
+    const host = track(await (await newPlayer(url)).create(DUEL));
+    const matchmaker = await newPlayer(url);
+    const directory = await matchmaker.browse();
+    cleanups.push(() => directory.leave());
+    await until(() => directory.lobbies.length > 0, "a listed lobby");
+    const { roomId } = directory.lobbies[0]!;
+    const first = track(await matchmaker.join(roomId, 1));
+    await launch(host);
+    const before = await started(first);
+    const [player] = before.welcome.controlledPlayers;
+    before.send(spawn(player!, 6, 6));
+    const seen = play(before);
+    await until(
+      () => (seen.frame(16), worldStateOf(seen.runtime.world).cells.length > 0),
+      "its cells",
+    );
+
+    await first.leave();
+    await until(
+      () => directory.lobbies[0]?.seats[1]?.connected === false,
+      "its seat to wait for it",
+    );
+    // Un autre compte n'y entre pas ; lui retrouve sa place.
+    await expect(
+      newPlayer(url).then((other) => other.join(roomId, 1)),
+    ).rejects.toThrow();
+    const back = track(await matchmaker.join(roomId, 1));
+    const after = await started(back);
+
+    expect(after.welcome.controlledPlayers).toEqual([player]);
+    const client = play(after);
+    await until(
+      () => (
+        client.frame(16),
+        worldStateOf(client.runtime.world).cells.length > 0
+      ),
+      "the game where it left it",
+    );
+    expect(
+      worldStateOf(client.runtime.world).cells.every(
+        (cell) => cell.playerId === player,
+      ),
+    ).toBe(true);
+  });
+
+  it("shows the game again after a short network cut", async () => {
+    const { url, drop, sessionsOf, matchOf } = await serve();
+    const store = memoryReconnectionStore();
+    const joinedAt = Date.now();
+    const lobby = track(
+      await (
+        await newPlayer(url, store)
+      ).create({ ...SOLO, gridWidth: 20, gridHeight: 15 }),
+    );
+    await launch(lobby);
+    const session = await started(lobby);
+    const client = play(session);
+    const [player] = session.welcome.controlledPlayers;
+    const roomId = lobby.membership!.view.roomId;
+    const frame = () => {
+      client.frame(16);
+      return true;
+    };
+    const shown = () => worldStateOf(client.runtime.world);
+    const cycle = () => matchOf(roomId)!.clock.cycle;
+    let lost = false;
+    lobby.onClose(() => (lost = true));
+    session.send({ kind: "set-speed", stepsPerSecond: 20 });
+    session.send(spawn(player!, 6, 5));
+    await until(
+      () => frame() && shown().cells.length === 1,
+      "the starting cell",
+    );
+    session.send(birth(player!, "flora:flora-birth", 4, 2));
+    session.send(birth(player!, "tree:tree-birth", 8, 3));
+    await until(() => frame() && shown().cells.length > 6, "a living game");
+
+    // Le SDK ne revient de lui-même que dans une room tenue assez longtemps.
+    await new Promise((resolve) =>
+      setTimeout(resolve, joinedAt + SDK_MIN_UPTIME_MS - Date.now()),
+    );
+    frame();
+
+    // La connexion tombe ; la partie continue sans ce client, puis le SDK
+    // le ramène de lui-même dans la même room.
+    const dropped = cycle();
+    drop(roomId, sessionsOf(roomId)[0]!);
+    await until(() => sessionsOf(roomId).length === 0, "the cut to be seen");
+    await until(() => sessionsOf(roomId).length === 1, "the client to be back");
+    expect(cycle()).toBeGreaterThan(dropped);
+    const back = cycle();
+    await until(() => frame() && cycle() > back + 15, "the game to go on");
+    session.send({ kind: "set-speed", stepsPerSecond: 0 });
+    await until(
+      () => frame() && matchOf(roomId)!.clock.stepsPerSecond === 0,
+      "the game to stop",
+    );
+    const reached = matchOf(roomId)!.tick + 2;
+    await until(
+      () => frame() && tickOf(client) >= reached,
+      "the client up to date",
+    );
+
+    expect(lost).toBe(false);
+    const served = matchStateOf(matchOf(roomId)!);
+    expect(served.modifiers.length).toBeGreaterThan(0);
+    const world = shown();
+    expect({ ...world, cells: world.cells.map(withoutAttributes) }).toEqual({
+      ...served,
+      cells: served.cells.map(withoutAttributes),
+    });
+  }, 15_000);
+
+  it("takes its seat back after losing the connection", async () => {
+    const { url, drop, sessionsOf } = await serve();
+    const store = memoryReconnectionStore();
+    const matchmaker = await newPlayer(url, store);
+    const first = track(await matchmaker.create(SOLO));
+    await launch(first);
+    const before = await started(first);
+    let lost = false;
+    first.onClose(() => (lost = true));
+    const roomId = first.membership!.view.roomId;
+
+    drop(roomId, sessionsOf(roomId)[0]!);
+    await until(() => lost, "the room to be lost");
+    const resumed = await matchmaker.resume();
+
+    expect(resumed).not.toBeNull();
+    const after = await started(track(resumed!));
+    expect(after.welcome.controlledPlayers).toEqual(
+      before.welcome.controlledPlayers,
+    );
+    const client = play(after);
+    await until(
+      () => (client.frame(16), tickOf(client) > 0),
+      "the game to come back",
+    );
+  });
+
+  it("has nothing to resume once the server forgot the seat", async () => {
+    const { url } = await serve();
+    const store = memoryReconnectionStore();
+    const matchmaker = await newPlayer(url, store);
+    const lobby = await matchmaker.create(SOLO);
+    const token = store.load();
+
+    await lobby.leave();
+    expect(store.load()).toBeNull();
+    store.save(token);
+
+    expect(await matchmaker.resume()).toBeNull();
+    expect(store.load()).toBeNull();
+  });
+
+  it("keeps its token while the server is unreachable", async () => {
+    const { url, stop } = await serve();
+    const store = memoryReconnectionStore();
+    const matchmaker = await newPlayer(url, store);
+    const lobby = await matchmaker.create(SOLO);
+    await launch(lobby);
+    await started(lobby);
+    const token = store.load();
+    await stop();
+    server = undefined;
+    store.save(token);
+
+    await expect(matchmaker.resume()).rejects.toThrow();
+    expect(store.load()).toBe(token);
+  });
+});
+
+/** L'écran montre-t-il une salle prête à lancer ? */
+const readyScreen = (screen: AppScreen | undefined) =>
+  screen?.kind === "waiting" &&
+  screen.membership !== null &&
+  readyToStart(screen.membership.view);
+
+describe("online application flow", () => {
+  it("browses the lobbies, then plays the one it created", async () => {
+    const { url } = await serve();
+    const screens: AppScreen[] = [];
+    const clients: GameClient[] = [];
+    const flow = new AppFlow({
+      ...(await signedIn(url)),
+      show: (screen) => screens.push(screen),
+      startGame: (session) => {
+        const client = new GameClient(new FakePlatform(), {}, session);
+        clients.push(client);
+        return client;
+      },
+    });
+    cleanups.push(() => flow.stop());
+
+    await flow.start();
+    expect(screens.at(-1)?.kind).toBe("browsing");
+    await flow.createLobby(SOLO);
+    await until(() => readyScreen(screens.at(-1)), "the lobby to be ready");
+    flow.launchGame();
+    await until(() => clients.length === 1, "the game");
+
+    expect(screens.at(-1)).toEqual({ kind: "playing" });
+    expect(clients[0]!.config.roster).toEqual({
+      teamCount: SOLO.teamCount,
+      playersPerTeam: SOLO.playersPerTeam,
+    });
+  });
+
+  it("goes back to connecting when the server goes away", async () => {
+    const { url, stop } = await serve();
+    const screens: AppScreen[] = [];
+    let destroyed = 0;
+    const flow = new AppFlow({
+      ...(await signedIn(url)),
+      show: (screen) => screens.push(screen),
+      startGame: () => ({ destroy: () => (destroyed += 1) }),
+      retryDelayMs: 20,
+    });
+    cleanups.push(() => flow.stop());
+    await flow.start();
+    await flow.createLobby(SOLO);
+    await until(() => readyScreen(screens.at(-1)), "the lobby to be ready");
+    flow.launchGame();
+    await until(() => screens.at(-1)?.kind === "playing", "the game");
+
+    await stop();
+    server = undefined;
+
+    await until(
+      () =>
+        screens.some(
+          (screen) => screen.kind === "connecting" && screen.failures > 1,
+        ),
+      "the flow to retry",
+    );
+    expect(destroyed).toBe(1);
+  });
+});

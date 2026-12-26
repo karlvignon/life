@@ -1,11 +1,11 @@
-import type { WeatherOverride } from "@/shared/contracts/Weather";
+import type { WeatherOverride } from "@/server/src/content/weather";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import { defineFrameEvents } from "../../Core/Events/FrameEvents";
 
 /**
  * Override de la météo : tant qu'il est actif, il masque la météo
- * saisonnière sans l'altérer. Propriétaire et seul écrivain :
- * `weather.publish`, qui applique l'intention `weather:override`.
+ * saisonnière sans l'altérer. Le serveur l'applique ; ici, seule la
+ * réplication l'écrit (`applyWeather`).
  */
 export interface WeatherOverrideState {
   value: Readonly<WeatherOverride> | null;
@@ -19,6 +19,6 @@ export type WeatherIntentMap = {
   "weather:override": { override: Readonly<WeatherOverride> | null };
 };
 
-/** Intentions adressées à Weather, lues par `weather.publish`. */
+/** Demandes d'override, que `net.command-uplink` envoie au serveur. */
 export const WeatherUiEvents =
   defineFrameEvents<WeatherIntentMap>("weather.ui-events");

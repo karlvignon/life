@@ -7,6 +7,7 @@ import type { LobbyScreenState } from "../Types/LobbyScreen.type";
 import { presentBrowser } from "../Utilities/LobbyBrowserPresentation";
 import { lobbyFormRows, stepLobbyConfig } from "../Utilities/LobbyForm";
 import {
+  fitSeatLabel,
   presentLobby,
   type SeatStatus,
   type TeamColumn,
@@ -23,10 +24,15 @@ const BUTTON = 0x1f2937;
 
 const PADDING = 24;
 const GAP = 16;
-const COLUMN_WIDTH = 190;
+const COLUMN_WIDTH = 240;
 /** Équipes côte à côte ; les suivantes passent à la ligne. */
 const COLUMNS = 3;
 const SEAT_HEIGHT = 26;
+const SEAT_FONT_SIZE = 13;
+/** Le libellé d'une place commence après sa pastille. */
+const SEAT_LABEL_X = 20;
+/** Largeur laissée au libellé dans le cadre d'une place, marge comprise. */
+const SEAT_LABEL_WIDTH = COLUMN_WIDTH - 12 - SEAT_LABEL_X - 8;
 const FORM_WIDTH = 300;
 const ROW_HEIGHT = 30;
 const STEPPER = 24;
@@ -84,6 +90,8 @@ export class LobbyScreen extends Container {
   private page = 0;
   private screenWidth = 0;
   private screenHeight = 0;
+  /** Largeur d'un caractère d'un libellé de place ; 0 tant qu'elle n'est pas mesurée. */
+  private seatCharWidth = 0;
 
   constructor(private readonly options: LobbyScreenOptions) {
     super();
@@ -297,6 +305,22 @@ export class LobbyScreen extends Container {
     return y;
   }
 
+  /**
+   * Caractères qu'un libellé de place peut tenir sans sortir de sa colonne.
+   * La police est à chasse fixe : une seule mesure suffit.
+   */
+  private seatLabelLength(): number {
+    if (this.seatCharWidth === 0) {
+      const probe = new Text({
+        text: "0".repeat(10),
+        style: font(SEAT_FONT_SIZE, TEXT),
+      });
+      this.seatCharWidth = probe.width / 10;
+      probe.destroy();
+    }
+    return Math.floor(SEAT_LABEL_WIDTH / this.seatCharWidth);
+  }
+
   private teamColumn(
     team: TeamColumn,
     onPick: (seat: number) => void,
@@ -318,10 +342,13 @@ export class LobbyScreen extends Container {
       if (seat.status === "free") mark.stroke({ color: MUTED, width: 1 });
       else mark.fill(seat.status === "away" ? MUTED : team.color);
       const label = new Text({
-        text: seat.label,
-        style: font(13, seat.selectable ? MUTED : SEAT_COLOR[seat.status]),
+        text: fitSeatLabel(seat, this.seatLabelLength()),
+        style: font(
+          SEAT_FONT_SIZE,
+          seat.selectable ? MUTED : SEAT_COLOR[seat.status],
+        ),
       });
-      label.position.set(20, 4);
+      label.position.set(SEAT_LABEL_X, 4);
       line.addChild(mark, label);
       column.addChild(line);
     });

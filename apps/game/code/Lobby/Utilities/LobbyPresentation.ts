@@ -10,7 +10,10 @@ export interface SeatLine {
   readonly seat: number;
   /** À prendre : un clic la demande. */
   readonly selectable: boolean;
+  /** Le pseudo, suivi de ses mentions. */
   readonly label: string;
+  /** Ce que `label` ajoute au pseudo : ` (you, host)`, ou rien. */
+  readonly notes: string;
   readonly status: SeatStatus;
 }
 
@@ -36,14 +39,31 @@ function statusOf(seat: SeatView, playerId: string | null): SeatStatus {
   return seat.connected ? "taken" : "away";
 }
 
-function seatLabel(seat: SeatView, status: SeatStatus): string {
-  if (status === "free") return "Free seat";
+/** Les mentions d'une place prise, telles qu'elles suivent son pseudo. */
+function seatNotes(seat: SeatView, status: SeatStatus): string {
   const notes = [
     ...(status === "you" ? ["you"] : []),
-    ...(status === "away" ? ["away"] : []),
+    // Sa propre place aussi : il a quitté la partie, elle l'attend.
+    ...(status === "away" || !seat.connected ? ["away"] : []),
     ...(seat.host ? ["host"] : []),
   ];
-  return notes.length > 0 ? `${seat.label} (${notes.join(", ")})` : seat.label;
+  return notes.length > 0 ? ` (${notes.join(", ")})` : "";
+}
+
+/**
+ * Le libellé d'une place en `maxLength` caractères au plus : c'est le pseudo
+ * qui s'abrège, ses mentions restent lisibles.
+ */
+export function fitSeatLabel(
+  { label, notes }: Pick<SeatLine, "label" | "notes">,
+  maxLength: number,
+): string {
+  if (label.length <= maxLength) return label;
+  const room = maxLength - notes.length;
+  // Pas même la place d'une lettre du pseudo : le libellé se coupe entier.
+  if (room < 2) return `${label.slice(0, Math.max(0, maxLength - 1))}…`;
+  const name = label.slice(0, label.length - notes.length);
+  return `${name.slice(0, room - 1)}…${notes}`;
 }
 
 /** Ce qu'un clic peut demander parmi ces places. */
@@ -73,9 +93,11 @@ export function presentTeams(
       teams.set(seat.teamId, team);
     }
     const status = statusOf(seat, playerId);
+    const notes = status === "free" ? "" : seatNotes(seat, status);
     team.lines.push({
       seat: index,
-      label: seatLabel(seat, status),
+      label: status === "free" ? "Free seat" : `${seat.label}${notes}`,
+      notes,
       status,
       selectable:
         (choice === "free" && status === "free") ||

@@ -102,6 +102,34 @@ describe("presentBrowser", () => {
     });
   });
 
+  it("tells an account it left the game its seat still waits in", () => {
+    const live = lobby("mine", "playing", 2);
+    const me = live.seats[1]!.playerId;
+    const mine = {
+      ...live,
+      seats: live.seats.map((seat, index) =>
+        index === 1 ? { ...seat, connected: false } : seat,
+      ),
+    };
+
+    const { detail, rows } = presentBrowser([mine], "mine", 0, me);
+
+    // Il n'y est plus, et le voit ; sa place reste à prendre par lui seul.
+    expect(rows).toMatchObject([{ state: "You left", joinable: true }]);
+    expect(detail).toMatchObject({
+      hint: "You left this game: pick your seat to come back",
+    });
+    expect(picks(detail!)).toEqual([false, true]);
+    expect(detail!.teams.flatMap((team) => team.seats)[1]).toMatchObject({
+      label: `${mine.seats[1]!.label} (you, away)`,
+      status: "you",
+    });
+    // Pour un autre compte, c'est une partie en cours comme une autre.
+    expect(
+      presentBrowser([mine], "mine", 0, "someone-else").rows,
+    ).toMatchObject([{ state: "In game", joinable: false }]);
+  });
+
   it("forgets a selected lobby that closed", () => {
     expect(presentBrowser([], "gone", 0).detail).toBeNull();
   });

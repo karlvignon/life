@@ -58,7 +58,24 @@ function seatChoiceOf(lobby: LobbyView, playerId: PlayerId | null): SeatChoice {
   return canEnter(lobby, playerId) ? "free" : "none";
 }
 
+/**
+ * Ce compte a quitté cette partie : sa place y est toujours la sienne, mais
+ * plus personne ne la joue.
+ */
+function leftBy(lobby: LobbyView, playerId: PlayerId | null): boolean {
+  const seat = lobby.seats[seatIndexOf(lobby, playerId)];
+  return seat !== undefined && !seat.connected;
+}
+
+function stateOf(lobby: LobbyView, playerId: PlayerId | null): string {
+  if (leftBy(lobby, playerId)) return "You left";
+  return lobby.phase === "waiting" ? "Waiting" : "In game";
+}
+
 function hintOf(lobby: LobbyView, playerId: PlayerId | null): string {
+  if (leftBy(lobby, playerId)) {
+    return "You left this game: pick your seat to come back";
+  }
   if (seatIndexOf(lobby, playerId) >= 0) return "Pick your seat to come back";
   if (canEnter(lobby, playerId)) return "Pick a free seat to join";
   return lobby.phase === "waiting" ? "Full" : "In game";
@@ -91,7 +108,7 @@ export function presentBrowser(
         return {
           roomId: lobby.roomId,
           name: nameOf(lobby),
-          state: lobby.phase === "waiting" ? "Waiting" : "In game",
+          state: stateOf(lobby, playerId),
           seats: `${total - free}/${total}${free === 0 ? " full" : ""}`,
           joinable: canEnter(lobby, playerId),
           selected: lobby === selected,

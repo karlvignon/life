@@ -9,7 +9,7 @@ import {
   type SeatView,
 } from "@/server/src/content/lobby";
 import type { LobbyMembership } from "../Types/Matchmaker.type";
-import { presentLobby } from "./LobbyPresentation";
+import { fitSeatLabel, presentLobby } from "./LobbyPresentation";
 
 const CONFIG: LobbyConfig = {
   ...DEFAULT_LOBBY_CONFIG,
@@ -173,5 +173,35 @@ describe("presentLobby — in a room", () => {
     expect(presentLobby({ kind: "waiting", membership: state }).title).toBe(
       "Game starting…",
     );
+  });
+});
+
+describe("fitSeatLabel", () => {
+  const seat = (name: string, notes: string) => ({
+    label: `${name}${notes}`,
+    notes,
+  });
+
+  it("leaves alone a label that fits", () => {
+    expect(fitSeatLabel(seat("Karl", " (you, host)"), 16)).toBe(
+      "Karl (you, host)",
+    );
+    expect(fitSeatLabel(seat("Free seat", ""), 9)).toBe("Free seat");
+  });
+
+  it("shortens the name, never what is said of the seat", () => {
+    expect(fitSeatLabel(seat("Password123?", " (you, away, host)"), 24)).toBe(
+      "Passw… (you, away, host)",
+    );
+    expect(fitSeatLabel(seat("A very long display name", ""), 10)).toBe(
+      "A very lo…",
+    );
+  });
+
+  it("cuts the whole label when not even the name has room", () => {
+    const fitted = fitSeatLabel(seat("Karl", " (you, away, host)"), 12);
+
+    expect(fitted).toBe("Karl (you, …");
+    expect(fitted).toHaveLength(12);
   });
 });

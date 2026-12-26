@@ -2,4 +2,5 @@
 export const MAP_SYSTEMS = Object.freeze({
   gridLayout: "map.grid-layout",
   hoverInput: "map.hover-input",
+  sporesExtraction: "map.spores-extraction",
 } as const);

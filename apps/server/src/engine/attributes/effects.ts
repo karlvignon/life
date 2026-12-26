@@ -28,7 +28,7 @@ type WithoutTarget<TEffect> = TEffect extends unknown
  * le monde. Sa cible relative est déjà résolue par l'appelant (`EffectSite`).
  */
 export type AttributeEffect = WithoutTarget<
-  Exclude<EffectDefinition, { type: "spawn-essence" }>
+  Exclude<EffectDefinition, { type: "spawn-essence" | "drop-spore" }>
 >;
 
 /** Cellule à l'origine d'un effet. */

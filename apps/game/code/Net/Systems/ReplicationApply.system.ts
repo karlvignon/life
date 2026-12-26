@@ -22,7 +22,7 @@ import { WeatherSnapshotResource } from "../../Core/Contracts/Weather.contract";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
 import { SimulationSpeedResource } from "../../Core/Runtime/RuntimeResources";
-import { MapFacts } from "../../Map/main";
+import { MapFacts, SporesResource } from "../../Map/main";
 import { ObjectivesResource } from "../../Objectives/main";
 import { WeatherOverrideResource } from "../../Weather/main";
 import { ReplicationInboxResource } from "../Resources/ReplicationInbox.resource";
@@ -60,6 +60,7 @@ export class ReplicationApplySystem implements System {
     WeatherOverrideResource,
     // Cellules (Map) et bases d'attributs, par leurs ports de réplication.
     CellCommandGatewayResource,
+    SporesResource,
     AttributeChangeLogResource,
     ModifierStoreResource,
     CardFacts.resource,

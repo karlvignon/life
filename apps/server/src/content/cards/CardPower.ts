@@ -1,3 +1,12 @@
+import type { CellOrigin } from "../cellOrigins";
+import type { CellOffset } from "../grid";
+import {
+  SPORE_DROP_OFFSETS,
+  SPORE_DROP_RANGE,
+  SPORE_GERMINATING_ORIGINS,
+  SPORE_GERMINATION_NEIGHBORS,
+  SPORE_POWER_INHERITANCE,
+} from "../spores";
 import {
   BehaviorInheritanceScore,
   type CardBehaviorDefinition,
@@ -194,6 +203,58 @@ export const GUARDIAN_POWER: CardPowerDefinition = Object.freeze({
   }),
 });
 
+/** Comment un texte de règle dit d'où vient une plante. */
+export const CELL_ORIGIN_RULES_TEXT: Readonly<Record<CellOrigin, string>> =
+  Object.freeze({
+    card: "posée par un joueur",
+    evolution: "née de l’évolution",
+    effect: "née d’un effet",
+    spore: "poussée sur un spore",
+    fixture: "posée au lancement",
+  });
+
+/**
+ * Ce que devient un spore, dit par toute carte qui en dépose : les plantes
+ * qu'il cite sont celles que la règle admet.
+ */
+export const SPORE_GERMINATION_RULES_TEXT = `Une plante alliée ${SPORE_GERMINATING_ORIGINS.map(
+  (origin) => CELL_ORIGIN_RULES_TEXT[origin],
+).join(" ou ")} qui devient adulte à côté d’un spore${
+  SPORE_GERMINATION_NEIGHBORS.some(({ x, y }) => x !== 0 && y !== 0)
+    ? ""
+    : ", pas en diagonale,"
+} y fait pousser sa pareille.`;
+
+/**
+ * Râle d'agonie qui dépose un spore sur chacune de ces cases, relatives à la
+ * plante et tournées avec elle. Deux formes de dépôt sont deux comportements :
+ * à chacune son identifiant.
+ */
+export function sporeBehavior(
+  id: string,
+  offsets: ReadonlyArray<Readonly<CellOffset>>,
+): CardPowerBehavior {
+  return Object.freeze({
+    kind: "lifecycle.effects" as const,
+    id,
+    inheritableScore: SPORE_POWER_INHERITANCE,
+    onDeath: Object.freeze(
+      offsets.map((target) =>
+        Object.freeze({ type: "drop-spore" as const, target }),
+      ),
+    ),
+  });
+}
+
+export const SPORE_POWER: CardPowerDefinition = Object.freeze({
+  id: "spore",
+  label: "Spore",
+  glyph: "S",
+  rulesText: `Râle d’agonie — dépose un spore sur chaque case libre en croix, jusqu’à ${SPORE_DROP_RANGE} cases. ${SPORE_GERMINATION_RULES_TEXT}`,
+  familyIds: Object.freeze(["flora", "tree"]),
+  behavior: sporeBehavior("spore-death", SPORE_DROP_OFFSETS),
+});
+
 /** Tous les pouvoirs du jeu, dans l'ordre où le créateur de carte les propose. */
 export const CARD_POWERS: ReadonlyArray<CardPowerDefinition> = Object.freeze([
   POISON_POWER,
@@ -202,6 +263,7 @@ export const CARD_POWERS: ReadonlyArray<CardPowerDefinition> = Object.freeze([
   HEAL_POWER,
   VITALITY_POWER,
   GUARDIAN_POWER,
+  SPORE_POWER,
 ]);
 
 export function getCardPower(

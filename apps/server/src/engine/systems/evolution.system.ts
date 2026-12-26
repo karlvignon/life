@@ -118,6 +118,7 @@ export function evolutionSystem(state: MatchState): void {
             index,
             behaviors,
           ),
+          origin: "evolution",
         },
         cycle,
       ),

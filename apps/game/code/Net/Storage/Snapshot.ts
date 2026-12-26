@@ -2,7 +2,13 @@ import { applyModifierChanges, restoreModifiers } from "../../Attributes/main";
 import { applyCards, applyCreatedCards, CardFacts } from "../../Cards/main";
 import type { World } from "../../Core/ECS/World";
 import { applySimulationClock } from "../../Core/main";
-import { applyCellChanges, MapFacts, restoreCells } from "../../Map/main";
+import {
+  applyCellChanges,
+  applySporeChanges,
+  MapFacts,
+  restoreCells,
+  restoreSpores,
+} from "../../Map/main";
 import { applyObjectives } from "../../Objectives/main";
 import { applyPlayers } from "../../Player/main";
 import { applyWeather } from "../../Weather/main";
@@ -46,6 +52,8 @@ function applyWorld(world: World, delta: WorldDelta): void {
     commands.discard();
     throw error;
   }
+  if (delta.full) restoreSpores(world, delta.spores.upserts);
+  else applySporeChanges(world, delta.spores);
   // Après les cellules : le rendu est prévenu pour celles qui existent.
   if (delta.full) restoreModifiers(world, delta.modifiers.added);
   else applyModifierChanges(world, delta.modifiers);

@@ -27,6 +27,7 @@ import { lifecycleSystem } from "./systems/lifecycle.system";
 import { modifierExpirationSystem } from "./systems/modifierExpiration.system";
 import { scoreSystem } from "./systems/score.system";
 import { seasonSystem } from "./systems/season.system";
+import { sporeSystem } from "./systems/spore.system";
 import { staminaSystem } from "./systems/stamina.system";
 import { victorySystem } from "./systems/victory.system";
 import { weatherSystem } from "./systems/weather.system";
@@ -127,8 +128,10 @@ export class GameEngine {
    * 3. l'entretien du cycle : stamina, modificateurs échus ;
    * 4. les commandes, dans leur ordre d'arrivée : chacune voit la précédente ;
    * 5. la simulation du cycle : pousse, génération suivante, météo ;
-   * 6. le cycle de vie et la règle de mort, à chaque pas ;
-   * 7. les objectifs : captures du cycle, points, puis vainqueur.
+   * 6. les spores que font germer les cellules devenues adultes, à chaque
+   *    pas ;
+   * 7. le cycle de vie et la règle de mort, à chaque pas ;
+   * 8. les objectifs : captures du cycle, points, puis vainqueur.
    *
    * Les étapes 3 et 5 ne tournent que le pas où un cycle s'ouvre, les
    * captures et le vainqueur aussi.
@@ -149,6 +152,7 @@ export class GameEngine {
         events: [],
         touchedCells: drain(state.board.touched),
         touchedModifiers: drain(state.attributes.touched),
+        touchedSpores: drain(state.board.touchedSpores),
       };
     }
 
@@ -176,6 +180,7 @@ export class GameEngine {
     growthSystem(state);
     evolutionSystem(state);
     weatherEffectsSystem(state);
+    sporeSystem(state);
     lifecycleSystem(state);
     captureSystem(state);
     scoreSystem(state);
@@ -187,6 +192,7 @@ export class GameEngine {
       events,
       touchedCells: drain(state.board.touched),
       touchedModifiers: drain(state.attributes.touched),
+      touchedSpores: drain(state.board.touchedSpores),
     };
   }
 

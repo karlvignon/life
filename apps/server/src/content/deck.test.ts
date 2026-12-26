@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CARD_DEFINITIONS } from "./cards/Card.catalog";
 import { FIXTURE_SPAWN_CARD } from "./cards/Fixture/spawn.card";
+import { SPORE_TRAIL_CARD } from "./cards/Flora/spore-trail.card";
 import type { CustomCardDraft } from "./cards/CustomCard";
 import {
   BUILT_IN_CARDS,
@@ -48,6 +49,7 @@ describe("default deck", () => {
     );
     expect(deckIssues(DEFAULT_DECK, [])).toEqual([]);
     expect(DEFAULT_DECK).not.toContain(FIXTURE_SPAWN_CARD.id);
+    expect(DEFAULT_DECK).toContain(SPORE_TRAIL_CARD.id);
   });
 });
 

@@ -1,6 +1,14 @@
 import { describe, expect, it, test } from "vitest";
+import {
+  SPORE_TRAIL_BEHAVIOR,
+  SPORE_TRAIL_CARD,
+} from "../../content/cards/Flora/spore-trail.card";
+import { NO_GROWTH_CYCLES } from "../../content/growth";
 import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
-import { cellAt } from "../board/board";
+import { SPORE_TRAIL_RANGE } from "../../content/spores";
+import { projectCard } from "../../content/cards/CardPlacement";
+import { cellAt, dropSpore, indexOf, isInside, sporeAt } from "../board/board";
+import { seedCoverage } from "../cards/seeding";
 import { matchContent } from "../content";
 import type { GameEngine } from "../engine";
 import {
@@ -9,6 +17,7 @@ import {
   RED_PLAYER,
   rejectionOf,
   spawnCells,
+  stepOnce,
   stepWithoutCycle,
 } from "../Testing/fixtures";
 import type { Command } from "../types";
@@ -133,40 +142,187 @@ describe("playCard", () => {
     expect(mushrooms.every((cell) => cell.rotationDegrees === 90)).toBe(true);
   });
 
-  it("change le propriétaire d'une cellule de la même essence, sans la remplacer", () => {
-    const engine = setup();
+  it("ne pose que les cases vides d'un motif qui recouvre des cellules vivantes", () => {
+    const LINE = "mushroom:horizontal-line";
+    const engine = createTestEngine({ size: 20, initialHand: [SPAWN, LINE] });
     openSeedRange(engine);
-    const [existing] = spawnCells(engine, [
+    const { board } = engine.state;
+    const command = play({ cardId: LINE, x: 3, y: 3 });
+    const pattern = projectCard(
+      matchContent(engine.state).cards.getCard(LINE)!,
+      command,
+      command.rotation,
+    ).cells.map(({ x, y }) => ({ x, y }));
+    expect(pattern.length).toBeGreaterThan(2);
+    // Deux cases du motif sont déjà vivantes : une alliée de la même essence,
+    // une adverse d'une autre.
+    const [ally, enemy, ...empty] = pattern;
+    const [allied, hostile] = spawnCells(engine, [
+      { ...ally!, essenceId: "mushroom", life: 40, origin: "evolution" },
       {
-        x: FIXTURE.x + 1,
-        y: FIXTURE.y,
-        essenceId: "mushroom",
+        ...enemy!,
+        essenceId: "flora",
         playerId: RED_PLAYER,
         teamId: RED_TEAM_ID,
-        life: 40,
+        rotationDegrees: 90,
       },
     ]);
-    const { lifeId, bornAtCycle } = existing!;
+    stepWithoutCycle(engine);
+    const before = [allied!, hostile!].map((cell) => structuredClone(cell));
+    const player = engine.state.players.get(BLUE_PLAYER)!;
+    const stamina = player.stamina;
 
-    const result = stepWithoutCycle(engine, [play({ rotation: 180 })]);
+    const result = stepWithoutCycle(engine, [command]);
 
     expect(result.rejections).toEqual([]);
-    const cell = cellAt(engine.state.board, FIXTURE.x + 1, FIXTURE.y)!;
-    expect(cell).toBe(existing);
-    expect(cell).toMatchObject({
-      lifeId,
-      bornAtCycle,
-      life: 40,
-      playerId: BLUE_PLAYER,
-      teamId: BLUE_TEAM_ID,
-      rotationDegrees: 180,
-    });
-    // Elle porte désormais les comportements de la carte.
-    expect(cell.behaviors.map(({ behaviorId }) => behaviorId)).toEqual(
-      matchContent(engine.state)
-        .cards.getCard(MUSHROOM)!
-        .behaviors.map(({ behaviorId }) => behaviorId),
+    // Les vivantes n'ont pas bougé : ni propriétaire, ni vie, ni identité.
+    expect(cellAt(board, ally!.x, ally!.y)).toBe(allied);
+    expect(cellAt(board, enemy!.x, enemy!.y)).toBe(hostile);
+    expect([allied, hostile]).toEqual(before);
+    // La différence est posée, et rien d'autre.
+    for (const { x, y } of empty) {
+      expect(cellAt(board, x, y)).toMatchObject({
+        essenceId: "mushroom",
+        playerId: BLUE_PLAYER,
+        origin: "card",
+        bornAtCycle: engine.state.clock.cycle,
+      });
+    }
+    expect(board.cells.size).toBe(1 + pattern.length);
+    // Seules les cases posées sont annoncées.
+    for (const { x, y } of [ally!, enemy!]) {
+      expect(result.touchedCells).not.toContain(indexOf(board, x, y));
+    }
+    // La carte coûte son prix entier.
+    expect(player.stamina).toBe(stamina - costOf(engine, LINE));
+  });
+
+  it("ne demande la portée de semis que pour les cases qu'elle pose", () => {
+    const LINE = "mushroom:horizontal-line";
+    const engine = createTestEngine({ size: 20, initialHand: [SPAWN, LINE] });
+    openSeedRange(engine);
+    const { board } = engine.state;
+    const coverage = seedCoverage(engine.state, BLUE_TEAM_ID);
+    // Une ligne à cheval sur le bord de la portée : dedans d'un côté, dehors
+    // de l'autre.
+    const card = matchContent(engine.state).cards.getCard(LINE)!;
+    const straddling = (() => {
+      for (let y = 0; y < board.height; y++) {
+        for (let x = 0; x < board.width; x++) {
+          const cells = projectCard(card, { x, y }, 0).cells;
+          if (!cells.every((cell) => isInside(board, cell.x, cell.y))) continue;
+          if (
+            cells.some((cell) =>
+              board.cells.has(indexOf(board, cell.x, cell.y)),
+            )
+          )
+            continue;
+          const inside = cells.filter((cell) =>
+            coverage.has(indexOf(board, cell.x, cell.y)),
+          );
+          if (inside.length > 0 && inside.length < cells.length) {
+            return { x, y, cells, inside };
+          }
+        }
+      }
+      throw new Error("no placement straddles the seed range");
+    })();
+    const command = play({ cardId: LINE, x: straddling.x, y: straddling.y });
+
+    // Tant que ses cases hors de portée sont vides, la carte est refusée.
+    expect(rejectionOf(engine, command)).toBe("OUT_OF_SEED_RANGE");
+
+    // Une fois ces cases vivantes, elle n'a plus à les poser.
+    const outside = straddling.cells.filter(
+      (cell) => !straddling.inside.includes(cell),
     );
+    spawnCells(
+      engine,
+      outside.map(({ x, y }) => ({
+        x,
+        y,
+        playerId: RED_PLAYER,
+        teamId: RED_TEAM_ID,
+      })),
+    );
+    stepWithoutCycle(engine);
+    // La portée se relit : les nouvelles venues ne sont pas de l'équipe.
+    const result = stepWithoutCycle(engine, [command]);
+
+    expect(result.rejections).toEqual([]);
+    for (const { x, y } of straddling.inside) {
+      expect(cellAt(board, x, y)).toMatchObject({ playerId: BLUE_PLAYER });
+    }
+    for (const { x, y } of outside) {
+      expect(cellAt(board, x, y)).toMatchObject({ playerId: RED_PLAYER });
+    }
+  });
+
+  it("efface le spore de la case où une cellule est posée, même adverse", () => {
+    const engine = setup();
+    openSeedRange(engine);
+    const { board } = engine.state;
+    const target = play();
+    const red = { playerId: RED_PLAYER, teamId: RED_TEAM_ID };
+    dropSpore(board, target.x, target.y, red);
+    // Hors du motif : celui-ci reste.
+    dropSpore(board, target.x, target.y + 3, red);
+    stepWithoutCycle(engine);
+
+    const result = stepWithoutCycle(engine, [target]);
+
+    expect(result.rejections).toEqual([]);
+    expect(cellAt(board, target.x, target.y)).toMatchObject({
+      playerId: BLUE_PLAYER,
+    });
+    expect(sporeAt(board, target.x, target.y)).toBeUndefined();
+    expect(sporeAt(board, target.x, target.y + 3)).toEqual(red);
+    expect(result.touchedSpores).toEqual(
+      new Set([indexOf(board, target.x, target.y)]),
+    );
+  });
+
+  it("pose une SporeTrail tournée, qui sème sa traînée devant elle à sa mort", () => {
+    const engine = createTestEngine({
+      size: 2 * SPORE_TRAIL_RANGE + 10,
+      initialHand: [SPAWN, SPORE_TRAIL_CARD.id],
+      // Adulte dès la pose : la mort d'une pousse ne laisserait rien.
+      gameData: { growthCycles: NO_GROWTH_CYCLES },
+      cardRules: { staminaCostsDisabled: true },
+    });
+    openSeedRange(engine);
+    const { board, plants } = engine.state;
+
+    // Tournée d'un quart de tour : son « devant » est l'est.
+    const played = stepWithoutCycle(engine, [
+      play({ cardId: SPORE_TRAIL_CARD.id, rotation: 90 }),
+    ]);
+
+    expect(played.rejections).toEqual([]);
+    const flower = [...board.cells.values()].find(
+      ({ essenceId }) => essenceId === "flora",
+    )!;
+    expect(flower).toMatchObject({
+      playerId: BLUE_PLAYER,
+      rotationDegrees: 90,
+      origin: "card",
+    });
+    expect(flower.behaviors.map(({ behaviorId }) => behaviorId)).toContain(
+      SPORE_TRAIL_BEHAVIOR.id,
+    );
+
+    plants.condemned.add(indexOf(board, flower.x, flower.y));
+    stepOnce(engine);
+
+    expect(cellAt(board, flower.x, flower.y)).toBeUndefined();
+    expect([...board.spores.keys()].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: SPORE_TRAIL_RANGE }, (_, step) =>
+        indexOf(board, flower.x + step + 1, flower.y),
+      ),
+    );
+    expect(
+      new Set([...board.spores.values()].map(({ teamId }) => teamId)),
+    ).toEqual(new Set([BLUE_TEAM_ID]));
   });
 
   it("joue gratuitement une fois les coûts coupés, quoi que le joueur possède", () => {
@@ -233,16 +389,23 @@ describe("playCard", () => {
       expect(rejectionOf(engine, play({ x: 99 }))).toBe("CELL_OUT_OF_BOUNDS");
     });
 
-    test("ESSENCE_CONFLICT : la case porte une cellule d'une autre essence", () => {
-      const engine = setup();
-      openSeedRange(engine);
-      spawnCells(engine, [
-        { x: FIXTURE.x + 1, y: FIXTURE.y, essenceId: "flora" },
-      ]);
-      // Elle n'est plus un nouveau-né : le pas du refus n'a plus rien à en faire.
-      stepWithoutCycle(engine);
-      expect(rejectionOf(engine, play())).toBe("ESSENCE_CONFLICT");
-    });
+    test.each([
+      [
+        "d'une autre essence, adverse",
+        { essenceId: "flora", playerId: RED_PLAYER, teamId: RED_TEAM_ID },
+      ],
+      ["de la même essence, alliée", { essenceId: "mushroom" }],
+    ])(
+      "CELL_OCCUPIED : la case porte une cellule vivante %s",
+      (_, occupant) => {
+        const engine = setup();
+        openSeedRange(engine);
+        spawnCells(engine, [{ x: FIXTURE.x + 1, y: FIXTURE.y, ...occupant }]);
+        // Elle n'est plus un nouveau-né : le pas du refus n'a plus rien à en faire.
+        stepWithoutCycle(engine);
+        expect(rejectionOf(engine, play())).toBe("CELL_OCCUPIED");
+      },
+    );
 
     test("OUT_OF_SEED_RANGE : aucune alliée n'ouvre de portée jusque-là", () => {
       const engine = setup();

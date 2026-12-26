@@ -25,7 +25,8 @@ export interface ReferenceTrace {
  * Tout ce qu'un pas laisse derrière lui, sous une forme qui se compare :
  * l'état de la partie (sauf ses règles, qui ne changent pas) et ce que le
  * pas a répondu. Cellules et modificateurs gardent leur ordre de parcours :
- * il décide de l'ordre des effets, il fait partie des règles.
+ * il décide de l'ordre des effets, il fait partie des règles. Les spores
+ * sont notés avec leur case.
  */
 export function traceOf(state: MatchState, result: StepResult): unknown {
   return {
@@ -41,6 +42,7 @@ export function traceOf(state: MatchState, result: StepResult): unknown {
     modifierSequence: state.attributes.sequence,
     rejections: result.rejections,
     events: result.events,
+    spores: [...state.board.spores.entries()],
   };
 }
 

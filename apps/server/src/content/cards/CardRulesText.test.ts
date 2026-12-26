@@ -2,14 +2,30 @@ import { ATTRIBUTES } from "../attributes";
 import { CARD_DEFINITIONS } from "./Card.catalog";
 import {
   CARD_POWERS,
+  CELL_ORIGIN_RULES_TEXT,
   DUPLICATION_POWER,
   EXPLOSIVE_POWER,
   GUARDIAN_POWER,
   HEAL_POWER,
   POISON_POWER,
+  SPORE_POWER,
   VITALITY_POWER,
   type CardPowerDefinition,
 } from "./CardPower";
+import {
+  SPORE_DROP_OFFSETS,
+  SPORE_DROP_RANGE,
+  SPORE_GERMINATING_ORIGINS,
+  SPORE_GERMINATION_NEIGHBORS,
+  SPORE_TRAIL_OFFSETS,
+  SPORE_TRAIL_RANGE,
+} from "../spores";
+import { CELL_ORIGINS } from "../cellOrigins";
+import { EFFECT_LIMITS } from "../effects";
+import {
+  SPORE_TRAIL_BEHAVIOR,
+  SPORE_TRAIL_CARD,
+} from "./Flora/spore-trail.card";
 import { declaredSeedRange, STARTING_SEED_RANGE_VALUE } from "./SeedRange";
 import { MUSHROOM_SPROUT_CARD } from "./Mushroom/mushroom-sprout.card";
 import { describe, expect, it } from "vitest";
@@ -108,6 +124,75 @@ describe("card rules text", () => {
     );
   });
 
+  it("states the reach of the spores, and drops them where it says", () => {
+    const effects = lifecycleBehavior(SPORE_POWER).onDeath ?? [];
+
+    expect(effects.map(({ type }) => type)).toEqual(
+      SPORE_DROP_OFFSETS.map(() => "drop-spore"),
+    );
+    expect(effects.map(({ target }) => target)).toEqual(SPORE_DROP_OFFSETS);
+    // Une croix : quatre bras, chacun de la portée annoncée.
+    expect(SPORE_DROP_OFFSETS).toHaveLength(4 * SPORE_DROP_RANGE);
+    expect(
+      Math.max(
+        ...SPORE_DROP_OFFSETS.map(({ x, y }) => Math.abs(x) + Math.abs(y)),
+      ),
+    ).toBe(SPORE_DROP_RANGE);
+    expect(SPORE_POWER.rulesText).toContain(
+      `jusqu’à ${SPORE_DROP_RANGE} cases`,
+    );
+  });
+
+  it("states the length of the spore trail, and drops it in front of the flower", () => {
+    if (SPORE_TRAIL_BEHAVIOR.kind !== "lifecycle.effects") {
+      throw new Error("the spore trail is not a lifecycle behavior");
+    }
+    const effects = SPORE_TRAIL_BEHAVIOR.onDeath ?? [];
+
+    expect(effects.map(({ type }) => type)).toEqual(
+      SPORE_TRAIL_OFFSETS.map(() => "drop-spore"),
+    );
+    expect(effects.map(({ target }) => target)).toEqual(SPORE_TRAIL_OFFSETS);
+    // Une ligne droite devant la fleur, case après case, sans trou.
+    expect(SPORE_TRAIL_OFFSETS).toEqual(
+      Array.from({ length: SPORE_TRAIL_RANGE }, (_, step) => ({
+        x: 0,
+        y: -(step + 1),
+      })),
+    );
+    // Aucune cible au-delà de ce qu'un effet a le droit d'atteindre.
+    expect(SPORE_TRAIL_RANGE).toBeLessThanOrEqual(EFFECT_LIMITS.reach);
+    expect(SPORE_TRAIL_CARD.rulesText).toContain(
+      `devant elle, jusqu’à ${SPORE_TRAIL_RANGE} cases`,
+    );
+    expect(SPORE_TRAIL_CARD.behaviors).toContain(SPORE_TRAIL_BEHAVIOR);
+    // Les deux formes de dépôt cohabitent dans le catalogue de comportements.
+    expect(SPORE_TRAIL_BEHAVIOR.id).not.toBe(SPORE_POWER.behavior.id);
+  });
+
+  it("names the plants that make a spore grow, the way the rule picks them", () => {
+    const texts = [SPORE_POWER.rulesText, SPORE_TRAIL_CARD.rulesText];
+
+    for (const origin of CELL_ORIGINS) {
+      const named = CELL_ORIGIN_RULES_TEXT[origin];
+      for (const text of texts) {
+        expect(text.includes(named), `${origin} in "${text}"`).toBe(
+          SPORE_GERMINATING_ORIGINS.includes(origin),
+        );
+      }
+    }
+  });
+
+  it("says a diagonal does not count when the rule leaves diagonals out", () => {
+    const diagonal = SPORE_GERMINATION_NEIGHBORS.some(
+      ({ x, y }) => x !== 0 && y !== 0,
+    );
+
+    for (const text of [SPORE_POWER.rulesText, SPORE_TRAIL_CARD.rulesText]) {
+      expect(text.includes("pas en diagonale")).toBe(!diagonal);
+    }
+  });
+
   it("covers every power of the game", () => {
     expect(CARD_POWERS.map(({ id }) => id).sort()).toEqual(
       [
@@ -116,6 +201,7 @@ describe("card rules text", () => {
         GUARDIAN_POWER,
         HEAL_POWER,
         POISON_POWER,
+        SPORE_POWER,
         VITALITY_POWER,
       ]
         .map(({ id }) => id)

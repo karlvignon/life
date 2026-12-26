@@ -9,15 +9,25 @@ import {
   SACRED_TREE_GRANTED_BEHAVIORS,
   SACRED_TREE_POINTS,
 } from "@/server/src/content/fixtures";
+import { toBehaviorInstance } from "@/server/src/content/behaviorInstances";
+import { SPORE_POWER } from "@/server/src/content/cards/CardPower";
 import { NEUTRAL_PLAYER_ID } from "@/server/src/content/players";
 import {
   BLUE_TEAM_ID,
   playerIdOf,
   RED_TEAM_ID,
 } from "@/server/src/content/roster";
+import {
+  SPORE_DROP_OFFSETS,
+  SPORE_GERMINATING_ORIGINS,
+  SPORE_GERMINATION_NEIGHBORS,
+} from "@/server/src/content/spores";
 import { NEUTRAL_TEAM_ID } from "@/server/src/content/teams";
 import type { ErrorCode } from "@/server/src/contracts/errors";
-import { surround } from "@/server/src/engine/Testing/fixtures";
+import { indexOf } from "@/server/src/engine/board/board";
+import { spawnCells, surround } from "@/server/src/engine/Testing/fixtures";
+import { TeamCatalogResource } from "@/game/code/Core/Contracts/Player.contract";
+import { SporesExtractionResource } from "@/game/code/Map/main";
 import type { GameFact, ReplicationFrame } from "@/game/code/Net/main";
 import { LocalSession } from "../LocalSession";
 import { BUSY_GAME, BUSY_SCRIPT, BUSY_SCRIPT_TICKS } from "./busyGame";
@@ -323,5 +333,129 @@ describe("local game — sacred trees", () => {
         reason: "MATCH_ENDED" satisfies ErrorCode,
       },
     });
+  });
+});
+
+describe("local game — spores", () => {
+  const BLUE = { playerId: playerIdOf(1), teamId: BLUE_TEAM_ID };
+  const CENTER = { x: 6, y: 6 };
+  const CROSS = SPORE_DROP_OFFSETS.map(({ x, y }) => ({
+    x: CENTER.x + x,
+    y: CENTER.y + y,
+    ...BLUE,
+  })).sort((left, right) => left.y - right.y || left.x - right.x);
+
+  /** Une petite carte, un cycle par pas : la croix tient autour du centre. */
+  function meadow() {
+    return open(
+      new RecordedSession({
+        config: {
+          gridWidth: 13,
+          gridHeight: 13,
+          teamCount: 2,
+          playersPerTeam: 1,
+        },
+        match: { simulation: { initialSpeed: 20, minSpeed: 0, maxSpeed: 20 } },
+      }),
+    );
+  }
+
+  /**
+   * Spores qu'une plante sans pousse fait germer : ceux d'à côté, puis de
+   * proche en proche si une plante née d'un spore sème à son tour.
+   */
+  function germinatedFrom<T extends { x: number; y: number }>(
+    origin: { x: number; y: number },
+    spores: ReadonlyArray<T>,
+  ): T[] {
+    const waiting = new Map(
+      spores.map((spore) => [`${spore.x},${spore.y}`, spore]),
+    );
+    const taken: T[] = [];
+    const plants = [origin];
+    for (const plant of plants) {
+      for (const { x, y } of SPORE_GERMINATION_NEIGHBORS) {
+        const key = `${plant.x + x},${plant.y + y}`;
+        const spore = waiting.get(key);
+        if (!spore) continue;
+        waiting.delete(key);
+        taken.push(spore);
+        if (SPORE_GERMINATING_ORIGINS.includes("spore")) plants.push(spore);
+      }
+    }
+    return taken;
+  }
+
+  /** Une plante à spores meurt au centre : sa croix est sur la carte. */
+  function dropCross(session: RecordedSession, step: () => void): void {
+    const { state } = session.engine;
+    // Essence sans pousse : adulte dès sa naissance, ses effets de mort jouent.
+    spawnCells(session.engine, [
+      {
+        ...CENTER,
+        ...BLUE,
+        behaviors: [toBehaviorInstance(SPORE_POWER.behavior)],
+      },
+    ]);
+    step();
+    state.plants.condemned.add(indexOf(state.board, CENTER.x, CENTER.y));
+    step();
+  }
+
+  it("shows the spores a dead plant leaves, then the plants that grow on them", () => {
+    const { session, client, world } = meadow();
+    client.frame(0);
+    const shown = () => {
+      const game = worldStateOf(world);
+      expect(game).toEqual(matchStateOf(session.engine.state));
+      return game;
+    };
+
+    dropCross(session, () => client.frame(session.tickMs));
+
+    expect(shown().spores).toEqual(CROSS);
+    expect(shown().cells).toEqual([]);
+    // Le rendu les reçoit à la couleur de leur équipe.
+    const { color } = world.resources
+      .get(TeamCatalogResource)
+      .get(BLUE_TEAM_ID)!;
+    expect(
+      world.resources.get(SporesExtractionResource).snapshot.spores,
+    ).toEqual(
+      expect.arrayContaining(CROSS.map(({ x, y }) => ({ x, y, color }))),
+    );
+    expect(
+      world.resources.get(SporesExtractionResource).snapshot.spores,
+    ).toHaveLength(CROSS.length);
+
+    // Une plante sans pousse est posée au centre : ses voisins germent, et la
+    // croix entière si les plantes nées d'un spore font germer à leur tour.
+    spawnCells(session.engine, [
+      { ...CENTER, ...BLUE, origin: SPORE_GERMINATING_ORIGINS[0]! },
+    ]);
+    client.frame(session.tickMs);
+
+    const germinated = germinatedFrom(CENTER, CROSS);
+    const left = CROSS.filter((spore) => !germinated.includes(spore));
+    expect(germinated.length).toBeGreaterThan(0);
+    expect(shown().spores).toEqual(left);
+    expect(shown().cells).toHaveLength(1 + germinated.length);
+    expect(
+      world.resources.get(SporesExtractionResource).snapshot.spores,
+    ).toHaveLength(left.length);
+    // Après le premier état, les spores ne sont venus qu'en différences.
+    expect(session.frames.filter((frame) => frame.world?.full)).toHaveLength(1);
+  });
+
+  it("gives a client who looks late the spores already on the map", () => {
+    const { session, client, world } = meadow();
+
+    // Le moteur avance seul ; le client ne regarde qu'à la fin.
+    dropCross(session, () => session.step());
+    client.frame(0);
+
+    expect(worldStateOf(world)).toEqual(matchStateOf(session.engine.state));
+    expect(worldStateOf(world).spores).toEqual(CROSS);
+    expect(session.frames.at(-1)!.world?.full).toBe(true);
   });
 });

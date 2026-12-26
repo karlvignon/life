@@ -4,16 +4,25 @@ import type {
   LifecycleEffectsDefinition,
 } from "../../content/behaviors";
 import { ATTRIBUTES } from "../../content/attributes";
-import { GUARDIAN_POWER } from "../../content/cards/CardPower";
+import { GUARDIAN_POWER, SPORE_POWER } from "../../content/cards/CardPower";
 import { BUILTIN_BEHAVIOR_DEFINITIONS } from "../../content/catalogs/builtinBehaviors";
 import { splitDamage } from "../../content/effects";
 import { createInitialCellState } from "../../content/essenceDefinitions";
-import { RED_TEAM_ID } from "../../content/roster";
+import { NO_GROWTH_CYCLES } from "../../content/growth";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
+import {
+  SPORE_DROP_OFFSETS,
+  SPORE_DROP_RANGE,
+  SPORE_TRAIL_RANGE,
+} from "../../content/spores";
+import { SPORE_TRAIL_BEHAVIOR } from "../../content/cards/Flora/spore-trail.card";
+import { toBehaviorInstance } from "../../content/behaviorInstances";
 import { modifiersAt } from "../attributes/modifiers";
-import { indexOf } from "../board/board";
+import { cellAt, dropSpore, indexOf } from "../board/board";
 import { matchContent } from "../content";
 import type { GameEngine } from "../engine";
 import {
+  BLUE_PLAYER,
   createTestEngine,
   createTestEngineWith,
   lifeAt,
@@ -459,5 +468,170 @@ describe("lifecycleSystem", () => {
 
     stepOnce(engine);
     expect(livingPositions(engine)).toEqual([]);
+  });
+
+  describe("spores", () => {
+    /** Ce que porte une plante dotée du pouvoir Spore. */
+    const SPORED = [toBehaviorInstance(SPORE_POWER.behavior)];
+    /** Carte assez grande pour que toute la croix tienne autour du centre. */
+    const SIZE = 2 * SPORE_DROP_RANGE + 3;
+    const CENTER = { x: SPORE_DROP_RANGE + 1, y: SPORE_DROP_RANGE + 1 };
+
+    /** Spores de la carte : `"x,y"` → équipe. */
+    function spores(engine: GameEngine): Record<string, string> {
+      const { board } = engine.state;
+      return Object.fromEntries(
+        [...board.spores.entries()].map(([index, { teamId }]) => [
+          `${index % board.width},${Math.floor(index / board.width)}`,
+          teamId,
+        ]),
+      );
+    }
+
+    function crossFrom(
+      origin: { x: number; y: number },
+      teamId: string,
+      size: number,
+    ): Record<string, string> {
+      return Object.fromEntries(
+        SPORE_DROP_OFFSETS.map(({ x, y }) => ({
+          x: origin.x + x,
+          y: origin.y + y,
+        }))
+          .filter(({ x, y }) => x >= 0 && y >= 0 && x < size && y < size)
+          .map(({ x, y }) => [`${x},${y}`, teamId]),
+      );
+    }
+
+    it("drops a spore of its team on every tile of the cross when a plant dies", () => {
+      const engine = createTestEngine({ size: SIZE });
+      spawnCells(engine, [
+        { ...CENTER, behaviors: SPORED, ...RED, rotationDegrees: 90 },
+      ]);
+      stepWithoutCycle(engine);
+
+      const result = killAt(engine, CENTER.x, CENTER.y);
+
+      expect(livingPositions(engine)).toEqual([]);
+      expect(spores(engine)).toEqual(crossFrom(CENTER, RED_TEAM_ID, SIZE));
+      expect(Object.keys(spores(engine))).toHaveLength(
+        SPORE_DROP_OFFSETS.length,
+      );
+      expect(result.touchedSpores).toEqual(
+        new Set(engine.state.board.spores.keys()),
+      );
+    });
+
+    it.each([
+      { rotationDegrees: 0, ahead: { x: 0, y: -1 } },
+      { rotationDegrees: 90, ahead: { x: 1, y: 0 } },
+      { rotationDegrees: 180, ahead: { x: 0, y: 1 } },
+      { rotationDegrees: 270, ahead: { x: -1, y: 0 } },
+    ])(
+      "drops the spore trail in front of a plant turned $rotationDegrees°",
+      ({ rotationDegrees, ahead }) => {
+        // Toute la traînée tient, quel que soit le sens.
+        const size = 2 * SPORE_TRAIL_RANGE + 1;
+        const center = { x: SPORE_TRAIL_RANGE, y: SPORE_TRAIL_RANGE };
+        const engine = createTestEngine({ size });
+        spawnCells(engine, [
+          {
+            ...center,
+            behaviors: [toBehaviorInstance(SPORE_TRAIL_BEHAVIOR)],
+            rotationDegrees,
+          },
+        ]);
+        stepWithoutCycle(engine);
+
+        killAt(engine, center.x, center.y);
+
+        expect(spores(engine)).toEqual(
+          Object.fromEntries(
+            Array.from({ length: SPORE_TRAIL_RANGE }, (_, step) => [
+              `${center.x + ahead.x * (step + 1)},${center.y + ahead.y * (step + 1)}`,
+              BLUE_TEAM_ID,
+            ]),
+          ),
+        );
+      },
+    );
+
+    it("drops nothing outside the grid nor on a tile a cell holds", () => {
+      const engine = createTestEngine({ size: SIZE });
+      const corner = { x: 0, y: 0 };
+      const [blocked] = SPORE_DROP_OFFSETS.map(({ x, y }) => ({
+        x: corner.x + x,
+        y: corner.y + y,
+      })).filter(({ x, y }) => x >= 0 && y >= 0);
+      spawnCells(engine, [{ ...corner, behaviors: SPORED }, blocked!]);
+      stepWithoutCycle(engine);
+
+      killAt(engine, corner.x, corner.y);
+
+      const expected = crossFrom(corner, BLUE_TEAM_ID, SIZE);
+      delete expected[`${blocked!.x},${blocked!.y}`];
+      expect(spores(engine)).toEqual(expected);
+      expect(livingPositions(engine)).toEqual([`${blocked!.x},${blocked!.y}`]);
+    });
+
+    it("replaces the spore another team left on a tile of the cross", () => {
+      const engine = createTestEngine({ size: SIZE });
+      const [first] = SPORE_DROP_OFFSETS;
+      const tile = { x: CENTER.x + first!.x, y: CENTER.y + first!.y };
+      dropSpore(engine.state.board, tile.x, tile.y, RED);
+      spawnCells(engine, [{ ...CENTER, behaviors: SPORED }]);
+      stepWithoutCycle(engine);
+
+      killAt(engine, CENTER.x, CENTER.y);
+
+      expect(spores(engine)[`${tile.x},${tile.y}`]).toBe(BLUE_TEAM_ID);
+    });
+
+    it("leaves no spore when the plant dies before its adult size", () => {
+      const engine = createTestEngine({
+        size: SIZE,
+        gameData: { growthCycles: { ...NO_GROWTH_CYCLES, static: 5 } },
+      });
+      spawnCells(engine, [{ ...CENTER, behaviors: SPORED }]);
+      stepWithoutCycle(engine);
+
+      killAt(engine, CENTER.x, CENTER.y);
+
+      expect(livingPositions(engine)).toEqual([]);
+      expect(spores(engine)).toEqual({});
+    });
+
+    it("lets a birth of the same death take a tile: no spore under the newborn", () => {
+      const [first] = SPORE_DROP_OFFSETS;
+      /** À sa mort, fait naître une cellule sur la première case de la croix. */
+      const heir: CellBehaviorDefinition = {
+        id: "test-heir",
+        kind: "lifecycle.effects",
+        inheritableScore: 0,
+        onDeath: [
+          { type: "spawn-essence", target: first!, essenceId: "static" },
+        ],
+      };
+      const engine = createTestEngineWith([heir], { size: SIZE });
+      const tile = { x: CENTER.x + first!.x, y: CENTER.y + first!.y };
+      spawnCells(engine, [
+        {
+          ...CENTER,
+          playerId: BLUE_PLAYER,
+          // La naissance est décidée avant le dépôt : sa case est réservée.
+          behaviors: [toBehaviorInstance(heir), ...SPORED],
+        },
+      ]);
+      stepWithoutCycle(engine);
+
+      killAt(engine, CENTER.x, CENTER.y);
+
+      const expected = crossFrom(CENTER, BLUE_TEAM_ID, SIZE);
+      delete expected[`${tile.x},${tile.y}`];
+      expect(spores(engine)).toEqual(expected);
+      expect(livingPositions(engine)).toEqual([`${tile.x},${tile.y}`]);
+      // Née de l'effet d'une autre cellule.
+      expect(cellAt(engine.state.board, tile.x, tile.y)!.origin).toBe("effect");
+    });
   });
 });

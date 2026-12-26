@@ -20,11 +20,16 @@ const blinker = [1, 2, 3].map((x) => ({
 describe("evolutionSystem", () => {
   it("runs one evolution step per cycle however many frames are rendered", () => {
     const engine = createTestEngine();
-    spawnCells(engine, blinker);
+    const blinkerOrigin = spawnCells(engine, blinker)[1]!.origin;
 
     stepOnce(engine);
     const afterStep = livingPositions(engine);
     expect(afterStep).toEqual(["2,1", "2,2", "2,3"]);
+    // Les deux bouts sont nés de la règle ; le centre, lui, a survécu.
+    const { board } = engine.state;
+    expect(cellAt(board, 2, 1)!.origin).toBe("evolution");
+    expect(cellAt(board, 2, 3)!.origin).toBe("evolution");
+    expect(cellAt(board, 2, 2)!.origin).toBe(blinkerOrigin);
 
     // Sans nouveau cycle : aucune case ne change.
     for (let i = 0; i < 5; i++) {

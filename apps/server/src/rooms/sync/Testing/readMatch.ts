@@ -33,8 +33,13 @@ export interface ReadMatch {
     handCount: number;
     points: number;
   }[];
+  /**
+   * Par index de case. Sans ce que le moteur garde pour lui : `newborn` et
+   * `origin` ne servent qu'à ses règles, aucun client ne les lit.
+   */
+  cells: Omit<CellState, "newborn" | "origin">[];
   /** Par index de case. */
-  cells: Omit<CellState, "newborn">[];
+  spores: { x: number; y: number; playerId: string; teamId: string }[];
   /** Par rang de pose. */
   modifiers: ActiveModifierEntry[];
   createdCards: CustomCardDraft[];
@@ -98,6 +103,13 @@ export function readEngine(state: MatchState): ReadMatch {
         (left, right) =>
           packIndex(left.x, left.y, width) - packIndex(right.x, right.y, width),
       ),
+    spores: [...state.board.spores.entries()]
+      .sort(([left], [right]) => left - right)
+      .map(([index, { playerId, teamId }]) => ({
+        ...unpackIndex(index, width),
+        playerId,
+        teamId,
+      })),
     modifiers: [...state.attributes.modifiers.values()].sort(
       (left, right) => left.id - right.id,
     ),
@@ -168,6 +180,20 @@ export function readSchema(schema: MatchSchema, width: number): ReadMatch {
           rotationDegrees: cell.rotationDegrees,
           behaviors: decodeBehaviorInstances(cell.behaviors),
           bornAtCycle: cell.bornAtCycle,
+        };
+      }),
+    spores: [...schema.spores.entries()]
+      .map(([key, spore]) => ({ index: Number(key), spore }))
+      .sort((left, right) => left.index - right.index)
+      .map(({ index, spore }) => {
+        const owner =
+          spore.owner === NEUTRAL_OWNER_RANK
+            ? { id: NEUTRAL_PLAYER_ID, player: { teamId: NEUTRAL_TEAM_ID } }
+            : players[spore.owner]!;
+        return {
+          ...unpackIndex(index, width),
+          playerId: owner.id,
+          teamId: owner.player.teamId,
         };
       }),
     modifiers: [...schema.modifiers.entries()]

@@ -5,10 +5,9 @@ import {
   createCell,
   indexOf,
   insertCell,
-  touchCell,
   type CellSeed,
 } from "../board/board";
-import { placementIssue } from "../board/placement";
+import { freeTargets, placementIssue } from "../board/placement";
 import { hasBlindSeeding, seedCoverage } from "../cards/seeding";
 import { matchContent } from "../content";
 import { isInHand, removeFromHand } from "../player/hand";
@@ -18,15 +17,18 @@ import type { Command, CommandResult, MatchState } from "../types";
 type PlayCardCommand = Extract<Command, { type: "playCard" }>;
 
 /**
- * Joue une carte, en entier ou pas du tout. Rien de la commande n'est cru :
- * la main, le coût et l'équipe se lisent dans l'état, le motif dans le
- * catalogue de la partie.
+ * Joue une carte, ou rien du tout. Rien de la commande n'est cru : la main,
+ * le coût et l'équipe se lisent dans l'état, le motif dans le catalogue de la
+ * partie.
  *
  * Ordre des refus : la possession, la règle de pose, puis le paiement. Un
  * refus dit d'abord pourquoi le motif ne tient pas.
  *
- * Une case vide reçoit une cellule ; une case déjà vivante de la même essence
- * change de propriétaire, d'orientation et de comportements.
+ * Une carte ne se joue jamais sur une cellule vivante. Un motif qui en
+ * recouvre ne pose que sa différence : ses cases vides reçoivent une cellule,
+ * les autres restent comme elles sont. Seules les cases posées comptent pour
+ * la portée de semis ; la carte coûte son prix entier, quel que soit le
+ * nombre de cellules posées. Un motif sans aucune case vide est refusé.
  */
 export function playCard(
   state: MatchState,
@@ -43,7 +45,11 @@ export function playCard(
 
   const { board } = state;
   const projection = projectCard(card, { x: cmd.x, y: cmd.y }, cmd.rotation);
-  const seeds = projection.cells.map(
+
+  const issue = placementIssue(board, projection.cells);
+  if (issue) return { ok: false, code: issue };
+  // Ce que la carte pose : les cases du motif qui sont vides.
+  const seeds = freeTargets(board, projection.cells).map(
     ({ x, y, essence, behaviors }): CellSeed => ({
       x,
       y,
@@ -55,11 +61,9 @@ export function playCard(
       teamId: player.teamId,
       rotationDegrees: projection.rotation,
       behaviors: mergeBehaviors(projection.behaviors, behaviors),
+      origin: "card",
     }),
   );
-
-  const issue = placementIssue(board, seeds);
-  if (issue) return { ok: false, code: issue };
   if (!hasBlindSeeding(projection.behaviors)) {
     const coverage = seedCoverage(state, player.teamId);
     if (!seeds.every(({ x, y }) => coverage.has(indexOf(board, x, y)))) {
@@ -77,17 +81,7 @@ export function playCard(
 
   // 2. Modifications : ne peuvent plus échouer.
   for (const seed of seeds) {
-    const occupant = board.cells.get(indexOf(board, seed.x, seed.y));
-    if (!occupant) {
-      insertCell(board, createCell(board, seed, state.clock.cycle));
-      continue;
-    }
-    // Elle garde son identité, son âge et ses attributs.
-    occupant.playerId = seed.playerId;
-    occupant.teamId = seed.teamId;
-    occupant.rotationDegrees = seed.rotationDegrees;
-    occupant.behaviors = seed.behaviors;
-    touchCell(board, occupant);
+    insertCell(board, createCell(board, seed, state.clock.cycle));
   }
   spendStamina(player, cost);
   // Carte à usage unique : elle quitte la main une fois posée.

@@ -5,6 +5,7 @@ import type { ChunkRenderFlashes } from "../Rendering/ChunkRenderFlashes";
 import type { MapRenderer } from "../Rendering/Map.renderer";
 import type { ReproductibilityMapRenderer } from "../Rendering/ReproductibilityMap.renderer";
 import type { SeedRangeMapRenderer } from "../Rendering/SeedRangeMap.renderer";
+import type { SporesRenderer } from "../Rendering/Spores.renderer";
 import type { TileInfoRenderer } from "../Rendering/TileInfo.renderer";
 
 /** Objets PixiJS de la carte et mémoire de ce qui est déjà affiché. */
@@ -12,12 +13,14 @@ export interface MapView {
   readonly grid: MapRenderer;
   readonly tileInfoLayer: Container;
   readonly tileInfo: TileInfoRenderer;
+  readonly spores: SporesRenderer;
   readonly reproductibility: ReproductibilityMapRenderer;
   readonly seedRange: SeedRangeMapRenderer;
   readonly chunkDebug: ChunkRenderDebugRenderer;
   readonly chunkFlashes: ChunkRenderFlashes;
   renderedTileInfoRevision: number;
   renderedOverlaysRevision: number;
+  renderedSporesRevision: number;
   renderedScreenRevision: number;
 }
 

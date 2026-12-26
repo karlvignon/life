@@ -9,7 +9,7 @@ import {
 import type { MatchLayout } from "../../content/matchLayout";
 import { NEUTRAL_PLAYER_ID } from "../../content/players";
 import { addTileModifier } from "../attributes/modifiers";
-import { cellAt } from "../board/board";
+import { cellAt, dropSpore, indexOf } from "../board/board";
 import { pointsOf } from "../objectives/objectives";
 import {
   BLUE_PLAYER,
@@ -88,6 +88,23 @@ describe("clearMap", () => {
     expect(engine.state.board.lifeSequence).toBe(lifeSequence);
     const [reborn] = spawnCells(engine, [{ x: 1, y: 1 }]);
     expect(reborn!.lifeId).not.toBe(source!.lifeId);
+  });
+
+  it("retire tous les spores, et le signale à la projection", () => {
+    const engine = createTestEngineWith([]);
+    const { board } = engine.state;
+    const blue = engine.state.players.get(BLUE_PLAYER)!;
+    const red = engine.state.players.get(RED_PLAYER)!;
+    dropSpore(board, 1, 1, { playerId: blue.id, teamId: blue.teamId });
+    dropSpore(board, 5, 2, { playerId: red.id, teamId: red.teamId });
+    stepWithoutCycle(engine);
+
+    const result = stepWithoutCycle(engine, [CLEAR]);
+
+    expect(board.spores.size).toBe(0);
+    expect(result.touchedSpores).toEqual(
+      new Set([indexOf(board, 1, 1), indexOf(board, 5, 2)]),
+    );
   });
 
   it("repose les fixtures de départ, les sacred-trees de nouveau à personne", () => {

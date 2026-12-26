@@ -13,7 +13,7 @@ const MESSAGES: Readonly<Record<ErrorCode, string>> = Object.freeze({
   PLACEMENT_EMPTY: "Pose impossible",
   CELL_OUT_OF_BOUNDS: "Hors de la carte",
   CELL_DUPLICATED: "Pose impossible",
-  ESSENCE_CONFLICT: "Case occupée par une autre essence",
+  CELL_OCCUPIED: "Case déjà occupée",
   OUT_OF_SEED_RANGE: "Hors de portée de semis",
   PLACEMENT_INVALID: "Pose impossible",
   CARD_NO_CELL: "Carte sans cellule",

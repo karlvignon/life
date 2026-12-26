@@ -35,11 +35,14 @@ import { EXPLOSIVE_FLORA_CARD } from "./Flora/explosive-flora.card";
 import { POISON_FLORA_CARD } from "./Flora/poison-flora.card";
 import { DUPLICATION_FLORA_CARD } from "./Flora/duplication-flora.card";
 import { TOXIC_BLOOM_CARD } from "./Flora/toxic-bloom.card";
+import { SPORE_FLORA_CARD } from "./Flora/spore-flora.card";
+import { SPORE_TRAIL_CARD } from "./Flora/spore-trail.card";
 import { TREE_START_CARD } from "./Tree/start.card";
 import { TREE_CELL_CARD } from "./Tree/cell.card";
 import { TREE_FIVE_CELL_CROSS_CARD } from "./Tree/five-cell-cross.card";
 import { TREE_BIRTH_CARD } from "./Tree/tree-birth.card";
 import { GUARDIAN_TREE_CARD } from "./Tree/guardian-tree.card";
+import { SPORE_TREE_CARD } from "./Tree/spore-tree.card";
 
 export const ESSENCE_DEFINITIONS: ReadonlyArray<EssenceCatalogEntry> =
   Object.freeze([
@@ -97,9 +100,12 @@ export const CARD_DEFINITIONS: ReadonlyArray<CardDefinition> = Object.freeze([
   POISON_FLORA_CARD,
   DUPLICATION_FLORA_CARD,
   TOXIC_BLOOM_CARD,
+  SPORE_FLORA_CARD,
+  SPORE_TRAIL_CARD,
   TREE_START_CARD,
   TREE_CELL_CARD,
   TREE_FIVE_CELL_CROSS_CARD,
   TREE_BIRTH_CARD,
   GUARDIAN_TREE_CARD,
+  SPORE_TREE_CARD,
 ]);

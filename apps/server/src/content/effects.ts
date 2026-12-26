@@ -27,7 +27,9 @@ export type EffectTarget = Readonly<CellOffset>;
  *   modificateur, sans toucher la base. Un attribut de case se pose sur la
  *   case visée, même vide ; un attribut de cellule sur la cellule qui
  *   l'occupe, et l'effet est sans suite si la case est vide ;
- * - de monde (`spawn-essence`) : hors attributs.
+ * - de monde (`spawn-essence`, `drop-spore`) : hors attributs. `drop-spore`
+ *   laisse sur la case visée un spore de l'équipe de la source, si la case
+ *   est libre.
  *
  * Empilement d'un modificateur, identifié par son nom (`key`), sa source et
  * sa cible :
@@ -43,6 +45,10 @@ export type EffectDefinition =
       readonly essenceId: EssenceId;
       readonly collision?: "if-empty" | "replace";
       readonly inheritSourceBehaviors?: boolean;
+    }
+  | {
+      readonly type: "drop-spore";
+      readonly target: EffectTarget;
     }
   | {
       /**
@@ -135,7 +141,7 @@ export function splitDamage(
  */
 export const EFFECT_LIMITS = Object.freeze({
   /** Distance maximale d'une cible à sa source, sur chaque axe. */
-  reach: 8,
+  reach: 10,
   /** Valeur absolue maximale d'un montant ou d'une valeur. */
   magnitude: 1_000_000,
   /** Nombre maximal d'effets déclenchés par un même événement. */
@@ -164,6 +170,8 @@ export function validateEffectDefinition(
       if (!effect.essenceId.trim()) {
         throw new RangeError("spawned essence id must not be empty");
       }
+      return;
+    case "drop-spore":
       return;
     case "damage":
     case "heal":

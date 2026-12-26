@@ -111,6 +111,23 @@ export const CellSchema = schema(
 export type CellSchema = SchemaType<typeof CellSchema>;
 
 /**
+ * Un spore posé sur une case libre. La clé de `spores` est l'index de sa
+ * case. Rien n'y change après le dépôt : il apparaît, puis disparaît ;
+ * remplacé par celui d'un autre joueur, c'est une autre entrée.
+ */
+export const SporeSchema = schema(
+  {
+    /**
+     * `rank` du joueur dont la plante l'a déposé ; son équipe est la sienne.
+     * `NEUTRAL_OWNER_RANK` : la plante n'était à personne.
+     */
+    owner: t.uint8(),
+  },
+  "Spore",
+);
+export type SporeSchema = SchemaType<typeof SporeSchema>;
+
+/**
  * Un modificateur actif. La clé de `modifiers` est son rang de pose. Rien
  * n'y change après la pose : il apparaît, puis disparaît.
  */
@@ -181,6 +198,7 @@ export const MatchSchema = schema(
     cardRules: t.ref(CardRulesSchema),
     players: t.map(PlayerSchema),
     cells: t.map(CellSchema),
+    spores: t.map(SporeSchema),
     modifiers: t.map(ModifierSchema),
     /** Dans l'ordre où la partie les a connues. */
     createdCards: t.array(CreatedCardSchema),

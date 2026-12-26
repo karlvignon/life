@@ -12,6 +12,7 @@ import {
 import {
   cellAt,
   createCell,
+  dropSpore,
   indexOf,
   insertCell,
   isInside,
@@ -41,6 +42,10 @@ type Pending =
  * Résolution des effets de cycle de vie d'un pas : une file d'effets vidée en
  * cascade. Une cellule tuée par un effet déclenche aussitôt ses propres effets
  * de mort, et ne peut plus en recevoir.
+ *
+ * Un spore déposé l'est tout de suite, sur une case que rien n'occupe ni ne
+ * réserve : il n'agit qu'à partir du pas suivant, où une plante peut le
+ * faire germer.
  *
  * Trois choses ne valent qu'à la fin (`settle`), dans l'ordre où elles ont
  * été décidées :
@@ -181,11 +186,22 @@ export function createLifecycleResolution(
         behaviors: effect.inheritSourceBehaviors
           ? inheritBehaviorInstances(effect.source.behaviors, behaviors)
           : [],
+        origin: "effect",
       },
       cycle,
     );
     reserved.add(index);
     pending.push({ kind: "birth", cell });
+  };
+
+  /** Le spore est à l'équipe de la cellule qui le dépose, même déjà morte. */
+  const resolveSporeDrop = (
+    effect: Extract<Effect, { kind: "drop-spore" }>,
+  ): void => {
+    if (!isInside(board, effect.x, effect.y)) return;
+    // La case d'une naissance de cette résolution est déjà prise.
+    if (reserved.has(indexOf(board, effect.x, effect.y))) return;
+    dropSpore(board, effect.x, effect.y, effect.source);
   };
 
   return {
@@ -212,8 +228,17 @@ export function createLifecycleResolution(
           );
         }
         const effect = queue[cursor++]!;
-        if (effect.kind === "spawn-cell") resolveSpawn(effect);
-        else resolveAttributeEffect(effect);
+        switch (effect.kind) {
+          case "spawn-cell":
+            resolveSpawn(effect);
+            break;
+          case "drop-spore":
+            resolveSporeDrop(effect);
+            break;
+          case "attribute-effect":
+            resolveAttributeEffect(effect);
+            break;
+        }
       }
     },
     settle() {

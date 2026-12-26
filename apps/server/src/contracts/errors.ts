@@ -18,8 +18,8 @@ export const ERROR_CODES = [
   "PLACEMENT_EMPTY",
   "CELL_OUT_OF_BOUNDS",
   "CELL_DUPLICATED",
-  /** La case porte déjà une cellule d'une autre essence. */
-  "ESSENCE_CONFLICT",
+  /** Toutes les cases du motif portent déjà une cellule vivante. */
+  "CELL_OCCUPIED",
   "OUT_OF_SEED_RANGE",
   /** Une donnée de cellule sort des bornes de ses attributs. */
   "PLACEMENT_INVALID",

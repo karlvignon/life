@@ -6,6 +6,7 @@ import type { ModifierChanges } from "../../Attributes/main";
 import type { CardCommand, CardFactMap, CardsReplica } from "../../Cards/main";
 import type { CellChanges } from "../../Core/Contracts/Cell.contract";
 import type { SimulationClockState } from "../../Core/main";
+import type { SporeChanges } from "../../Map/main";
 import type { ObjectivesReplica } from "../../Objectives/main";
 import type { PlayerReplica } from "../../Player/main";
 import type { WeatherReplica } from "../../Weather/main";
@@ -56,14 +57,15 @@ export interface SessionState {
 }
 
 /**
- * Gros état de la partie : cellules, modificateurs, cartes créées. Envoyé en
- * différences d'un pas à l'autre, ou en entier (`full`) à une réplique qui
- * arrive.
+ * Gros état de la partie : cellules, spores, modificateurs, cartes créées.
+ * Envoyé en différences d'un pas à l'autre, ou en entier (`full`) à une
+ * réplique qui arrive.
  */
 export interface WorldDelta {
   /** Vrai : la réplique remplace son état au lieu de le modifier. */
   readonly full: boolean;
   readonly cells: CellChanges;
+  readonly spores: SporeChanges;
   readonly modifiers: ModifierChanges;
   /** Cartes créées depuis la trame précédente ; toutes si `full`. */
   readonly createdCards: ReadonlyArray<CustomCardDraft>;

@@ -35,6 +35,11 @@ import {
 } from "@/server/src/content/Testing/cardRoom";
 import { lifeSequenceOf } from "@/server/src/content/lives";
 import type { ErrorCode } from "@/server/src/contracts/errors";
+import {
+  dropSpore,
+  indexOf,
+  removeSpore,
+} from "@/server/src/engine/board/board";
 import type { MatchState } from "@/server/src/engine/types";
 import { CELL_ATTRIBUTE_PRECISION } from "@/server/src/schema/MatchSchema";
 import type { CellRecord } from "@/game/code/Core/Contracts/Cell.contract";
@@ -424,6 +429,70 @@ describe("online game", () => {
     );
     expect(cleared.modifiers).toEqual([]);
     expectShown(cleared);
+  });
+
+  it("shows every client the spores of the server: dropped, replaced, gone", async () => {
+    const { url, matchOf } = await serve();
+    const a = track(await (await newPlayer(url)).create(DUEL));
+    const b = await joinFirst(url);
+    await launch(a);
+    const [sessionA, sessionB] = await Promise.all([started(a), started(b)]);
+    const clients = [play(sessionA), play(sessionB)];
+    const match = () => matchOf(a.membership!.view.roomId)!;
+    /** Chaque client montre les spores que le serveur tient, et eux seuls. */
+    const shownByAll = (what: string) =>
+      until(() => {
+        const served = matchStateOf(match()).spores;
+        return clients.every((client) => {
+          client.frame(16);
+          const shown = worldStateOf(client.runtime.world).spores;
+          return JSON.stringify(shown) === JSON.stringify(served);
+        });
+      }, what);
+    const ownerOf = (session: GameSession) => {
+      const { id, teamId } = match().players.get(
+        session.welcome.controlledPlayers[0]!,
+      )!;
+      return { playerId: id, teamId };
+    };
+    await until(
+      () => clients.every((client) => (client.frame(16), tickOf(client) > 0)),
+      "the game on every client",
+    );
+
+    // Trois cases libres de la carte que le serveur tient.
+    const { board } = match();
+    const free: CellOffset[] = [];
+    for (let y = 0; y < board.height && free.length < 3; y++) {
+      for (let x = 0; x < board.width && free.length < 3; x++) {
+        if (!board.cells.has(indexOf(board, x, y))) free.push({ x, y });
+      }
+    }
+    const [first, second, third] = free as [CellOffset, CellOffset, CellOffset];
+
+    // Déposés chez le serveur : ils arrivent à chacun, à qui ils sont.
+    dropSpore(board, first.x, first.y, ownerOf(sessionA));
+    dropSpore(board, second.x, second.y, ownerOf(sessionA));
+    dropSpore(board, third.x, third.y, ownerOf(sessionB));
+    await shownByAll("the spores the server dropped");
+    expect(worldStateOf(clients[1]!.runtime.world).spores).toEqual([
+      { ...first, ...ownerOf(sessionA) },
+      { ...second, ...ownerOf(sessionA) },
+      { ...third, ...ownerOf(sessionB) },
+    ]);
+
+    // Celui d'un autre joueur tombe sur une case qui en portait un.
+    dropSpore(board, first.x, first.y, ownerOf(sessionB));
+    await shownByAll("the spore that replaced another");
+    expect(worldStateOf(clients[0]!.runtime.world).spores[0]).toEqual({
+      ...first,
+      ...ownerOf(sessionB),
+    });
+
+    // Un spore disparaît.
+    removeSpore(board, indexOf(board, second.x, second.y));
+    await shownByAll("the spore to disappear");
+    expect(worldStateOf(clients[0]!.runtime.world).spores).toHaveLength(2);
   });
 
   it("tells a client why its card was not played", async () => {

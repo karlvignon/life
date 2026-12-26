@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CARD_POWERS } from "../../content/cards/CardPower";
+import { toBehaviorInstance } from "../../content/behaviorInstances";
+import { CARD_POWERS, SPORE_POWER } from "../../content/cards/CardPower";
 import {
   SACRED_TREE_CAPTURE_BEHAVIOR,
   SACRED_TREE_CAPTURE_CYCLES,
@@ -9,7 +10,16 @@ import {
 import type { MatchLayout } from "../../content/matchLayout";
 import { NEUTRAL_OWNER_RANK, NEUTRAL_PLAYER_ID } from "../../content/players";
 import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
+import { NEUTRAL_TEAM_ID } from "../../content/teams";
 import { SIMULATION_TICK_MS } from "../../content/simulationSpeed";
+import { NO_GROWTH_CYCLES } from "../../content/growth";
+import {
+  SPORE_DROP_OFFSETS,
+  SPORE_DROP_RANGE,
+  SPORE_GERMINATING_ORIGINS,
+  SPORE_GERMINATION_NEIGHBORS,
+} from "../../content/spores";
+import { dropSpore, indexOf } from "../../engine/board/board";
 import { GameEngine } from "../../engine/engine";
 import {
   BLUE_PLAYER,
@@ -368,6 +378,117 @@ describe("syncMatch", () => {
 
     expect(schema.cells.size).toBe(0);
     expect(schema.modifiers.size).toBe(0);
+  });
+
+  it("follows the spores: dropped, germinated, replaced, covered, cleared", () => {
+    // Les plantes poussent : un clone ne fait pas germer le spore suivant
+    // dans le même pas, la chaîne se lit étape par étape.
+    const growthCycles = 2;
+    const engine = createTestEngine({
+      size: 4 * SPORE_DROP_RANGE,
+      gameData: { growthCycles: { ...NO_GROWTH_CYCLES, static: growthCycles } },
+    });
+    const { state } = engine;
+    const { board } = state;
+    const schema = new MatchSchema();
+    syncMatch(state, schema);
+    const link = createSchemaLink(schema);
+    const client = link.join();
+    const step = (commands: Command[] = [], cycle = true) => {
+      const result = cycle
+        ? stepOnce(engine, commands)
+        : stepWithoutCycle(engine, commands);
+      syncMatch(state, schema, result);
+      link.flush();
+      expect(readSchema(client.state, board.width)).toEqual(readEngine(state));
+      return result;
+    };
+    const growUp = () => {
+      for (let cycle = 0; cycle < growthCycles; cycle++) step();
+    };
+
+    // Une plante adulte meurt : sa croix de spores arrive chez le client.
+    const center = { x: board.width / 2, y: board.height / 2 };
+    spawnCells(engine, [
+      { ...center, behaviors: [toBehaviorInstance(SPORE_POWER.behavior)] },
+    ]);
+    growUp();
+    state.plants.condemned.add(indexOf(board, center.x, center.y));
+    step();
+    expect(client.state.spores.size).toBe(SPORE_DROP_OFFSETS.length);
+
+    // Une plante devient adulte au même endroit : les spores à côté germent.
+    const beside = SPORE_DROP_OFFSETS.filter((offset) =>
+      SPORE_GERMINATION_NEIGHBORS.some(
+        ({ x, y }) => x === offset.x && y === offset.y,
+      ),
+    );
+    expect(beside.length).toBeGreaterThan(0);
+    expect(beside.length).toBeLessThan(SPORE_DROP_OFFSETS.length);
+    // Une plante dont l'origine fait germer, quel que soit le réglage.
+    spawnCells(engine, [{ ...center, origin: SPORE_GERMINATING_ORIGINS[0]! }]);
+    growUp();
+    expect(client.state.spores.size).toBe(
+      SPORE_DROP_OFFSETS.length - beside.length,
+    );
+    expect(client.state.cells.size).toBe(1 + beside.length);
+
+    // Le spore d'un autre joueur tombe sur une case qui en portait un.
+    const [index] = board.spores.keys();
+    const tile = {
+      x: index! % board.width,
+      y: Math.floor(index! / board.width),
+    };
+    const red = { playerId: RED_PLAYER, teamId: RED_TEAM_ID };
+    dropSpore(board, tile.x, tile.y, red);
+    step([], false);
+    expect(readSchema(client.state, board.width).spores).toContainEqual({
+      ...tile,
+      ...red,
+    });
+
+    // Une cellule prend la case : le spore disparaît.
+    spawnCells(engine, [{ ...tile, ...red }]);
+    const covered = step([], false);
+    expect(covered.touchedSpores).toEqual(new Set([index]));
+    expect(client.state.spores.has(String(index))).toBe(false);
+
+    // La carte vidée ne garde aucun spore.
+    expect(client.state.spores.size).toBeGreaterThan(0);
+    step(
+      [{ type: "clearMap", playerId: BLUE_PLAYER, commandId: "clear" }],
+      false,
+    );
+    expect(client.state.spores.size).toBe(0);
+  });
+
+  it("gives a client who arrives the spores already on the map, and drops the stale ones", () => {
+    const engine = createTestEngine();
+    const { state } = engine;
+    const blue = { playerId: BLUE_PLAYER, teamId: BLUE_TEAM_ID };
+    dropSpore(state.board, 1, 1, blue);
+    dropSpore(state.board, 2, 5, { playerId: RED_PLAYER, teamId: RED_TEAM_ID });
+    // Celui d'une plante que personne ne tenait.
+    dropSpore(state.board, 4, 4, {
+      playerId: NEUTRAL_PLAYER_ID,
+      teamId: NEUTRAL_TEAM_ID,
+    });
+    const schema = new MatchSchema();
+    syncMatch(state, schema);
+    const client = createSchemaLink(schema).join();
+
+    expect(readSchema(client.state, state.board.width)).toEqual(
+      readEngine(state),
+    );
+    expect(client.state.spores.size).toBe(3);
+    expect(
+      client.state.spores.get(String(4 + 4 * state.board.width))!.owner,
+    ).toBe(NEUTRAL_OWNER_RANK);
+
+    // Le moteur n'en a plus, sans rien signaler : la relecture complète suit.
+    state.board.spores.clear();
+    syncMatch(state, schema);
+    expect(schema.spores.size).toBe(0);
   });
 
   it("follows a sacred tree from nobody to its captor, with the points and the winner", () => {

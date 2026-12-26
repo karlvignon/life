@@ -12,10 +12,11 @@ Dans ce document, un chemin relatif part de ce dossier
 (`apps/server/src/engine/plants/`) ; les autres sont donnés depuis la racine
 du dépôt.
 
-La compétition concerne les naissances d'évolution. La pose d'un joueur est
-atomique et ne peut jamais remplacer une cellule vivante par une autre essence.
-Un motif qui sort de la grille ou rencontre une essence différente est refusé en
-entier (`CELL_OUT_OF_BOUNDS`, `ESSENCE_CONFLICT`), avant toute dépense de stamina.
+La compétition concerne les naissances d'évolution. La pose d'un joueur ne
+remplace ni ne reprend jamais une cellule vivante : un motif qui en recouvre ne
+pose que ses cases vides. Un motif qui sort de la grille, ou dont aucune case
+n'est vide, est refusé en entier (`CELL_OUT_OF_BOUNDS`, `CELL_OCCUPIED`), avant
+toute dépense de stamina.
 
 ## Identités utilisées
 

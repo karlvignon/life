@@ -112,7 +112,13 @@ function storage(pick: () => Storage): Storage | undefined {
       else screen.show(state);
     },
     startGame: (session) =>
-      new Game(app, config, session, { onLeave: () => void flow.leave() }),
+      new Game(app, config, session, {
+        onLeave: () => void flow.leave(),
+        onCrash: (error) => {
+          console.error("The game stopped on an error", error);
+          void flow.gameFailed();
+        },
+      }),
   });
   void flow.start();
 })();

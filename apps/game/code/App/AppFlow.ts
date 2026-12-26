@@ -52,6 +52,7 @@ export const CREATE_REFUSED = "Could not create the lobby";
 export const DECK_LOAD_FAILED = "Could not load your cards";
 export const DECK_SAVE_REFUSED = "Could not save this deck";
 export const CARD_REMOVE_REFUSED = "Could not remove this card";
+export const GAME_FAILED = "The game stopped on an error";
 
 /** Le deck que le joueur compose, entre la liste des lobbies et le serveur. */
 interface DeckDraft {
@@ -103,7 +104,12 @@ export class AppFlow {
   }
 
   /** Joint le serveur, autant de fois qu'il faut. */
-  async start(): Promise<void> {
+  start(): Promise<void> {
+    return this.connect(null);
+  }
+
+  /** `notice` : ce que la liste dira en s'ouvrant, s'il y a quelque chose à dire. */
+  private async connect(notice: string | null): Promise<void> {
     const { accounts, matchmaker, show } = this.options;
     const generation = ++this.generation;
     this.signedOut = false;
@@ -125,7 +131,7 @@ export class AppFlow {
           return;
         }
         const directory = await matchmaker.browse();
-        if (this.isCurrent(generation)) this.browse(directory);
+        if (this.isCurrent(generation)) this.browse(directory, notice);
         else await directory.leave();
         return;
       } catch {
@@ -255,9 +261,17 @@ export class AppFlow {
   }
 
   /** Quitte la partie ou la salle courante, et revient à la liste. */
-  async leave(): Promise<void> {
-    await this.leaveCurrent();
-    await this.start();
+  leave(): Promise<void> {
+    return this.backToList(null);
+  }
+
+  /**
+   * La partie de ce client s'est arrêtée sur une erreur : il quitte sa salle
+   * et revient à la liste, qui le dit. Sa place l'y attend, comme après tout
+   * départ en cours de partie.
+   */
+  gameFailed(): Promise<void> {
+    return this.backToList(GAME_FAILED);
   }
 
   /** Arrête tout : plus rien n'est affiché ni retenté. */
@@ -332,11 +346,11 @@ export class AppFlow {
     });
   }
 
-  private browse(directory: LobbyDirectory): void {
+  private browse(directory: LobbyDirectory, notice: string | null): void {
     const generation = ++this.generation;
     this.directory = directory;
     this.deck = null;
-    this.notice = null;
+    this.notice = notice;
     this.showList();
     directory.onChange(() => {
       if (this.isCurrent(generation)) this.showList();
@@ -409,10 +423,25 @@ export class AppFlow {
     });
     lobby.onClose(() => {
       if (!this.isCurrent(generation)) return;
-      this.dropGame();
       this.lobby = null;
-      void this.start();
+      try {
+        this.dropGame();
+      } finally {
+        void this.start();
+      }
     });
+  }
+
+  /**
+   * Quitte ce qui est en cours, puis rouvre la liste. Elle se rouvre même si
+   * le jeu n'a pas su s'arrêter : l'erreur remonte ensuite à qui a demandé.
+   */
+  private async backToList(notice: string | null): Promise<void> {
+    try {
+      await this.leaveCurrent();
+    } finally {
+      await this.connect(notice);
+    }
   }
 
   private async leaveCurrent(): Promise<void> {
@@ -422,13 +451,21 @@ export class AppFlow {
     this.lobby = null;
     this.directory = null;
     this.deck = null;
-    this.dropGame();
-    // Une salle déjà perdue ne se quitte pas : rien à attendre d'elle.
-    await Promise.allSettled([lobby?.leave(), directory?.leave()]);
+    try {
+      this.dropGame();
+    } finally {
+      // Même si le jeu s'arrête mal : un client resté dans sa salle la
+      // garderait ouverte pour tous. Une salle déjà perdue ne se quitte
+      // pas : rien à attendre d'elle.
+      await Promise.allSettled([lobby?.leave(), directory?.leave()]);
+    }
   }
 
   private dropGame(): void {
-    this.game?.destroy();
+    const { game } = this;
+    // Oublié d'abord : un jeu qui lève en s'arrêtant ne reste pas le jeu
+    // courant, où il empêcherait la salle suivante de s'afficher.
     this.game = null;
+    game?.destroy();
   }
 }

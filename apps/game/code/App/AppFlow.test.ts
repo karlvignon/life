@@ -28,6 +28,7 @@ import {
   CREATE_REFUSED,
   DECK_LOAD_FAILED,
   DECK_SAVE_REFUSED,
+  GAME_FAILED,
   JOIN_REFUSED,
   type AppScreen,
 } from "./AppFlow";
@@ -128,7 +129,7 @@ function setup(
   collections: Partial<Collections> = {},
 ) {
   const screens: AppScreen[] = [];
-  const games: { destroyed: boolean }[] = [];
+  const games: { destroyed: boolean; destroy(): void }[] = [];
   const waits: number[] = [];
   const directories: FakeDirectory[] = [];
   const flow = new AppFlow({
@@ -610,6 +611,47 @@ describe("AppFlow — leaving", () => {
     expect(games).toEqual([expect.objectContaining({ destroyed: true })]);
     expect(lobby.left).toBe(true);
     expect(kinds(screens).at(-1)).toBe("browsing");
+  });
+
+  it("leaves a game that failed, and says so on the list", async () => {
+    const { flow, lobby, games, screens } = await inLobby();
+    lobby.start();
+
+    await flow.gameFailed();
+
+    expect(games[0]!.destroyed).toBe(true);
+    expect(lobby.left).toBe(true);
+    expect(screens.at(-1)).toMatchObject({
+      kind: "browsing",
+      notice: GAME_FAILED,
+    });
+  });
+
+  it("gives its seat back and shows the list even when its game cannot stop", async () => {
+    const next = new FakeLobby("b");
+    const lobby = new FakeLobby("a");
+    const rooms = [lobby, next];
+    const { flow, games, screens } = setup({
+      join: async () => rooms.shift()!,
+    });
+    await flow.start();
+    await flow.joinLobby("a", 1);
+    lobby.start();
+    games[0]!.destroy = () => {
+      throw new Error("the game cannot stop");
+    };
+
+    await expect(flow.leave()).rejects.toThrow("the game cannot stop");
+
+    expect(lobby.left).toBe(true);
+    expect(kinds(screens).at(-1)).toBe("browsing");
+    // Ce jeu n'est plus le jeu courant : la salle suivante s'affiche.
+    await flow.joinLobby("b", 1);
+    next.change();
+    expect(screens.at(-1)).toEqual({
+      kind: "waiting",
+      membership: membership("b"),
+    });
   });
 
   it("stops for good", async () => {

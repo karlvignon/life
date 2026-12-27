@@ -18,6 +18,22 @@ const PLANT_SEED_SIDE = 0.2;
 const LIFE_BAR_GAP = 0.22;
 export const LIFE_BAR_WIDTH = 0.7;
 export const LIFE_BAR_HEIGHT = 0.1;
+/**
+ * Diamètre d'une pastille de comportement, et écart entre deux voisines. Son
+ * icône doit se lire à la distance où la partie commence : deux tiennent sur
+ * une case, au-delà elles rétrécissent.
+ */
+export const BEHAVIOR_BADGE_SIZE = 0.46;
+const BEHAVIOR_BADGE_GAP = 0.03;
+/** Écart entre le haut de la barre de vie et le bas des pastilles. */
+const BEHAVIOR_BADGE_BAR_GAP = 0.05;
+/** Du centre de la barre de vie à celui des pastilles, vers le haut. */
+export const BEHAVIOR_BADGE_RISE =
+  LIFE_BAR_HEIGHT / 2 + BEHAVIOR_BADGE_BAR_GAP + BEHAVIOR_BADGE_SIZE / 2;
+/** Au-delà, les comportements d'une plante ne se liraient plus. */
+export const MAXIMUM_BEHAVIOR_BADGES = 4;
+/** Largeur qu'une ligne de pastilles ne dépasse pas : celle de sa case. */
+const BEHAVIOR_BADGE_ROW_MAX_WIDTH = 0.96;
 /** Hauteur et largeur d'un caractère d'un score de diagnostic. */
 export const SCORE_GLYPH_HEIGHT = 0.3;
 export const SCORE_GLYPH_WIDTH =
@@ -57,6 +73,23 @@ export function fixtureShape(
 /** Hauteur, au-dessus de la dalle, du centre de la barre de vie d'une plante. */
 export function lifeBarAltitude(cellSize: number, growthRatio: number): number {
   return plantSide(cellSize, growthRatio) + LIFE_BAR_GAP * cellSize;
+}
+
+/** Échelle d'une ligne de tant de pastilles : moins de 1 si elle déborde. */
+export function behaviorBadgeScale(count: number): number {
+  const width =
+    count * BEHAVIOR_BADGE_SIZE + Math.max(0, count - 1) * BEHAVIOR_BADGE_GAP;
+  return width > 0 ? Math.min(1, BEHAVIOR_BADGE_ROW_MAX_WIDTH / width) : 1;
+}
+
+/** Place du centre de chaque pastille d'une ligne, depuis son milieu. */
+export function behaviorBadgePlaces(count: number): ReadonlyArray<number> {
+  const step =
+    (BEHAVIOR_BADGE_SIZE + BEHAVIOR_BADGE_GAP) * behaviorBadgeScale(count);
+  return Array.from(
+    { length: count },
+    (_, rank) => (rank - (count - 1) / 2) * step,
+  );
 }
 
 /**

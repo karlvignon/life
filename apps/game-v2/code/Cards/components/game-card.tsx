@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import type { CardViewData } from "@/client/code/Cards/Utilities/presentCard";
 import { useTranslate } from "@/game-v2/code/Core/hooks/use-translate";
 import { toCssColor } from "@/game-v2/code/Core/utils/css-color";
+import { BehaviorIcon } from "@/game-v2/code/Plants/view";
 import { cn } from "@/game-v2/code/ui/lib/utils";
 import { formatStat } from "../utils/format-stat";
 import { CardPattern } from "./card-pattern";
@@ -63,9 +64,21 @@ export function GameCard({ card, selected = false, className }: GameCardProps) {
       </p>
 
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-1 overflow-hidden rounded-lg bg-foreground/6 px-2 py-1.5 text-center">
-        <p className="line-clamp-4 text-[0.625rem] leading-snug text-foreground/90">
-          {card.rulesText ? t(card.rulesText) : "—"}
-        </p>
+        {/* La légende dit en icônes ce que le texte dit en lettres. */}
+        {card.powerLegend.length > 0 ? (
+          <ul className="flex flex-col gap-1 self-center text-[0.6875rem] leading-none font-medium text-foreground/90">
+            {card.powerLegend.map(({ id, label, display }) => (
+              <li key={id} className="flex items-center gap-1.5">
+                <BehaviorIcon display={display} className="size-4" />
+                {t(label)}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="line-clamp-4 text-[0.625rem] leading-snug text-foreground/90">
+            {card.rulesText ? t(card.rulesText) : "—"}
+          </p>
+        )}
         {card.flavorText && (
           <p className="line-clamp-2 text-[0.5625rem] leading-snug text-muted-foreground italic">
             {t(card.flavorText)}

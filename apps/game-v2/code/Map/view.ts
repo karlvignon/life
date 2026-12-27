@@ -5,6 +5,10 @@ import { MapViewportResource } from "@/client/code/Map/Resources/MapViewport.res
 import type { TileInfoView } from "@/client/code/Map/Types/TileInfo.type";
 import { ViewStore } from "../Core/Utilities/ViewStore";
 import { StageResource } from "../Core/view";
+import {
+  loadBehaviorIconAtlas,
+  type BehaviorIconMarkup,
+} from "./Rendering/BehaviorIconAtlas";
 import { CellsRenderer } from "./Rendering/Cells.renderer";
 import { GroundRenderer } from "./Rendering/Ground.renderer";
 import { MapPicker } from "./Rendering/MapPicker";
@@ -28,8 +32,14 @@ import type { MapUi } from "./Types/MapUi.type";
  * `TileInfoPanel` dessine.
  * Requiert une carte regardée en orbite (`map.camera: "orbit"`). Elle
  * remplace la visée à plat par un lancer de rayon dans la scène.
+ *
+ * `behaviorIcons` : le dessin des icônes des comportements. Sans lui, les
+ * pastilles des plantes n'ont que leur couleur.
  */
-export function registerMapView(runtime: GameRuntime): MapUi {
+export function registerMapView(
+  runtime: GameRuntime,
+  behaviorIcons?: BehaviorIconMarkup,
+): MapUi {
   const world = runtime.world;
   const stage = world.resources.get(StageResource);
   const grid = world.resources.get(CellGridResource);
@@ -37,6 +47,13 @@ export function registerMapView(runtime: GameRuntime): MapUi {
 
   const ground = new GroundRenderer(display, grid);
   const cells = new CellsRenderer(display, grid);
+  if (behaviorIcons) {
+    // Le jeu n'attend pas les icônes : elles se posent dès qu'elles sont là.
+    loadBehaviorIconAtlas(behaviorIcons).then(
+      (atlas) => cells.badges.setAtlas(atlas),
+      (error: unknown) => console.error("Behavior icons not drawn", error),
+    );
+  }
   const spores = new SporesRenderer(display, grid.width * grid.height);
   const waypoint = new WaypointRenderer(display);
   const scores = new ScoreLabels(display);
@@ -95,6 +112,10 @@ export function registerMapView(runtime: GameRuntime): MapUi {
 
 export { MapViewResource };
 
+export {
+  BEHAVIOR_ICON_PIXELS,
+  type BehaviorIconMarkup,
+} from "./Rendering/BehaviorIconAtlas";
 export { plantSide } from "./Rendering/CellShape";
 export { TileInfoPanel } from "./components/tile-info-panel";
 export type { MapUi } from "./Types/MapUi.type";

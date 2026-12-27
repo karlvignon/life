@@ -211,11 +211,12 @@ Chaque cellule extraite (`CellVisualState`, `Types/Render.type.ts`) dit aussi
 ce qu'elle est et à qui elle est, pour un affichage qui les montre
 séparément :
 
-| Champ          | Valeur                                                                                                      |
-| -------------- | ----------------------------------------------------------------------------------------------------------- |
-| `kind`         | `plant`, ou une fixture reconnue à son essence (`apps/shared/content/fixtures.ts`) : `spawn`, `sacred-tree` |
-| `essenceColor` | couleur de son essence, même quand `fillColor` est celle de son équipe                                      |
-| `teamColor`    | couleur de son équipe ; `null` quand elle n'est pas au catalogue des équipes                                |
+| Champ              | Valeur                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `kind`             | `plant`, ou une fixture reconnue à son essence (`apps/shared/content/fixtures.ts`) : `spawn`, `sacred-tree`                          |
+| `essenceColor`     | couleur de son essence, même quand `fillColor` est celle de son équipe                                                               |
+| `teamColor`        | couleur de son équipe ; `null` quand elle n'est pas au catalogue des équipes                                                         |
+| `behaviorDisplays` | icône et couleur des comportements qu'elle porte et qui se montrent (`createBehaviorDisplayReader`, Plants) ; vide s'il n'y en a pas |
 
 ### La visée
 

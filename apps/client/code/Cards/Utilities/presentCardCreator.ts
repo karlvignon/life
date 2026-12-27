@@ -4,7 +4,6 @@ import { CARD_COST } from "@/shared/content/cards/CardCost";
 import {
   cardPowersOfFamily,
   getCardPower,
-  type CardPowerId,
 } from "@/shared/content/cards/CardPower";
 import {
   CUSTOM_CARD_GRID_SIZE,
@@ -19,6 +18,11 @@ import type {
   EssenceFamilyId,
 } from "@/shared/content/cards/CardCatalog.type";
 import { describeCardLabel, describeEssenceName } from "./presentCard";
+import {
+  describePowerLabel,
+  presentPowerMarks,
+  type PowerMarkView,
+} from "./presentPowerMarks";
 
 /** Couleur d'une cellule dont la famille n'est plus au catalogue. */
 const UNKNOWN_CELL_COLOR = 0x64748b;
@@ -55,9 +59,7 @@ export interface CardCreatorEssenceOption {
   readonly cost: number;
 }
 
-export interface CardCreatorPowerOption {
-  readonly id: CardPowerId;
-  readonly label: Message;
+export interface CardCreatorPowerOption extends PowerMarkView {
   /** Repère d'une lettre, le même que sur les cases : il ne se traduit pas. */
   readonly glyph: string;
   /** Effet du pouvoir, tel que l'affiche la carte. */
@@ -74,6 +76,8 @@ export interface CardCreatorCellView {
   readonly assigned: boolean;
   /** Repères des pouvoirs de la cellule, une lettre chacun. */
   readonly powerGlyphs: string;
+  /** Les mêmes pouvoirs, avec leur icône et leur couleur. */
+  readonly powers: ReadonlyArray<PowerMarkView>;
 }
 
 /**
@@ -189,10 +193,11 @@ export function presentCardCreator(
       : [],
     powers: family
       ? cardPowersOfFamily(family.id, catalog.gridKind).map(
-          ({ id, label, glyph, rulesText }) => ({
+          ({ id, label, glyph, rulesText, behavior }) => ({
             id,
-            label: contentMessage(`powers.${id}.label`, label),
+            label: describePowerLabel({ id, label }),
             glyph,
+            display: behavior.display,
             rulesText: contentMessage(`powers.${id}.rulesText`, rulesText),
             active: selectedPowerIds.includes(id),
           }),
@@ -219,6 +224,7 @@ export function presentCardCreator(
         powerGlyphs: (powerIds ?? [])
           .map((powerId) => getCardPower(powerId)?.glyph ?? "?")
           .join(""),
+        powers: presentPowerMarks(powerIds ?? []),
       };
     }),
     cost: creator.cost,

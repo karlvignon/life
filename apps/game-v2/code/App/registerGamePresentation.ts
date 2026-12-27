@@ -4,7 +4,7 @@ import type { HitTarget } from "@/client/code/Core/Runtime/Platform";
 import { registerCardsView } from "../Cards/view";
 import { registerCoreView, type Stage } from "../Core/view";
 import { registerDevToolsView } from "../DevTools/view";
-import { registerMapView } from "../Map/view";
+import { registerMapView, type BehaviorIconMarkup } from "../Map/view";
 import { registerObjectivesView } from "../Objectives/view";
 import { registerPlayerView } from "../Player/view";
 import { registerWeatherView } from "../Weather/view";
@@ -21,10 +21,11 @@ export function registerGamePresentation(
   stage: Stage,
   ui: HitTarget,
   config: GameConfig = {},
+  behaviorIcons?: BehaviorIconMarkup,
 ): GameUi {
   registerCoreView(runtime, stage, ui);
   const game = {
-    map: registerMapView(runtime),
+    map: registerMapView(runtime, behaviorIcons),
     weather: registerWeatherView(runtime),
     player: registerPlayerView(runtime),
     cards: registerCardsView(runtime),

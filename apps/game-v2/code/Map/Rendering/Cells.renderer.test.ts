@@ -7,6 +7,7 @@ import {
   type InstancedMesh,
 } from "three";
 import { describe, expect, it } from "vitest";
+import type { BehaviorDisplay } from "@/shared/content/behaviorDisplay";
 import { createMapDisplay } from "@/client/code/Core/Display/createMapDisplay";
 import type {
   CellVisualKind,
@@ -33,6 +34,7 @@ interface PlantSeed {
   readonly teamColor?: number | null;
   readonly lifeRatio?: number;
   readonly growthRatio?: number;
+  readonly behaviorDisplays?: ReadonlyArray<BehaviorDisplay>;
 }
 
 function plant(x: number, y: number, seed: PlantSeed = {}): CellVisualState {
@@ -45,6 +47,7 @@ function plant(x: number, y: number, seed: PlantSeed = {}): CellVisualState {
     seed.growthRatio ?? 1,
     null,
     { kind: "plant", essenceColor, teamColor: seed.teamColor ?? null },
+    seed.behaviorDisplays,
   );
 }
 
@@ -168,6 +171,50 @@ describe("CellsRenderer", () => {
     expect(plants.count).toBe(0);
     expect(fixtures.count).toBe(0);
     expect(drawnBars()).toEqual([]);
+  });
+
+  it("puts the badges of a plant over its life bar, and takes them away with it", () => {
+    const { cells } = setup();
+    const SKULL: BehaviorDisplay = { icon: "skull", color: RED };
+    const MUTE: BehaviorDisplay = { icon: "mute", color: BLUE };
+    const badgeAnchors = () => {
+      const { geometry } = cells.badges.object as Mesh<InstancedBufferGeometry>;
+      const anchors = geometry.getAttribute("anchor");
+      return Array.from({ length: geometry.instanceCount }, (_, slot) => ({
+        x: anchors.getX(slot),
+        y: anchors.getY(slot),
+        z: anchors.getZ(slot),
+      }));
+    };
+    const armed = { growthRatio: 0.5, behaviorDisplays: [SKULL, MUTE] };
+
+    cells.applyUpdate(full(1, plant(1, 1, armed), plant(2, 1)));
+    expect(cells.badges.count).toBe(2);
+    const center = createMapDisplay("square", CELL_SIZE).cellCenter(1, 1);
+    for (const anchor of badgeAnchors()) {
+      expectVector(anchor, {
+        x: center.x,
+        y: lifeBarAltitude(CELL_SIZE, 0.5),
+        z: center.y,
+      });
+    }
+
+    // Elles montent avec la plante qui pousse, sans se multiplier.
+    cells.applyUpdate(delta(2, plant(1, 1, { ...armed, growthRatio: 1 })));
+    expect(cells.badges.count).toBe(2);
+    expect(badgeAnchors()[0]!.y).toBeCloseTo(lifeBarAltitude(CELL_SIZE, 1));
+
+    cells.applyUpdate(delta(3, deadCellVisualState(1, 1)));
+    expect(cells.badges.count).toBe(0);
+
+    // Une image complète repart de zéro.
+    cells.applyUpdate(delta(4, plant(1, 1, armed)));
+    cells.applyUpdate(full(5, plant(2, 1, { behaviorDisplays: [MUTE] })));
+    expect(cells.badges.count).toBe(1);
+
+    // Une fixture prend la case : rien ne reste de la plante.
+    cells.applyUpdate(delta(6, fixture(2, 1, "spawn")));
+    expect(cells.badges.count).toBe(0);
   });
 
   it("draws a cube per plant and a cone per fixture on a full update", () => {

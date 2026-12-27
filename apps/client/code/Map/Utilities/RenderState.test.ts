@@ -58,6 +58,7 @@ describe("deadCellVisualState", () => {
       kind: "plant",
       essenceColor: DEAD_CELL_COLOR,
       teamColor: null,
+      behaviorDisplays: [],
     });
   });
 });

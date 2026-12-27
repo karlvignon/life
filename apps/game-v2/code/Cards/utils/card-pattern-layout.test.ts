@@ -97,8 +97,15 @@ describe.each(["square", "hex"] as const)("layoutCardPattern (%s)", (kind) => {
 
   it("puts an annotation at the centre of its cell", () => {
     const label = literal("1");
+    const powers = [
+      {
+        id: "poison",
+        label: literal("Poison"),
+        display: { icon: "skull", color: GREEN },
+      } as const,
+    ];
     const layout = layoutCardPattern(
-      pattern(kind, 2, 2, [], [{ x: 1, y: 1, label }]),
+      pattern(kind, 2, 2, [], [{ x: 1, y: 1, label, powers }]),
       ASPECT_RATIO,
     );
     // La case (1, 1) est la dernière des quatre.
@@ -106,6 +113,7 @@ describe.each(["square", "hex"] as const)("layoutCardPattern (%s)", (kind) => {
 
     expect(layout.annotations).toHaveLength(1);
     expect(layout.annotations[0]!.label).toBe(label);
+    expect(layout.annotations[0]!.powers).toBe(powers);
     expect(layout.annotations[0]!.x).toBeCloseTo((cell.left + cell.right) / 2);
     expect(layout.annotations[0]!.y).toBeCloseTo((cell.top + cell.bottom) / 2);
   });

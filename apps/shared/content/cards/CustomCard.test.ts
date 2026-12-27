@@ -87,8 +87,8 @@ describe("createCustomCard", () => {
     ]);
     // Le motif marque les cases à pouvoir ; le texte en donne la légende.
     expect(card.patterns?.square?.annotations).toEqual([
-      { x: 0, y: 0, label: POISON_POWER.glyph },
-      { x: 1, y: 1, label: HEAL_POWER.glyph },
+      { x: 0, y: 0, label: POISON_POWER.glyph, powerIds: [POISON_POWER.id] },
+      { x: 1, y: 1, label: HEAL_POWER.glyph, powerIds: [HEAL_POWER.id] },
     ]);
     for (const { glyph, label } of [POISON_POWER, HEAL_POWER]) {
       expect(card.rulesText).toContain(`${glyph} = ${label}`);

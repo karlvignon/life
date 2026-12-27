@@ -1,3 +1,5 @@
+import type { BehaviorDisplay } from "@/shared/content/behaviorDisplay";
+
 export const DEAD_CELL_COLOR = 0x1a1a2e;
 export const DEAD_CELL_BORDER_COLOR = 0x2a2a3e;
 
@@ -31,6 +33,8 @@ export interface CellVisualState {
   readonly essenceColor: number;
   /** Couleur de son équipe ; `null` pour une cellule à personne. */
   readonly teamColor: number | null;
+  /** Ce que montrent les comportements qu'elle porte, dans leur ordre. */
+  readonly behaviorDisplays: ReadonlyArray<BehaviorDisplay>;
 }
 
 export interface MapRenderSnapshot {

@@ -9,6 +9,7 @@ const CELL: CardCreatorCellView = {
   color: 0x33aa55,
   assigned: false,
   powerGlyphs: "",
+  powers: [],
 };
 
 function bounds(points: string) {

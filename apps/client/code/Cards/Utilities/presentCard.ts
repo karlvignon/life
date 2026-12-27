@@ -11,6 +11,7 @@ import {
   familyLabelMessage,
 } from "../../Core/I18n/content";
 import { contentMessage, literal, type Message } from "../../Core/I18n/Message";
+import { presentPowerMarks, type PowerMarkView } from "./presentPowerMarks";
 
 /** Cartes que le jeu déclare : leurs textes sont du contenu, à traduire. */
 const GAME_CARD_IDS: ReadonlySet<CardId> = new Set(
@@ -25,7 +26,13 @@ export interface CardPatternViewData {
   readonly cells: ReadonlyArray<Readonly<CellOffset & { color: number }>>;
   readonly cellCount: number;
   readonly annotations: ReadonlyArray<
-    Readonly<{ x: number; y: number; label: Message }>
+    Readonly<{
+      x: number;
+      y: number;
+      label: Message;
+      /** Pouvoirs de la case ; vide si le repère signale autre chose. */
+      powers: ReadonlyArray<PowerMarkView>;
+    }>
   >;
 }
 
@@ -55,6 +62,11 @@ export interface CardViewData {
   /** Noms des essences assignées en plus de celle de la famille. */
   readonly assignedEssenceNames: ReadonlyArray<Message>;
   readonly pattern: CardPatternViewData;
+  /**
+   * Les pouvoirs que le motif signale, chacun une fois : la légende de ses
+   * repères. Vide pour une carte dont le texte de règle dit déjà tout.
+   */
+  readonly powerLegend: ReadonlyArray<PowerMarkView>;
   readonly stats: CardStatsViewData;
 }
 
@@ -69,15 +81,20 @@ export function transformToCardViewData(card: Card): CardViewData {
     .map(({ x, y, essence }) => Object.freeze({ x, y, color: essence.color }));
   const essence = card.essence;
   const properties = essence.initialState;
-  const annotations = card.patternAnnotations.map(({ x, y, label }, index) =>
-    Object.freeze({
-      x,
-      y,
-      label: contentMessage(
-        `cards.${card.id}.patternAnnotations.${index}`,
-        label,
-      ),
-    }),
+  const annotations = card.patternAnnotations.map(
+    ({ x, y, label, powerIds = [] }, index) =>
+      Object.freeze({
+        x,
+        y,
+        label: contentMessage(
+          `cards.${card.id}.patternAnnotations.${index}`,
+          label,
+        ),
+        powers: presentPowerMarks(powerIds),
+      }),
+  );
+  const legendIds = new Set(
+    card.patternAnnotations.flatMap(({ powerIds = [] }) => powerIds),
   );
 
   return Object.freeze({
@@ -103,6 +120,7 @@ export function transformToCardViewData(card: Card): CardViewData {
       cellCount: cells.length,
       annotations: Object.freeze(annotations),
     }),
+    powerLegend: Object.freeze(presentPowerMarks(legendIds)),
     stats: Object.freeze({
       life: properties.life,
       maximumLife: properties.maximumLife,

@@ -156,6 +156,7 @@ export function createCustomCard(
           x: cell.x - minX,
           y: cell.y - minY,
           label: cellPowers.map(({ glyph }) => glyph).join(""),
+          powerIds: Object.freeze(cellPowers.map(({ id }) => id)),
         }),
       );
     }

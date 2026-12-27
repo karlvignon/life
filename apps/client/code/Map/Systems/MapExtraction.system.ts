@@ -36,6 +36,8 @@ import type { World } from "../../Core/ECS/World";
 import { DevSettingsResource } from "../../Core/Contracts/DevSettings.contract";
 import {
   BehaviorCatalogResource,
+  BehaviorSetComponentType,
+  createBehaviorDisplayReader,
   createCellGrowthReader,
   EssenceCatalogResource,
   EssenceRefComponentType,
@@ -61,6 +63,7 @@ interface CellColors extends CellVisualIdentity {
 }
 type ColorsOf = (essenceId: string, teamId: string) => CellColors;
 type GrowthOf = ReturnType<typeof createCellGrowthReader>;
+type DisplaysOf = ReturnType<typeof createBehaviorDisplayReader>;
 
 /**
  * Traduit les changements du monde en mise à jour visuelle : un delta issu
@@ -85,8 +88,10 @@ export class MapExtractionSystem implements System {
     CellRevisionResource,
     CellSpatialResource,
     EssenceCatalogResource,
-    // Vie maximale courante : modificateurs innés et actifs de la cellule.
+    // Vie maximale courante (modificateurs innés et actifs de la cellule), et
+    // ce que ses comportements montrent.
     BehaviorCatalogResource,
+    BehaviorSetComponentType,
     ModifierStoreResource,
     LivingCellTag,
     GridPositionComponentType,
@@ -133,6 +138,7 @@ export class MapExtractionSystem implements System {
     const colorsOf = createColorResolver(world, teamColors, ownTeamId);
     const growthOf = createCellGrowthReader(world);
     const attributes = createCellAttributeReader(world);
+    const displaysOf = createBehaviorDisplayReader(world);
 
     if (structureChanged || state.pendingUpdate?.kind === "full") {
       state.pendingUpdate = {
@@ -147,6 +153,7 @@ export class MapExtractionSystem implements System {
             colorsOf,
             growthOf,
             attributes,
+            displaysOf,
           ),
         },
       };
@@ -165,6 +172,7 @@ export class MapExtractionSystem implements System {
               colorsOf,
               growthOf,
               attributes,
+              displaysOf,
             );
       });
       state.pendingUpdate = {
@@ -246,6 +254,7 @@ function extractLivingCells(
   colorsOf: ColorsOf,
   growthOf: GrowthOf,
   attributes: CellAttributeReader,
+  displaysOf: DisplaysOf,
 ): CellVisualState[] {
   const cells: CellVisualState[] = [];
   for (const [entity, , position] of world.query(
@@ -261,6 +270,7 @@ function extractLivingCells(
         colorsOf,
         growthOf,
         attributes,
+        displaysOf,
       ),
     );
   }
@@ -275,6 +285,7 @@ function cellVisualState(
   colorsOf: ColorsOf,
   growthOf: GrowthOf,
   attributes: CellAttributeReader,
+  displaysOf: DisplaysOf,
 ): CellVisualState {
   const { essenceId } = world.requireComponent(entity, EssenceRefComponentType);
   const { teamId } = world.requireComponent(entity, OwnershipComponentType);
@@ -291,6 +302,7 @@ function cellVisualState(
     growthOf(entity).ratio,
     coreColor,
     identity,
+    displaysOf(entity),
   );
 }
 

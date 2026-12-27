@@ -194,6 +194,11 @@ créée par un joueur. Sans traduction, un texte du contenu s'affiche tel que le
 contenu l'écrit. Le repère d'une lettre d'un pouvoir (`glyph`) ne se traduit
 pas.
 
+Un pouvoir se montre aussi par l'icône et la couleur de son comportement
+(`PowerMarkView`, `Utilities/presentPowerMarks.ts`) : sur chaque case du
+motif d'une carte, dans sa légende (`CardViewData.powerLegend`) et dans le
+créateur. À l'affichage de choisir entre l'icône et la lettre.
+
 ## API publique
 
 `main.ts` :

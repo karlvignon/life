@@ -22,6 +22,7 @@ function cell(overrides: Partial<CellVisualState> = {}): CellVisualState {
     kind: "plant",
     essenceColor: 0x00ff88,
     teamColor: null,
+    behaviorDisplays: [],
     ...overrides,
   };
 }

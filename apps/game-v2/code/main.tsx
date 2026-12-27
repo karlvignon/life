@@ -16,6 +16,8 @@ import { AppErrorScreen } from "./App/components/app-error-screen";
 import { Game, type GameUi } from "./App/Game";
 import { ViewStore } from "./Core/Utilities/ViewStore";
 import { loadLobbyConfig, saveLobbyConfig } from "./Lobby/view";
+import { BEHAVIOR_ICON_PIXELS } from "./Map/view";
+import { renderBehaviorIconMarkup } from "./Plants/view";
 
 const devOptions = {
   display: {
@@ -52,6 +54,8 @@ const config: GameConfig = {
   // la regarde depuis une caméra en orbite.
   map: { cellSize: 1, camera: "orbit" },
 };
+// Les mêmes icônes que l'interface, remises en texte à la scène.
+const behaviorIcons = renderBehaviorIconMarkup(BEHAVIOR_ICON_PIXELS);
 const localStorage = storage(() => window.localStorage);
 const scene = document.getElementById("scene")!;
 const screen = new ViewStore<AppScreen | null>(null);
@@ -74,6 +78,7 @@ const flow = new AppFlow({
         console.error("The game stopped on an error", error);
         void flow.gameFailed();
       },
+      behaviorIcons,
     });
     gameUi.set(game.ui);
     return {

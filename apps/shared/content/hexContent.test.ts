@@ -107,6 +107,7 @@ describe.each(GRID_KINDS)("content written for a %s grid", (gridKind) => {
         glyph,
         familyIds,
         behaviorId: behavior.id,
+        display: behavior.display,
         kind: behavior.kind,
       })),
     ).toEqual(
@@ -116,6 +117,7 @@ describe.each(GRID_KINDS)("content written for a %s grid", (gridKind) => {
         glyph,
         familyIds,
         behaviorId: behavior.id,
+        display: behavior.display,
         kind: behavior.kind,
       })),
     );
@@ -397,7 +399,9 @@ describe("content written for a hex grid", () => {
         createCustomCard(draft, gridKind),
         gridKind,
       )!;
-      expect(pattern.annotations).toEqual([{ x: 0, y: 0, label: power.glyph }]);
+      expect(pattern.annotations).toEqual([
+        { x: 0, y: 0, label: power.glyph, powerIds: [power.id] },
+      ]);
       expect(pattern.cells[0]!.behaviors).toEqual([
         getCardPower(power.id, gridKind)!.behavior,
       ]);

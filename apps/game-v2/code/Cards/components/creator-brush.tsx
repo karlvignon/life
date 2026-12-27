@@ -8,6 +8,7 @@ import type {
 import type { CardEvents } from "@/client/code/Cards/Types/CardUi.type";
 import { useTranslate } from "@/game-v2/code/Core/hooks/use-translate";
 import { toCssColor } from "@/game-v2/code/Core/utils/css-color";
+import { BehaviorIcon } from "@/game-v2/code/Plants/view";
 import { cn } from "@/game-v2/code/ui/lib/utils";
 import { ScrollArea } from "@/game-v2/code/ui/scroll-area";
 
@@ -159,15 +160,7 @@ function PowerOption({ power, onToggle }: PowerOptionProps) {
         power.active && "border-warning/60 bg-warning/10",
       )}
     >
-      <span
-        className={cn(
-          "flex size-6 shrink-0 items-center justify-center rounded-md bg-muted font-mono text-xs font-bold text-muted-foreground",
-          power.active && "bg-warning text-warning-foreground",
-        )}
-        aria-hidden
-      >
-        {power.glyph}
-      </span>
+      <BehaviorIcon display={power.display} />
       <span className="min-w-0 leading-snug">
         <span className="block text-xs font-semibold">{t(power.label)}</span>
         <span className="block text-[0.6875rem] text-muted-foreground">

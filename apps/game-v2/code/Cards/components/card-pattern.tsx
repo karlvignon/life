@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { CardPatternViewData } from "@/client/code/Cards/Utilities/presentCard";
 import { useTranslate } from "@/game-v2/code/Core/hooks/use-translate";
 import { toCssColor } from "@/game-v2/code/Core/utils/css-color";
+import { BehaviorIconRow } from "@/game-v2/code/Plants/view";
 import { cn } from "@/game-v2/code/ui/lib/utils";
 import { layoutCardPattern } from "../utils/card-pattern-layout";
 
@@ -46,21 +47,32 @@ export function CardPattern({
           />
         ),
       )}
-      {annotations.map(({ x, y, label }) => (
-        <text
-          key={`${x}:${y}`}
-          x={x}
-          y={y}
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize={0.7}
-          fontWeight={800}
-          strokeWidth={0.14}
-          className="fill-warning stroke-background [paint-order:stroke]"
-        >
-          {t(label)}
-        </text>
-      ))}
+      {annotations.map(({ x, y, label, powers }) =>
+        powers.length > 0 ? (
+          <BehaviorIconRow
+            key={`${x}:${y}`}
+            displays={powers.map(({ display }) => display)}
+            x={x}
+            y={y}
+            size={0.72}
+            maximumWidth={0.92}
+          />
+        ) : (
+          <text
+            key={`${x}:${y}`}
+            x={x}
+            y={y}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize={0.7}
+            fontWeight={800}
+            strokeWidth={0.14}
+            className="fill-warning stroke-background [paint-order:stroke]"
+          >
+            {t(label)}
+          </text>
+        ),
+      )}
     </svg>
   );
 }

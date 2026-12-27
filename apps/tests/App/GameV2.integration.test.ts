@@ -48,6 +48,7 @@ import { CardsViewResource } from "@/game-v2/code/Cards/Resources/CardsView.reso
 import type { Stage } from "@/game-v2/code/Core/view";
 import { MapViewResource, plantSide } from "@/game-v2/code/Map/view";
 import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
+import { POISON_POWER } from "@/shared/content/cards/CardPower";
 import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
 import { gridKindChoiceOf } from "@/shared/content/lobbyConfig";
 import type { GridKind } from "@/shared/content/map/grid";
@@ -207,6 +208,10 @@ function createGame(gridKind: GridKind, config: GameConfig = {}) {
     /** Nombre de cubes de plantes dans la scène. */
     plantCubes(): number {
       return world.resources.get(MapViewResource).cells.pickables[0]!.count;
+    },
+    /** Nombre de pastilles de comportements dans la scène. */
+    behaviorBadges(): number {
+      return world.resources.get(MapViewResource).cells.badges.count;
     },
     /** Les couleurs que portent les cubes de plantes, sans doublon. */
     plantCubeColors(): string[] {
@@ -501,6 +506,44 @@ describe.each(["square", "hex"] as const)(
       // Une carte créée pendant la partie : le joueur peut la retirer.
       expect(created[0]).toMatchObject({ own: true, editable: true });
       expect(created[0]!.data.pattern.gridKind).toBe(gridKind);
+    });
+
+    it("shows the powers of a plant over it, and nothing over a plant without any", () => {
+      const game = createGame(gridKind);
+      const { events, hand } = game.ui.cards;
+      const ask = <Intent extends keyof CardIntentMap>(
+        intent: Intent,
+        payload: CardIntentMap[Intent],
+      ) => {
+        events.emit(intent, payload);
+        game.frame();
+      };
+      // Deux cartes de suite coûtent plus que l'endurance d'un joueur.
+      game.session.send({
+        kind: "set-rules",
+        rules: { staminaCostsDisabled: true },
+      });
+      ask("card-creator:open", undefined);
+      ask("card-creator:family", { familyId: "flora" });
+      ask("card-creator:power", { powerId: POISON_POWER.id });
+      ask("card-creator:cell", { x: 2, y: 2 });
+      events.emit("card-creator:validate", undefined);
+      game.act();
+      const drawn = hand.get().cards.at(-1)!.data;
+      // La carte annonce déjà l'icône que la plante montrera.
+      expect(drawn.powerLegend.map(({ display }) => display)).toEqual([
+        POISON_POWER.behavior.display,
+      ]);
+
+      game.selectCard(STARTING_HAND[0]!);
+      game.clickCell(NEAR_SPAWN);
+      expect(game.plantCubes()).toBe(1);
+      expect(game.behaviorBadges()).toBe(0);
+
+      game.selectCard(drawn.id);
+      game.clickCell({ x: NEAR_SPAWN.x + 1, y: NEAR_SPAWN.y });
+      expect(game.plantCubes()).toBe(2);
+      expect(game.behaviorBadges()).toBe(1);
     });
 
     it("has no debug panel unless the game is launched with one", () => {

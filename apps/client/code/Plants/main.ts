@@ -68,4 +68,8 @@ export {
   createCellGrowthReader,
   effectiveReproductionPoints,
 } from "./Utilities/CellGrowth";
+export {
+  createBehaviorDisplayReader,
+  NO_BEHAVIOR_DISPLAYS,
+} from "./Utilities/BehaviorDisplays";
 export { LifecycleStateComponentType } from "./Components/LifecycleState.component";

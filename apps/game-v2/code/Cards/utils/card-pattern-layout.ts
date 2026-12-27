@@ -1,4 +1,5 @@
 import type { CardPatternViewData } from "@/client/code/Cards/Utilities/presentCard";
+import type { PowerMarkView } from "@/client/code/Cards/Utilities/presentPowerMarks";
 import { createMapDisplay } from "@/client/code/Core/Display/createMapDisplay";
 import {
   offsetsExtent,
@@ -27,6 +28,8 @@ export interface PatternAnnotationShape {
   readonly x: number;
   readonly y: number;
   readonly label: Message;
+  /** Pouvoirs à montrer par leur icône ; vide : c'est `label` qui s'affiche. */
+  readonly powers: ReadonlyArray<PowerMarkView>;
 }
 
 /** Le motif d'une carte, prêt à dessiner dans un SVG (unité : une case). */
@@ -76,9 +79,10 @@ export function layoutCardPattern(
         color: colors.get(`${offset.x}:${offset.y}`) ?? null,
       };
     }),
-    annotations: annotations.map(({ x, y, label }) => ({
+    annotations: annotations.map(({ x, y, label, powers }) => ({
       ...display.offsetVector({ x, y }),
       label,
+      powers,
     })),
   };
 }

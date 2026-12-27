@@ -15,6 +15,7 @@ import type {
   CellVisualState,
   MapRenderUpdate,
 } from "@/client/code/Map/Types/Render.type";
+import { BehaviorBadges } from "./BehaviorBadges";
 import { fixtureShape, lifeBarAltitude, plantSide } from "./CellShape";
 import { InstanceSlots } from "./InstanceSlots";
 import { LifeBars } from "./LifeBars";
@@ -29,10 +30,10 @@ interface Instances {
 /**
  * Ce qui vit sur la carte : un cube par plante, de la couleur de sa famille
  * et de la taille de sa pousse, sa barre de vie à la couleur de son équipe,
- * et un cône par fixture (petit pour un point de départ, grand pour un arbre
+ * au-dessus d'elle les pastilles des comportements qu'elle porte, et un cône par fixture (petit pour un point de départ, grand pour un arbre
  * sacré, clair tant que personne ne le tient).
  *
- * Trois maillages instanciés pour toute la carte. Une mise à jour ne réécrit
+ * Quatre maillages instanciés pour toute la carte. Une mise à jour ne réécrit
  * que les cases qu'elle nomme ; rien n'est lu du monde ECS.
  */
 export class CellsRenderer {
@@ -40,6 +41,8 @@ export class CellsRenderer {
   private readonly plants: Instances;
   private readonly fixtures: Instances;
   private readonly bars: LifeBars;
+  /** Les pastilles des comportements ; la vue leur donne leurs icônes. */
+  readonly badges: BehaviorBadges;
   private readonly barSlots = new InstanceSlots();
   private readonly matrix = new Matrix4();
   private readonly color = new Color();
@@ -66,8 +69,14 @@ export class CellsRenderer {
       capacity,
     );
     this.bars = new LifeBars(capacity, display.cellSize);
+    this.badges = new BehaviorBadges(display.cellSize);
     const group = new Group();
-    group.add(this.plants.mesh, this.fixtures.mesh, this.bars.object);
+    group.add(
+      this.plants.mesh,
+      this.fixtures.mesh,
+      this.bars.object,
+      this.badges.object,
+    );
     this.object = group;
   }
 
@@ -103,6 +112,7 @@ export class CellsRenderer {
       mesh.dispose();
     }
     this.bars.destroy();
+    this.badges.destroy();
   }
 
   private clear(): void {
@@ -112,6 +122,7 @@ export class CellsRenderer {
     }
     this.barSlots.clear();
     this.bars.count = 0;
+    this.badges.clear();
   }
 
   /** Réécrit une case : ce qui y était s'en va, ce qui y vit s'y pose. */
@@ -122,7 +133,10 @@ export class CellsRenderer {
     for (const instances of [this.plants, this.fixtures]) {
       if (!cell.alive || instances !== target) this.release(instances, index);
     }
-    if (!cell.alive || cell.kind !== "plant") this.releaseBar(index);
+    if (!cell.alive || cell.kind !== "plant") {
+      this.releaseBar(index);
+      this.badges.release(index);
+    }
     if (!cell.alive) return index;
 
     const center = this.display.cellCenter(cell.x, cell.y);
@@ -137,17 +151,19 @@ export class CellsRenderer {
           ? (cell.teamColor ?? cell.essenceColor)
           : cell.essenceColor,
       );
+      const barAnchor = {
+        x: center.x,
+        y: lifeBarAltitude(cellSize, cell.growthRatio),
+        z: center.y,
+      };
       this.bars.write(
         this.barSlots.acquire(index),
-        {
-          x: center.x,
-          y: lifeBarAltitude(cellSize, cell.growthRatio),
-          z: center.y,
-        },
+        barAnchor,
         cell.lifeRatio,
         cell.teamColor ?? LIFE_BAR_NEUTRAL_COLOR,
       );
       this.bars.count = this.barSlots.count;
+      this.badges.write(index, barAnchor, cell.behaviorDisplays);
     } else {
       const { radius, height } = fixtureShape(cell.kind, cellSize);
       this.matrix

@@ -377,6 +377,7 @@ describe("presentCardCreator", () => {
         color: mushroom.assignableEssences[0]!.color,
         assigned: true,
         powerGlyphs: "",
+        powers: [],
       },
     ]);
     expect(view).toMatchObject({
@@ -453,6 +454,7 @@ describe("presentCardCreator", () => {
         POISON_POWER.label,
       ),
       glyph: POISON_POWER.glyph,
+      display: POISON_POWER.behavior.display,
       rulesText: contentMessage(
         `powers.${POISON_POWER.id}.rulesText`,
         POISON_POWER.rulesText,
@@ -466,6 +468,7 @@ describe("presentCardCreator", () => {
         color: catalog.getFamily("mushroom")!.essence.color,
         assigned: false,
         powerGlyphs: "",
+        powers: [],
       },
       {
         x: 1,
@@ -473,6 +476,13 @@ describe("presentCardCreator", () => {
         color: catalog.getFamily("flora")!.essence.color,
         assigned: false,
         powerGlyphs: EXPLOSIVE_POWER.glyph + POISON_POWER.glyph,
+        powers: [EXPLOSIVE_POWER, POISON_POWER].map(
+          ({ id, label, behavior }) => ({
+            id,
+            label: contentMessage(`powers.${id}.label`, label),
+            display: behavior.display,
+          }),
+        ),
       },
     ]);
 

@@ -55,6 +55,7 @@ mêmes valeurs courantes que le serveur, sans que ces modificateurs voyagent.
 | `installPlantsState(runtime, options)`                                               | catalogues, équilibrage, source des modificateurs innés ; requiert Attributes                           |
 | `plantCellReplicaComponents`, `plantCellBehaviors`                                   | ce que Plants apporte à une cellule reçue de l'autorité                                                 |
 | `createCellGrowthReader`, `effectiveReproductionPoints`                              | où en est la pousse d'une cellule : rendu et calques de debug de Map                                    |
+| `createBehaviorDisplayReader`                                                        | ce que montrent les comportements portés par une cellule (icône et couleur) : rendu de Map              |
 | `EssenceRefComponentType`, `BehaviorSetComponentType`, `LifecycleStateComponentType` | clés de composants, lues par Map                                                                        |
 | `EssenceCatalogResource`, `BehaviorCatalogResource`, `PlantsBalanceResource`         | clés de ressources, lues par Map et Cards                                                               |
 | `createBehaviorCatalog`, `createEssenceCatalog`, `toBehaviorInstance`                | réexportés de `apps/shared/content/` ; hors de Plants, servent aux tests qui montent un monde à la main |

@@ -20,3 +20,5 @@ export const NEUTRAL_FIXTURE_COLOR = 0xf2ead3;
 export const LIFE_BAR_TRACK_COLOR = 0x0a1013;
 /** Barre de vie d'une plante sans équipe. */
 export const LIFE_BAR_NEUTRAL_COLOR = 0xcbd5e1;
+/** Icône d'une pastille de comportement ; le disque a sa propre couleur. */
+export const BEHAVIOR_BADGE_INK_COLOR = 0xffffff;

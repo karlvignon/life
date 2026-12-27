@@ -1,3 +1,5 @@
+import type { BehaviorDisplay } from "@/shared/content/behaviorDisplay";
+import { NO_BEHAVIOR_DISPLAYS } from "../../Plants/main";
 import {
   DEAD_CELL_COLOR,
   type CellVisualKind,
@@ -28,6 +30,7 @@ export function livingCellVisualState(
     essenceColor: fillColor,
     teamColor: null,
   },
+  behaviorDisplays: ReadonlyArray<BehaviorDisplay> = NO_BEHAVIOR_DISPLAYS,
 ): CellVisualState {
   return {
     x,
@@ -40,6 +43,7 @@ export function livingCellVisualState(
     kind: identity.kind,
     essenceColor: identity.essenceColor,
     teamColor: identity.teamColor,
+    behaviorDisplays,
   };
 }
 
@@ -55,6 +59,7 @@ export function deadCellVisualState(x: number, y: number): CellVisualState {
     kind: "plant",
     essenceColor: DEAD_CELL_COLOR,
     teamColor: null,
+    behaviorDisplays: NO_BEHAVIOR_DISPLAYS,
   };
 }
 

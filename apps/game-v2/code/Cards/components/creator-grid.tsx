@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { CardCreatorViewData } from "@/client/code/Cards/Utilities/presentCardCreator";
 import { useTranslate } from "@/game-v2/code/Core/hooks/use-translate";
 import { toCssColor } from "@/game-v2/code/Core/utils/css-color";
+import { BehaviorIconRow } from "@/game-v2/code/Plants/view";
 import { cn } from "@/game-v2/code/ui/lib/utils";
 import { layoutCreatorGrid } from "../utils/creator-grid-layout";
 
@@ -63,19 +64,14 @@ export function CreatorGrid({
               className="pointer-events-none fill-white/85"
             />
           )}
-          {cell?.powerGlyphs && (
-            <text
+          {cell && cell.powers.length > 0 && (
+            <BehaviorIconRow
+              displays={cell.powers.map(({ display }) => display)}
               x={centerX}
-              y={centerY + 0.2}
-              textAnchor="middle"
-              dominantBaseline="central"
-              fontSize={0.34}
-              fontWeight={800}
-              strokeWidth={0.09}
-              className="pointer-events-none fill-warning stroke-background font-mono [paint-order:stroke]"
-            >
-              {cell.powerGlyphs}
-            </text>
+              y={centerY + 0.18}
+              size={0.42}
+              maximumWidth={0.84}
+            />
           )}
         </g>
       ))}

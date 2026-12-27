@@ -4,6 +4,7 @@ import type { GameRuntime } from "@/client/code/Core/Runtime/GameRuntime";
 import type { GameSession } from "@/client/code/Net/main";
 import { DomPlatform } from "../Core/Infrastructure/DomPlatform";
 import { ThreeStage } from "../Core/view";
+import type { BehaviorIconMarkup } from "../Map/view";
 import { registerGamePresentation } from "./registerGamePresentation";
 import type { GameUi } from "./Types/GameUi.type";
 
@@ -18,6 +19,8 @@ export interface GameOptions {
    * l'erreur remonte au navigateur.
    */
   readonly onCrash?: (error: unknown) => void;
+  /** Dessin des icônes des comportements, que la scène pose sur les plantes. */
+  readonly behaviorIcons?: BehaviorIconMarkup;
 }
 
 /**
@@ -83,6 +86,7 @@ export class Game {
       this.stage,
       this.platform.ui,
       this.client.config,
+      this.options.behaviorIcons,
     );
     this.resizeObserver = new ResizeObserver(() =>
       this.stage.resize(host.clientWidth, host.clientHeight),

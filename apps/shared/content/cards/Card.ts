@@ -135,7 +135,7 @@ function freezePatternAnnotations(
   bounds: Readonly<{ width: number; height: number }>,
 ): ReadonlyArray<CardPatternAnnotation> {
   return Object.freeze(
-    annotations.map(({ x, y, label }) => {
+    annotations.map(({ x, y, label, powerIds }) => {
       if (
         !Number.isSafeInteger(x) ||
         !Number.isSafeInteger(y) ||
@@ -151,7 +151,12 @@ function freezePatternAnnotations(
       if (!label.trim()) {
         throw new RangeError("card pattern annotation label must not be empty");
       }
-      return Object.freeze({ x, y, label });
+      return Object.freeze({
+        x,
+        y,
+        label,
+        ...(powerIds && { powerIds: Object.freeze([...powerIds]) }),
+      });
     }),
   );
 }

@@ -54,7 +54,12 @@ const startCard = (familyId: string): CardDefinition => ({
 
 const bloomCell = (x: number, y: number, powers: typeof BLOOM_ROW) => ({
   cell: { x, y, behaviors: powers.map(({ behavior }) => behavior) },
-  annotation: { x, y, label: powers.map(({ glyph }) => glyph).join("") },
+  annotation: {
+    x,
+    y,
+    label: powers.map(({ glyph }) => glyph).join(""),
+    powerIds: powers.map(({ id }) => id),
+  },
 });
 const BLOOM_ROW = [DUPLICATION_POWER, POISON_POWER];
 /** Une rangée de trois fleurs à deux pouvoirs, une fleur à un seul dessous. */

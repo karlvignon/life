@@ -1,5 +1,9 @@
 import { isCellAttributeId } from "./attributes";
 import {
+  validateBehaviorDisplay,
+  type BehaviorDisplay,
+} from "./behaviorDisplay";
+import {
   validateEffectDefinitions,
   validateEffectTarget,
   type EffectDefinition,
@@ -51,6 +55,11 @@ export interface BehaviorDefinitionBase {
    * `INFINITE_INHERITANCE` pour toujours, `NO_INHERITANCE` pour jamais.
    */
   readonly inheritableScore: number;
+  /**
+   * Ce que le joueur en voit sur la plante qui le porte. Sans lui, le
+   * comportement ne se montre pas. Aucune règle ne le lit.
+   */
+  readonly display?: BehaviorDisplay;
 }
 
 // ---------------------------------------------------------------- evolution
@@ -387,6 +396,7 @@ export function validateBehaviorDefinition(
   ) {
     throw new RangeError("invalid behavior inheritance score");
   }
+  if (definition.display) validateBehaviorDisplay(definition.display);
   switch (definition.kind) {
     case "evolution.life-like":
       validateNeighborCounts(definition.birthNeighborCounts, shape);

@@ -14,19 +14,20 @@ avant les autres vues ; elle rend ce que l'interface de la carte lit
 
 ## Ce qui est montré
 
-| Quoi                                  | Où                                  | D'après                                                         |
-| ------------------------------------- | ----------------------------------- | --------------------------------------------------------------- |
-| une dalle par case                    | `Rendering/Ground.renderer.ts`      | `CellGridResource`, `MapDisplay`                                |
-| dalles à portée de semis, éclairées   | `Rendering/Ground.renderer.ts`      | `SeedRangeExtractionResource` (`freeCells` et `occupiedCells`)  |
-| dalle survolée, teintée               | `Rendering/Ground.renderer.ts`      | `HoveredGridCellResource`                                       |
-| un cube par plante, sa barre de vie   | `Rendering/Cells.renderer.ts`       | `MapExtractionResource` (`kind`, `essenceColor`, `growthRatio`) |
-| un cône par fixture                   | `Rendering/Cells.renderer.ts`       | `MapExtractionResource` (`kind`, `teamColor`)                   |
-| trois petites sphères par spore       | `Rendering/Spores.renderer.ts`      | `SporesExtractionResource`                                      |
-| anneau, mât et gemme du waypoint      | `Rendering/Waypoint.renderer.ts`    | `WaypointExtractionResource`                                    |
-| place de la caméra, centre des ombres | `Systems/MapCameraRender.system.ts` | `MapCameraResource`, `MapOrbitResource` (`orbitPose`)           |
-| infos de la case survolée             | `components/tile-info-panel.tsx`    | `TileInfoExtractionResource`, publiée dans `MapUi.tileInfo`     |
-| score de reproductibilité des plantes | `Rendering/ScoreLabels.ts`          | `MapDebugOverlaysResource` (réglage de debug)                   |
-| éclat des dalles réécrites            | `Rendering/Ground.renderer.ts`      | ce que `Cells.renderer` vient de réécrire (réglage de debug)    |
+| Quoi                                   | Où                                  | D'après                                                         |
+| -------------------------------------- | ----------------------------------- | --------------------------------------------------------------- |
+| une dalle par case                     | `Rendering/Ground.renderer.ts`      | `CellGridResource`, `MapDisplay`                                |
+| dalles à portée de semis, éclairées    | `Rendering/Ground.renderer.ts`      | `SeedRangeExtractionResource` (`freeCells` et `occupiedCells`)  |
+| dalle survolée, teintée                | `Rendering/Ground.renderer.ts`      | `HoveredGridCellResource`                                       |
+| un cube par plante, sa barre de vie    | `Rendering/Cells.renderer.ts`       | `MapExtractionResource` (`kind`, `essenceColor`, `growthRatio`) |
+| pastilles des comportements, au-dessus | `Rendering/BehaviorBadges.ts`       | `MapExtractionResource` (`behaviorDisplays`)                    |
+| un cône par fixture                    | `Rendering/Cells.renderer.ts`       | `MapExtractionResource` (`kind`, `teamColor`)                   |
+| trois petites sphères par spore        | `Rendering/Spores.renderer.ts`      | `SporesExtractionResource`                                      |
+| anneau, mât et gemme du waypoint       | `Rendering/Waypoint.renderer.ts`    | `WaypointExtractionResource`                                    |
+| place de la caméra, centre des ombres  | `Systems/MapCameraRender.system.ts` | `MapCameraResource`, `MapOrbitResource` (`orbitPose`)           |
+| infos de la case survolée              | `components/tile-info-panel.tsx`    | `TileInfoExtractionResource`, publiée dans `MapUi.tileInfo`     |
+| score de reproductibilité des plantes  | `Rendering/ScoreLabels.ts`          | `MapDebugOverlaysResource` (réglage de debug)                   |
+| éclat des dalles réécrites             | `Rendering/Ground.renderer.ts`      | ce que `Cells.renderer` vient de réécrire (réglage de debug)    |
 
 Un cube a la couleur de l'essence de sa plante et la taille de sa pousse ; sa
 barre de vie, face à la caméra, a la couleur de son équipe. Un cône a la
@@ -34,6 +35,23 @@ couleur de l'équipe qui tient la fixture, clair tant que personne ne la
 tient : petit pour un point de départ, grand pour un arbre sacré. Les tailles
 sont des parts de la taille d'une case (`Rendering/CellShape.ts`), les
 couleurs du décor sont dans `Rendering/MapPalette.ts`.
+
+## Pastilles des comportements
+
+Au-dessus de la barre de vie, une pastille par comportement que la plante
+porte et qui se montre : aujourd'hui, les pouvoirs de carte. Icône et couleur
+sont déclarées par le comportement (`display`,
+`apps/shared/content/behaviorDisplay.ts`) ; le dessin de l'icône vient de
+Plants (`code/Plants/`).
+
+- La ligne est placée depuis la barre dans le plan de l'écran : elle reste
+  au-dessus sous tous les angles. Elle tient dans sa case, quitte à
+  rétrécir, et montre `MAXIMUM_BEHAVIOR_BADGES` pastilles au plus
+  (`Rendering/CellShape.ts`).
+- Les icônes sont dans une seule texture (`Rendering/BehaviorIconAtlas.ts`),
+  dessinée au lancement de la partie depuis leur SVG en texte, que
+  `main.tsx` remet au jeu : la scène ne connaît ni React ni Lucide. Le jeu ne
+  les attend pas ; d'ici là, les pastilles n'ont que leur couleur.
 
 ## Overlays de diagnostic
 

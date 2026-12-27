@@ -15,6 +15,11 @@ export interface CardPatternAnnotation {
   readonly x: number;
   readonly y: number;
   readonly label: string;
+  /**
+   * Pouvoirs que porte la case, quand c'est ce que le repère signale : un
+   * affichage peut alors montrer leurs icônes au lieu du texte.
+   */
+  readonly powerIds?: ReadonlyArray<string>;
 }
 
 export interface EssenceCatalogEntry {

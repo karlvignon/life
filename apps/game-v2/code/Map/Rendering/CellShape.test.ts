@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  BEHAVIOR_BADGE_RISE,
+  BEHAVIOR_BADGE_SIZE,
+  behaviorBadgePlaces,
+  behaviorBadgeScale,
   fixtureShape,
   LIFE_BAR_HEIGHT,
+  MAXIMUM_BEHAVIOR_BADGES,
   lifeBarAltitude,
   plantSide,
   SCORE_GLYPH_HEIGHT,
@@ -154,5 +159,39 @@ describe("score labels", () => {
 
   it("treat an empty score as a single character", () => {
     expect(scoreLabelScale(0)).toBe(scoreLabelScale(1));
+  });
+});
+
+describe("behavior badges", () => {
+  const counts = Array.from(
+    { length: MAXIMUM_BEHAVIOR_BADGES },
+    (_, index) => index + 1,
+  );
+
+  it("stand above the life bar, without touching it", () => {
+    expect(BEHAVIOR_BADGE_RISE - BEHAVIOR_BADGE_SIZE / 2).toBeGreaterThan(
+      LIFE_BAR_HEIGHT / 2,
+    );
+  });
+
+  it.each(counts)(
+    "keep a row of %i centred on its cell and inside it",
+    (count) => {
+      const places = behaviorBadgePlaces(count);
+      const size = BEHAVIOR_BADGE_SIZE * behaviorBadgeScale(count);
+
+      expect(places).toHaveLength(count);
+      expect(places.reduce((sum, place) => sum + place, 0)).toBeCloseTo(0);
+      for (let rank = 1; rank < count; rank += 1) {
+        expect(places[rank]! - places[rank - 1]!).toBeGreaterThan(size);
+      }
+      expect(places[count - 1]! - places[0]! + size).toBeLessThanOrEqual(1);
+    },
+  );
+
+  it("only shrink when they no longer fit", () => {
+    expect(behaviorBadgeScale(0)).toBe(1);
+    expect(behaviorBadgeScale(1)).toBe(1);
+    expect(behaviorBadgeScale(MAXIMUM_BEHAVIOR_BADGES)).toBeLessThan(1);
   });
 });

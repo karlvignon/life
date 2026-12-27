@@ -34,6 +34,7 @@ import {
   DevSettingsResource,
 } from "../../Core/Contracts/DevSettings.contract";
 import { World } from "../../Core/ECS/World";
+import { POISON_POWER } from "@/shared/content/cards/CardPower";
 import { GridPositionComponentType } from "../../Core/Contracts/Cell.contract";
 import { LivingCellTag } from "../../Core/Contracts/Cell.contract";
 import { MapExtractionResource } from "../Resources/MapExtraction.resource";
@@ -64,7 +65,7 @@ function setup(width = 4, height = 4) {
   installAttributeState(world);
   installMapResources(world, width, height);
   // L'extraction lit la vie maximale courante : il lui faut les catalogues.
-  const behaviors = createBehaviorCatalog();
+  const behaviors = createBehaviorCatalog([POISON_POWER.behavior]);
   world.resources.add(BehaviorCatalogResource, behaviors);
   world.resources.add(EssenceCatalogResource, createEssenceCatalog(behaviors));
   world.resources.add(
@@ -149,6 +150,23 @@ describe("the cells of the map and their extraction", () => {
     expect([...world.query(LivingCellTag)]).toHaveLength(0);
   });
 
+  it("tells what the behaviors of a cell show", () => {
+    const { world, scheduler } = setup();
+    const poisoned = [
+      ...CELL.behaviors,
+      { behaviorId: POISON_POWER.behavior.id, inheritanceRemaining: 0 },
+    ];
+    spawnCell(world, { ...CELL, behaviors: poisoned });
+    spawnCell(world, { ...CELL, x: 2, lifeId: "life:2" });
+    scheduler.run(world);
+
+    const displaysAt = (x: number) =>
+      pendingCells(world).find((cell) => cell.x === x)?.behaviorDisplays;
+    expect(displaysAt(1)).toEqual([POISON_POWER.behavior.display]);
+    // Le semis à l'aveugle ne se montre pas.
+    expect(displaysAt(2)).toEqual([]);
+  });
+
   it("extracts a full visual update first, then only deltas", () => {
     const { world, scheduler } = setup();
     const extraction = world.resources.get(MapExtractionResource);
@@ -177,6 +195,7 @@ describe("the cells of the map and their extraction", () => {
             kind: "plant",
             essenceColor: floraColor,
             teamColor: null,
+            behaviorDisplays: [],
           },
         ],
       },
@@ -206,6 +225,7 @@ describe("the cells of the map and their extraction", () => {
       kind: "plant",
       essenceColor: floraColor,
       teamColor: null,
+      behaviorDisplays: [],
     });
     expect(delta?.changedCells).toContainEqual(
       expect.objectContaining({ x: 1, y: 1, alive: false }),

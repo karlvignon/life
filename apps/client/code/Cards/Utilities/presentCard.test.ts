@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { POISON_POWER } from "@/shared/content/cards/CardPower";
+import { HEAL_POWER, POISON_POWER } from "@/shared/content/cards/CardPower";
+import { CardFactory } from "@/shared/content/cards/CardFactory";
+import { cardPattern } from "@/shared/content/cards/CardPattern";
 import { createCustomCard } from "@/shared/content/cards/CustomCard";
 import { POISON_FLORA_CARD } from "@/shared/content/cards/Flora/poison-flora.card";
 import { HIGH_LIFE_CELL_CARD } from "@/shared/content/cards/HighLife/cell.card";
@@ -49,6 +51,45 @@ describe("transformToCardViewData", () => {
     expect(
       view.pattern.annotations.map(({ label }) => translate(label)),
     ).toEqual([POISON_POWER.glyph]);
+  });
+
+  it("shows the powers of each cell, and each of them once in the legend", () => {
+    const view = transformToCardViewData(
+      new CardFactory(catalog.families, createEssenceCatalog()).create({
+        id: "custom:powers",
+        familyId: "flora",
+        label: "Custom 3",
+        patterns: {
+          square: {
+            ...cardPattern("x=3;y=1;cells=111"),
+            annotations: [
+              { x: 0, y: 0, label: "P", powerIds: [POISON_POWER.id] },
+              { x: 1, y: 0, label: "P", powerIds: [POISON_POWER.id] },
+              { x: 2, y: 0, label: "H", powerIds: [HEAL_POWER.id] },
+            ],
+          },
+        },
+      }),
+    );
+    const [poison, heal] = [POISON_POWER, HEAL_POWER].map(
+      ({ id, label, behavior }) => ({
+        id,
+        label: contentMessage(`powers.${id}.label`, label),
+        display: behavior.display,
+      }),
+    );
+
+    expect(view.pattern.annotations.map(({ powers }) => powers)).toEqual([
+      [poison],
+      [poison],
+      [heal],
+    ]);
+    expect(view.powerLegend).toEqual([poison, heal]);
+    // Une carte sans repère n'a rien à légender.
+    expect(
+      transformToCardViewData(catalog.getCard(POISON_FLORA_CARD.id)!)
+        .powerLegend,
+    ).toEqual([]);
   });
 
   it("names the essences a card assigns to its cells", () => {

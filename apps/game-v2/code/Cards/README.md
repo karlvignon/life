@@ -27,6 +27,10 @@ que le joueur demande.
   `ViewStore`, et dessine l'aperçu. La main n'est
   republiée que si elle, la sélection ou les touches ont changé ; ses cartes
   ne sont recalculées que si la main a changé.
+- **Un pouvoir se montre par son icône** (`code/Plants/`), la même que sur la
+  plante posée : liste du créateur, cellules dessinées, motif et légende
+  d'une carte. La légende remplace alors le texte de règle, qui dit la même
+  chose en lettres pour le client Pixi.
 - **Le motif se dessine par `MapDisplay`**, comme la carte : chaque case du
   cadre est là où son décalage la mène, avec la forme de la grille. Aucune
   géométrie de case n'est écrite ici, ni pour le SVG ni pour la scène.

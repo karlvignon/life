@@ -1,4 +1,5 @@
 import type { WeatherOverride, WeatherValues } from "@/shared/content/weather";
+import type { BehaviorCardView } from "../../Cards/main";
 import {
   MAX_OVERRIDE_DEGREES,
   MAX_OVERRIDE_WIND_STRENGTH,
@@ -20,6 +21,12 @@ export interface DevUISliderView {
 export interface DevUIViewData {
   /** Faux : le panneau est replié sous son en-tête. */
   readonly open: boolean;
+  /** Idem, pour la liste des behaviors. */
+  readonly behaviorsOpen: boolean;
+  /** Capacité des cartes behavior que le panneau donne. */
+  readonly behaviorCapacity: number;
+  /** Les cartes behavior du jeu : elles ne changent pas en cours de partie. */
+  readonly behaviors: ReadonlyArray<BehaviorCardView>;
   readonly fps: number;
   readonly averageRenderTimeMs: number;
   readonly speed: DevUISliderView;
@@ -33,6 +40,9 @@ export interface DevUIViewData {
 
 export interface DevUISources {
   readonly open: boolean;
+  readonly behaviorsOpen: boolean;
+  readonly behaviorCapacity: number;
+  readonly behaviors: ReadonlyArray<BehaviorCardView>;
   readonly fps: number;
   readonly averageRenderTimeMs: number;
   readonly speed: {
@@ -62,6 +72,9 @@ export function presentDevUI(sources: DevUISources): DevUIViewData {
   );
   return Object.freeze({
     open: sources.open,
+    behaviorsOpen: sources.behaviorsOpen,
+    behaviorCapacity: sources.behaviorCapacity,
+    behaviors: sources.behaviors,
     fps: sources.fps,
     averageRenderTimeMs: sources.averageRenderTimeMs,
     speed: {

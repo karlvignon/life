@@ -14,8 +14,14 @@ export interface CardsState {
    * client : le catalogue de la partie s'en déduit.
    */
   created: CustomCardDraft[];
+  /** Exemplaires de cartes behavior déjà donnés : le numéro du dernier. */
+  copies: number;
 }
 
 export function createCards(rules: Partial<CardRules> = {}): CardsState {
-  return { rules: { staminaCostsDisabled: false, ...rules }, created: [] };
+  return {
+    rules: { staminaCostsDisabled: false, ...rules },
+    created: [],
+    copies: 0,
+  };
 }

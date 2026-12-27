@@ -31,6 +31,8 @@ const MESSAGES: Readonly<Record<ErrorCode, Message>> = Object.freeze({
   CARD_OVER_BUDGET: message("cards:playRejection.cardOverBudget"),
   CARD_ID_TAKEN: message("cards:playRejection.cardIdTaken"),
   CARD_INVALID: message("cards:playRejection.cardInvalid"),
+  CARD_NOT_BEHAVIOR: message("cards:playRejection.cardNotBehavior"),
+  CARD_CAPACITY_INVALID: message("cards:playRejection.cardCapacityInvalid"),
   CARD_LOCKED: message("cards:playRejection.cardLocked"),
   MATCH_ENDED: message("cards:playRejection.matchEnded"),
 });

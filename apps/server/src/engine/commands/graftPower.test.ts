@@ -8,16 +8,27 @@ import {
   POISON_DAMAGE,
   POISON_POWER,
   SILENCER_POWER,
+  THORNBURST_DAMAGE,
+  THORNBURST_POWER,
   VITALITY_POWER,
   type CardPowerDefinition,
 } from "@/shared/content/cards/CardPower";
+import { LOOT_CAPACITY_ODDS } from "@/shared/content/loots";
+import { cardCopyId } from "@/shared/content/cards/CardCopy";
 import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
 import { GRID_KINDS } from "@/shared/content/map/mapGrid";
 import { NEUTRAL_PLAYER_ID } from "@/shared/content/players";
 import { RED_TEAM_ID } from "@/shared/content/roster";
 import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
 import { currentAttribute, currentTileAttribute } from "../attributes/current";
-import { cellAt, removeCell, type CellSeed } from "../board/board";
+import {
+  cellAt,
+  gridOf,
+  heritageOf,
+  indexOf,
+  removeCell,
+  type CellSeed,
+} from "../board/board";
 import { matchContent } from "../content";
 import type { GameEngine } from "../engine";
 import {
@@ -102,12 +113,15 @@ describe.each(GRID_KINDS)("a behavior card on a %s grid", (kind) => {
     // La même plante, avec un pouvoir de plus : rien n'est né.
     expect(cellAt(engine.state.board, TARGET.x, TARGET.y)).toBe(cell);
     expect(engine.state.board.cells.size).toBe(1);
-    expect(cell.behaviors).toEqual([
+    const given = [
       {
         behaviorId: power.behavior.id,
         inheritanceRemaining: power.behavior.inheritableScore,
       },
-    ]);
+    ];
+    // Un pouvoir qui se perd en servant a déjà servi : il reste transmissible.
+    expect(cell.behaviors).toEqual(power.behavior.removeOnCast ? [] : given);
+    expect(heritageOf(cell)).toEqual(given);
     expect(touchedCells.size).toBe(1);
     expect(player.stamina).toBe(before - CARD_COST.power);
     expect(player.hand).not.toContain(cardOf(power));
@@ -196,6 +210,112 @@ describe("the target of a behavior card", () => {
     expect(stepWithoutCycle(engine, [graft(POISON_POWER)]).rejections).toEqual(
       [],
     );
+  });
+});
+
+describe.each(GRID_KINDS)("the capacity of a card on a %s grid", (kind) => {
+  const CAPACITIES = LOOT_CAPACITY_ODDS.map(({ capacity }) => capacity);
+  const modelId = cardOf(POISON_POWER);
+
+  /** Une partie où le joueur tient une carte Poison de cette capacité. */
+  function holding(capacity: number, options: TestMatchOptions = {}) {
+    const cardId = cardCopyId({ modelId, capacity, number: 1 });
+    const engine = createTestEngine({
+      size: 9,
+      initialHand: [cardId],
+      map: { gridKind: kind },
+      ...options,
+    });
+    engine.state.players.get(BLUE_PLAYER)!.stamina = CARD_COST.power * capacity;
+    const play: Command = {
+      type: "playCard",
+      playerId: BLUE_PLAYER,
+      commandId: "c1",
+      cardId,
+      x: 4,
+      y: 4,
+    };
+    return { engine, play };
+  }
+  const everywhere = Array.from({ length: 81 }, (_, index) => ({
+    x: index % 9,
+    y: Math.floor(index / 9),
+  }));
+  const poisoned = (engine: GameEngine) =>
+    everywhere.filter((at) =>
+      cellAt(engine.state.board, at.x, at.y)?.behaviors.some(
+        ({ behaviorId }) => behaviorId === POISON_POWER.behavior.id,
+      ),
+    );
+
+  it.each(CAPACITIES)("is how far it reaches: %i", (capacity) => {
+    const { engine, play } = holding(capacity);
+    spawnCells(
+      engine,
+      everywhere.map((at) => ({ ...at, essenceId: "flora" })),
+    );
+    const grid = gridOf(engine.state.board);
+
+    const { rejections, touchedCells } = stepWithoutCycle(engine, [play]);
+
+    expect(rejections).toEqual([]);
+    const zone = everywhere.filter(
+      (at) => grid.distance(at, play as { x: number; y: number }) < capacity,
+    );
+    expect(poisoned(engine)).toEqual(zone);
+    for (const { x, y } of zone) {
+      expect(touchedCells).toContain(indexOf(engine.state.board, x, y));
+    }
+    // Un pouvoir payé par point de capacité.
+    expect(engine.state.players.get(BLUE_PLAYER)!.stamina).toBe(0);
+    expect(engine.state.players.get(BLUE_PLAYER)!.hand).toEqual([]);
+  });
+
+  it("reaches around an empty tile, and leaves alone what cannot take it", () => {
+    const { engine, play } = holding(2);
+    const [plant, tree] = spawnCells(engine, [
+      { x: 3, y: 4, essenceId: "flora" },
+      { x: 5, y: 4, essenceId: "tree" },
+    ]);
+
+    expect(stepWithoutCycle(engine, [play]).rejections).toEqual([]);
+
+    expect(poisoned(engine)).toEqual([{ x: plant!.x, y: plant!.y }]);
+    expect(tree!.behaviors).toEqual([]);
+  });
+
+  it("says why when nothing around can take the power", () => {
+    const { engine, play } = holding(2);
+    // Hors de portée : comme s'il n'y avait rien.
+    spawnCells(engine, [{ x: 7, y: 4, essenceId: "flora" }]);
+    stepWithoutCycle(engine);
+    expect(rejectionOf(engine, play)).toBe("TARGET_NO_CELL");
+
+    spawnCells(engine, [{ x: 5, y: 4, essenceId: "tree" }]);
+    stepWithoutCycle(engine);
+    expect(rejectionOf(engine, play)).toBe("TARGET_WRONG_FAMILY");
+
+    spawnCells(engine, [
+      {
+        x: 3,
+        y: 4,
+        essenceId: "flora",
+        behaviors: [
+          { behaviorId: POISON_POWER.behavior.id, inheritanceRemaining: 0 },
+        ],
+      },
+    ]);
+    stepWithoutCycle(engine);
+    expect(rejectionOf(engine, play)).toBe("TARGET_HAS_POWER");
+  });
+
+  it("is refused to a player who can only pay the power once", () => {
+    const { engine, play } = holding(2);
+    spawnCells(engine, [{ x: 4, y: 4, essenceId: "flora" }]);
+    stepWithoutCycle(engine);
+    engine.state.players.get(BLUE_PLAYER)!.stamina = CARD_COST.power * 2 - 1;
+
+    expect(rejectionOf(engine, play)).toBe("NOT_ENOUGH_STAMINA");
   });
 });
 
@@ -334,5 +454,113 @@ describe("the birth effects of a power given to a living cell", () => {
 
     expect(cellAt(engine.state.board, TARGET.x, TARGET.y)).toBeUndefined();
     expect(neighbor.life).toBe(before - EXPLOSIVE_DAMAGE);
+  });
+});
+
+describe("the appearance effects of a power given to a living cell", () => {
+  const BESIDE = { x: TARGET.x + 1, y: TARGET.y };
+
+  it.each([
+    ["an adult", 0],
+    ["a growing", 3],
+  ])("happen when the card is played on %s cell, and only once", (_, flora) => {
+    const engine = setup({ gameData: { growthCycles: { flora } } });
+    plant(engine, "flora");
+    const [neighbor] = spawnCells(engine, [BESIDE]);
+    stepWithoutCycle(engine);
+    const before = neighbor!.life;
+
+    stepWithoutCycle(engine, [graft(THORNBURST_POWER)]);
+    expect(neighbor!.life).toBe(before - THORNBURST_DAMAGE);
+
+    // Ni aux pas suivants, ni à la taille adulte.
+    for (let cycle = 0; cycle <= flora + 1; cycle += 1) stepOnce(engine);
+    expect(neighbor!.life).toBe(before - THORNBURST_DAMAGE);
+    expect(engine.state.plants.grafts).toEqual([]);
+  });
+
+  it.each([
+    ["an adult", 0],
+    ["a growing", 3],
+  ])("happen once for %s cell grafted the step it appears", (_, flora) => {
+    const engine = setup({ gameData: { growthCycles: { flora } } });
+    plant(engine, "flora");
+    const [neighbor] = spawnCells(engine, [BESIDE]);
+    const before = neighbor!.life;
+
+    stepWithoutCycle(engine, [graft(THORNBURST_POWER)]);
+    stepWithoutCycle(engine);
+
+    expect(neighbor!.life).toBe(before - THORNBURST_DAMAGE);
+  });
+
+  it("happen again when the same card is played on the cell that lost it", () => {
+    const engine = setup();
+    const cell = plant(engine, "flora");
+    const [neighbor] = spawnCells(engine, [BESIDE]);
+    const before = neighbor!.life;
+
+    for (const times of [1, 2]) {
+      const player = engine.state.players.get(BLUE_PLAYER)!;
+      player.hand = [cardOf(THORNBURST_POWER)];
+      const { rejections } = stepWithoutCycle(engine, [
+        graft(THORNBURST_POWER),
+      ]);
+
+      expect(rejections).toEqual([]);
+      expect(neighbor!.life).toBe(before - times * THORNBURST_DAMAGE);
+      expect(cell.behaviors).toEqual([]);
+      // Reçu deux fois, il ne se transmet qu'une fois.
+      expect(heritageOf(cell)).toHaveLength(1);
+    }
+  });
+
+  it("happen whatever other power the cell receives the same step", () => {
+    const engine = setup();
+    plant(engine, "flora");
+    const [neighbor] = spawnCells(engine, [BESIDE]);
+    stepWithoutCycle(engine);
+    const before = neighbor!.life;
+
+    stepWithoutCycle(engine, [
+      graft(EXPLOSIVE_POWER),
+      { ...graft(THORNBURST_POWER), commandId: "c2" } as Command,
+    ]);
+
+    expect(neighbor!.life).toBe(before - THORNBURST_DAMAGE);
+    expect(powersOn(engine)).toEqual([EXPLOSIVE_POWER.behavior.id]);
+  });
+
+  it("do not repeat when the cell later receives another power", () => {
+    const engine = setup();
+    plant(engine, "flora");
+    const [neighbor] = spawnCells(engine, [BESIDE]);
+    stepWithoutCycle(engine, [graft(THORNBURST_POWER)]);
+    const after = neighbor!.life;
+
+    stepWithoutCycle(engine, [graft(EXPLOSIVE_POWER)]);
+
+    expect(neighbor!.life).toBe(after);
+  });
+
+  it("start from every cell of the zone of a wider card", () => {
+    const cardId = cardCopyId({
+      modelId: cardOf(THORNBURST_POWER),
+      capacity: 2,
+      number: 1,
+    });
+    const engine = setup({ initialHand: [cardId] });
+    engine.state.players.get(BLUE_PLAYER)!.stamina = CARD_COST.power * 2;
+    plant(engine, "flora");
+    plant(engine, "flora", { y: TARGET.y + 1 });
+    const [neighbor] = spawnCells(engine, [BESIDE]);
+    stepWithoutCycle(engine);
+    const before = neighbor!.life;
+
+    stepWithoutCycle(engine, [
+      { ...graft(THORNBURST_POWER), cardId } as Command,
+    ]);
+
+    expect(neighbor!.life).toBe(before - 2 * THORNBURST_DAMAGE);
   });
 });

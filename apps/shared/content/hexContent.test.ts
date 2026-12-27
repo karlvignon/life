@@ -144,6 +144,7 @@ describe.each(GRID_KINDS)("content written for a %s grid", (gridKind) => {
     for (const powerId of [
       "poison",
       "explosive",
+      "thornburst",
       "vitality",
       "guardian",
       "silencer",

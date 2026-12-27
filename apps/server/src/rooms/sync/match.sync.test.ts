@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
-import { CARD_POWERS, SPORE_POWER } from "@/shared/content/cards/CardPower";
+import {
+  CARD_POWERS,
+  SPORE_POWER,
+  THORNBURST_POWER,
+} from "@/shared/content/cards/CardPower";
 import {
   SACRED_TREE_CAPTURE_BEHAVIOR,
   SACRED_TREE_CAPTURE_CYCLES,
@@ -305,6 +309,33 @@ describe("syncMatch", () => {
     // Bien moins qu'une seule cellule : le pas, et rien d'autre.
     expect(idleBytes).toBeLessThan(16);
     expect(readSchema(client.state, WIDTH)).toEqual(readEngine(engine.state));
+  });
+
+  it("drops from a cell the power it lost by using it", () => {
+    const { engine, schema, link, step } = setup();
+    const client = link.join();
+    const [cell] = spawnCells(engine, [
+      {
+        x: 7,
+        y: 7,
+        playerId: ADA,
+        behaviors: [toBehaviorInstance(THORNBURST_POWER.behavior)],
+      },
+    ]);
+    syncMatch(engine.state, schema);
+    link.flush();
+    const seen = () =>
+      readSchema(client.state, WIDTH).cells.find(
+        ({ lifeId }) => lifeId === cell!.lifeId,
+      )!.behaviors;
+    expect(seen()).toHaveLength(1);
+
+    // Sa naissance est déjà lue : seul le retrait signale encore la case.
+    engine.state.board.touched.clear();
+    step([], 0);
+
+    expect(seen()).toEqual([]);
+    expect(cell!.bequest).toHaveLength(1);
   });
 
   it("only rereads the cells a step touched", () => {

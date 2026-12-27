@@ -49,7 +49,7 @@ import type { Stage } from "@/game-v2/code/Core/view";
 import { LootsViewResource } from "@/game-v2/code/Loots/view";
 import { MapViewResource, plantSide } from "@/game-v2/code/Map/view";
 import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
-import { POISON_POWER } from "@/shared/content/cards/CardPower";
+import { cardPowersOf, POISON_POWER } from "@/shared/content/cards/CardPower";
 import { FLORA_CELL_CARD } from "@/shared/content/cards/Flora/cell.card";
 import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
 import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
@@ -652,6 +652,60 @@ describe.each(["square", "hex"] as const)(
       events.emit("panel:toggle", { open: true });
       game.frame();
       expect(settings.get().open).toBe(true);
+    });
+
+    it("gives behavior cards from the debug panel, and takes them back", () => {
+      const game = createGame(gridKind, WITH_DEV_TOOLS);
+      const { settings, events } = game.ui.devTools!;
+      const given = () =>
+        game.ui.cards.hand.get().cards.slice(STARTING_HAND.length);
+      const { behaviors } = settings.get();
+      expect(behaviors.map(({ power }) => power.id)).toEqual(
+        cardPowersOf(gridKind).map(({ id }) => id),
+      );
+      const { cardId } = behaviors.find(
+        ({ power }) => power.id === POISON_POWER.id,
+      )!;
+      events.emit("card-stamina-cost:toggle", { disabled: true });
+      events.emit("behaviors:capacity", { capacity: 2 });
+      events.emit("behavior:give", { cardId });
+      events.emit("behavior:give", { cardId });
+      events.emit("behavior:give", { cardId });
+      game.act();
+
+      expect(settings.get().behaviorCapacity).toBe(2);
+      expect(given()).toHaveLength(3);
+      for (const { data } of given()) {
+        expect(data.capacity).toBe(2);
+        expect(data.graft?.power.id).toBe(POISON_POWER.id);
+      }
+
+      const [removed, played, kept] = given().map(({ data }) => data.id);
+      events.emit("behavior:remove", { cardId: removed! });
+      game.act();
+      expect(given().map(({ data }) => data.id)).toEqual([played, kept]);
+
+      // Jouée à côté de la plante : la zone l'atteint, une seule carte part.
+      game.selectCard(FLORA_CELL_CARD.id);
+      game.clickCell(NEAR_SPAWN);
+      expect(game.behaviorBadges()).toBe(0);
+      game.selectCard(played!);
+      game.clickCell({ x: NEAR_SPAWN.x, y: NEAR_SPAWN.y - 1 });
+      expect(game.ui.cards.notice.get()).toBeNull();
+      expect(game.behaviorBadges()).toBe(1);
+      expect(given().map(({ data }) => data.id)).toEqual([kept]);
+    });
+
+    it("folds the behaviors apart from the settings", () => {
+      const game = createGame(gridKind, WITH_DEV_TOOLS);
+      const { settings, events } = game.ui.devTools!;
+
+      events.emit("behaviors:toggle", { open: false });
+      game.frame();
+      expect(settings.get()).toMatchObject({
+        open: true,
+        behaviorsOpen: false,
+      });
     });
 
     it("wakes the settings of the debug panel only when one of them changes", () => {

@@ -7,6 +7,7 @@ import {
   Sparkle,
   Sprout,
   VolumeX,
+  createLucideIcon,
   type LucideIcon,
 } from "lucide-react";
 import { flushSync } from "react-dom";
@@ -20,12 +21,27 @@ import { toCssColor } from "@/game-v2/code/Core/utils/css-color";
 import { cn } from "@/game-v2/code/ui/lib/utils";
 
 /**
+ * Couronne d'épines, une vers chaque voisine : Lucide n'en a pas, elle est
+ * tracée sur la même trame de 24.
+ */
+const Thorns = createLucideIcon("thorns", [
+  [
+    "path",
+    {
+      d: "M12 2L13.8 7.6L19.1 4.9L16.4 10.2L22 12L16.4 13.8L19.1 19.1L13.8 16.4L12 22L10.2 16.4L4.9 19.1L7.6 13.8L2 12L7.6 10.2L4.9 4.9L10.2 7.6Z",
+      key: "thorns",
+    },
+  ],
+]);
+
+/**
  * Le dessin de chaque icône que le contenu peut demander : le seul endroit
  * qui relie un nom du jeu à une icône de Lucide.
  */
 export const BEHAVIOR_ICONS = {
   skull: Skull,
   blast: Bomb,
+  thorns: Thorns,
   twins: Copy,
   heal: HeartPlus,
   vigor: Sprout,

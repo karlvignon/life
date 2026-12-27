@@ -11,6 +11,7 @@
 export const BEHAVIOR_ICON_IDS = [
   "skull",
   "blast",
+  "thorns",
   "twins",
   "heal",
   "vigor",

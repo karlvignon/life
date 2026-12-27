@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { CARD_POWERS } from "@/shared/content/cards/CardPower";
 import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
+import { LOOT_CAPACITY_ODDS } from "@/shared/content/loots";
+import { parseCardCopyId } from "@/shared/content/cards/CardCopy";
 import { FLORA_CELL_CARD } from "@/shared/content/cards/Flora/cell.card";
 import { BLUE_TEAM_ID } from "@/shared/content/roster";
 import { BLUE_PLAYER, createTestEngine, RED_PLAYER } from "../Testing/fixtures";
+import { matchContent } from "../content";
 import { drawIndex, lootPoolOf } from "./loots";
-import { addLoot, drawLoot } from "./pools";
+import { addLoot, drawCapacity, drawLoot, winLoot } from "./pools";
 
 const LOOT_IDS = LOOT_CARDS.map(({ id }) => id);
 const FAMILIES = [...new Set(CARD_POWERS.flatMap((power) => power.familyIds))];
@@ -81,15 +84,20 @@ describe("drawLoot", () => {
     expect(lootPoolOf(state.loots, BLUE_PLAYER)).toEqual([{ cardId }]);
   });
 
-  it("leaves in the pool a card the player already holds", () => {
+  it("gives a behavior card again to a player who already holds one", () => {
     const { state } = createTestEngine();
-    const [held, free] = LOOT_IDS as [string, string];
-    state.players.get(BLUE_PLAYER)!.hand = [held];
-    state.loots.pools.set(BLUE_PLAYER, [{ cardId: held }, { cardId: free }]);
+    const cardId = LOOT_IDS[0]!;
+    const player = state.players.get(BLUE_PLAYER)!;
+    player.hand = [];
+    state.loots.pools.set(BLUE_PLAYER, [{ cardId }, { cardId }]);
 
-    expect(drawLoot(state, BLUE_PLAYER, FAMILIES)).toEqual({ cardId: free });
-    expect(drawLoot(state, BLUE_PLAYER, FAMILIES)).toBeNull();
-    expect(lootPoolOf(state.loots, BLUE_PLAYER)).toEqual([{ cardId: held }]);
+    const won = [1, 2].map(() =>
+      winLoot(state, player, drawLoot(state, BLUE_PLAYER, FAMILIES)!),
+    );
+
+    expect(new Set(won).size).toBe(2);
+    expect(player.hand).toEqual(won);
+    for (const id of won) expect(parseCardCopyId(id)?.modelId).toBe(cardId);
   });
 
   it.each(FAMILIES)("only gives what comes from the family: %s", (familyId) => {
@@ -106,6 +114,45 @@ describe("drawLoot", () => {
     expect(idsOf(left)).toEqual(LOOT_IDS.filter((id) => !drawn.includes(id)));
     expect(drawLoot(state, BLUE_PLAYER, [familyId])).toBeNull();
     expect(lootPoolOf(state.loots, BLUE_PLAYER)).toEqual(left);
+  });
+});
+
+describe("drawCapacity", () => {
+  const TOTAL = LOOT_CAPACITY_ODDS.reduce((sum, { weight }) => sum + weight, 0);
+  const DRAWS = 20_000;
+  const draws = (seed: number, count: number) => {
+    const { state } = createTestEngine();
+    state.loots.seed = seed;
+    return Array.from({ length: count }, () => drawCapacity(state));
+  };
+
+  it("follows the odds of the game", () => {
+    const drawn = draws(5, DRAWS);
+
+    for (const { capacity, weight } of LOOT_CAPACITY_ODDS) {
+      const share = drawn.filter((value) => value === capacity).length / DRAWS;
+      const odds = weight / TOTAL;
+      // Quatre écarts types : le tirage est fixe, la marge couvre d'autres poids.
+      const margin = 4 * Math.sqrt((odds * (1 - odds)) / DRAWS);
+      expect(Math.abs(share - odds)).toBeLessThanOrEqual(margin);
+    }
+  });
+
+  it("repeats itself for the same seed", () => {
+    expect(draws(3, 500)).toEqual(draws(3, 500));
+  });
+
+  it("sets the capacity of the card that is won", () => {
+    const { state } = createTestEngine();
+    state.loots.seed = 5;
+    const player = state.players.get(BLUE_PLAYER)!;
+    const { cards } = matchContent(state);
+    const won = Array.from({ length: 300 }, () =>
+      winLoot(state, player, { cardId: LOOT_IDS[0]! }),
+    );
+
+    const capacities = new Set(won.map((id) => cards.getCard(id)!.capacity));
+    expect(capacities.size).toBeGreaterThan(1);
   });
 });
 

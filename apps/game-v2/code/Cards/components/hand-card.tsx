@@ -11,7 +11,8 @@ interface HandCardProps {
   readonly last: boolean;
   readonly onSelect: () => void;
   readonly onEdit: () => void;
-  readonly onDiscard: () => void;
+  /** Retire la carte de la main ; absent pour une carte verrouillée. */
+  readonly onDiscard?: () => void;
 }
 
 const MARK_CLASS =
@@ -61,7 +62,7 @@ export function HandCard({
             className="group-hover:border-(--essence)"
           />
         </button>
-        {card.own ? (
+        {onDiscard ? (
           <button
             type="button"
             aria-label={t("cards:card.discard", { card: label })}

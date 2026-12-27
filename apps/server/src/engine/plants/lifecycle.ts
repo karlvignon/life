@@ -14,10 +14,12 @@ import {
   createCell,
   dropSpore,
   gridOf,
+  heritageOf,
   indexOf,
   insertCell,
   isInside,
   removeCell,
+  touchCell,
   type CellState,
 } from "../board/board";
 import { isSilenced } from "../attributes/silence";
@@ -53,15 +55,15 @@ type Pending =
  * été décidées :
  *
  * - une naissance : sa case est prise tout de suite, mais la cellule n'est
- *   ni lisible ni remplaçable pendant la résolution, et ses effets de
- *   naissance attendent le pas suivant ;
+ *   ni lisible ni remplaçable pendant la résolution, et ses effets
+ *   d'apparition et de naissance attendent le pas suivant ;
  * - une mort : la case est libérée tout de suite, les modificateurs de la
  *   cellule tombent à la fin ;
  * - la pose et le retrait d'un modificateur : il agit à partir du pas
  *   suivant.
  */
 export interface LifecycleResolution {
-  /** Faux tant que la cellule pousse : ses comportements sont sans effet. */
+  /** Faux tant que la cellule pousse : seuls ses effets d'apparition agissent. */
   isActive(cell: Readonly<CellState>): boolean;
   /** Vrai pour une cellule tuée pendant cette résolution. */
   isDead(cell: Readonly<CellState>): boolean;
@@ -70,10 +72,14 @@ export interface LifecycleResolution {
   refresh(cell: CellState): void;
   enqueueHooks(phase: LifecycleHookPhase, cell: CellState): void;
   /**
-   * Effets de naissance d'un pouvoir donné à la cellule après la sienne :
-   * ceux de ce seul comportement.
+   * Effets d'apparition ou de naissance d'un pouvoir donné à la cellule après
+   * les siens : ceux de ce seul comportement.
    */
-  enqueueGraft(cell: CellState, behaviorId: string): void;
+  enqueueGraft(
+    phase: "appear" | "birth",
+    cell: CellState,
+    behaviorId: string,
+  ): void;
   /** Exécute les effets de mort de la cellule puis la retire de sa case. */
   kill(cell: CellState): void;
   /**
@@ -112,12 +118,45 @@ export function createLifecycleResolution(
     }),
   ];
 
+  /**
+   * Retire à la cellule ceux de ces comportements qui sont `removeOnCast` et
+   * que cette phase déclenche, et les garde pour ses descendantes.
+   */
+  const spendCast = (
+    phase: LifecycleHookPhase,
+    cell: CellState,
+    triggered: ReadonlyArray<Readonly<BehaviorDefinition>>,
+  ): void => {
+    const spent = cell.behaviors.filter(({ behaviorId }) => {
+      const definition = behaviors.find(behaviorId);
+      return (
+        definition?.removeOnCast === true &&
+        triggered.includes(definition) &&
+        collectHookEffects(gridOf(board), phase, [definition], cell, cycle)
+          .length > 0
+      );
+    });
+    if (spent.length === 0) return;
+    // Avant le retrait : le dernier exemplaire reçu est celui qui se transmet.
+    const heritage = heritageOf(cell);
+    cell.behaviors = cell.behaviors.filter(
+      (instance) => !spent.includes(instance),
+    );
+    cell.bequest = heritage.filter(
+      (instance) => !cell.behaviors.includes(instance),
+    );
+    touchCell(board, cell);
+  };
+
   const enqueueHooks = (
     phase: LifecycleHookPhase,
     cell: CellState,
     definitions = definitionsOf(cell),
   ): void => {
-    if (!isAdult(state, cell)) return;
+    // L'apparition est le seul moment qui n'attend pas la taille adulte.
+    if (phase !== "appear" && !isAdult(state, cell)) return;
+    // Avant le silence : un déclenchement muet épuise le pouvoir aussi.
+    spendCast(phase, cell, definitions);
     // Réduite au silence, la cellule n'a plus de pouvoir : aucun de ses
     // effets ne se déclenche, et celui qu'elle manque ne revient pas.
     if (isSilenced(state, cell)) return;
@@ -194,7 +233,7 @@ export function createLifecycleResolution(
         playerId: effect.source.playerId,
         teamId: effect.source.teamId,
         behaviors: effect.inheritSourceBehaviors
-          ? inheritBehaviorInstances(effect.source.behaviors, behaviors)
+          ? inheritBehaviorInstances(heritageOf(effect.source), behaviors)
           : [],
         origin: "effect",
       },
@@ -225,8 +264,12 @@ export function createLifecycleResolution(
       }),
     refresh: (cell) => refreshCell(state, cell),
     enqueueHooks: (phase, cell) => enqueueHooks(phase, cell),
-    enqueueGraft: (cell, behaviorId) =>
-      enqueueHooks("birth", cell, [behaviors.get(behaviorId)]),
+    enqueueGraft(phase, cell, behaviorId) {
+      // Perdu à l'apparition, il n'a plus de naissance à jouer.
+      if (cell.behaviors.every((carried) => carried.behaviorId !== behaviorId))
+        return;
+      enqueueHooks(phase, cell, [behaviors.get(behaviorId)]);
+    },
     kill,
     killDepleted() {
       for (const cell of takeDepleted(state)) kill(cell);

@@ -5,12 +5,14 @@ import type { MatchState } from "../types";
 /**
  * Exécute les effets de cycle de vie, puis la règle de mort.
  *
+ * - Effets d'apparition : une fois, au premier pas qui trouve la cellule sur la
+ *   carte, ou qui suit la greffe d'un pouvoir.
  * - Effets de naissance : à chaque pas, pour les nouveau-nés.
  * - Effets de naissance d'un pouvoir greffé par une carte : à chaque pas, une
  *   fois, sur la cellule déjà née.
  * - Effets de cycle et de mort : uniquement le pas où un cycle s'ouvre.
  *
- * Une cellule qui pousse encore n'a aucun effet : ses effets de cycle et de
+ * Une cellule qui pousse encore n'a que ses effets d'apparition : ses effets de cycle et de
  * mort sont ignorés, et ses effets de naissance attendent sa taille adulte.
  *
  * Les effets sont résolus en cascade : une cellule tuée par des dégâts
@@ -51,13 +53,31 @@ export function lifecycleSystem(state: MatchState): void {
     resolution.drain();
   }
 
+  // Une cellule qui apparaît joue tous ses pouvoirs, celui d'une greffe reçue
+  // au même pas compris : la greffe n'agit seule que sur une cellule déjà là.
+  for (const graft of plants.grafts) {
+    if (graft.appeared) continue;
+    graft.appeared = true;
+    const cell = board.cells.get(graft.index);
+    if (cell?.lifeId === graft.lifeId && !cell.appearing) {
+      resolution.enqueueGraft("appear", cell, graft.behaviorId);
+    }
+  }
+  for (const cell of newborns) {
+    if (!cell.appearing) continue;
+    if (!resolution.isDead(cell)) resolution.enqueueHooks("appear", cell);
+    cell.appearing = false;
+  }
+  // Résolus avant les naissances : une cellule qu'ils tuent n'en a plus.
+  resolution.drain();
+
   // Avant les nouveau-nés : la naissance d'une cellule greffée le pas où elle
   // apparaît déclenche tous ses pouvoirs, celui-là compris.
   plants.grafts = plants.grafts.filter(({ index, lifeId, behaviorId }) => {
     const cell = board.cells.get(index);
     if (!cell || cell.lifeId !== lifeId || cell.newborn) return false;
     if (!resolution.isActive(cell)) return true;
-    resolution.enqueueGraft(cell, behaviorId);
+    resolution.enqueueGraft("birth", cell, behaviorId);
     return false;
   });
 

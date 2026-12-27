@@ -11,8 +11,7 @@ import { gridOf, type BoardState, type CellState } from "../board/board";
 import { surroundingPlayerAt } from "../capture/capture";
 import { matchContent } from "../content";
 import { drawIndex, placePickup, removePickup } from "../loots/loots";
-import { drawLoot } from "../loots/pools";
-import { addToHand } from "../player/hand";
+import { drawLoot, winLoot } from "../loots/pools";
 import type { EngineEvent, MatchState } from "../types";
 
 /**
@@ -46,11 +45,11 @@ function collectPickups(state: MatchState): EngineEvent[] {
     // Une cellule à personne, ou un LootPool sans rien à donner pour la
     // famille qui ramasse : le pickup est perdu.
     if (!loot) continue;
-    addToHand(player, loot.cardId);
+    const cardId = winLoot(state, player, loot);
     events.push({
       playerId: player.id,
       type: "lootPicked",
-      payload: { cardId: loot.cardId, ...unpackIndex(index, board.width) },
+      payload: { cardId, ...unpackIndex(index, board.width) },
     });
   }
   return events;

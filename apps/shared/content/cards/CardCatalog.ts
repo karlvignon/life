@@ -1,3 +1,5 @@
+import { MAXIMUM_CARD_CAPACITY } from "../loots";
+import { parseCardCopyId } from "./CardCopy";
 import { CARD_DEFINITIONS, ESSENCE_DEFINITIONS } from "./Card.catalog";
 import type { CardDefinition, EssenceCatalogEntry } from "./Card.type";
 import { CARD_COST } from "./CardCost";
@@ -193,8 +195,20 @@ export class CardCatalog {
     return check.card;
   }
 
+  /**
+   * Une carte du jeu ou de la partie. L'identifiant d'un exemplaire de carte
+   * behavior (`CardCopy`) suffit à le refaire : il ne figure pas dans `cards`,
+   * qui ne liste que les modèles.
+   */
   getCard(cardId: CardId): Card | undefined {
-    return this.cardsById.get(cardId);
+    const known = this.cardsById.get(cardId);
+    if (known) return known;
+    const copy = parseCardCopyId(cardId);
+    const model = copy && this.cardsById.get(copy.modelId);
+    if (!model?.graft || copy!.capacity > MAXIMUM_CARD_CAPACITY) return;
+    const card = model.copy(cardId, copy!.capacity);
+    this.cardsById.set(cardId, card);
+    return card;
   }
 
   getFamily(familyId: EssenceFamilyId): EssenceFamily | undefined {

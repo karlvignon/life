@@ -1,4 +1,8 @@
-import { CardRulesResource } from "../../Cards/main";
+import {
+  CardCatalogResource,
+  CardRulesResource,
+  presentBehaviorCards,
+} from "../../Cards/main";
 import { DevSettingsResource } from "../../Core/Contracts/DevSettings.contract";
 import { WeatherSnapshotResource } from "../../Core/Contracts/Weather.contract";
 import type { System } from "../../Core/ECS/System";
@@ -28,6 +32,7 @@ export class DevUIExtractionSystem implements System {
     WeatherSnapshotResource,
     WeatherOverrideResource,
     CardRulesResource,
+    CardCatalogResource,
     DevSettingsResource,
     DevUIPanelStateResource,
   ] as const;
@@ -47,7 +52,10 @@ export function extractDevUI(
   metrics: DevUIMetrics,
 ): DevUIViewData {
   return presentDevUI({
-    open: world.resources.get(DevUIPanelStateResource).open,
+    ...world.resources.get(DevUIPanelStateResource),
+    behaviors: presentBehaviorCards(
+      world.resources.get(CardCatalogResource).cards,
+    ),
     fps: metrics.getFps(),
     averageRenderTimeMs: metrics.getAverageRenderTimeMs(),
     speed: world.resources.get(SimulationSpeedResource),

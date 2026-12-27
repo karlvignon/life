@@ -6,6 +6,8 @@ export interface PendingGraft {
   /** La cellule greffée : une autre a pu prendre sa case depuis. */
   readonly lifeId: string;
   readonly behaviorId: string;
+  /** Ses effets d'apparition ont eu lieu : il n'attend plus que la naissance. */
+  appeared: boolean;
 }
 
 /** Ce que les règles des plantes se passent d'un système à l'autre. */

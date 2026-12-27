@@ -7,18 +7,20 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  TorusGeometry,
+  TubeGeometry,
   type Object3D,
 } from "three";
 import type { PlacementPreview } from "@/client/code/Cards/Utilities/CardPlacement";
 import type { MapDisplay } from "@/client/code/Core/Display/MapDisplay";
 import { plantSide } from "../../Map/view";
+import { ZoneContour } from "./ZoneContour";
 
 /** Opacité des cubes : on voit la case et ce qu'elle porte à travers. */
 export const PREVIEW_CUBE_OPACITY = 0.5;
 /** Anneau d'une carte behavior, en parts de la taille d'une case. */
-const RING_RADIUS = 0.56;
+export const RING_RADIUS = 0.56;
 const RING_TUBE = 0.045;
+const RING_SEGMENTS = 96;
 /** Emplacements de cubes réservés d'avance ; il en vient d'autres au besoin. */
 const INITIAL_CAPACITY = 32;
 
@@ -26,7 +28,8 @@ const INITIAL_CAPACITY = 32;
  * Ce que la carte sélectionnée poserait sur la case visée : un cube
  * translucide par cellule, à la couleur de son essence et à la taille d'une
  * plante adulte. Une carte behavior ne pose rien : un anneau à la couleur de
- * son pouvoir entoure la plante visée.
+ * son pouvoir entoure les cases où elle le donne : la case visée, ou toute sa
+ * zone quand sa capacité dépasse 1.
  */
 export class PlacementPreviewRenderer {
   readonly object: Object3D;
@@ -39,7 +42,9 @@ export class PlacementPreviewRenderer {
     roughness: 0.6,
     metalness: 0,
   });
-  private readonly ring: Mesh<TorusGeometry, MeshBasicMaterial>;
+  private readonly ring: Mesh<TubeGeometry, MeshBasicMaterial>;
+  /** Portée que dessine l'anneau : il ne se refait que si elle change. */
+  private ringRange = 0;
   private readonly matrix = new Matrix4();
   private readonly color = new Color();
   private readonly side: number;
@@ -55,12 +60,7 @@ export class PlacementPreviewRenderer {
     );
     this.cubes = this.createCubes(INITIAL_CAPACITY);
     this.ring = new Mesh(
-      new TorusGeometry(
-        RING_RADIUS * display.cellSize,
-        RING_TUBE * display.cellSize,
-        8,
-        48,
-      ).rotateX(-Math.PI / 2),
+      this.createRing(this.ringRange),
       new MeshBasicMaterial(),
     );
     // À mi-hauteur d'une plante adulte : il la ceint au lieu de s'y cacher.
@@ -89,6 +89,11 @@ export class PlacementPreviewRenderer {
     const { graft } = preview;
     this.ring.visible = graft !== null;
     if (graft) {
+      if (preview.graftRange !== this.ringRange) {
+        this.ringRange = preview.graftRange;
+        this.ring.geometry.dispose();
+        this.ring.geometry = this.createRing(this.ringRange);
+      }
       const { x, y } = this.display.cellCenter(
         preview.origin.x,
         preview.origin.y,
@@ -124,6 +129,18 @@ export class PlacementPreviewRenderer {
     this.material.dispose();
     this.ring.geometry.dispose();
     this.ring.material.dispose();
+  }
+
+  /** Anneau posé autour de l'origine : il se déplace avec la case visée. */
+  private createRing(range: number): TubeGeometry {
+    const { cellSize } = this.display;
+    return new TubeGeometry(
+      new ZoneContour(this.display, range, RING_RADIUS * cellSize),
+      RING_SEGMENTS * (range + 1),
+      RING_TUBE * cellSize,
+      8,
+      true,
+    );
   }
 
   private createCubes(capacity: number): InstancedMesh {

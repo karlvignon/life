@@ -33,6 +33,12 @@ export interface CellState {
   teamId: TeamId;
   /** Comportements propres à la cellule ; la liste se remplace, jamais ne se modifie. */
   behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
+  /**
+   * Comportements perdus en se déclenchant (`removeOnCast`) : ils n'agissent
+   * plus, mais se transmettent encore (`heritageOf`). Absent tant qu'elle n'en
+   * a perdu aucun.
+   */
+  bequest?: ReadonlyArray<Readonly<BehaviorInstance>>;
   readonly bornAtCycle: number;
   /** Ce qui l'a fait naître : elle ne le perd pas en changeant de mains. */
   readonly origin: CellOrigin;
@@ -41,6 +47,11 @@ export interface CellState {
    * qui suit son apparition, ou jusqu'à sa taille adulte si elle pousse.
    */
   newborn: boolean;
+  /**
+   * Vrai tant que ses effets d'apparition n'ont pas eu lieu : jusqu'à la
+   * première règle de vie qui la trouve sur la carte, qu'elle pousse ou non.
+   */
+  appearing: boolean;
 }
 
 /**
@@ -54,7 +65,10 @@ export interface SporeState {
 }
 
 /** Ce qu'il faut pour faire naître une cellule. */
-export type CellSeed = Omit<CellState, "lifeId" | "bornAtCycle" | "newborn">;
+export type CellSeed = Omit<
+  CellState,
+  "lifeId" | "bornAtCycle" | "newborn" | "appearing" | "bequest"
+>;
 
 export interface BoardState {
   readonly width: number;
@@ -219,6 +233,24 @@ export function behaviorsIssue(
 }
 
 /**
+ * Ce qu'une cellule transmet : ce qu'elle porte, et ce qu'elle a perdu en le
+ * déclenchant. Un comportement reçu de nouveau depuis compte une seule fois.
+ */
+export function heritageOf({
+  behaviors,
+  bequest,
+}: Readonly<Pick<CellState, "behaviors" | "bequest">>): ReadonlyArray<
+  Readonly<BehaviorInstance>
+> {
+  if (!bequest) return behaviors;
+  const carried = new Set(behaviors.map(({ behaviorId }) => behaviorId));
+  return [
+    ...behaviors,
+    ...bequest.filter(({ behaviorId }) => !carried.has(behaviorId)),
+  ];
+}
+
+/**
  * Crée une cellule sans la poser : elle reçoit son `lifeId` ici, dans
  * l'ordre des demandes. Lève une erreur sur des données invalides : une
  * commande les vérifie avant (`cellSeedIssue`).
@@ -238,6 +270,7 @@ export function createCell(
     lifeId: lifeIdOf(++board.lifeSequence),
     bornAtCycle: cycle,
     newborn: true,
+    appearing: true,
   };
 }
 

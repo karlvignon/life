@@ -127,6 +127,10 @@ export {
 } from "./Storage/CardReplication";
 export { CARDS_SYSTEMS } from "./SystemNames";
 export { describeCardLabel } from "./Utilities/presentCard";
+export {
+  presentBehaviorCards,
+  type BehaviorCardView,
+} from "./Utilities/presentBehaviorCards";
 export type { CardCatalogOptions };
 export type { CardId } from "@/shared/content/cards/Card.type";
 

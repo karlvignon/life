@@ -35,10 +35,11 @@ export interface ReadMatch {
     points: number;
   }[];
   /**
-   * Par index de case. Sans ce que le moteur garde pour lui : `newborn` et
-   * `origin` ne servent qu'à ses règles, aucun client ne les lit.
+   * Par index de case. Sans ce que le moteur garde pour lui : `newborn`,
+   * `appearing`, `bequest` et `origin` ne servent qu'à ses règles, aucun client
+   * ne les lit.
    */
-  cells: Omit<CellState, "newborn" | "origin">[];
+  cells: Omit<CellState, "newborn" | "appearing" | "bequest" | "origin">[];
   /** Par index de case. */
   spores: { x: number; y: number; playerId: string; teamId: string }[];
   /** Par index de case. */

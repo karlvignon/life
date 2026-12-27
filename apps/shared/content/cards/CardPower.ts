@@ -53,7 +53,8 @@ export interface CardPowerDefinition {
 // Valeurs des pouvoirs : chacune sert à la fois à l'effet et à son texte de
 // règle, qui ne peut donc pas annoncer autre chose que ce qui s'applique.
 export const POISON_DAMAGE = 1;
-export const EXPLOSIVE_DAMAGE = 12;
+export const EXPLOSIVE_DAMAGE = 33;
+export const THORNBURST_DAMAGE = 33;
 const DUPLICATION_GENERATIONS = 2;
 const HEAL_PERIOD_IN_CYCLES = 10;
 const HEAL_AMOUNT = 5;
@@ -73,6 +74,7 @@ const SILENCE_VALUE = 1;
 const POWER_DISPLAYS = Object.freeze({
   poison: Object.freeze({ icon: "skull", color: 0x84cc16 }),
   explosive: Object.freeze({ icon: "blast", color: 0xf97316 }),
+  thornburst: Object.freeze({ icon: "thorns", color: 0xfb7185 }),
   duplication: Object.freeze({ icon: "twins", color: 0x38bdf8 }),
   heal: Object.freeze({ icon: "heal", color: 0x34d399 }),
   vitality: Object.freeze({ icon: "vigor", color: 0xeab308 }),
@@ -140,6 +142,7 @@ export function sporeBehavior(
 interface CardPowerSet {
   readonly poison: CardPowerDefinition;
   readonly explosive: CardPowerDefinition;
+  readonly thornburst: CardPowerDefinition;
   readonly duplication: CardPowerDefinition;
   readonly heal: CardPowerDefinition;
   readonly vitality: CardPowerDefinition;
@@ -181,8 +184,10 @@ function buildCardPowers(shape: GridShape): CardPowerSet {
     }),
 
     explosive: Object.freeze({
+      // Affiché « Seedburst ». L'identifiant ne change pas : des cartes gardées
+      // par des joueurs le citent.
       id: "explosive",
-      label: "Explosive",
+      label: "Seedburst",
       glyph: "E",
       rulesText: `Râle d’agonie — inflige ${EXPLOSIVE_DAMAGE} dégâts aux ${neighbors.length} cellules voisines, alliées comme ennemies.`,
       familyIds: Object.freeze(["flora"]),
@@ -197,6 +202,31 @@ function buildCardPowers(shape: GridShape): CardPowerSet {
               type: "damage" as const,
               target,
               amount: EXPLOSIVE_DAMAGE,
+            }),
+          ),
+        ),
+      }),
+    }),
+
+    // Le pendant de Seedburst : à l'arrivée sur la carte au lieu de la mort.
+    thornburst: Object.freeze({
+      id: "thornburst",
+      label: "Thornburst",
+      glyph: "T",
+      rulesText: `Éclosion — inflige ${THORNBURST_DAMAGE} dégâts aux ${neighbors.length} cellules voisines, puis perd ce pouvoir. Touche alliées comme ennemies. Effet transmissible sans limite.`,
+      familyIds: Object.freeze(["flora"]),
+      behavior: Object.freeze({
+        kind: "lifecycle.effects" as const,
+        id: "thornburst-flora-appear",
+        inheritableScore: BehaviorInheritanceScore.INFINITE,
+        removeOnCast: true,
+        display: POWER_DISPLAYS.thornburst,
+        onAppear: Object.freeze(
+          neighbors.map((target) =>
+            Object.freeze({
+              type: "damage" as const,
+              target,
+              amount: THORNBURST_DAMAGE,
             }),
           ),
         ),
@@ -311,7 +341,7 @@ function buildCardPowers(shape: GridShape): CardPowerSet {
       id: "silencer",
       label: "Silencer",
       glyph: "M",
-      rulesText: `Silence — tant qu’il vit, les cellules des ${neighbors.length} cases voisines, alliées comme ennemies, n’ont plus de pouvoir : ni cri de guerre, ni effet de cycle, ni râle d’agonie.`,
+      rulesText: `Silence — tant qu’il vit, les cellules des ${neighbors.length} cases voisines, alliées comme ennemies, n’ont plus de pouvoir : ni éclosion, ni cri de guerre, ni effet de cycle, ni râle d’agonie.`,
       familyIds: Object.freeze(["mushroom"]),
       behavior: Object.freeze({
         kind: "lifecycle.effects" as const,
@@ -366,6 +396,7 @@ export const cardPowersOf = byGridKind(
 const SQUARE_POWERS = cardPowerSetOf(DEFAULT_GRID_KIND);
 export const POISON_POWER = SQUARE_POWERS.poison;
 export const EXPLOSIVE_POWER = SQUARE_POWERS.explosive;
+export const THORNBURST_POWER = SQUARE_POWERS.thornburst;
 export const DUPLICATION_POWER = SQUARE_POWERS.duplication;
 export const HEAL_POWER = SQUARE_POWERS.heal;
 export const VITALITY_POWER = SQUARE_POWERS.vitality;

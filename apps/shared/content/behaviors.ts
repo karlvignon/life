@@ -54,6 +54,12 @@ export interface BehaviorDefinitionBase {
    */
   readonly inheritableScore: number;
   /**
+   * Vrai pour un comportement que la cellule perd dès qu'il s'est déclenché,
+   * même réduit au silence. Il se transmet quand même à ses descendantes.
+   * Seul un comportement `lifecycle.effects` se déclenche.
+   */
+  readonly removeOnCast?: boolean;
+  /**
    * Ce que le joueur en voit sur la plante qui le porte. Sans lui, le
    * comportement ne se montre pas. Aucune règle ne le lit.
    */
@@ -139,9 +145,14 @@ export type WeatherBehaviorDefinition = DegreeDamageBehaviorDefinition;
 
 // ---------------------------------------------------------------- lifecycle
 
-/** Effets déclenchés à la naissance, à chaque cycle ou à la mort. */
+/**
+ * Effets déclenchés à l'apparition, à la naissance, à chaque cycle ou à la
+ * mort. Seule l'apparition n'attend pas la taille adulte : `onAppear` agit au
+ * moment où la cellule arrive sur la carte, `onBirth` quand elle est adulte.
+ */
 export interface LifecycleEffectsDefinition extends BehaviorDefinitionBase {
   readonly kind: "lifecycle.effects";
+  readonly onAppear?: ReadonlyArray<EffectDefinition>;
   readonly onBirth?: ReadonlyArray<EffectDefinition>;
   readonly onCycle?: {
     /** Période en cycles ; 1 pour agir à chaque cycle. */
@@ -398,6 +409,15 @@ export function validateBehaviorDefinition(
   ) {
     throw new RangeError("invalid behavior inheritance score");
   }
+  if (
+    definition.removeOnCast !== undefined &&
+    typeof definition.removeOnCast !== "boolean"
+  ) {
+    throw new RangeError("removeOnCast must be a boolean");
+  }
+  if (definition.removeOnCast && definition.kind !== "lifecycle.effects") {
+    throw new RangeError("only a lifecycle behavior can be removed on cast");
+  }
   if (definition.display) validateBehaviorDisplay(definition.display);
   switch (definition.kind) {
     case "evolution.life-like":
@@ -432,6 +452,7 @@ export function validateBehaviorDefinition(
       }
       return;
     case "lifecycle.effects":
+      validateEffectDefinitions(definition.onAppear ?? []);
       validateEffectDefinitions(definition.onBirth ?? []);
       validateEffectDefinitions(definition.onDeath ?? []);
       if (definition.onCycle) {

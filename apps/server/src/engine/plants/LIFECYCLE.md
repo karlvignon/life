@@ -38,7 +38,7 @@ Case vide
    │
    │ pose d'un joueur, naissance d'évolution, effet de hook ou spore
    ▼
-Naissance ── onBirth ──► effets mis en file puis résolus
+Naissance ── onAppear, onBirth ──► effets mis en file puis résolus
    │
    ▼
 Cellule vivante
@@ -66,9 +66,9 @@ Une nouvelle incarnation est créée dans les cas suivants :
 
 Toutes passent par `createCell` puis `insertCell` (`../board/board.ts`). La
 naissance pose l'essence, les bases, le propriétaire et les comportements,
-attribue un nouveau `lifeId` et marque la cellule `newborn`.
-`lifecycleSystem` exécute alors ses comportements `onBirth` et retire la
-marque. Une cellule posée par un joueur ou née de l'évolution est sur la
+attribue un nouveau `lifeId` et marque la cellule `newborn` et `appearing`.
+`lifecycleSystem` exécute alors ses comportements `onAppear` puis `onBirth`,
+et retire les marques. Une cellule posée par un joueur ou née de l'évolution est sur la
 carte aussitôt ; celle que fait naître un effet prend sa case tout de suite
 mais n'existe qu'à la fin de la résolution (voir « Cascade »).
 
@@ -88,8 +88,9 @@ lancement). Tant qu'une cellule pousse (`./growth.ts`, sur les règles de
 `apps/shared/content/growth.ts`) :
 
 - sa reproductibilité effective vaut 0 : elle ne paie aucune naissance ;
-- ses comportements sont sans effet : pas de `onCycle` ni de `onDeath`, et
-  ses `onBirth` attendent sa taille adulte (elle reste `newborn` jusque-là) ;
+- ses `onAppear` ont lieu : c'est le seul déclencheur qui n'attend pas ;
+- ses autres comportements sont sans effet : pas de `onCycle` ni de `onDeath`,
+  et ses `onBirth` attendent sa taille adulte (elle reste `newborn` jusque-là) ;
 - ses modificateurs innés n'agissent pas.
 
 Le cycle où elle devient adulte, `growthSystem` fait rétablir ses invariants
@@ -110,7 +111,7 @@ des fonctions pures de `./evolution/` :
 4. initialiser la reproductibilité du nouveau-né au minimum de ce qui reste
    à ses parents ;
 5. attribuer le propriétaire déterminé par l'arbitrage, et faire naître la
-   cellule avec ses comportements hérités, avant tout `onBirth`.
+   cellule avec ses comportements hérités, avant tout `onAppear` ou `onBirth`.
 
 Une règle peut donner elle-même un état à un comportement du nouveau-né
 (`EvolutionBirth.behaviorState`) : il est posé après l'héritage, et retiré
@@ -297,12 +298,23 @@ Ses valeurs sont dans `apps/shared/content/spores.ts`.
    née pendant ce pas n'en reçoit pas avant le cycle suivant. Les
    comportements de l'essence sont évalués avant les comportements propres à
    la cellule. Un `onCycle` peut n'agir que tous les `every` cycles.
-2. **`onBirth`** des cellules marquées `newborn`, dont les naissances
-   d'évolution de ce pas.
-3. **Morts** : les cellules condamnées par l'évolution ou la météo exécutent
+2. **`onAppear`** des cellules marquées `appearing`, dont les naissances
+   d'évolution de ce pas, et des pouvoirs qu'une carte vient de greffer. Une
+   seule fois par cellule, qu'elle pousse encore ou non. Ces effets sont
+   résolus avant la suite : une nouveau-née qu'ils tuent n'a pas de `onBirth`.
+3. **`onBirth`** des cellules marquées `newborn` et des pouvoirs greffés, une
+   fois la cellule adulte.
+4. **Morts** : les cellules condamnées par l'évolution ou la météo exécutent
    leurs `onDeath`, puis sont retirées.
-4. Les cellules qu'un invariant d'attribut a laissées sans vie meurent de la
+5. Les cellules qu'un invariant d'attribut a laissées sans vie meurent de la
    même façon.
+
+Un comportement `removeOnCast` (pouvoir Thornburst) quitte la cellule dès
+qu'une de ces phases le déclenche, même muet sur une case silencée : son
+effet a lieu, mais la cellule ne le porte plus et peut le recevoir de nouveau.
+Elle le garde dans `bequest`, que le moteur seul connaît : ses descendantes en
+héritent comme s'il était encore là (`heritageOf`, `../board/board.ts`), avec
+le même budget d'héritage. Un comportement d'essence n'est jamais retiré.
 
 Les effets produits sont placés dans une file et résolus dans leur ordre de
 création.
@@ -312,8 +324,8 @@ Une cellule réduite au silence n'exécute aucun de ces hooks (voir
 
 Hors d'un pas de cycle, `lifecycleSystem` agit quand même s'il reste des
 nouveau-nés ou des cellules vidées de leur vie : une cellule posée par un
-joueur exécute ses `onBirth` au pas où elle apparaît, sans attendre le cycle
-suivant.
+joueur exécute ses `onAppear` et `onBirth` au pas où elle
+apparaît, sans attendre le cycle suivant.
 
 ## 3. Mort
 
@@ -347,7 +359,7 @@ et comportements.
 
 ## 4. Effets
 
-Les hooks `onBirth`, `onCycle` et `onDeath` sont purs
+Les hooks `onAppear`, `onBirth`, `onCycle` et `onDeath` sont purs
 (`./lifecycleEffects.ts`) : ils lisent la cellule et un lecteur de l'essence
 présente sur une case, puis retournent des effets. La météo et la
 reproduction décrivent leurs conséquences de la même façon.
@@ -422,7 +434,7 @@ taille adulte, tant qu'il vit.
 
 Une cellule silencée n'a plus de pouvoir : `createLifecycleResolution`
 (`./lifecycle.ts`) n'empile aucun de ses hooks, au même endroit que pour une
-cellule qui pousse. Sont coupés ses `onBirth`, `onCycle` et `onDeath`,
+cellule qui pousse. Sont coupés ses `onAppear`, `onBirth`, `onCycle` et `onDeath`,
 qu'ils viennent de son essence ou d'un pouvoir de carte.
 Elle vit, pousse, se reproduit et meurt comme avant, et ses modificateurs
 innés agissent toujours.
@@ -430,7 +442,7 @@ innés agissent toujours.
 - Le silence est celui du lieu, pas d'une cellule : alliée ou ennemie, déjà
   là ou née plus tard, toute cellule de la case est silencée. Le Silencer
   vise ses voisines, pas sa propre case.
-- Un `onBirth` manqué est perdu : la cellule cesse d'être `newborn` comme
+- Un `onAppear` ou un `onBirth` manqué est perdu : la cellule cesse d'être `newborn` comme
   une autre, et son effet de naissance ne revient pas quand le silence
   tombe. Un Guardian devenu adulte à côté d'un Silencer ne gardera jamais.
 - Le silence bloque un déclenchement, pas ce qui est déjà posé : un
@@ -480,7 +492,7 @@ une boucle infinie.
 
 Une cellule née d'un effet pendant une résolution prend sa case tout de
 suite, mais n'est ni lisible ni remplaçable avant la fin de la résolution :
-ses `onBirth` s'exécutent au pas suivant, où ils peuvent à leur tour produire
+ses `onAppear` et `onBirth` s'exécutent au pas suivant, où ils peuvent à leur tour produire
 des effets.
 
 Un effet visant une position hors de la carte est ignoré. Les dégâts et soins
@@ -495,7 +507,7 @@ Ce n'est pas un événement de gameplay.
 
 Chez un client, aucune règle ne tourne : sa réplique recrée ou retire les
 cellules que le moteur a décidées (`applyCellChanges`, dans
-`apps/client/code/Map/Storage/CellReplication.ts`), sans `onBirth` ni `onDeath`.
+`apps/client/code/Map/Storage/CellReplication.ts`), sans `onAppear`, `onBirth` ni `onDeath`.
 
 ## 6. Réplication et rendu
 

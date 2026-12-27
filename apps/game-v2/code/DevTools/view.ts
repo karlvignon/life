@@ -4,7 +4,10 @@ import {
   DevUIMetrics,
   DevUIMetricsResource,
 } from "@/client/code/DevTools/Resources/DevUIMetrics.resource";
-import { DevUIPanelStateResource } from "@/client/code/DevTools/Resources/DevUIPanelState.resource";
+import {
+  createDevUIPanelState,
+  DevUIPanelStateResource,
+} from "@/client/code/DevTools/Resources/DevUIPanelState.resource";
 import { DevUIViewDataResource } from "@/client/code/DevTools/Resources/DevUIViewData.resource";
 import {
   DevUIExtractionSystem,
@@ -29,8 +32,7 @@ export function registerDevToolsView(runtime: GameRuntime): DevToolsUi {
   const events = DevUiEvents.install(runtime.world);
   const metrics = new DevUIMetrics();
   runtime
-    // Ouvert au lancement ; un clic sur son en-tête le replie.
-    .addResource(DevUIPanelStateResource, { open: true })
+    .addResource(DevUIPanelStateResource, createDevUIPanelState())
     .addResource(DevUIMetricsResource, metrics);
   const initial = extractDevUI(runtime.world, metrics);
   const ui: DevToolsUi = {
@@ -66,6 +68,9 @@ function isSameStats(
 function isSameSettings(previous: DevUIViewData, next: DevUIViewData): boolean {
   return (
     previous.open === next.open &&
+    previous.behaviorsOpen === next.behaviorsOpen &&
+    // `behaviors` vient du catalogue, qui ne change pas en cours de partie.
+    previous.behaviorCapacity === next.behaviorCapacity &&
     isSameSlider(previous.speed, next.speed) &&
     previous.weatherOverrideEnabled === next.weatherOverrideEnabled &&
     isSameSlider(previous.windStrength, next.windStrength) &&
@@ -85,5 +90,6 @@ function isSameSlider(
   );
 }
 
+export { DevBehaviorsPanel } from "./components/dev-behaviors-panel";
 export { DevToolsPanel } from "./components/dev-tools-panel";
 export type { DevToolsUi } from "./Types/DevToolsUi.type";

@@ -91,6 +91,14 @@ export function GameCard({ card, selected = false, className }: GameCardProps) {
             className="-my-1 ml-auto size-5"
           />
         )}
+        {card.capacity > 1 && (
+          <span
+            aria-label={t("cards:card.capacity", { capacity: card.capacity })}
+            className="shrink-0 rounded bg-warning px-1 py-0.5 text-[0.5625rem] leading-none font-bold tracking-normal text-background"
+          >
+            ×{card.capacity}
+          </span>
+        )}
         {card.consumable && (
           <span className="ml-auto shrink-0 rounded bg-warning/15 px-1 py-0.5 text-[0.5rem] leading-none tracking-normal text-warning">
             {t("cards:card.consumable")}
@@ -128,7 +136,11 @@ export function GameCard({ card, selected = false, className }: GameCardProps) {
 
       <footer className="flex min-h-6 flex-col justify-center px-6 text-center font-mono text-[0.5625rem] leading-tight">
         {graft ? (
-          <p className="text-muted-foreground">{t("cards:card.graft")}</p>
+          <p className="text-muted-foreground">
+            {graft.range > 0
+              ? t("cards:card.graftArea", { range: graft.range })
+              : t("cards:card.graft")}
+          </p>
         ) : (
           <>
             <p className="truncate text-muted-foreground">

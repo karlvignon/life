@@ -82,6 +82,8 @@ export interface CardViewData {
    * statistiques ne disent rien. `null` pour une carte qui pose des cellules.
    */
   readonly graft: CardGraftViewData | null;
+  /** Capacité de la carte ; 1 pour presque toutes. */
+  readonly capacity: number;
   /**
    * Comment ses plantes naissent dans cette partie : les parents et la case à
    * naître, sur les cases de `pattern.gridKind`. `null` si elles ne suivent
@@ -93,6 +95,8 @@ export interface CardViewData {
 export interface CardGraftViewData {
   readonly power: PowerMarkView;
   readonly familyLabels: ReadonlyArray<Message>;
+  /** Distance de la case visée jusqu'où il est donné ; 0 : elle seule. */
+  readonly range: number;
 }
 
 /**
@@ -112,7 +116,7 @@ export function transformToCardViewData(card: Card): CardViewData {
         x,
         y,
         label: contentMessage(
-          `cards.${card.id}.patternAnnotations.${index}`,
+          `cards.${card.modelId}.patternAnnotations.${index}`,
           label,
         ),
         powers: presentPowerMarks(powerIds),
@@ -126,12 +130,12 @@ export function transformToCardViewData(card: Card): CardViewData {
     id: card.id,
     familyId: card.familyId,
     familyLabel: describeFamilyLabel(card.familyId),
-    label: describeCardLabel(card.id, card.label),
+    label: describeCardLabel(card.modelId, card.label),
     staminaCost: card.staminaCost,
     consumable: card.consumable,
     loot: card.loot,
-    rulesText: cardText(card.id, "rulesText", card.rulesText),
-    flavorText: cardText(card.id, "flavorText", card.flavorText),
+    rulesText: cardText(card.modelId, "rulesText", card.rulesText),
+    flavorText: cardText(card.modelId, "flavorText", card.flavorText),
     essence: Object.freeze({
       id: essence.id,
       name: describeEssenceName(essence),
@@ -154,17 +158,23 @@ export function transformToCardViewData(card: Card): CardViewData {
       reproducibility: properties.reproductionPoints,
     }),
     graft: presentGraft(card),
+    capacity: card.capacity,
     birthPattern:
       card.birthShape && layoutBirthShape(card.birthShape, card.gridKind),
   });
 }
 
-function presentGraft({ graft }: Card): CardGraftViewData | null {
+/** Ce qu'une carte behavior donne ; `null` pour une autre carte. */
+export function presentGraft({
+  graft,
+  graftRange,
+}: Card): CardGraftViewData | null {
   if (!graft) return null;
   const [power] = presentPowerMarks([graft.power.id]);
   return Object.freeze({
     power: power!,
     familyLabels: Object.freeze(graft.power.familyIds.map(describeFamilyLabel)),
+    range: graftRange,
   });
 }
 

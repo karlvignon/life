@@ -25,6 +25,27 @@ export interface Loot {
   readonly cardId: CardId;
 }
 
+/** Une capacité qu'un loot peut avoir, et son poids dans le tirage. */
+export interface CapacityOdds {
+  readonly capacity: number;
+  readonly weight: number;
+}
+
+/**
+ * Capacité d'une carte behavior gagnée sur la carte : chances sur la somme
+ * des poids. C'est le seul endroit où les changer.
+ */
+export const LOOT_CAPACITY_ODDS: ReadonlyArray<CapacityOdds> = Object.freeze([
+  Object.freeze({ capacity: 1, weight: 90 }),
+  Object.freeze({ capacity: 2, weight: 9 }),
+  Object.freeze({ capacity: 3, weight: 1 }),
+]);
+
+/** La plus grande capacité du jeu : celle du loot le plus rare. */
+export const MAXIMUM_CARD_CAPACITY = Math.max(
+  ...LOOT_CAPACITY_ODDS.map(({ capacity }) => capacity),
+);
+
 /** Pickups posés au lancement, par type. */
 export const STARTING_PICKUPS: Readonly<Record<PickupKind, number>> =
   Object.freeze({ stepOn: 3, surround: 3 });

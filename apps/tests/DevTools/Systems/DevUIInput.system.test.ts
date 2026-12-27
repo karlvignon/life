@@ -13,7 +13,10 @@ import {
   DevUIMetrics,
   DevUIMetricsResource,
 } from "@/client/code/DevTools/Resources/DevUIMetrics.resource";
-import { DevUIPanelStateResource } from "@/client/code/DevTools/Resources/DevUIPanelState.resource";
+import {
+  createDevUIPanelState,
+  DevUIPanelStateResource,
+} from "@/client/code/DevTools/Resources/DevUIPanelState.resource";
 import { DevUIViewDataResource } from "@/client/code/DevTools/Resources/DevUIViewData.resource";
 import {
   DevUIExtractionSystem,
@@ -28,6 +31,8 @@ import {
 } from "@/client/code/DevTools/Types/DevUI.type";
 import type { GameCommand } from "@/client/code/Net/main";
 import { WeatherOverrideResource } from "@/client/code/Weather/main";
+import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
+import { MAXIMUM_CARD_CAPACITY } from "@/shared/content/loots";
 import { LocalSession } from "../../LocalSession";
 
 const SPEED = { minSpeed: 0, maxSpeed: 20, initialSpeed: 1 };
@@ -56,7 +61,7 @@ function setup(devSettings: Partial<DevSettings> = {}) {
   const metrics = new DevUIMetrics();
   const events = DevUiEvents.install(world);
   runtime
-    .addResource(DevUIPanelStateResource, { open: true })
+    .addResource(DevUIPanelStateResource, createDevUIPanelState())
     .addResource(DevUIMetricsResource, metrics)
     .addResource(DevUIViewDataResource, extractDevUI(world, metrics))
     .addSystem(new DevUIInputSystem())
@@ -111,6 +116,67 @@ describe("DevUIInputSystem", () => {
     frame();
     expect(view().open).toBe(true);
     expect(session.sent).toEqual([]);
+  });
+
+  it("folds the behaviors without folding the settings", () => {
+    const { events, frame, session, view } = setup();
+    expect(view()).toMatchObject({ open: true, behaviorsOpen: true });
+
+    events.emit("behaviors:toggle", { open: false });
+    frame();
+    expect(view()).toMatchObject({ open: true, behaviorsOpen: false });
+
+    events.emit("behaviors:toggle", { open: true });
+    events.emit("panel:toggle", { open: false });
+    frame();
+    expect(view()).toMatchObject({ open: false, behaviorsOpen: true });
+    expect(session.sent).toEqual([]);
+  });
+
+  it("asks the game for behavior cards of the chosen capacity", () => {
+    const { events, frame, session, view } = setup();
+    const { id: cardId } = LOOT_CARDS[0]!;
+    expect(view().behaviorCapacity).toBe(1);
+
+    events.emit("behavior:give", { cardId });
+    frame();
+    events.emit("behaviors:capacity", { capacity: 2 });
+    events.emit("behavior:give", { cardId });
+    frame();
+
+    expect(view().behaviorCapacity).toBe(2);
+    const give = { kind: "give-card", playerId: expect.anything(), cardId };
+    expect(session.sent).toEqual([
+      { ...give, capacity: 1 },
+      { ...give, capacity: 2 },
+    ]);
+  });
+
+  it("keeps the capacity among those a card can have", () => {
+    const { events, frame, view } = setup();
+    for (const [asked, kept] of [
+      [MAXIMUM_CARD_CAPACITY + 1, MAXIMUM_CARD_CAPACITY],
+      [0, 1],
+    ] as const) {
+      events.emit("behaviors:capacity", { capacity: asked });
+      frame();
+      expect(view().behaviorCapacity).toBe(kept);
+    }
+  });
+
+  it("asks the game to take a behavior card back", () => {
+    const { events, frame, session } = setup();
+
+    events.emit("behavior:remove", { cardId: "loot:poison:1#1" });
+    frame();
+
+    expect(session.sent).toEqual([
+      {
+        kind: "remove-card",
+        playerId: expect.anything(),
+        cardId: "loot:poison:1#1",
+      },
+    ]);
   });
 
   it("asks the game for a speed inside the simulation bounds", () => {

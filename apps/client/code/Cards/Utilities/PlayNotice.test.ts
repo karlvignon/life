@@ -3,6 +3,7 @@ import {
   PlayerIdentityComponentType,
   SelectedPlayerResource,
 } from "../../Core/Contracts/Player.contract";
+import { cardCopyId } from "@/shared/content/cards/CardCopy";
 import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
 import { createMatchContent } from "@/shared/content/matchContent";
 import { World } from "../../Core/ECS/World";
@@ -119,7 +120,11 @@ describe("advancePlayNotice", () => {
     facts.emit("card:looted", { playerId: OTHER, cardId: loot!.id });
     expect(frame()).toBe(false);
 
-    facts.emit("card:looted", { playerId: LOCAL, cardId: loot!.id });
+    // Gagnée en un exemplaire : elle se nomme comme la carte du jeu.
+    facts.emit("card:looted", {
+      playerId: LOCAL,
+      cardId: cardCopyId({ modelId: loot!.id, capacity: 2, number: 4 }),
+    });
 
     expect(frame()).toBe(true);
     expect(timer.notice).toEqual({

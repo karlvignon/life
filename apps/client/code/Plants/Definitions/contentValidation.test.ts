@@ -219,6 +219,31 @@ describe("validateCellBehaviorDefinition", () => {
     ).toThrow(RangeError);
   });
 
+  it("lets only a lifecycle behavior be removed on cast", () => {
+    const base = { id: "forged", inheritableScore: 0, removeOnCast: true };
+    expect(() =>
+      validateCellBehaviorDefinition({
+        ...base,
+        kind: "lifecycle.effects",
+        onDeath: [{ type: "damage", target: SELF, amount: 1 }],
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validateCellBehaviorDefinition({
+        ...base,
+        kind: "cell.modifiers",
+        modifiers: [],
+      }),
+    ).toThrow(RangeError);
+    expect(() =>
+      validateCellBehaviorDefinition({
+        ...base,
+        kind: "lifecycle.effects",
+        removeOnCast: "yes" as never,
+      }),
+    ).toThrow(RangeError);
+  });
+
   it("refuses an empty id or a bad inheritance score", () => {
     expect(() =>
       validateCellBehaviorDefinition({

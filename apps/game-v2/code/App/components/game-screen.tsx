@@ -4,7 +4,7 @@ import {
   HandControls,
   PlayNotice,
 } from "../../Cards/view";
-import { DevToolsPanel } from "../../DevTools/view";
+import { DevBehaviorsPanel, DevToolsPanel } from "../../DevTools/view";
 import { TileInfoPanel } from "../../Map/view";
 import { MatchBanner, Scoreboard } from "../../Objectives/view";
 import { PlayerSelector, StaminaGauge } from "../../Player/view";
@@ -23,15 +23,22 @@ interface GameScreenProps {
  * ce avec quoi on joue : la météo, la stamina, les commandes et la main.
  */
 export function GameScreen({ ui }: GameScreenProps) {
+  const { devTools } = ui;
   return (
     <main className="absolute inset-0 grid grid-cols-[1fr_auto_1fr] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden p-3">
       {/*
-        La colonne de gauche descend jusqu'au bas de l'écran : le panneau de
-        debug y prend la place qui reste sous le score, et défile au-delà.
+        La colonne de gauche descend jusqu'au bas de l'écran : les panneaux de
+        debug s'y partagent la place qui reste sous le score, et défilent
+        au-delà.
       */}
       <div className="col-start-1 row-span-2 row-start-1 flex min-h-0 w-56 flex-col gap-3 justify-self-start">
         <Scoreboard ui={ui.objectives} className="shrink-0" />
-        {ui.devTools && <DevToolsPanel ui={ui.devTools} className="min-h-0" />}
+        {devTools && (
+          <>
+            <DevToolsPanel ui={devTools} />
+            <DevBehaviorsPanel ui={devTools} />
+          </>
+        )}
       </div>
       <div className="col-start-2 row-start-1">
         <PlayerSelector ui={ui.player} />
@@ -57,7 +64,14 @@ export function GameScreen({ ui }: GameScreenProps) {
             <HandControls ui={ui.cards} />
           </div>
         </div>
-        <CardHand ui={ui.cards} />
+        <CardHand
+          ui={ui.cards}
+          onRemoveBehavior={
+            devTools
+              ? (cardId) => devTools.events.emit("behavior:remove", { cardId })
+              : undefined
+          }
+        />
       </footer>
 
       {/* Au-dessus de tout : la modale recouvre l'écran tant qu'elle est ouverte. */}

@@ -39,7 +39,9 @@ que le joueur demande.
   doré (`.paper`, `.paper-gold` dans les styles, qui retournent les couleurs du
   thème pour ce qu'ils contiennent), l'icône du pouvoir seule à la place du
   motif, les familles acceptées, aucune statistique. Dans la scène, un anneau à
-  la couleur du pouvoir ceint la case visée.
+  la couleur du pouvoir ceint les cases où il sera donné : un cercle autour de
+  la case visée, puis la forme de la zone quand la capacité dépasse 1
+  (`Rendering/ZoneContour.ts`). Une pastille « ×2 » dit la capacité.
 - **L'aperçu montre ce qui sera posé** : un cube translucide par cellule de
   la projection (`projectCard`), à la taille d'une plante adulte
   (`plantSide`, de la vue de Map).

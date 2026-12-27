@@ -88,6 +88,7 @@ export class CardFactory {
       loot: definition.loot,
       inStartingHand: definition.inStartingHand,
       graft,
+      capacity: definition.capacity,
       birthShape:
         !graft &&
         essence.evolutionBehaviorIds.includes(FAMILY_BIRTH_BEHAVIOR_ID)

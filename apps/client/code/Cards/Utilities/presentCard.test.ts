@@ -4,6 +4,7 @@ import {
   HEAL_POWER,
   POISON_POWER,
 } from "@/shared/content/cards/CardPower";
+import { cardCopyId } from "@/shared/content/cards/CardCopy";
 import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
 import { CardFactory } from "@/shared/content/cards/CardFactory";
 import { cardPattern } from "@/shared/content/cards/CardPattern";
@@ -124,6 +125,24 @@ describe("transformToCardViewData", () => {
     }
     const plant = catalog.getCard(POISON_FLORA_CARD.id)!;
     expect(transformToCardViewData(plant).graft).toBeNull();
+  });
+
+  it("shows a copy of a behavior card as its model, but for its capacity", () => {
+    const [model] = LOOT_CARDS;
+    const base = transformToCardViewData(catalog.getCard(model!.id)!);
+    expect(base.capacity).toBe(1);
+    expect(base.graft?.range).toBe(0);
+    const id = cardCopyId({ modelId: model!.id, capacity: 2, number: 7 });
+
+    const view = transformToCardViewData(catalog.getCard(id)!);
+
+    expect(view).toEqual({
+      ...base,
+      id,
+      capacity: 2,
+      staminaCost: base.staminaCost * 2,
+      graft: { ...base.graft, range: 1 },
+    });
   });
 
   it("shows how the plants of a card are born, as this game plays it", () => {

@@ -20,5 +20,12 @@
     "reproductibilityScores": "Reproductibility scores",
     "teamColors": "Team colors (blue / red)"
   },
+  "behaviors": {
+    "title": "Behaviors",
+    "give": "Add {{name}} to my hand",
+    "capacity": "Capacity",
+    "increaseCapacity": "Increase capacity",
+    "decreaseCapacity": "Decrease capacity"
+  },
   "leaveGame": "Leave game"
 }

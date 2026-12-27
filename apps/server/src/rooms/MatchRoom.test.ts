@@ -28,6 +28,8 @@ import {
   seatCount,
   type LobbyConfig,
 } from "@/shared/content/lobbyConfig";
+import { cardCopySignature } from "@/shared/content/cards/CardCopy";
+import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
 import { roomForCard } from "@/shared/content/Testing/cardRoom";
 import { RACE_PRESET } from "@/shared/content/lobbyPresets/race.preset";
 import { NEUTRAL_OWNER_RANK } from "@/shared/content/players";
@@ -923,6 +925,32 @@ describe("MatchRoom — commands", () => {
     );
   });
 
+  it("gives and takes back the behavior cards a player asks for, theirs alone", async () => {
+    await serve(true);
+    const a = await create(DUEL);
+    const b = await quickJoin();
+    await launch(a);
+    await running(a, b);
+    const { id: cardId } = LOOT_CARDS[0]!;
+
+    const signature = cardCopySignature({ modelId: cardId, capacity: 2 });
+    const givenTo = (seat: Seat) =>
+      handOf(seat).filter((id) => id.startsWith(signature));
+
+    a.send("giveCard", { commandId: nextCommandId(), cardId, capacity: 2 });
+    a.send("giveCard", { commandId: nextCommandId(), cardId, capacity: 2 });
+
+    // Deux fois la même carte : deux exemplaires.
+    await until(() => givenTo(a).length === 2, "the given cards");
+    expect(givenTo(b)).toEqual([]);
+
+    const [removed, kept] = givenTo(a);
+    a.send("removeCard", { commandId: nextCommandId(), cardId: removed! });
+    await until(() => givenTo(a).length === 1, "the removed card");
+    expect(givenTo(a)).toEqual([kept]);
+    expect(a.rejections()).toEqual([]);
+  });
+
   it("refuses a tuning command otherwise", async () => {
     await serve(false);
     const seats: Seat[] = [];
@@ -935,14 +963,25 @@ describe("MatchRoom — commands", () => {
     const speed = a.state.clock.stepsPerSecond;
     const commandId = nextCommandId();
 
+    const giveId = nextCommandId();
+    const { id: givenCard } = LOOT_CARDS[0]!;
+
     a.send("setSpeed", { commandId, stepsPerSecond: 5 });
+    a.send("giveCard", { commandId: giveId, cardId: givenCard, capacity: 1 });
+    const removeId = nextCommandId();
+    const hand = handOf(a);
+    a.send("removeCard", { commandId: removeId, cardId: hand[0]! });
     // Une commande valide passe après elle : le refus n'est pas un retard.
     const created = await createCard(a);
 
     expect(created.type).toBe("cardCreated");
     expect(a.rejections()).toEqual([
       { commandId, code: "NOT_ALLOWED" satisfies ErrorCode },
+      { commandId: giveId, code: "NOT_ALLOWED" satisfies ErrorCode },
+      { commandId: removeId, code: "NOT_ALLOWED" satisfies ErrorCode },
     ]);
+    expect(handOf(a)).toEqual(expect.arrayContaining(hand));
+    expect(handOf(a).some((id) => id.startsWith(givenCard))).toBe(false);
     expect(a.state.clock.stepsPerSecond).toBe(speed);
   });
 

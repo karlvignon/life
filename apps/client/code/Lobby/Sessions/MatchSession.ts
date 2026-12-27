@@ -246,6 +246,16 @@ export class MatchSession implements GameSession {
         });
         this.link.send("discardCard", { commandId, cardId: command.cardId });
         return;
+      case "give-card":
+        this.link.send("giveCard", {
+          commandId,
+          cardId: command.cardId,
+          capacity: command.capacity,
+        });
+        return;
+      case "remove-card":
+        this.link.send("removeCard", { commandId, cardId: command.cardId });
+        return;
       case "set-rules":
         this.link.send("setCardRules", { commandId, ...command.rules });
         return;

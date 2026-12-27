@@ -3,6 +3,7 @@ import { CARD_DEFINITIONS } from "./Card.catalog";
 import { rulesTextOf } from "./CardPatterns";
 import {
   CARD_POWERS,
+  cardPowersOf,
   CELL_ORIGIN_RULES_TEXT,
   DUPLICATION_POWER,
   EXPLOSIVE_POWER,
@@ -12,6 +13,7 @@ import {
   POISON_POWER,
   SILENCER_POWER,
   SPORE_POWER,
+  THORNBURST_POWER,
   VITALITY_POWER,
   type CardPowerDefinition,
 } from "./CardPower";
@@ -69,6 +71,33 @@ describe("card rules text", () => {
       `aux ${effects.length} cellules voisines`,
     );
   });
+
+  it("states the damage and reach of the thorns", () => {
+    const effects = lifecycleBehavior(THORNBURST_POWER).onAppear ?? [];
+    const [damage, ...others] = amounts(effects);
+
+    expect(effects).not.toEqual([]);
+    expect(others.every((amount) => amount === damage)).toBe(true);
+    expect(THORNBURST_POWER.rulesText).toContain(`inflige ${damage} dégâts`);
+    expect(THORNBURST_POWER.rulesText).toContain(
+      `aux ${effects.length} cellules voisines`,
+    );
+  });
+
+  it.each(GRID_KINDS)(
+    "says on a %s grid which powers a cell loses once they triggered",
+    (gridKind) => {
+      const lost = cardPowersOf(gridKind).filter(
+        ({ behavior }) => behavior.removeOnCast,
+      );
+      expect(lost.map(({ id }) => id)).toEqual([THORNBURST_POWER.id]);
+      for (const { rulesText } of cardPowersOf(gridKind)) {
+        expect(rulesText.includes("perd ce pouvoir")).toBe(
+          lost.some((power) => power.rulesText === rulesText),
+        );
+      }
+    },
+  );
 
   it("states how many cells a duplication spawns, and for how long", () => {
     const behavior = lifecycleBehavior(DUPLICATION_POWER);
@@ -216,6 +245,7 @@ describe("card rules text", () => {
         POISON_POWER,
         SILENCER_POWER,
         SPORE_POWER,
+        THORNBURST_POWER,
         VITALITY_POWER,
       ]
         .map(({ id }) => id)

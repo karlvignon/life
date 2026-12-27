@@ -20,6 +20,7 @@ function previewOf(
     })),
     behaviors: [],
     graft: null,
+    graftRange: 0,
   };
 }
 

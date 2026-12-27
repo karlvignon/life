@@ -1,8 +1,10 @@
-import { InstancedMesh, Matrix4, Vector3 } from "three";
+import { InstancedMesh, Matrix4, Mesh, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import type { PlacementPreview } from "@/client/code/Cards/Utilities/CardPlacement";
 import { createMapDisplay } from "@/client/code/Core/Display/createMapDisplay";
 import { POISON_POWER, SILENCER_POWER } from "@/shared/content/cards/CardPower";
+import { rangeOffsets } from "@/shared/content/map/grid";
+import { gridShapeOf } from "@/shared/content/map/mapGrid";
 import { PlacementPreviewRenderer } from "./PlacementPreview.renderer";
 
 const ESSENCE = {
@@ -23,6 +25,7 @@ function preview(
     cells: cells.map((cell) => ({ ...cell, essence: ESSENCE, behaviors: [] })),
     behaviors: [],
     graft: null,
+    graftRange: 0,
   };
 }
 
@@ -38,6 +41,40 @@ function cubePositions(renderer: PlacementPreviewRenderer) {
     position.setFromMatrixPosition(matrix);
     return { x: position.x, y: position.y, z: position.z };
   });
+}
+
+/** Tracé de l'anneau vu du dessus, autour de la case visée. */
+function outerContour(ring: Mesh): { x: number; z: number }[] {
+  const position = ring.geometry.getAttribute("position");
+  // Un tube : un cercle de 9 sommets par pas le long du tracé.
+  const around = 9;
+  return Array.from({ length: position.count / around }, (_, step) => {
+    let x = 0;
+    let z = 0;
+    for (let vertex = 0; vertex < around - 1; vertex += 1) {
+      x += position.getX(step * around + vertex) / (around - 1);
+      z += position.getZ(step * around + vertex) / (around - 1);
+    }
+    return { x, z };
+  });
+}
+
+/** Le point (x, z) est-il à l'intérieur de ce polygone ? */
+function contains(
+  polygon: ReadonlyArray<{ x: number; z: number }>,
+  x: number,
+  z: number,
+): boolean {
+  let inside = false;
+  polygon.forEach((a, rank) => {
+    const b = polygon[(rank + 1) % polygon.length]!;
+    if (
+      a.z > z !== b.z > z &&
+      x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x
+    )
+      inside = !inside;
+  });
+  return inside;
 }
 
 describe.each(["square", "hex"] as const)(
@@ -145,6 +182,36 @@ describe.each(["square", "hex"] as const)(
       renderer.sync(aimed);
       expect(renderer.ringColor).toBeNull();
       expect(renderer.cubeCount).toBe(1);
+    });
+
+    it("rings every tile the power reaches, and none beyond", () => {
+      const renderer = new PlacementPreviewRenderer(display);
+      const ring = renderer.object.children[1] as Mesh;
+      const shape = gridShapeOf(kind);
+      const graft = {
+        power: POISON_POWER,
+        behavior: {
+          behaviorId: POISON_POWER.behavior.id,
+          inheritanceRemaining: 0,
+        },
+      };
+
+      // Dans les deux sens : l'anneau rétrécit aussi.
+      for (const range of [0, 1, 2, 0]) {
+        renderer.sync({
+          ...preview([{ x: 4, y: 5 }]),
+          graft,
+          graftRange: range,
+        });
+
+        const contour = outerContour(ring);
+        const inside = rangeOffsets(shape, range + 2).filter((offset) => {
+          const { x, y } = display.offsetVector(offset);
+          return contains(contour, x, y);
+        });
+        expect(inside).toEqual(rangeOffsets(shape, range));
+        expect(contains(contour, 0, 0)).toBe(true);
+      }
     });
   },
 );

@@ -1,3 +1,4 @@
+import type { CardId } from "@/shared/content/cards/Card.type";
 import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
 
 export interface DevOptions {
@@ -10,6 +11,14 @@ export interface DevOptions {
 export type DevUIEventMap = {
   /** Ouvrir le panneau, ou le replier sous son en-tête. */
   "panel:toggle": { open: boolean };
+  /** Idem, pour la liste des behaviors. */
+  "behaviors:toggle": { open: boolean };
+  /** Capacité des cartes behavior que le panneau donnera. */
+  "behaviors:capacity": { capacity: number };
+  /** Mettre un exemplaire de cette carte behavior dans la main du joueur. */
+  "behavior:give": { cardId: CardId };
+  /** Retirer cette carte behavior de la main du joueur. */
+  "behavior:remove": { cardId: CardId };
   "speed:change": { normalized: number };
   "card-stamina-cost:toggle": { disabled: boolean };
   "reproductibility-map:toggle": { enabled: boolean };

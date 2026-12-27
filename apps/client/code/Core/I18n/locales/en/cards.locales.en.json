@@ -22,6 +22,8 @@
     "cardOverBudget": "The card costs too much",
     "cardIdTaken": "This card already exists",
     "cardInvalid": "This card cannot be made",
+    "cardNotBehavior": "Only behavior cards can be given or removed",
+    "cardCapacityInvalid": "No card has this capacity",
     "cardLocked": "This card cannot be removed"
   },
   "save": {
@@ -41,7 +43,9 @@
     "locked": "Locked card",
     "consumable": "Single use",
     "birthPattern": "Birth pattern",
-    "graft": "On a living cell"
+    "graft": "On a living cell",
+    "graftArea": "On living cells, up to {{range}} away",
+    "capacity": "Capacity {{capacity}}"
   },
   "hand": {
     "createCard": "Create card",

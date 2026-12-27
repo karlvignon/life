@@ -9,7 +9,7 @@ brouillon de carte créée) est dans `apps/shared/content/cards/`, que le
 client lit tel quel (`@/shared/content/cards/...`). Ce qu'une commande a
 le droit de faire se décide dans le moteur du serveur
 (`apps/server/src/engine/commands/` : `playCard.ts`, `createCard.ts`,
-`setCardRules.ts` ; voir `apps/server/README.md`).
+`setCardRules.ts`, `giveCard.ts`, `removeCard.ts` ; voir `apps/server/README.md`).
 
 ## Portes
 
@@ -73,18 +73,20 @@ Toute demande passe par `CardCommandQueueResource`. Une commande
 (`CardCommand`, `Resources/CardCommandQueue.resource.ts`) est une donnée
 sérialisable : identifiants et coordonnées, rien de calculé par l'émetteur.
 
-| Commande       | Données                                     | Déposée par                                                         | Ce que le serveur relit lui-même                                  |
-| -------------- | ------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `play-card`    | `playerId`, `cardId`, `origin`              | `cards.play-input`                                                  | la main, le motif, le coût, l'équipe du joueur                    |
-| `create-card`  | `playerId`, `cells`, `editedCardId`, `save` | `cards.creator-input`                                               | la validité du dessin, son coût, si la carte modifiée se remplace |
-| `discard-card` | `playerId`, `cardId`                        | `cards.creator-input`                                               | si la carte a été créée pendant la partie                         |
-| `set-rules`    | `rules`                                     | DevTools (`apps/client/code/DevTools/Systems/DevUIInput.system.ts`) | —                                                                 |
+| Commande       | Données                                     | Déposée par                                                         | Ce que le serveur relit lui-même                                       |
+| -------------- | ------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `play-card`    | `playerId`, `cardId`, `origin`              | `cards.play-input`                                                  | la main, le motif, le coût, l'équipe du joueur                         |
+| `create-card`  | `playerId`, `cells`, `editedCardId`, `save` | `cards.creator-input`                                               | la validité du dessin, son coût, si la carte modifiée se remplace      |
+| `discard-card` | `playerId`, `cardId`                        | `cards.creator-input`                                               | si la carte a été créée pendant la partie                              |
+| `set-rules`    | `rules`                                     | DevTools (`apps/client/code/DevTools/Systems/DevUIInput.system.ts`) | —                                                                      |
+| `give-card`    | `playerId`, `cardId`, `capacity`            | DevTools (même système)                                             | si c'est une carte behavior, et si une carte peut avoir cette capacité |
+| `remove-card`  | `playerId`, `cardId`                        | DevTools (même système)                                             | si la carte est en main, et si c'est une carte behavior                |
 
 `net.command-uplink` (`apps/client/code/Net/Systems/CommandUplink.system.ts`)
 vide la file à chaque frame ; la session
 (`apps/client/code/Lobby/Sessions/MatchSession.ts`) fait de chaque commande un
-message (`playCard`, `createCard`, `discardCard`, `setCardRules`, table dans
-`apps/shared/contracts/messages.ts`).
+message (`playCard`, `createCard`, `discardCard`, `setCardRules`, `giveCard`,
+`removeCard`, table dans `apps/shared/contracts/messages.ts`).
 
 Le serveur répond à l'émetteur seul (`cardPlayed`, `cardCreated`,
 `cardSaved`, `commandRejected`, dans `apps/shared/contracts/events.ts`). La session en
@@ -135,9 +137,18 @@ aucun deck ; à usage unique (`consumable`), elle quitte la main une fois jouée
 Le serveur décide des deux, la vue ne fait que le montrer.
 
 C'est une carte behavior (`CardViewData.graft`) : elle ne pose rien, elle donne
-son pouvoir à une cellule vivante d'une des familles qu'elle annonce. Son
-aperçu de pose porte ce pouvoir (`PlacementPreview.graft`) : l'affichage montre
-la cible, pas des cellules. Le créateur ne sait pas la redessiner.
+son pouvoir aux cellules vivantes des familles qu'elle annonce. Son aperçu de
+pose porte ce pouvoir (`PlacementPreview.graft`) et sa portée (`graftRange`) :
+l'affichage montre la zone, pas des cellules. Le créateur ne sait pas la
+redessiner.
+
+Sa **capacité** (`Card.capacity`, 1 par défaut) étend cette zone : la case
+visée seule à 1, ses voisines aussi à 2, jusqu'à deux cases de distance à 3.
+Elle multiplie son prix. En main, une telle carte est un exemplaire : son
+identifiant dit la carte du jeu, la capacité et un numéro
+(`apps/shared/content/cards/CardCopy.ts`), et le catalogue l'en refait. Une main
+peut donc tenir deux fois la même. Ses textes sont ceux de son modèle
+(`Card.modelId`).
 
 Les cartes de la main à montrer, avec ce que le joueur peut en faire
 (`editable`, `own`), sont lues par `handCards` (`Utilities/HandCards.ts`).
@@ -273,5 +284,5 @@ Le client n'envoie que des commandes. Ni coût, ni équipe, ni possession n'y
 figurent, et le `playerId` d'une commande ne voyage pas : il sert à la
 session pour rattacher la réponse du serveur à sa demande. Le serveur
 (`apps/server/src/rooms/MatchRoom.ts`) lit le joueur dans le compte de la
-connexion, n'accepte `set-rules` que d'un serveur de développement
+connexion, n'accepte `set-rules`, `give-card` et `remove-card` que d'un serveur de développement
 (`NOT_ALLOWED` sinon) et laisse le moteur décider du reste.

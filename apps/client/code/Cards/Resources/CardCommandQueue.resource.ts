@@ -38,6 +38,19 @@ export type CardCommand =
       readonly cardId: CardId;
     }
   | {
+      /** Réglage : se donner un exemplaire neuf d'une carte behavior. */
+      readonly kind: "give-card";
+      readonly playerId: PlayerId;
+      readonly cardId: CardId;
+      readonly capacity: number;
+    }
+  | {
+      /** Réglage : retirer une carte behavior de sa main, sans la jouer. */
+      readonly kind: "remove-card";
+      readonly playerId: PlayerId;
+      readonly cardId: CardId;
+    }
+  | {
       readonly kind: "set-rules";
       readonly rules: Readonly<Partial<CardRules>>;
     };

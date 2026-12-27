@@ -81,7 +81,10 @@ export function advancePlayNotice(
     timer.remainingMs = PLAY_NOTICE_DURATION_MS;
     timer.notice = {
       text: message("cards:looted", {
-        card: describeCardLabel(looted.cardId, card?.label ?? looted.cardId),
+        card: describeCardLabel(
+          card?.modelId ?? looted.cardId,
+          card?.label ?? looted.cardId,
+        ),
       }),
       success: true,
     };

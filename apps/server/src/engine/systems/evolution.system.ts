@@ -6,6 +6,7 @@ import { currentAttribute } from "../attributes/current";
 import {
   createCell,
   gridOf,
+  heritageOf,
   indexOf,
   insertCell,
   touchCell,
@@ -60,7 +61,7 @@ export function evolutionSystem(state: MatchState): void {
       ),
       playerId: cell.playerId,
       teamId: cell.teamId,
-      behaviors: cell.behaviors,
+      behaviors: heritageOf(cell),
       bornAtCycle: cell.bornAtCycle,
       adultAtCycle:
         cell.bornAtCycle +

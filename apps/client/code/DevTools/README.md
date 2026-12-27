@@ -23,14 +23,14 @@ README.
 
 ## Ce que la feature possède
 
-| État                         | Rôle                                  | Écrivain                                   |
-| ---------------------------- | ------------------------------------- | ------------------------------------------ |
-| `DevSettingsResource` (Core) | drapeaux d'affichage de debug         | `dev-tools.ui-input`                       |
-| `DevUIPanelStateResource`    | panneau ouvert ou replié              | `dev-tools.ui-input`                       |
-| `DevUIMetricsResource`       | FPS et temps de rendu lissés          | `dev-tools.ui-extraction`                  |
-| `DevUIViewDataResource`      | ce que le panneau affiche cette frame | `dev-tools.ui-extraction`                  |
-| `DevUIViewResource`          | poignées Pixi du panneau              | `dev-tools.ui-render`                      |
-| `DevUiEvents`                | intentions des widgets                | le panneau ; lues par `dev-tools.ui-input` |
+| État                         | Rôle                                           | Écrivain                                   |
+| ---------------------------- | ---------------------------------------------- | ------------------------------------------ |
+| `DevSettingsResource` (Core) | drapeaux d'affichage de debug                  | `dev-tools.ui-input`                       |
+| `DevUIPanelStateResource`    | panneaux ouverts ou repliés, capacité à donner | `dev-tools.ui-input`                       |
+| `DevUIMetricsResource`       | FPS et temps de rendu lissés                   | `dev-tools.ui-extraction`                  |
+| `DevUIViewDataResource`      | ce que le panneau affiche cette frame          | `dev-tools.ui-extraction`                  |
+| `DevUIViewResource`          | poignées Pixi du panneau                       | `dev-tools.ui-render`                      |
+| `DevUiEvents`                | intentions des widgets                         | le panneau ; lues par `dev-tools.ui-input` |
 
 Tout cet état est local au client : rien n'en est répliqué, et l'autorité
 n'en a aucun.
@@ -68,16 +68,18 @@ Le panneau ne garde aucune copie d'un réglage. Chaque case et chaque curseur
 se dessine depuis l'état de son propriétaire (`Utilities/DevUIViewData.ts`),
 et un clic n'est qu'une demande :
 
-| Réglage               | Propriétaire  | Le panneau lit            | Le panneau demande par                    | Part en commande   |
-| --------------------- | ------------- | ------------------------- | ----------------------------------------- | ------------------ |
-| vitesse de simulation | Core          | `SimulationSpeedResource` | `SimulationControlEvents`                 | `set-speed`        |
-| override météo        | Weather       | `WeatherOverrideResource` | `WeatherUiEvents`                         | `weather-override` |
-| cartes sans stamina   | Cards         | `CardRulesResource`       | `CardCommandQueueResource` (`set-rules`)  | `set-rules`        |
-| drapeaux d'affichage  | DevTools      | `DevSettingsResource`     | écriture directe (il en est propriétaire) | —                  |
-| panneau ouvert        | DevTools      | `DevUIPanelStateResource` | écriture directe (il en est propriétaire) | —                  |
-| quitter la partie     | l'application | —                         | `SessionRequestsResource.leave`           | —                  |
+| Réglage                 | Propriétaire  | Le panneau lit            | Le panneau demande par                                  | Part en commande           |
+| ----------------------- | ------------- | ------------------------- | ------------------------------------------------------- | -------------------------- |
+| vitesse de simulation   | Core          | `SimulationSpeedResource` | `SimulationControlEvents`                               | `set-speed`                |
+| override météo          | Weather       | `WeatherOverrideResource` | `WeatherUiEvents`                                       | `weather-override`         |
+| cartes sans stamina     | Cards         | `CardRulesResource`       | `CardCommandQueueResource` (`set-rules`)                | `set-rules`                |
+| drapeaux d'affichage    | DevTools      | `DevSettingsResource`     | écriture directe (il en est propriétaire)               | —                          |
+| cartes behavior en main | Cards         | `CardCatalogResource`     | `CardCommandQueueResource` (`give-card`, `remove-card`) | `give-card`, `remove-card` |
+| capacité à donner       | DevTools      | `DevUIPanelStateResource` | écriture directe (il en est propriétaire)               | —                          |
+| panneaux ouverts        | DevTools      | `DevUIPanelStateResource` | écriture directe (il en est propriétaire)               | —                          |
+| quitter la partie       | l'application | —                         | `SessionRequestsResource.leave`                         | —                          |
 
-Les trois premiers réglages appartiennent à l'autorité. Le panneau les lit
+Les quatre premiers appartiennent à l'autorité. Le panneau les lit
 dans l'état répliqué ; sa demande est ramassée par `net.command-uplink`
 (`apps/client/code/Net/Systems/CommandUplink.system.ts`) et envoyée au serveur.
 Ce sont des commandes de réglage : le serveur ne les accepte qu'en
@@ -89,6 +91,22 @@ ne se voit qu'une fois revenue dans une trame.
 
 Tant que l'override météo est coupé, ses curseurs suivent la météo du moment :
 l'activer part du temps qu'il fait.
+
+## Donner une carte behavior
+
+La vue porte aussi `behaviors` : une ligne par carte behavior du catalogue de
+la partie, avec son pouvoir (icône, couleur) et ses familles
+(`presentBehaviorCards`, dans `apps/client/code/Cards/Utilities/`). Un pouvoir
+ajouté au jeu y apparaît tout seul.
+
+- `behaviors:capacity` choisit la capacité des prochaines cartes, entre 1 et
+  `MAXIMUM_CARD_CAPACITY` (`DevUIPanelStateResource.behaviorCapacity`).
+- `behavior:give` demande la carte pour le joueur actif. Chaque demande lui
+  donne un exemplaire de plus, sans toucher à son LootPool.
+- `behavior:remove` retire de sa main une carte behavior, d'où qu'elle vienne.
+
+Seul l'affichage React montre cette liste, dans un second panneau. Il se
+replie à part : `behaviors:toggle`, `DevUIPanelStateResource.behaviorsOpen`.
 
 ## Quitter la partie
 

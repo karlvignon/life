@@ -19,6 +19,9 @@ const DEGREES_SPAN = MAX_OVERRIDE_DEGREES - MIN_OVERRIDE_DEGREES;
 function sources(overrides: Partial<DevUISources> = {}): DevUISources {
   return {
     open: true,
+    behaviorsOpen: true,
+    behaviorCapacity: 1,
+    behaviors: [],
     fps: 60,
     averageRenderTimeMs: 1.5,
     speed: { stepsPerSecond: 1, minimum: 0, maximum: 10 },
@@ -34,6 +37,17 @@ describe("presentDevUI", () => {
   it("shows the panel open or folded, as its state says", () => {
     expect(presentDevUI(sources()).open).toBe(true);
     expect(presentDevUI(sources({ open: false })).open).toBe(false);
+  });
+
+  it("folds the behaviors apart from the settings", () => {
+    expect(presentDevUI(sources({ behaviorsOpen: false }))).toMatchObject({
+      open: true,
+      behaviorsOpen: false,
+    });
+    expect(presentDevUI(sources({ open: false }))).toMatchObject({
+      open: false,
+      behaviorsOpen: true,
+    });
   });
 
   it("shows every toggle as its owner holds it", () => {

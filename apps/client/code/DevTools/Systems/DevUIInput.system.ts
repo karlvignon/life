@@ -1,6 +1,13 @@
+import { MAXIMUM_CARD_CAPACITY } from "@/shared/content/loots";
 import type { WeatherOverride } from "@/shared/content/weather";
 import { CardCommandQueueResource } from "../../Cards/main";
 import { DevSettingsResource } from "../../Core/Contracts/DevSettings.contract";
+import {
+  PlayerIdentityComponentType,
+  selectedPlayer,
+  SelectedPlayerResource,
+  TeamMembershipComponentType,
+} from "../../Core/Contracts/Player.contract";
 import { SessionRequestsResource } from "../../Core/Runtime/ClientResources";
 import { SimulationControlEvents } from "../../Core/Contracts/Simulation.contract";
 import { WeatherSnapshotResource } from "../../Core/Contracts/Weather.contract";
@@ -23,10 +30,10 @@ import {
 
 /**
  * Traduit les intentions du panneau de debug. DevTools ne possède que les
- * drapeaux d'affichage (`DevSettings`) et l'état de son panneau, ouvert ou
- * replié ; tout le reste est une demande
- * adressée au propriétaire : vitesse à Core, règles à Cards, override à
- * Weather, départ de la partie à l'application.
+ * drapeaux d'affichage (`DevSettings`) et l'état de ses panneaux, ouverts ou
+ * repliés ; tout le reste est une demande adressée au propriétaire : vitesse à
+ * Core, règles et cartes données ou retirées à Cards, override à Weather, départ de la partie
+ * à l'application.
  */
 export class DevUIInputSystem implements System {
   readonly name = "dev-tools.ui-input";
@@ -36,6 +43,9 @@ export class DevUIInputSystem implements System {
     SimulationSpeedResource,
     WeatherOverrideResource,
     WeatherSnapshotResource,
+    SelectedPlayerResource,
+    PlayerIdentityComponentType,
+    TeamMembershipComponentType,
   ] as const;
   readonly writes = [
     DevUIPanelStateResource,
@@ -52,6 +62,30 @@ export class DevUIInputSystem implements System {
 
     for (const { open } of events.read("panel:toggle")) {
       world.resources.get(DevUIPanelStateResource).open = open;
+    }
+    for (const { open } of events.read("behaviors:toggle")) {
+      world.resources.get(DevUIPanelStateResource).behaviorsOpen = open;
+    }
+    for (const { capacity } of events.read("behaviors:capacity")) {
+      world.resources.get(DevUIPanelStateResource).behaviorCapacity = Math.min(
+        MAXIMUM_CARD_CAPACITY,
+        Math.max(1, Math.round(capacity)),
+      );
+    }
+    for (const { cardId } of events.read("behavior:give")) {
+      world.resources.get(CardCommandQueueResource).enqueue({
+        kind: "give-card",
+        playerId: selectedPlayer(world).playerId,
+        cardId,
+        capacity: world.resources.get(DevUIPanelStateResource).behaviorCapacity,
+      });
+    }
+    for (const { cardId } of events.read("behavior:remove")) {
+      world.resources.get(CardCommandQueueResource).enqueue({
+        kind: "remove-card",
+        playerId: selectedPlayer(world).playerId,
+        cardId,
+      });
     }
     for (const { normalized } of events.read("speed:change")) {
       const { minimum, maximum } = world.resources.get(SimulationSpeedResource);

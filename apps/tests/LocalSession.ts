@@ -221,6 +221,12 @@ export class LocalSession implements GameSession {
       case "setSpeed":
         this.queue.push({ type, playerId, ...payload });
         return;
+      case "giveCard":
+        this.queue.push({ type, playerId, ...payload });
+        return;
+      case "removeCard":
+        this.queue.push({ type, playerId, ...payload });
+        return;
       case "setCardRules":
         this.queue.push({ type, playerId, ...payload });
         return;

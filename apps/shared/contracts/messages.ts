@@ -1,7 +1,9 @@
 import type { ClearMapDto } from "./messages/clearMap.message";
 import type { CreateCardDto } from "./messages/createCard.message";
 import type { DiscardCardDto } from "./messages/discardCard.message";
+import type { GiveCardDto } from "./messages/giveCard.message";
 import type { PlayCardDto } from "./messages/playCard.message";
+import type { RemoveCardDto } from "./messages/removeCard.message";
 import type { SetCardRulesDto } from "./messages/setCardRules.message";
 import type { SetSpeedDto } from "./messages/setSpeed.message";
 import type { SetWaypointDto } from "./messages/setWaypoint.message";
@@ -28,6 +30,8 @@ export interface ClientMessages {
   setSpeed: SetSpeedDto;
   setCardRules: SetCardRulesDto;
   setWeatherOverride: SetWeatherOverrideDto;
+  giveCard: GiveCardDto;
+  removeCard: RemoveCardDto;
 }
 
 export type ClientMessageName = keyof ClientMessages;

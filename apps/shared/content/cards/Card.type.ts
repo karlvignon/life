@@ -104,6 +104,11 @@ interface CardDefinitionBase {
    * case n'est que la case visée. Absente pour une carte qui pose des cellules.
    */
   readonly graft?: CardGraftDefinition;
+  /**
+   * Capacité de la carte ; 1 par défaut. Celle d'une carte behavior étend sa
+   * zone (`Card.graftRange`) et multiplie son prix.
+   */
+  readonly capacity?: number;
 }
 
 /** Carte dont le motif est dessiné case par case. */

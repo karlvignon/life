@@ -5,6 +5,7 @@ import type {
 } from "@/shared/content/behaviors";
 import { ATTRIBUTES } from "@/shared/content/attributes";
 import {
+  DUPLICATION_POWER,
   EXPLOSIVE_DAMAGE,
   EXPLOSIVE_POWER,
   GUARDIAN_POWER,
@@ -13,6 +14,9 @@ import {
   POISON_POWER,
   SILENCER_POWER,
   SPORE_POWER,
+  THORNBURST_DAMAGE,
+  THORNBURST_POWER,
+  VITALITY_POWER,
 } from "@/shared/content/cards/CardPower";
 import { BUILTIN_BEHAVIOR_DEFINITIONS } from "@/shared/content/catalogs/builtinBehaviors";
 import { splitDamage } from "@/shared/content/effects";
@@ -22,7 +26,8 @@ import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
 import { sporeDropOffsetsOf, SPORE_DROP_RANGE } from "@/shared/content/spores";
 import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
 import { addTileModifier, modifiersAt } from "../attributes/modifiers";
-import { cellAt, dropSpore, gridOf, indexOf } from "../board/board";
+import { cellAt, dropSpore, gridOf, heritageOf, indexOf } from "../board/board";
+import { inheritBehaviorInstances } from "../plants/evolution/inheritance";
 import { matchContent } from "../content";
 import type { GameEngine } from "../engine";
 import {
@@ -962,5 +967,262 @@ describe("lifecycleSystem, around a Silencer", () => {
     stepOnce(engine);
     for (let i = 0; i < 2; i++) stepWithoutCycle(engine);
     expect(livingPositions(engine)).toEqual(["1,2", "2,2", "3,2"]);
+  });
+});
+
+describe("lifecycleSystem, when a cell appears", () => {
+  const THORNS = [toBehaviorInstance(THORNBURST_POWER.behavior)];
+  const CENTER = { x: 3, y: 3 };
+  const BESIDE = { x: 4, y: 3 };
+  const GROWTH_CYCLES = 3;
+  const GROWING = {
+    gameData: { growthCycles: { ...NO_GROWTH_CYCLES, static: GROWTH_CYCLES } },
+  };
+  const HIT = FULL_LIFE - THORNBURST_DAMAGE;
+
+  /** De quoi survivre à tous les coups d'un test, quel que soit leur réglage. */
+  const STURDY = {
+    life: 10 * THORNBURST_DAMAGE,
+    maximumLife: 10 * THORNBURST_DAMAGE,
+  };
+
+  /** Comportements que porte la cellule de cette case. */
+  const carriedAt = (engine: GameEngine, { x, y }: { x: number; y: number }) =>
+    cellAt(engine.state.board, x, y)!.behaviors.map(
+      ({ behaviorId }) => behaviorId,
+    );
+
+  it.each([
+    ["an ally", {}],
+    ["an enemy", RED],
+  ])("hurts %s beside it at once, and never again", (_, owner) => {
+    const engine = createTestEngine();
+    spawnCells(engine, [{ ...BESIDE, ...owner }]);
+    stepWithoutCycle(engine);
+    spawnCells(engine, [{ ...CENTER, behaviors: THORNS }]);
+
+    const { touchedCells } = stepWithoutCycle(engine);
+
+    expect(lifeAt(engine, BESIDE.x, BESIDE.y)).toBe(HIT);
+    expect(lifeAt(engine, CENTER.x, CENTER.y)).toBe(FULL_LIFE);
+    // Le pouvoir a servi : elle ne le porte plus.
+    expect(carriedAt(engine, CENTER)).toEqual([]);
+    expect(touchedCells).toContain(
+      indexOf(engine.state.board, CENTER.x, CENTER.y),
+    );
+    stepWithoutCycle(engine);
+    stepOnce(engine);
+    expect(lifeAt(engine, BESIDE.x, BESIDE.y)).toBe(HIT);
+  });
+
+  it("does not wait for its adult size, unlike its birth effects", () => {
+    const engine = createTestEngine(GROWING);
+    const [witness] = spawnCells(engine, [
+      BESIDE,
+      {
+        ...CENTER,
+        behaviors: [...THORNS, toBehaviorInstance(VITALITY_POWER.behavior)],
+      },
+    ]);
+    const before = witness!.reproductionPoints;
+
+    stepWithoutCycle(engine);
+    expect(witness!.life).toBe(HIT);
+    expect(witness!.reproductionPoints).toBe(before);
+    // Encore une pousse, elle n'a perdu que ce qui s'est déclenché.
+    expect(carriedAt(engine, CENTER)).toEqual([VITALITY_POWER.behavior.id]);
+
+    for (let cycle = 0; cycle < GROWTH_CYCLES; cycle++) stepOnce(engine);
+    expect(witness!.life).toBe(HIT);
+    expect(witness!.reproductionPoints).toBeGreaterThan(before);
+  });
+
+  it("happens to a cell the evolution gives birth to", () => {
+    const engine = createTestEngine();
+    // Le blinker : deux naissances, chacune voisine de ses trois parents.
+    spawnCells(
+      engine,
+      [1, 2, 3].map((x) => ({
+        x,
+        y: 2,
+        essenceId: "game-of-life",
+        behaviors: THORNS,
+        ...STURDY,
+      })),
+    );
+    stepWithoutCycle(engine);
+    const settled = lifeAt(engine, 2, 2)!;
+    expect(carriedAt(engine, { x: 2, y: 2 })).toEqual([]);
+
+    stepOnce(engine);
+
+    const born = [...engine.state.board.cells.values()].filter(
+      ({ origin }) => origin === "evolution",
+    );
+    expect(born).toHaveLength(2);
+    expect(lifeAt(engine, 2, 2)).toBe(
+      settled - born.length * THORNBURST_DAMAGE,
+    );
+    // Hérité de parents qui l'avaient perdu, il a servi à son tour.
+    for (const cell of born) {
+      expect(cell.behaviors).toEqual([]);
+      expect(cell.bequest).toEqual(THORNS);
+    }
+  });
+
+  it("happens to a cell grown on a spore", () => {
+    const engine = createTestEngine();
+    const [parent] = spawnCells(engine, [
+      { ...CENTER, behaviors: THORNS, origin: "card" },
+    ]);
+    dropSpore(engine.state.board, BESIDE.x, BESIDE.y, parent!);
+
+    stepWithoutCycle(engine);
+
+    expect(cellAt(engine.state.board, BESIDE.x, BESIDE.y)!.origin).toBe(
+      "spore",
+    );
+    expect(parent!.life).toBe(HIT);
+  });
+
+  it("happens to a cell grown on a spore by a plant that lost it growing up", () => {
+    const engine = createTestEngine(GROWING);
+    const [parent] = spawnCells(engine, [
+      { ...CENTER, behaviors: THORNS, origin: "card" },
+    ]);
+    dropSpore(engine.state.board, BESIDE.x, BESIDE.y, parent!);
+    stepWithoutCycle(engine);
+    expect(parent!.behaviors).toEqual([]);
+
+    for (let cycle = 0; cycle < GROWTH_CYCLES; cycle++) stepOnce(engine);
+
+    expect(cellAt(engine.state.board, BESIDE.x, BESIDE.y)!.origin).toBe(
+      "spore",
+    );
+    expect(parent!.life).toBe(HIT);
+  });
+
+  it("happens to a duplicated cell, the step after it takes its tile", () => {
+    const engine = createTestEngine();
+    const WITNESS = { x: BESIDE.x + 1, y: BESIDE.y };
+    spawnCells(engine, [
+      {
+        ...CENTER,
+        behaviors: [...THORNS, toBehaviorInstance(DUPLICATION_POWER.behavior)],
+      },
+      WITNESS,
+      // Une seule case libre autour : une seule copie, que rien ne blesse.
+      ...[
+        { x: CENTER.x - 1, y: CENTER.y },
+        { x: CENTER.x, y: CENTER.y - 1 },
+        { x: CENTER.x, y: CENTER.y + 1 },
+      ].map((at) => ({ ...at, ...STURDY })),
+    ]);
+    stepWithoutCycle(engine);
+    expect(lifeAt(engine, WITNESS.x, WITNESS.y)).toBe(FULL_LIFE);
+
+    killAt(engine, CENTER.x, CENTER.y);
+    expect(cellAt(engine.state.board, BESIDE.x, BESIDE.y)!.origin).toBe(
+      "effect",
+    );
+    expect(lifeAt(engine, WITNESS.x, WITNESS.y)).toBe(FULL_LIFE);
+
+    expect(carriedAt(engine, BESIDE)).toContain(THORNBURST_POWER.behavior.id);
+
+    stepWithoutCycle(engine);
+    expect(lifeAt(engine, WITNESS.x, WITNESS.y)).toBe(HIT);
+    expect(carriedAt(engine, BESIDE)).toEqual([DUPLICATION_POWER.behavior.id]);
+  });
+
+  it("passes on what it lost within the inheritance budget", () => {
+    const brief: CellBehaviorDefinition = {
+      id: "test-brief",
+      kind: "lifecycle.effects",
+      inheritableScore: 1,
+      removeOnCast: true,
+      onAppear: [{ type: "damage", target: { x: 0, y: -1 }, amount: 1 }],
+    };
+    const engine = createTestEngineWith([brief]);
+    const [parent] = spawnCells(engine, [
+      { ...CENTER, behaviors: [toBehaviorInstance(brief)] },
+    ]);
+    stepWithoutCycle(engine);
+    const { behaviors } = matchContent(engine.state);
+    const child = inheritBehaviorInstances(heritageOf(parent!), behaviors);
+
+    expect(parent!.behaviors).toEqual([]);
+    expect(child).toEqual([{ behaviorId: brief.id, inheritanceRemaining: 0 }]);
+    // La petite-fille n'en a plus.
+    expect(
+      inheritBehaviorInstances(
+        heritageOf({ behaviors: [], bequest: child }),
+        behaviors,
+      ),
+    ).toEqual([]);
+  });
+
+  it("is lost for good on a silenced tile", () => {
+    const engine = createTestEngine();
+    const silencer = { x: CENTER.x - 1, y: CENTER.y };
+    spawnCells(engine, [
+      { ...silencer, behaviors: [toBehaviorInstance(SILENCER_POWER.behavior)] },
+      BESIDE,
+    ]);
+    stepWithoutCycle(engine);
+    spawnCells(engine, [{ ...CENTER, behaviors: THORNS }]);
+
+    stepWithoutCycle(engine);
+    expect(lifeAt(engine, BESIDE.x, BESIDE.y)).toBe(FULL_LIFE);
+    // Muet, il est perdu quand même.
+    expect(carriedAt(engine, CENTER)).toEqual([]);
+
+    killAt(engine, silencer.x, silencer.y);
+    stepOnce(engine);
+    expect(lifeAt(engine, BESIDE.x, BESIDE.y)).toBe(FULL_LIFE);
+  });
+
+  it("sets off the death rattle of the neighbour it kills", () => {
+    const engine = createTestEngine();
+    const WITNESS = { x: BESIDE.x + 1, y: BESIDE.y };
+    spawnCells(engine, [
+      {
+        ...BESIDE,
+        life: THORNBURST_DAMAGE,
+        behaviors: [toBehaviorInstance(EXPLOSIVE_POWER.behavior)],
+      },
+      WITNESS,
+    ]);
+    stepWithoutCycle(engine);
+    spawnCells(engine, [{ ...CENTER, behaviors: THORNS }]);
+
+    stepWithoutCycle(engine);
+
+    expect(lifeAt(engine, BESIDE.x, BESIDE.y)).toBeNull();
+    expect(lifeAt(engine, WITNESS.x, WITNESS.y)).toBe(
+      FULL_LIFE - EXPLOSIVE_DAMAGE,
+    );
+    expect(lifeAt(engine, CENTER.x, CENTER.y)).toBe(
+      FULL_LIFE - EXPLOSIVE_DAMAGE,
+    );
+  });
+
+  it("strikes before births: a newborn it kills never gives its battle cry", () => {
+    const engine = createTestEngine();
+    const WITNESS = { x: BESIDE.x + 1, y: BESIDE.y };
+    const [, witness] = spawnCells(engine, [
+      {
+        ...BESIDE,
+        life: THORNBURST_DAMAGE,
+        behaviors: [toBehaviorInstance(VITALITY_POWER.behavior)],
+      },
+      WITNESS,
+      { ...CENTER, behaviors: THORNS },
+    ]);
+    const before = witness!.reproductionPoints;
+
+    stepWithoutCycle(engine);
+
+    expect(lifeAt(engine, BESIDE.x, BESIDE.y)).toBeNull();
+    expect(witness!.reproductionPoints).toBe(before);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseCardCopyId } from "@/shared/content/cards/CardCopy";
 import { CARD_POWERS } from "@/shared/content/cards/CardPower";
 import { MUSHROOM_CELL_CARD } from "@/shared/content/cards/Mushroom/cell.card";
 import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
@@ -64,11 +65,14 @@ const withPickup = (kind: PickupKind, options?: TestMatchOptions) =>
 
 const pickupsOf = ({ state }: GameEngine) => [...state.loots.pickups.keys()];
 
+/** Carte de loot dont celle-ci est un exemplaire. */
+const modelOf = (cardId: string) => parseCardCopyId(cardId)?.modelId;
+
 /** Cartes de loot qu'un joueur a en main. */
 const wonBy = ({ state }: GameEngine, playerId = BLUE_PLAYER) =>
   state.players
     .get(playerId)!
-    .hand.filter((id) => LOOT_CARDS.some((loot) => loot.id === id));
+    .hand.filter((id) => LOOT_CARDS.some((loot) => loot.id === modelOf(id)));
 
 /** Le joueur a gagné une carte : dans sa main, plus dans son LootPool. */
 function expectWon(engine: GameEngine, playerId = BLUE_PLAYER): string {
@@ -76,7 +80,7 @@ function expectWon(engine: GameEngine, playerId = BLUE_PLAYER): string {
   expect(won).toHaveLength(1);
   const left = lootPoolOf(engine.state.loots, playerId);
   expect(left).toHaveLength(LOOT_CARDS.length - 1);
-  expect(left.map(({ cardId }) => cardId)).not.toContain(won[0]);
+  expect(left.map(({ cardId }) => cardId)).not.toContain(modelOf(won[0]!));
   return won[0]!;
 }
 

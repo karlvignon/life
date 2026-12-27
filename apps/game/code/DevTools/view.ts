@@ -6,7 +6,10 @@ import {
   DevUIMetrics,
   DevUIMetricsResource,
 } from "@/client/code/DevTools/Resources/DevUIMetrics.resource";
-import { DevUIPanelStateResource } from "@/client/code/DevTools/Resources/DevUIPanelState.resource";
+import {
+  createDevUIPanelState,
+  DevUIPanelStateResource,
+} from "@/client/code/DevTools/Resources/DevUIPanelState.resource";
 import { DevUIViewResource } from "./Resources/DevUIView.resource";
 import { DevUIViewDataResource } from "@/client/code/DevTools/Resources/DevUIViewData.resource";
 import {
@@ -27,8 +30,7 @@ export function registerDevTools(runtime: GameRuntime): void {
   layer.addChild(panel);
   const metrics = new DevUIMetrics();
   runtime
-    // Ouvert au lancement ; un clic sur son en-tête le replie.
-    .addResource(DevUIPanelStateResource, { open: true })
+    .addResource(DevUIPanelStateResource, createDevUIPanelState())
     .addResource(DevUIMetricsResource, metrics)
     .addResource(DevUIViewDataResource, extractDevUI(runtime.world, metrics))
     .addResource(DevUIViewResource, { layer, panel })

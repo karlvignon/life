@@ -4,6 +4,8 @@ import type { ClearMapDto } from "@/shared/contracts/messages/clearMap.message";
 import type { CreateCardDto } from "@/shared/contracts/messages/createCard.message";
 import type { DiscardCardDto } from "@/shared/contracts/messages/discardCard.message";
 import type { PlayCardDto } from "@/shared/contracts/messages/playCard.message";
+import type { GiveCardDto } from "@/shared/contracts/messages/giveCard.message";
+import type { RemoveCardDto } from "@/shared/contracts/messages/removeCard.message";
 import type { SetCardRulesDto } from "@/shared/contracts/messages/setCardRules.message";
 import type { SetSpeedDto } from "@/shared/contracts/messages/setSpeed.message";
 import type { SetWaypointDto } from "@/shared/contracts/messages/setWaypoint.message";
@@ -70,6 +72,8 @@ export type Command =
   | ({ type: "clearMap"; playerId: PlayerId } & ClearMapDto)
   | ({ type: "setSpeed"; playerId: PlayerId } & SetSpeedDto)
   | ({ type: "setCardRules"; playerId: PlayerId } & SetCardRulesDto)
+  | ({ type: "giveCard"; playerId: PlayerId } & GiveCardDto)
+  | ({ type: "removeCard"; playerId: PlayerId } & RemoveCardDto)
   | ({
       type: "setWeatherOverride";
       playerId: PlayerId;

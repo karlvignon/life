@@ -36,9 +36,14 @@ export function traceOf(state: MatchState, result: StepResult): unknown {
     season: state.season,
     weather: state.weather,
     players: [...state.players.values()],
-    cards: state.cards,
+    // Sans les exemplaires donnés : ces parties n'ont pas de loot.
+    cards: { rules: state.cards.rules, created: state.cards.created },
     lifeSequence: state.board.lifeSequence,
-    cells: [...state.board.cells.values()],
+    // Sans l'apparition à jouer : ces parties n'ont pas de pouvoir qui la lit.
+    cells: [...state.board.cells.values()].map((cell) => ({
+      ...cell,
+      appearing: undefined,
+    })),
     modifiers: [...state.attributes.modifiers.values()],
     modifierSequence: state.attributes.sequence,
     rejections: result.rejections,

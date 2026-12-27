@@ -47,6 +47,10 @@ export interface CardConfig {
   readonly inStartingHand?: boolean;
   /** Pouvoir donné à une cellule vivante, au lieu de poser des cellules. */
   readonly graft?: CardGraft;
+  /** Capacité de la carte : un entier, 1 par défaut. */
+  readonly capacity?: number;
+  /** Carte du jeu dont celle-ci est un exemplaire ; elle-même par défaut. */
+  readonly modelId?: CardId;
   /** Forme dans laquelle ses plantes naissent dans la partie. */
   readonly birthShape?: BirthShapeId;
 }
@@ -68,6 +72,10 @@ export class Card {
   constructor(config: CardConfig) {
     if (!config.id.trim()) {
       throw new RangeError("card id must not be empty");
+    }
+    const { capacity = 1 } = config;
+    if (!Number.isSafeInteger(capacity) || capacity < 1) {
+      throw new RangeError(`Card ${config.id} capacity must be at least 1`);
     }
     this.config = config;
     this.id = config.id;
@@ -119,6 +127,38 @@ export class Card {
     return this.config.graft ?? null;
   }
 
+  /** Capacité de la carte ; 1 pour presque toutes. */
+  get capacity(): number {
+    return this.config.capacity ?? 1;
+  }
+
+  /**
+   * Carte behavior : distance de la case visée jusqu'où elle donne son
+   * pouvoir. 0 pour une capacité de 1 : la case visée seule.
+   */
+  get graftRange(): number {
+    return this.capacity - 1;
+  }
+
+  /**
+   * Carte du jeu dont celle-ci est un exemplaire : ses textes sont les siens.
+   * Son propre identifiant pour une carte qui n'est la copie de rien.
+   */
+  get modelId(): CardId {
+    return this.config.modelId ?? this.id;
+  }
+
+  /** Un exemplaire de cette carte, pareil en tout sauf sa capacité. */
+  copy(id: CardId, capacity: number): Card {
+    return new Card({
+      ...this.config,
+      behaviors: this.behaviors,
+      id,
+      capacity,
+      modelId: this.modelId,
+    });
+  }
+
   /**
    * Forme de naissance de ses plantes, celle que la partie donne à leur
    * famille ; null pour une carte qui n'en pose pas, ou dont l'essence se
@@ -153,7 +193,9 @@ export class Card {
         ? []
         : this.pattern.getCells().map(({ essence }) => essence.familyId),
       assignedEssenceCount: this.assignedEssences.length,
-      powerCount: this.config.powerCount ?? 0,
+      // Une carte behavior paie son pouvoir autant de fois que sa capacité.
+      powerCount:
+        (this.config.powerCount ?? 0) * (this.graft ? this.capacity : 1),
     });
   }
 

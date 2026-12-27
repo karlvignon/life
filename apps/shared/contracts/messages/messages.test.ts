@@ -7,8 +7,10 @@ import {
   CREATE_CARD_MAX_CELLS,
   CreateCardDto,
 } from "./createCard.message";
+import { GiveCardDto } from "./giveCard.message";
 import { JoinMatchDto } from "./joinMatch.message";
 import { PlayCardDto } from "./playCard.message";
+import { RemoveCardDto } from "./removeCard.message";
 import { SetCardRulesDto } from "./setCardRules.message";
 import { SetSpeedDto } from "./setSpeed.message";
 import { SetWaypointDto } from "./setWaypoint.message";
@@ -93,6 +95,29 @@ const CASES: ReadonlyArray<{
     dto: ClearMapDto,
     valid: { commandId },
     invalid: [["no command id", {}]],
+  },
+  {
+    name: "giveCard",
+    dto: GiveCardDto,
+    valid: { commandId, cardId: "loot:poison", capacity: 1 },
+    invalid: [
+      ["no command id", { cardId: "loot:poison", capacity: 1 }],
+      ["no card", { commandId, capacity: 1 }],
+      ["card id too long", { commandId, cardId: "a".repeat(129), capacity: 1 }],
+      ["no capacity", { commandId, cardId: "loot:poison" }],
+      ["no capacity at all", { commandId, cardId: "a", capacity: 0 }],
+      ["fractional capacity", { commandId, cardId: "a", capacity: 1.5 }],
+    ],
+  },
+  {
+    name: "removeCard",
+    dto: RemoveCardDto,
+    valid: { commandId, cardId: "loot:poison:2#7" },
+    invalid: [
+      ["no command id", { cardId: "a" }],
+      ["no card", { commandId }],
+      ["card not a string", { commandId, cardId: 3 }],
+    ],
   },
   {
     name: "setSpeed",

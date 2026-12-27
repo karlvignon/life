@@ -23,11 +23,11 @@ export const ERROR_CODES = [
   "OUT_OF_SEED_RANGE",
   /** Une donnée de cellule sort des bornes de ses attributs. */
   "PLACEMENT_INVALID",
-  /** Une carte behavior vise une case sans cellule vivante. */
+  /** Aucune cellule vivante là où une carte behavior donne son pouvoir. */
   "TARGET_NO_CELL",
-  /** La cellule visée est d'une famille que le pouvoir n'accepte pas. */
+  /** Les cellules visées sont de familles que le pouvoir n'accepte pas. */
   "TARGET_WRONG_FAMILY",
-  /** La cellule visée porte déjà ce pouvoir. */
+  /** Les cellules visées qui l'acceptent portent déjà ce pouvoir. */
   "TARGET_HAS_POWER",
 
   // createCard
@@ -45,6 +45,12 @@ export const ERROR_CODES = [
   // discardCard
   /** Une carte avec laquelle le joueur est entré : elle ne se retire pas. */
   "CARD_LOCKED",
+
+  // giveCard, removeCard
+  /** Seule une carte behavior se donne ou se retire ainsi. */
+  "CARD_NOT_BEHAVIOR",
+  /** Une capacité qu'aucune carte du jeu ne peut avoir. */
+  "CARD_CAPACITY_INVALID",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

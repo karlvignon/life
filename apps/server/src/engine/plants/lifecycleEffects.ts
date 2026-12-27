@@ -7,7 +7,7 @@ import type {
 } from "@/shared/content/behaviors";
 import type { AttributeEffect } from "../attributes/effects";
 
-export type LifecycleHookPhase = "birth" | "cycle" | "death";
+export type LifecycleHookPhase = "appear" | "birth" | "cycle" | "death";
 
 /** Ce qu'un hook lit de la cellule qui le déclenche. */
 export interface LifecycleCell {
@@ -70,13 +70,15 @@ export function collectHookEffects<TCell extends LifecycleCell>(
   for (const definition of definitions) {
     if (definition.kind !== "lifecycle.effects") continue;
     const declared =
-      phase === "birth"
-        ? (definition.onBirth ?? [])
-        : phase === "death"
-          ? (definition.onDeath ?? [])
-          : definition.onCycle && cycle % definition.onCycle.every === 0
-            ? definition.onCycle.effects
-            : [];
+      phase === "appear"
+        ? (definition.onAppear ?? [])
+        : phase === "birth"
+          ? (definition.onBirth ?? [])
+          : phase === "death"
+            ? (definition.onDeath ?? [])
+            : definition.onCycle && cycle % definition.onCycle.every === 0
+              ? definition.onCycle.effects
+              : [];
     for (const effect of declared) {
       effects.push(toAbsoluteEffect(grid, effect, source));
     }

@@ -26,10 +26,14 @@ export interface PlacementPreview {
   /** Comportements de la carte, portés par chaque cellule posée. */
   readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
   /**
-   * Carte behavior : le pouvoir que recevrait la cellule de la case visée.
+   * Carte behavior : le pouvoir que recevraient les cellules visées.
    * Rien n'est posé. Null pour une carte qui pose ses cellules.
    */
   readonly graft: CardGraft | null;
+  /**
+   * Distance de la case visée jusqu'où ce pouvoir est donné ; 0 : elle seule.
+   */
+  readonly graftRange: number;
 }
 
 /** Motif de la carte, posé tel quel sur la case visée de la grille. */
@@ -47,5 +51,6 @@ export function projectCard(
     }),
     behaviors: card.behaviors,
     graft: card.graft,
+    graftRange: card.graft ? card.graftRange : 0,
   };
 }

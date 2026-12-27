@@ -21,6 +21,7 @@ function previewOf(
       behaviors: [],
     })),
     behaviors: [],
+    graft: null,
   };
 }
 

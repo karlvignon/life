@@ -170,6 +170,7 @@ describe("a match that is won", () => {
       touchedCells: new Set(),
       touchedModifiers: new Set(),
       touchedSpores: new Set(),
+      touchedPickups: new Set(),
     });
     expect({ ...engine.state, tick: before.tick }).toEqual(before);
     expect(engine.state.tick).toBe(before.tick + 2);

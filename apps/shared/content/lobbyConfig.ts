@@ -1,6 +1,7 @@
 import { STARTING_SEED_RANGE_VALUE } from "./cards/SeedRange";
 import type { LobbyPreset } from "./lobbyPresets/LobbyPreset";
 import { LOBBY_PRESETS } from "./lobbyPresets/lobbyPresets";
+import { STARTING_PICKUPS } from "./loots";
 import type { GridKind } from "./map/grid";
 import {
   DEFAULT_GRID_HEIGHT,
@@ -251,13 +252,28 @@ const SACRED_TREE_PLACEMENT = scatterPlacement({
 });
 
 /**
- * Fixtures que ce lobby pose au lancement, et la fonction qui choisit leurs
+ * Où un pickup peut tomber : jamais au bord (il faut pouvoir l'encercler),
+ * et pas à côté d'une fixture ni d'un autre pickup.
+ */
+const PICKUP_PLACEMENT = scatterPlacement({ margin: 1, spacing: 3 });
+
+/** Pickups d'un lobby dont le preset n'en écrit pas. */
+const SCATTERED_PICKUPS: NonNullable<FixtureSetup["pickups"]> = Object.freeze({
+  counts: STARTING_PICKUPS,
+  place: PICKUP_PLACEMENT,
+});
+
+/**
+ * Fixtures et pickups que ce lobby pose au lancement, et la fonction qui choisit leurs
  * cases : celles de son preset, ou tirées au hasard d'après ses réglages.
  * C'est ici qu'un positionnement s'injecte et se remplace. À part de
  * `matchSettingsOf`, qui doit rester une donnée que le client relit.
  */
 export function fixtureSetupOf(config: LobbyConfig): FixtureSetup {
-  return presetOf(config)?.fixtures ?? scatteredFixtures(config);
+  return {
+    pickups: SCATTERED_PICKUPS,
+    ...(presetOf(config)?.fixtures ?? scatteredFixtures(config)),
+  };
 }
 
 /** Sans preset : des cases tirées au hasard à chaque partie. */

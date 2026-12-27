@@ -6,6 +6,8 @@ import type { MatchState } from "../types";
  * Exécute les effets de cycle de vie, puis la règle de mort.
  *
  * - Effets de naissance : à chaque pas, pour les nouveau-nés.
+ * - Effets de naissance d'un pouvoir greffé par une carte : à chaque pas, une
+ *   fois, sur la cellule déjà née.
  * - Effets de cycle et de mort : uniquement le pas où un cycle s'ouvre.
  *
  * Une cellule qui pousse encore n'a aucun effet : ses effets de cycle et de
@@ -25,7 +27,12 @@ export function lifecycleSystem(state: MatchState): void {
   for (const cell of board.cells.values()) {
     if (cell.newborn) newborns.push(cell);
   }
-  if (!cycleOpened && newborns.length === 0 && attributes.depleted.size === 0) {
+  if (
+    !cycleOpened &&
+    newborns.length === 0 &&
+    plants.grafts.length === 0 &&
+    attributes.depleted.size === 0
+  ) {
     return;
   }
 
@@ -43,6 +50,16 @@ export function lifecycleSystem(state: MatchState): void {
     for (const cell of sources) resolution.enqueueHooks("cycle", cell);
     resolution.drain();
   }
+
+  // Avant les nouveau-nés : la naissance d'une cellule greffée le pas où elle
+  // apparaît déclenche tous ses pouvoirs, celui-là compris.
+  plants.grafts = plants.grafts.filter(({ index, lifeId, behaviorId }) => {
+    const cell = board.cells.get(index);
+    if (!cell || cell.lifeId !== lifeId || cell.newborn) return false;
+    if (!resolution.isActive(cell)) return true;
+    resolution.enqueueGraft(cell, behaviorId);
+    return false;
+  });
 
   for (const cell of newborns) {
     if (!resolution.isDead(cell)) {

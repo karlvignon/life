@@ -6,6 +6,7 @@ import { installAttributeState } from "../Attributes/main";
 import { installCardsState } from "../Cards/main";
 import { installCoreState } from "../Core/main";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
+import { installLootsState } from "../Loots/main";
 import {
   DEFAULT_GRID_HEIGHT,
   DEFAULT_GRID_WIDTH,
@@ -47,6 +48,7 @@ export function installGameState(
     rules.map?.gridHeight ?? DEFAULT_GRID_HEIGHT,
     gridKind,
   );
+  installLootsState(runtime.world);
   // Un dessin vaut pour le type de grille de la partie où il est fait.
   const createdCards = (rules.customCards ?? []).map((draft) =>
     createCustomCard(draft, gridKind),

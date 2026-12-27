@@ -22,6 +22,11 @@ export interface ServerEvents {
    * compte. Gardée ou non, elle reste en main.
    */
   cardSaved: { cardId: string; result: CardSaveResult };
+  /**
+   * À celui qui vient de ramasser un pickup : la carte qu'il gagne, déjà dans
+   * sa main, et la case où était le pickup.
+   */
+  lootPicked: { cardId: string; x: number; y: number };
   /** À tous : la carte vient d'être vidée. */
   mapCleared: Record<string, never>;
 }

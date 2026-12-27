@@ -7,17 +7,17 @@ que le joueur demande.
 
 ## Ce qui est montré
 
-| Quoi                                 | Où                                                  | D'après                                          |
-| ------------------------------------ | --------------------------------------------------- | ------------------------------------------------ |
-| main, carte sélectionnée, touche     | `components/card-hand.tsx`, `hand-card.tsx`         | `CardsUi.hand` (`CardHandViewModel`)             |
-| recto d'une carte                    | `components/game-card.tsx`                          | `CardViewData` (`presentCard`, commun)           |
-| motif d'une carte                    | `components/card-pattern.tsx` (SVG)                 | `utils/card-pattern-layout.ts`                   |
-| tourner, créer une carte, vider      | `components/hand-controls.tsx`                      | intentions `CardUiEvents`, `MapUiEvents`         |
-| refus d'une pose, carte gardée       | `components/play-notice.tsx`                        | `CardsUi.notice` (`advancePlayNotice`)           |
-| aperçu de pose dans la scène         | `Rendering/PlacementPreview.renderer.ts` (Three.js) | `CardSelection.getPlacementPreview()`            |
-| modale du créateur de carte          | `components/card-creator-dialog.tsx`                | `CardsUi.creator` (`presentCardCreator`, commun) |
-| pinceau : famille, essence, pouvoirs | `components/creator-brush.tsx`                      | idem                                             |
-| grille de création, cliquable        | `components/creator-grid.tsx` (SVG)                 | `utils/creator-grid-layout.ts`                   |
+| Quoi                                     | Où                                                  | D'après                                          |
+| ---------------------------------------- | --------------------------------------------------- | ------------------------------------------------ |
+| main, carte sélectionnée, touche         | `components/card-hand.tsx`, `hand-card.tsx`         | `CardsUi.hand` (`CardHandViewModel`)             |
+| recto d'une carte                        | `components/game-card.tsx`                          | `CardViewData` (`presentCard`, commun)           |
+| motif d'une carte                        | `components/card-pattern.tsx` (SVG)                 | `utils/card-pattern-layout.ts`                   |
+| tourner, créer une carte, vider          | `components/hand-controls.tsx`                      | intentions `CardUiEvents`, `MapUiEvents`         |
+| refus d'une pose, carte gardée ou gagnée | `components/play-notice.tsx`                        | `CardsUi.notice` (`advancePlayNotice`)           |
+| aperçu de pose dans la scène             | `Rendering/PlacementPreview.renderer.ts` (Three.js) | `CardSelection.getPlacementPreview()`            |
+| modale du créateur de carte              | `components/card-creator-dialog.tsx`                | `CardsUi.creator` (`presentCardCreator`, commun) |
+| pinceau : famille, essence, pouvoirs     | `components/creator-brush.tsx`                      | idem                                             |
+| grille de création, cliquable            | `components/creator-grid.tsx` (SVG)                 | `utils/creator-grid-layout.ts`                   |
 
 ## Règles
 
@@ -34,6 +34,11 @@ que le joueur demande.
 - **Le motif se dessine par `MapDisplay`**, comme la carte : chaque case du
   cadre est là où son décalage la mène, avec la forme de la grille. Aucune
   géométrie de case n'est écrite ici, ni pour le SVG ni pour la scène.
+- **Une carte behavior ne ressemble pas à une plante** : papier blanc cassé et
+  doré (`.paper`, `.paper-gold` dans les styles, qui retournent les couleurs du
+  thème pour ce qu'ils contiennent), l'icône du pouvoir seule à la place du
+  motif, les familles acceptées, aucune statistique. Dans la scène, un anneau à
+  la couleur du pouvoir ceint la case visée.
 - **L'aperçu montre ce qui sera posé** : un cube translucide par cellule de
   la projection (`projectCard`), à la taille d'une plante adulte
   (`plantSide`, de la vue de Map), et une flèche vers la case « devant » les

@@ -1,9 +1,10 @@
 import type { CellOffset, GridBounds, MapGrid } from "./map/grid";
+import { PICKUP_KINDS, type PickupKind, type PickupLayout } from "./loots";
 import type { PlayerId } from "./players";
 
 /**
  * Disposition de départ d'une partie : où vont ses fixtures (le spawn de
- * chaque joueur, les sacred-trees). Le moteur ne tire aucun aléa et ne
+ * chaque joueur, les sacred-trees) et ses pickups. Le moteur ne tire aucun aléa et ne
  * choisit aucune case : il reçoit une disposition toute faite (`MatchLayout`)
  * de qui lance la partie.
  */
@@ -38,6 +39,11 @@ export interface FixtureSetup {
     readonly count: number;
     readonly place: FixturePlacement;
   };
+  /** Pickups du lancement ; absent : la partie n'en a jamais. */
+  readonly pickups?: {
+    readonly counts: Readonly<Record<PickupKind, number>>;
+    readonly place: FixturePlacement;
+  };
 }
 
 /** Disposition de départ, décidée : ce que le moteur pose. Donnée seule. */
@@ -48,6 +54,8 @@ export interface MatchLayout {
     readonly y: number;
   }>;
   readonly sacredTrees: ReadonlyArray<Readonly<CellOffset>>;
+  /** Absent : la partie n'a aucun pickup, et il n'en apparaît pas. */
+  readonly pickups?: PickupLayout;
 }
 
 export interface ScatterOptions {
@@ -143,7 +151,8 @@ export function fixedPlacement(
 
 /**
  * Disposition de départ d'une partie : les spawns d'abord, un par joueur
- * dans l'ordre donné, puis les sacred-trees, qui évitent les spawns.
+ * dans l'ordre donné, puis les sacred-trees, qui évitent les spawns, puis
+ * les pickups, qui évitent les deux.
  */
 export function planMatchLayout(
   setup: FixtureSetup,
@@ -174,6 +183,30 @@ export function planMatchLayout(
       y: spawns[index]!.y,
     })),
     sacredTrees: sacredTrees.map(({ x, y }) => ({ x, y })),
+    ...(setup.pickups && {
+      pickups: planPickups(setup.pickups, {
+        grid,
+        taken: [...spawns, ...sacredTrees],
+        random,
+      }),
+    }),
+  };
+}
+
+/** Graines possibles : les entiers positifs sur 31 bits. */
+const SEED_RANGE = 2 ** 31;
+
+function planPickups(
+  { counts, place }: NonNullable<FixtureSetup["pickups"]>,
+  request: Omit<PlacementRequest, "count">,
+): PickupLayout {
+  const kinds = PICKUP_KINDS.flatMap((kind) =>
+    Array.from({ length: counts[kind] }, () => kind),
+  );
+  const cells = pick(place, { ...request, count: kinds.length });
+  return {
+    sites: cells.map(({ x, y }, index) => ({ x, y, kind: kinds[index]! })),
+    seed: Math.floor(request.random() * SEED_RANGE),
   };
 }
 

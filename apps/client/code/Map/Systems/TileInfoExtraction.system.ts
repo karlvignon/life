@@ -14,6 +14,7 @@ import { contentMessage, literal, type Message } from "../../Core/I18n/Message";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
 import type { World } from "../../Core/ECS/World";
+import { PickupsResource } from "../../Loots/main";
 import { NEUTRAL_PLAYER_ID } from "@/shared/content/players";
 import { runnerBuffer } from "@/shared/content/runners";
 import {
@@ -51,6 +52,7 @@ export class TileInfoExtractionSystem implements System {
     BehaviorCatalogResource,
     BehaviorSetComponentType,
     LifecycleStateComponentType,
+    PickupsResource,
   ] as const;
   readonly writes = [TileInfoExtractionResource] as const;
 
@@ -66,6 +68,7 @@ export class TileInfoExtractionSystem implements System {
           target.y,
           world.resources.get(CellRevisionResource).current,
           world.resources.get(SimulationStepResource).cycle,
+          world.resources.tryGet(PickupsResource)?.revision,
         ].join(":")
       : "";
     if (sourceKey === output.sourceKey) return;
@@ -156,5 +159,12 @@ function extractTileInfo(world: World, x: number, y: number): TileInfoView {
     }
   }
 
-  return Object.freeze({ x, y, cell, modifiers: Object.freeze(modifiers) });
+  const pickups = world.resources.tryGet(PickupsResource);
+  return Object.freeze({
+    x,
+    y,
+    cell,
+    pickup: pickups?.byIndex.get(index)?.kind ?? null,
+    modifiers: Object.freeze(modifiers),
+  });
 }

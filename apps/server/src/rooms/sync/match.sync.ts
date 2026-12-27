@@ -1,6 +1,7 @@
 import { encodeBehaviorInstances } from "@/shared/content/behaviorInstances";
 import type { BehaviorInstance } from "@/shared/content/behaviors";
 import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { PICKUP_KINDS } from "@/shared/content/loots";
 import { packIndex, type CellIndex } from "@/shared/content/map/grid";
 import { lifeSequenceOf } from "@/shared/content/lives";
 import {
@@ -17,6 +18,7 @@ import {
   CreatedCardSchema,
   ModifierSchema,
   NO_WAYPOINT,
+  PickupSchema,
   PlayerSchema,
   SporeSchema,
   type MatchSchema,
@@ -25,15 +27,15 @@ import {
 /** Ce qu'un pas a touché : `syncMatch` ne recopie que cela. */
 export type MatchChanges = Pick<
   StepResult,
-  "touchedCells" | "touchedModifiers" | "touchedSpores"
+  "touchedCells" | "touchedModifiers" | "touchedSpores" | "touchedPickups"
 >;
 
 /**
  * Recopie la partie du moteur dans ce que Colyseus synchronise. C'est le
  * seul endroit qui écrit la partie dans le Schema (R2).
  *
- * Avec `changes` (le résultat du pas), seuls les cases, les spores et les
- * modificateurs touchés sont relus : le coût suit ce qui a bougé, pas la taille de la
+ * Avec `changes` (le résultat du pas), seuls les cases, les spores, les
+ * pickups et les modificateurs touchés sont relus : le coût suit ce qui a bougé, pas la taille de la
  * carte. Sans, tout est relu : au lancement, ou pour repartir d'un état sûr.
  */
 export function syncMatch(
@@ -58,6 +60,9 @@ export function syncMatch(
     for (const index of changes.touchedSpores) {
       syncSpore(state, target, index, ranks);
     }
+    for (const index of changes.touchedPickups) {
+      syncPickup(state, target, index);
+    }
     for (const id of changes.touchedModifiers) syncModifier(state, target, id);
     return;
   }
@@ -72,6 +77,12 @@ export function syncMatch(
   }
   for (const index of state.board.spores.keys()) {
     syncSpore(state, target, index, ranks);
+  }
+  for (const key of [...target.pickups.keys()]) {
+    if (!state.loots.pickups.has(Number(key))) target.pickups.delete(key);
+  }
+  for (const index of state.loots.pickups.keys()) {
+    syncPickup(state, target, index);
   }
   for (const key of [...target.modifiers.keys()]) {
     if (!state.attributes.modifiers.has(Number(key))) {
@@ -252,6 +263,25 @@ function syncSpore(
   const view = new SporeSchema();
   view.owner = owner;
   target.spores.set(key, view);
+}
+
+/** Un pickup ne change pas après la pose : d'un autre type, c'est un autre. */
+function syncPickup(
+  state: MatchState,
+  target: MatchSchema,
+  index: CellIndex,
+): void {
+  const key = String(index);
+  const pickup = state.loots.pickups.get(index);
+  if (!pickup) {
+    target.pickups.delete(key);
+    return;
+  }
+  const kind = PICKUP_KINDS.indexOf(pickup.kind);
+  if (target.pickups.get(key)?.kind === kind) return;
+  const view = new PickupSchema();
+  view.kind = kind;
+  target.pickups.set(key, view);
 }
 
 /** Un modificateur ne change pas après la pose : il est là, ou il n'y est plus. */

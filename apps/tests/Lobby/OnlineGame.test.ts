@@ -29,7 +29,7 @@ import {
   type LobbyView,
 } from "@/shared/content/lobby";
 import { SACRED_TREE_FIXTURE, SPAWN_FIXTURE } from "@/shared/content/fixtures";
-import type { CellOffset } from "@/shared/content/map/grid";
+import { unpackIndex, type CellOffset } from "@/shared/content/map/grid";
 import { cardFootprint, roomForCard } from "@/shared/content/Testing/cardRoom";
 import { lifeSequenceOf } from "@/shared/content/lives";
 import type { ErrorCode } from "@/shared/contracts/errors";
@@ -107,12 +107,16 @@ const spawnOf = (match: MatchState, playerId: string) =>
 function cardPlanner(match: () => MatchState) {
   const reserved: CellOffset[] = [];
   return (playerId: string, cardId: string): GameCommand => {
-    const { board } = match();
+    const { board, loots } = match();
+    // Un pickup sous une carte donnerait une carte de plus que demandé.
+    const pickups = [...loots.pickups.keys()].map((index) =>
+      unpackIndex(index, board.width),
+    );
     const near = spawnOf(match(), playerId);
     if (!near) throw new Error(`no spawn for ${playerId}`);
     const origin = roomForCard(cardId, {
       near,
-      taken: [...board.cells.values(), ...reserved],
+      taken: [...board.cells.values(), ...pickups, ...reserved],
       grid: board,
     });
     reserved.push(...cardFootprint(cardId, origin));

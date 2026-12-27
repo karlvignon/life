@@ -9,6 +9,10 @@
     "captureBy": "CAPTURE  {{cycles}}/{{required}} · {{player}}",
     "runWaiting": "RUN  {{waited}}/{{required}}",
     "runReady": "RUN  ready",
+    "pickup": {
+      "stepOn": "PICKUP  grow a cell here",
+      "surround": "PICKUP  surround it"
+    },
     "modifiers": "MODIFIERS ({{total}})",
     "modifier": {
       "change": "{{attribute}} {{amount}} {{operation}}",

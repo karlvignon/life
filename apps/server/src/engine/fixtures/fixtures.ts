@@ -17,6 +17,7 @@ import {
   type CellSeed,
 } from "../board/board";
 import { matchContent } from "../content";
+import { placePickup } from "../loots/loots";
 import type { MatchState } from "../types";
 
 interface Owner {
@@ -31,13 +32,14 @@ const NOBODY: Owner = Object.freeze({
 
 /**
  * Pose les fixtures de départ : le spawn de chaque joueur, à lui, et les
- * sacred-trees, à personne. Tout ou rien : une disposition fausse (joueur
+ * sacred-trees, à personne ; puis les premiers pickups. Tout ou rien : une disposition fausse (joueur
  * inconnu, case hors grille, visée deux fois ou déjà occupée) lève une
  * erreur sans rien poser. Les cases, elles, sont choisies par qui lance la
  * partie (`planMatchLayout`) : le moteur ne tire aucun aléa.
  *
  * La disposition est gardée dans l'état : une carte vidée (`clearMap`)
- * retrouve ses fixtures, les sacred-trees de nouveau à personne.
+ * retrouve ses fixtures, les sacred-trees de nouveau à personne, et ses
+ * pickups de départ.
  */
 export function placeStartingFixtures(
   state: MatchState,
@@ -49,26 +51,29 @@ export function placeStartingFixtures(
   // 1. Vérifications : aucune modification de l'état ici.
   const seeds: CellSeed[] = [];
   const visited = new Set<CellIndex>();
+  /** Réserve la case, ou lève une erreur si elle ne peut rien recevoir. */
+  const claim = (what: string, x: number, y: number): CellIndex => {
+    if (
+      !Number.isSafeInteger(x) ||
+      !Number.isSafeInteger(y) ||
+      !isInside(board, x, y)
+    ) {
+      throw new RangeError(`${what} (${x},${y}) is outside the grid`);
+    }
+    const index = indexOf(board, x, y);
+    if (visited.has(index) || board.cells.has(index)) {
+      throw new RangeError(`${what} (${x},${y}) is not free`);
+    }
+    visited.add(index);
+    return index;
+  };
   const plan = (
     fixture: FixtureDefinition,
     x: number,
     y: number,
     owner: Owner,
   ): void => {
-    if (
-      !Number.isSafeInteger(x) ||
-      !Number.isSafeInteger(y) ||
-      !isInside(board, x, y)
-    ) {
-      throw new RangeError(
-        `Fixture ${fixture.id} (${x},${y}) is outside the grid`,
-      );
-    }
-    const index = indexOf(board, x, y);
-    if (visited.has(index) || board.cells.has(index)) {
-      throw new RangeError(`Fixture ${fixture.id} (${x},${y}) is not free`);
-    }
-    visited.add(index);
+    claim(`Fixture ${fixture.id}`, x, y);
     seeds.push({
       x,
       y,
@@ -89,14 +94,26 @@ export function placeStartingFixtures(
   for (const { x, y } of layout.sacredTrees) {
     plan(SACRED_TREE_FIXTURE, x, y, NOBODY);
   }
+  const pickups = (layout.pickups?.sites ?? []).map(({ x, y, kind }) => ({
+    index: claim(`Pickup ${kind}`, x, y),
+    kind,
+  }));
 
   // 2. Modifications : ne peuvent plus échouer.
   for (const seed of seeds) {
     insertCell(board, createCell(board, seed, state.clock.cycle));
   }
-  // Gardée en copie : `clearMap` repose les mêmes fixtures.
+  for (const { index, kind } of pickups) placePickup(state.loots, index, kind);
+  state.loots.seed = layout.pickups?.seed ?? null;
+  // Gardée en copie : `clearMap` repose la même.
   state.layout = {
     spawns: layout.spawns.map(({ playerId, x, y }) => ({ playerId, x, y })),
     sacredTrees: layout.sacredTrees.map(({ x, y }) => ({ x, y })),
+    ...(layout.pickups && {
+      pickups: {
+        sites: layout.pickups.sites.map(({ x, y, kind }) => ({ x, y, kind })),
+        seed: layout.pickups.seed,
+      },
+    }),
   };
 }

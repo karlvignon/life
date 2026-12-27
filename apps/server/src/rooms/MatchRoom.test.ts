@@ -218,7 +218,13 @@ function spawnOf(of: Seat): CellOffset {
 function roomFor(of: Seat, cardId: string): CellOffset {
   return roomForCard(cardId, {
     near: spawnOf(of),
-    taken: cellsOf(of),
+    // Un pickup sous la carte en donnerait une de plus que demandé.
+    taken: [
+      ...cellsOf(of),
+      ...[...of.state.pickups.keys()].map((key) =>
+        unpackIndex(Number(key), of.state.config.get("gridWidth")!),
+      ),
+    ],
     grid: {
       width: of.state.config.get("gridWidth")!,
       height: of.state.config.get("gridHeight")!,

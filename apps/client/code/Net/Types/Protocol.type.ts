@@ -7,6 +7,7 @@ import type { CardCommand, CardFactMap, CardsReplica } from "../../Cards/main";
 import type { CellChanges } from "../../Core/Contracts/Cell.contract";
 import type { SimulationClockState } from "../../Core/main";
 import type { CellOffset } from "@/shared/content/map/grid";
+import type { PickupChanges } from "../../Loots/main";
 import type { SporeChanges, WaypointReplica } from "../../Map/main";
 import type { ObjectivesReplica } from "../../Objectives/main";
 import type { PlayerReplica } from "../../Player/main";
@@ -66,7 +67,8 @@ export interface SessionState {
 }
 
 /**
- * Gros état de la partie : cellules, spores, modificateurs, cartes créées.
+ * Gros état de la partie : cellules, spores, pickups, modificateurs, cartes
+ * créées.
  * Envoyé en différences d'un pas à l'autre, ou en entier (`full`) à une
  * réplique qui arrive.
  */
@@ -75,6 +77,7 @@ export interface WorldDelta {
   readonly full: boolean;
   readonly cells: CellChanges;
   readonly spores: SporeChanges;
+  readonly pickups: PickupChanges;
   readonly modifiers: ModifierChanges;
   /** Cartes créées depuis la trame précédente ; toutes si `full`. */
   readonly createdCards: ReadonlyArray<CustomCardDraft>;

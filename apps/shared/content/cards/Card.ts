@@ -2,12 +2,21 @@ import type { CardPatternAnnotation } from "./Card.type";
 import { assignedEssenceIds, computeCardCost } from "./CardCost";
 import type { BehaviorInstance } from "../behaviors";
 import type { EssenceDefinition } from "../essenceDefinitions";
+import type { CardPowerDefinition } from "./CardPower";
 import type { GridPattern } from "./GridPattern";
 import type { CardId, EssenceFamilyId } from "./CardCatalog.type";
 import type { GridKind } from "../map/grid";
 import { DEFAULT_GRID_KIND } from "../map/mapGrid";
 
 type Essence = Readonly<EssenceDefinition>;
+
+/** Le pouvoir qu'une carte behavior donne à une cellule vivante. */
+export interface CardGraft {
+  /** Le pouvoir, écrit pour la grille de la partie. */
+  readonly power: CardPowerDefinition;
+  /** Ce que la cellule porte une fois la carte jouée. */
+  readonly behavior: Readonly<BehaviorInstance>;
+}
 
 export interface CardConfig {
   readonly id: CardId;
@@ -29,10 +38,14 @@ export interface CardConfig {
   readonly behaviors?: ReadonlyArray<Readonly<BehaviorInstance>>;
   /** Nombre de pouvoirs payants portés par la carte ou par ses cases. */
   readonly powerCount?: number;
-  /** Carte à usage unique : elle quitte la main une fois posée. */
+  /** Carte à usage unique : elle quitte la main une fois jouée. */
   readonly consumable?: boolean;
+  /** Carte de loot : elle se gagne en partie et n'entre dans aucun deck. */
+  readonly loot?: boolean;
   /** Carte donnée à chaque joueur dans sa main de départ. */
   readonly inStartingHand?: boolean;
+  /** Pouvoir donné à une cellule vivante, au lieu de poser des cellules. */
+  readonly graft?: CardGraft;
 }
 
 /**
@@ -83,14 +96,24 @@ export class Card {
     return this.config.familyId;
   }
 
-  /** Vrai pour une carte à usage unique, retirée de la main une fois posée. */
+  /** Vrai pour une carte à usage unique, retirée de la main une fois jouée. */
   get consumable(): boolean {
     return this.config.consumable ?? false;
+  }
+
+  /** Vrai pour une carte qui se gagne en partie, hors de tout deck. */
+  get loot(): boolean {
+    return this.config.loot ?? false;
   }
 
   /** Vrai pour une carte donnée à chaque joueur au lancement. */
   get inStartingHand(): boolean {
     return this.config.inStartingHand ?? false;
+  }
+
+  /** Pouvoir que la carte donne à une cellule vivante ; null si elle en pose. */
+  get graft(): CardGraft | null {
+    return this.config.graft ?? null;
   }
 
   /** Essence principale, pour la présentation : celle de la première case. */
@@ -113,9 +136,10 @@ export class Card {
   /** Toujours calculé depuis le contenu de la carte, jamais déclaré. */
   get staminaCost(): number {
     return computeCardCost({
-      cellFamilyIds: this.pattern
-        .getCells()
-        .map(({ essence }) => essence.familyId),
+      // Une carte behavior ne pose aucune cellule : elle n'en paie pas.
+      cellFamilyIds: this.graft
+        ? []
+        : this.pattern.getCells().map(({ essence }) => essence.familyId),
       assignedEssenceCount: this.assignedEssences.length,
       powerCount: this.config.powerCount ?? 0,
     });

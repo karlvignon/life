@@ -23,11 +23,13 @@ const FIXTURE_FAMILY_ID = "fixture";
 
 /**
  * Cartes du jeu que tout joueur peut mettre dans son deck. Une fixture n'en
- * est pas : le spawn de chacun est posé au lancement de la partie.
+ * est pas : le spawn de chacun est posé au lancement de la partie. Une carte
+ * de loot non plus : elle se gagne sur la carte.
  */
 export const BUILT_IN_CARDS: ReadonlyArray<CardDefinition> = Object.freeze(
   CARD_DEFINITIONS.filter(
-    ({ familyId }) =>
+    ({ familyId, loot }) =>
+      !loot &&
       familyId !== FIXTURE_FAMILY_ID &&
       SELECTABLE_ESSENCE_FAMILY_IDS.includes(familyId),
   ),

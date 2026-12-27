@@ -124,10 +124,20 @@ Un refus du joueur local (pose, création, retrait) s'affiche au-dessus de sa
 main pendant `PLAY_NOTICE_DURATION_MS`, un message par code
 (`describePlayRejection`, `Utilities/presentPlayRejection.ts`) ; une pose
 réussie l'efface. Le sort d'une carte qu'il a demandé de garder s'y affiche
-aussi (`describeCardSave`, `Utilities/presentCardSave.ts`). Le choix du
+aussi (`describeCardSave`, `Utilities/presentCardSave.ts`), comme le nom de la
+carte qu'il vient de gagner en ramassant un pickup (fait `card:looted`). Le choix du
 message et sa durée sont les mêmes pour tout affichage : `advancePlayNotice`
 (`Utilities/PlayNotice.ts`) les tient dans un `PlayNoticeTimer` que la vue
 garde, et dit quand redessiner.
+
+Une carte de loot (`CardViewData.loot`) se gagne sur la carte et n'entre dans
+aucun deck ; à usage unique (`consumable`), elle quitte la main une fois jouée.
+Le serveur décide des deux, la vue ne fait que le montrer.
+
+C'est une carte behavior (`CardViewData.graft`) : elle ne pose rien, elle donne
+son pouvoir à une cellule vivante d'une des familles qu'elle annonce. Son
+aperçu de pose porte ce pouvoir (`PlacementPreview.graft`) : l'affichage montre
+la cible, pas des cellules. Le créateur ne sait pas la redessiner.
 
 Les cartes de la main à montrer, avec ce que le joueur peut en faire
 (`editable`, `own`), sont lues par `handCards` (`Utilities/HandCards.ts`).

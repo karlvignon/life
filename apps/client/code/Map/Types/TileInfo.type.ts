@@ -1,4 +1,5 @@
 import type { ModifiableAttributeId } from "@/shared/content/attributes";
+import type { PickupKind } from "@/shared/content/loots";
 import type { ModifierOperation } from "@/shared/content/modifiers";
 import type { Message } from "../../Core/I18n/Message";
 
@@ -53,5 +54,7 @@ export interface TileInfoView {
   readonly y: number;
   /** null pour une case vide. */
   readonly cell: Readonly<TileInfoCellView> | null;
+  /** Type du pickup posé sur la case ; null si elle n'en porte pas. */
+  readonly pickup: PickupKind | null;
   readonly modifiers: ReadonlyArray<Readonly<TileInfoModifierView>>;
 }

@@ -4,6 +4,7 @@ import type { HitTarget } from "@/client/code/Core/Runtime/Platform";
 import { registerCardsView } from "../Cards/view";
 import { registerCoreView, type Stage } from "../Core/view";
 import { registerDevToolsView } from "../DevTools/view";
+import { registerLootsView } from "../Loots/view";
 import { registerMapView, type BehaviorIconMarkup } from "../Map/view";
 import { registerObjectivesView } from "../Objectives/view";
 import { registerPlayerView } from "../Player/view";
@@ -31,6 +32,7 @@ export function registerGamePresentation(
     cards: registerCardsView(runtime),
     objectives: registerObjectivesView(runtime),
   };
+  registerLootsView(runtime);
   // En dernier : le panneau de debug montre l'état des autres features.
   const devTools = config.devOptions?.display.devUi
     ? registerDevToolsView(runtime)

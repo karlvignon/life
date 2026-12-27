@@ -299,6 +299,7 @@ const SERVER_EVENTS: ReadonlyArray<ServerEventName> = [
   "cardPlayed",
   "cardCreated",
   "cardSaved",
+  "lootPicked",
   "mapCleared",
 ];
 
@@ -388,11 +389,11 @@ class ColyseusLobbySession implements LobbySession {
   }
 
   /**
-   * Retient les cases, les spores et les modificateurs que le SDK vient de
+   * Retient les cases, les spores, les pickups et les modificateurs que le SDK vient de
    * décoder : la partie n'en relira pas d'autres à sa prochaine trame.
    */
   private note(decoded: ReadonlyArray<DecodedChange>): void {
-    const { cells, spores, modifiers } = this.room.state;
+    const { cells, spores, pickups, modifiers } = this.room.state;
     for (const { ref, dynamicIndex, value } of decoded) {
       if (ref === cells) {
         const key = String(dynamicIndex);
@@ -403,6 +404,8 @@ class ColyseusLobbySession implements LobbySession {
       } else if (ref === spores) {
         // Un spore ne change pas : remplacé, c'est une autre entrée.
         this.changes.spores.add(String(dynamicIndex));
+      } else if (ref === pickups) {
+        this.changes.pickups.add(String(dynamicIndex));
       } else if (ref === modifiers) {
         this.changes.modifiers.add(String(dynamicIndex));
       } else {

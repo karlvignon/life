@@ -25,6 +25,12 @@ export const ERROR_CODES = [
   "ROTATION_INVALID",
   /** Une donnée de cellule sort des bornes de ses attributs. */
   "PLACEMENT_INVALID",
+  /** Une carte behavior vise une case sans cellule vivante. */
+  "TARGET_NO_CELL",
+  /** La cellule visée est d'une famille que le pouvoir n'accepte pas. */
+  "TARGET_WRONG_FAMILY",
+  /** La cellule visée porte déjà ce pouvoir. */
+  "TARGET_HAS_POWER",
 
   // createCard
   "CARD_NO_CELL",

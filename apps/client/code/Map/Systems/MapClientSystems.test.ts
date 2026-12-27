@@ -510,6 +510,7 @@ describe("map.tile-info-extraction", () => {
       x: CELL.x,
       y: CELL.y,
       cell: null,
+      pickup: null,
       modifiers: [],
     });
     const emptyRevision = game.tileInfo.revision;

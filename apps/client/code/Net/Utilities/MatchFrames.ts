@@ -1,3 +1,4 @@
+import { PICKUP_KINDS } from "@/shared/content/loots";
 import type { ActiveModifierEntry } from "@/shared/content/activeModifiers";
 import { decodeBehaviorInstances } from "@/shared/content/behaviorInstances";
 import type { BehaviorInstance } from "@/shared/content/behaviors";
@@ -24,9 +25,11 @@ import {
   type CreatedCardSchema,
   type MatchSchema,
   type ModifierSchema,
+  type PickupSchema,
   type SporeSchema,
 } from "@/shared/schema/MatchSchema";
 import type { CellRecord } from "../../Core/Contracts/Cell.contract";
+import type { PickupRecord } from "../../Loots/main";
 import type { SporeRecord } from "../../Map/main";
 import type {
   GameFact,
@@ -42,10 +45,11 @@ import type {
  * serveur, et le seul endroit du client qui connaît la forme du Schema.
  */
 
-/** Clés (`cells`, `spores`, `modifiers`) de ce que l'état reçu a changé. */
+/** Clés (`cells`, `spores`, `pickups`, `modifiers`) de ce que l'état reçu a changé. */
 export interface TouchedKeys {
   readonly cells: Iterable<string>;
   readonly spores: Iterable<string>;
+  readonly pickups: Iterable<string>;
   readonly modifiers: Iterable<string>;
 }
 
@@ -184,6 +188,10 @@ function wholeWorldOf(state: MatchSchema): WorldDelta {
   state.spores.forEach((spore, key) => spores.push(readSpore(spore, key)));
   const added: ActiveModifierEntry[] = [];
   const width = widthOf(state);
+  const pickups: PickupRecord[] = [];
+  state.pickups.forEach((pickup, key) =>
+    pickups.push(pickupOf(pickup, key, width)),
+  );
   state.modifiers.forEach((modifier, key) =>
     added.push(modifierOf(modifier, key, width)),
   );
@@ -191,6 +199,7 @@ function wholeWorldOf(state: MatchSchema): WorldDelta {
     full: true,
     cells: { upserts, removed: [] },
     spores: { upserts: spores, removed: [] },
+    pickups: { upserts: pickups, removed: [] },
     // Dans l'ordre de pose, comme chez l'autorité.
     modifiers: { added: added.sort((a, b) => a.id - b.id), removed: [] },
     createdCards: [...state.createdCards].map(draftOf),
@@ -219,6 +228,13 @@ function changedWorldOf(
     else removedSpores.push(Number(key));
   }
   const width = widthOf(state);
+  const pickups: PickupRecord[] = [];
+  const removedPickups: number[] = [];
+  for (const key of touched.pickups) {
+    const pickup = state.pickups.get(key);
+    if (pickup) pickups.push(pickupOf(pickup, key, width));
+    else removedPickups.push(Number(key));
+  }
   const added: ActiveModifierEntry[] = [];
   const removedModifiers: number[] = [];
   for (const key of touched.modifiers) {
@@ -234,6 +250,8 @@ function changedWorldOf(
       removedCells.length +
       spores.length +
       removedSpores.length +
+      pickups.length +
+      removedPickups.length +
       added.length +
       removedModifiers.length +
       createdCards.length ===
@@ -245,6 +263,7 @@ function changedWorldOf(
     full: false,
     cells: { upserts, removed: removedCells },
     spores: { upserts: spores, removed: removedSpores },
+    pickups: { upserts: pickups, removed: removedPickups },
     modifiers: {
       added: added.sort((a, b) => a.id - b.id),
       removed: removedModifiers,
@@ -320,6 +339,17 @@ function sporeReader(
       teamId: owner.teamId,
     };
   };
+}
+
+/** Un pickup dit son type par son rang dans `PICKUP_KINDS`. */
+function pickupOf(
+  pickup: PickupSchema,
+  key: string,
+  width: number,
+): PickupRecord {
+  const kind = PICKUP_KINDS[pickup.kind];
+  if (!kind) throw new Error(`pickup ${key} has an unknown kind`);
+  return { ...unpackIndex(Number(key), width), kind };
 }
 
 /** Comportements déjà décodés, par leur chaîne : beaucoup de cellules la partagent. */

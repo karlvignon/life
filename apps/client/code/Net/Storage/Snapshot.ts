@@ -2,6 +2,7 @@ import { applyModifierChanges, restoreModifiers } from "../../Attributes/main";
 import { applyCards, applyCreatedCards, CardFacts } from "../../Cards/main";
 import type { World } from "../../Core/ECS/World";
 import { applySimulationClock } from "../../Core/main";
+import { applyPickupChanges, restorePickups } from "../../Loots/main";
 import {
   applyCellChanges,
   applySporeChanges,
@@ -56,6 +57,8 @@ function applyWorld(world: World, delta: WorldDelta): void {
   }
   if (delta.full) restoreSpores(world, delta.spores.upserts);
   else applySporeChanges(world, delta.spores);
+  if (delta.full) restorePickups(world, delta.pickups.upserts);
+  else applyPickupChanges(world, delta.pickups);
   // Après les cellules : le rendu est prévenu pour celles qui existent.
   if (delta.full) restoreModifiers(world, delta.modifiers.added);
   else applyModifierChanges(world, delta.modifiers);
@@ -84,6 +87,9 @@ function publishFact(world: World, fact: GameFact): void {
       CardFacts.of(world).emit(fact.type, fact.payload);
       return;
     case "card:saved":
+      CardFacts.of(world).emit(fact.type, fact.payload);
+      return;
+    case "card:looted":
       CardFacts.of(world).emit(fact.type, fact.payload);
       return;
     case "card:discard-rejected":

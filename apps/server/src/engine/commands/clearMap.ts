@@ -1,6 +1,7 @@
 import { clearAttributes } from "../attributes/modifiers";
 import { clearSpores } from "../board/board";
 import { placeStartingFixtures } from "../fixtures/fixtures";
+import { clearPickups } from "../loots/loots";
 import type { Command, CommandResult, MatchState } from "../types";
 
 type ClearMapCommand = Extract<Command, { type: "clearMap" }>;
@@ -12,7 +13,8 @@ type ClearMapCommand = Extract<Command, { type: "clearMap" }>;
  *
  * Les fixtures de départ sont reposées aussitôt, comme au lancement : chaque
  * joueur garde un spawn où semer, et les sacred-trees ne sont plus à
- * personne. Sans elles, plus rien ne pourrait se poser sur la carte.
+ * personne. Sans elles, plus rien ne pourrait se poser sur la carte. Les
+ * pickups de départ aussi ; mains et LootPools ne changent pas.
  */
 export function clearMap(
   state: MatchState,
@@ -26,6 +28,7 @@ export function clearMap(
   for (const index of board.cells.keys()) board.touched.add(index);
   board.cells.clear();
   clearSpores(board);
+  clearPickups(state.loots);
   state.plants.condemned.clear();
   clearAttributes(state.attributes);
   // Les cases sont libres et les joueurs n'ont pas changé : rien à refuser.

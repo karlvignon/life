@@ -12,6 +12,7 @@ import {
   NEUTRAL_OWNER_RANK,
   NEUTRAL_PLAYER_ID,
 } from "@/shared/content/players";
+import { PICKUP_KINDS } from "@/shared/content/loots";
 import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
 import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
 import { SIMULATION_TICK_MS } from "@/shared/content/simulationSpeed";
@@ -39,6 +40,7 @@ import {
   CELL_ATTRIBUTE_PRECISION,
   MatchSchema,
   NO_WAYPOINT,
+  PickupSchema,
 } from "@/shared/schema/MatchSchema";
 import { syncMatch } from "./match.sync";
 import { readEngine, readSchema } from "./Testing/readMatch";
@@ -529,6 +531,50 @@ describe("syncMatch", () => {
       false,
     );
     expect(client.state.spores.size).toBe(0);
+  });
+
+  it("follows the pickups: placed, picked up, cleared", () => {
+    const engine = createTestEngine();
+    const { state } = engine;
+    const { width } = state.board;
+    engine.placeFixtures({
+      spawns: [],
+      sacredTrees: [],
+      pickups: {
+        sites: PICKUP_KINDS.map((kind, index) => ({
+          x: 1 + index,
+          y: 2,
+          kind,
+        })),
+        seed: 5,
+      },
+    });
+    const schema = new MatchSchema();
+    // Un pickup que le moteur ne tient plus : la relecture entière l'ôte.
+    schema.pickups.set("0", new PickupSchema());
+    syncMatch(state, schema);
+    const link = createSchemaLink(schema);
+    const client = link.join();
+    const step = (commands: Command[] = []) => {
+      const result = stepWithoutCycle(engine, commands);
+      syncMatch(state, schema, result);
+      link.flush();
+      expect(readSchema(client.state, width)).toEqual(readEngine(state));
+      return result;
+    };
+    expect(readSchema(client.state, width)).toEqual(readEngine(state));
+    expect(client.state.pickups.size).toBe(PICKUP_KINDS.length);
+    step();
+
+    spawnCells(engine, [{ x: 1, y: 2 }]);
+    expect(step().touchedPickups).toEqual(
+      new Set([indexOf(state.board, 1, 2)]),
+    );
+    expect(client.state.pickups.size).toBe(PICKUP_KINDS.length - 1);
+
+    // La carte vidée retrouve ceux du lancement.
+    step([{ type: "clearMap", playerId: BLUE_PLAYER, commandId: "clear" }]);
+    expect(client.state.pickups.size).toBe(PICKUP_KINDS.length);
   });
 
   it("gives a client who arrives the spores already on the map, and drops the stale ones", () => {

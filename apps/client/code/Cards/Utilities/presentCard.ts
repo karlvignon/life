@@ -49,6 +49,10 @@ export interface CardViewData {
   readonly familyLabel: Message;
   readonly label: Message;
   readonly staminaCost: number;
+  /** Elle quitte la main une fois jouée. */
+  readonly consumable: boolean;
+  /** Elle s'est gagnée sur la carte : aucun deck n'en contient. */
+  readonly loot: boolean;
   /** `null` : la carte n'a pas de texte de règle. */
   readonly rulesText: Message | null;
   /** `null` : la carte n'a pas de texte d'ambiance. */
@@ -68,6 +72,17 @@ export interface CardViewData {
    */
   readonly powerLegend: ReadonlyArray<PowerMarkView>;
   readonly stats: CardStatsViewData;
+  /**
+   * Carte behavior : le pouvoir qu'elle donne à une cellule vivante, et les
+   * familles qui l'acceptent. Elle ne pose rien : son motif et ses
+   * statistiques ne disent rien. `null` pour une carte qui pose des cellules.
+   */
+  readonly graft: CardGraftViewData | null;
+}
+
+export interface CardGraftViewData {
+  readonly power: PowerMarkView;
+  readonly familyLabels: ReadonlyArray<Message>;
 }
 
 /**
@@ -103,6 +118,8 @@ export function transformToCardViewData(card: Card): CardViewData {
     familyLabel: describeFamilyLabel(card.familyId),
     label: describeCardLabel(card.id, card.label),
     staminaCost: card.staminaCost,
+    consumable: card.consumable,
+    loot: card.loot,
     rulesText: cardText(card.id, "rulesText", card.rulesText),
     flavorText: cardText(card.id, "flavorText", card.flavorText),
     essence: Object.freeze({
@@ -126,6 +143,16 @@ export function transformToCardViewData(card: Card): CardViewData {
       maximumLife: properties.maximumLife,
       reproducibility: properties.reproductionPoints,
     }),
+    graft: presentGraft(card),
+  });
+}
+
+function presentGraft({ graft }: Card): CardGraftViewData | null {
+  if (!graft) return null;
+  const [power] = presentPowerMarks([graft.power.id]);
+  return Object.freeze({
+    power: power!,
+    familyLabels: Object.freeze(graft.power.familyIds.map(describeFamilyLabel)),
   });
 }
 

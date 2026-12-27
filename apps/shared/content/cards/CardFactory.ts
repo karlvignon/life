@@ -1,13 +1,14 @@
 import { birthCardRulesText } from "./BirthCard";
 import type { CardDefinition } from "./Card.type";
 import { countCardPowers } from "./CardCost";
+import { getCardPower } from "./CardPower";
 import { cardPatternOf, rulesTextOf } from "./CardPatterns";
 import { declaredSeedRange } from "./SeedRange";
 import { BLIND_SEEDING_BEHAVIOR_ID } from "../behaviors";
 import { defaultBirthShapeOf, type BirthShapeId } from "../birthShapes";
 import { toBehaviorInstance } from "../behaviorInstances";
 import type { EssenceCatalog } from "../catalogs/EssenceCatalog";
-import { Card } from "./Card";
+import { Card, type CardGraft } from "./Card";
 import type { EssenceFamily, EssenceFamilyId } from "./CardCatalog.type";
 import { createBirthShapePattern } from "./BirthShapePattern";
 import { GridPattern } from "./GridPattern";
@@ -55,6 +56,7 @@ export class CardFactory {
       ? this.birthShapeFor(definition)
       : null;
     const pattern = cardPatternOf(definition, this.gridKind);
+    const graft = this.graftOf(definition);
 
     return new Card({
       id: definition.id,
@@ -73,9 +75,24 @@ export class CardFactory {
       familyEssence: family.essence,
       freeEssenceIds: this.familyEssenceIds,
       behaviors: (definition.behaviors ?? []).map(toBehaviorInstance),
-      powerCount: countCardPowers(definition.behaviors, pattern?.cells),
+      powerCount:
+        countCardPowers(definition.behaviors, pattern?.cells) + (graft ? 1 : 0),
       consumable: definition.consumable,
+      loot: definition.loot,
       inStartingHand: definition.inStartingHand,
+      graft,
+    });
+  }
+
+  private graftOf({ id, graft }: CardDefinition): CardGraft | undefined {
+    if (!graft) return undefined;
+    const power = getCardPower(graft.powerId, this.gridKind);
+    if (!power) {
+      throw new Error(`Card ${id} grafts an unknown power: ${graft.powerId}`);
+    }
+    return Object.freeze({
+      power,
+      behavior: toBehaviorInstance(power.behavior),
     });
   }
 

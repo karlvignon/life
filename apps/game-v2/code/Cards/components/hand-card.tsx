@@ -44,6 +44,8 @@ export function HandCard({
         className={cn(
           "absolute top-0 left-0 origin-bottom transition-transform duration-150 ease-out group-hover:-translate-y-5 group-hover:scale-110",
           selected && "-translate-y-3",
+          // Les marques posées sur la carte prennent son encre.
+          card.data.graft && "paper",
         )}
       >
         <button

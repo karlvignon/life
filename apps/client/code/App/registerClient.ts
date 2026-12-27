@@ -3,6 +3,7 @@ import type { GameRuntime } from "../Core/Runtime/GameRuntime";
 import { registerCardsClient } from "../Cards/main";
 import { registerCoreClient } from "../Core/main";
 import type { GamePlatform } from "../Core/Runtime/Platform";
+import { registerLootsExtraction } from "../Loots/main";
 import { registerMapExtraction } from "../Map/main";
 import { registerNetClient } from "../Net/main";
 import { registerPlayerClient } from "../Player/main";
@@ -33,6 +34,7 @@ export function registerClient(
   registerPlayerClient(runtime, { controlled: config.controlledPlayers });
   // Caméra, survol et extractions, sans Pixi.
   registerMapExtraction(runtime, config.map);
+  registerLootsExtraction(runtime);
   registerCardsClient(runtime);
   // En dernier : la réplication refait l'état de toutes les autres.
   registerNetClient(runtime);

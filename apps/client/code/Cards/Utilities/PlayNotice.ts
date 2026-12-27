@@ -3,9 +3,11 @@ import {
   SelectedPlayerResource,
 } from "../../Core/Contracts/Player.contract";
 import type { World } from "../../Core/ECS/World";
-import type { Message } from "../../Core/I18n/Message";
+import { message, type Message } from "../../Core/I18n/Message";
 import { DeltaTimeResource } from "../../Core/Runtime/RuntimeResources";
+import { CardCatalogResource } from "../Resources/CardCatalog.resource";
 import { CardFacts } from "../Resources/CardFacts.resource";
+import { describeCardLabel } from "./presentCard";
 import { describeCardSave } from "./presentCardSave";
 import {
   describePlayRejection,
@@ -15,7 +17,7 @@ import {
 /** Ce que le joueur lit du sort de sa dernière carte. */
 export interface PlayNotice {
   readonly text: Message;
-  /** Vrai : une bonne nouvelle (carte sauvegardée), pas un refus. */
+  /** Vrai : une bonne nouvelle (carte sauvegardée ou gagnée), pas un refus. */
   readonly success: boolean;
 }
 
@@ -32,7 +34,7 @@ export function createPlayNoticeTimer(): PlayNoticeTimer {
 /**
  * Avance le message d'une frame. Un refus adressé au joueur actif (pose,
  * création, retrait) et le sort d'une carte qu'il a demandé de sauvegarder
- * s'affichent quelques secondes ; une pose réussie les efface. Le fait ne vit
+ * s'affichent quelques secondes, comme une carte gagnée sur la carte ; une pose réussie les efface. Le fait ne vit
  * qu'une frame : la minuterie garde le message.
  *
  * Rend vrai quand la vue doit redessiner le message : il vient d'arriver
@@ -68,6 +70,21 @@ export function advancePlayNotice(
   if (saved) {
     timer.remainingMs = PLAY_NOTICE_DURATION_MS;
     timer.notice = describeCardSave(saved.result);
+    return true;
+  }
+  const loots = facts.read("card:looted").filter(isLocal);
+  const looted = loots[loots.length - 1];
+  if (looted) {
+    const card = world.resources
+      .get(CardCatalogResource)
+      .getCard(looted.cardId);
+    timer.remainingMs = PLAY_NOTICE_DURATION_MS;
+    timer.notice = {
+      text: message("cards:looted", {
+        card: describeCardLabel(looted.cardId, card?.label ?? looted.cardId),
+      }),
+      success: true,
+    };
     return true;
   }
   if (timer.remainingMs <= 0) return false;

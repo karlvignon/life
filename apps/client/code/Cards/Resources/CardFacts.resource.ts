@@ -20,6 +20,8 @@ export type CardFactMap = {
   "card:create-rejected": { playerId: PlayerId; reason: ErrorCode };
   /** Ce qu'a donné la garde d'une carte créée dans « Your cards ». */
   "card:saved": { playerId: PlayerId; cardId: CardId; result: CardSaveResult };
+  /** Gagnée en ramassant un pickup : elle est déjà dans la main reçue. */
+  "card:looted": { playerId: PlayerId; cardId: CardId };
   "card:discard-rejected": {
     playerId: PlayerId;
     cardId: CardId;

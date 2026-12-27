@@ -208,6 +208,35 @@ describe.each(GRID_CASES)("on a $name grid", ({ create, gap }) => {
       expect(seen[1]).toEqual(layout.spawns.map(({ x, y }) => ({ x, y })));
     });
 
+    it("places the pickups last, clear of every fixture, with a seed", () => {
+      const counts = { stepOn: 2, surround: 3 };
+      const plan = (seed: number) =>
+        planMatchLayout(
+          { ...setup(3), pickups: { counts, place } },
+          { grid: GRID, playerIds: players, random: seeded(seed) },
+        );
+
+      const { pickups, spawns, sacredTrees } = plan(21);
+
+      expect(pickups!.sites.map(({ kind }) => kind).sort()).toEqual(
+        Object.entries(counts).flatMap(([kind, count]) =>
+          Array.from({ length: count }, () => kind),
+        ),
+      );
+      const taken = [...spawns, ...sacredTrees, ...pickups!.sites].map(keyOf);
+      expect(new Set(taken).size).toBe(taken.length);
+      expect(Number.isSafeInteger(pickups!.seed)).toBe(true);
+      expect(plan(22).pickups!.seed).not.toBe(pickups!.seed);
+      // Une disposition qui n'en demande pas n'en a pas.
+      expect(
+        planMatchLayout(setup(3), {
+          grid: GRID,
+          playerIds: players,
+          random: seeded(21),
+        }).pickups,
+      ).toBeUndefined();
+    });
+
     it("is the same for the same randomness", () => {
       const request = { grid: GRID, playerIds: players };
 

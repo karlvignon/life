@@ -16,6 +16,8 @@ import { setWaypoint } from "./commands/setWaypoint";
 import { setWeatherOverride } from "./commands/setWeatherOverride";
 import { matchContent } from "./content";
 import { placeStartingFixtures } from "./fixtures/fixtures";
+import { createLoots } from "./loots/loots";
+import { addLoot, defaultLootCards } from "./loots/pools";
 import { createObjectives, isOver } from "./objectives/objectives";
 import { createPlants } from "./plants/plants";
 import { createPlayer, type PlayerSeed } from "./player/player";
@@ -27,6 +29,7 @@ import { evolutionSystem } from "./systems/evolution.system";
 import { growthSystem } from "./systems/growth.system";
 import { lifecycleSystem } from "./systems/lifecycle.system";
 import { modifierExpirationSystem } from "./systems/modifierExpiration.system";
+import { pickupSystem } from "./systems/pickup.system";
 import { scoreSystem } from "./systems/score.system";
 import { seasonSystem } from "./systems/season.system";
 import { sporeSystem } from "./systems/spore.system";
@@ -60,6 +63,7 @@ export function createMatchState(config: MatchConfig = {}): MatchState {
     attributes: createAttributes(),
     plants: createPlants(),
     objectives: createObjectives(),
+    loots: createLoots(),
     layout: null,
   };
 }
@@ -91,6 +95,9 @@ export class GameEngine {
    * mêmes contrôles qu'une carte créée en partie : celle qui est refusée
    * (les règles ont changé depuis, ou son identifiant est pris) n'entre ni
    * au catalogue ni dans sa main.
+   *
+   * Son LootPool est celui qu'on lui donne (`seed.loots`), sinon toutes les
+   * cartes de loot du jeu.
    */
   addPlayer(playerId: PlayerId, seed: PlayerSeed): void {
     const { state } = this;
@@ -114,11 +121,14 @@ export class GameEngine {
       (cardId) => !refused.has(cardId) && !unplayableCardIds.has(cardId),
     );
     state.players.set(playerId, createPlayer(playerId, seed, hand));
+    for (const cardId of seed.loots ?? defaultLootCards(state)) {
+      addLoot(state, playerId, cardId);
+    }
   }
 
   /**
-   * Pose les fixtures de départ : le spawn de chaque joueur et les
-   * sacred-trees. À appeler une fois les joueurs entrés, avant le premier
+   * Pose les fixtures de départ (le spawn de chaque joueur et les
+   * sacred-trees) et les premiers pickups. À appeler une fois les joueurs entrés, avant le premier
    * pas, avec la disposition que la room a fait choisir (`planMatchLayout`).
    */
   placeFixtures(layout: MatchLayout): void {
@@ -135,8 +145,9 @@ export class GameEngine {
    * 5. la simulation du cycle : pousse, génération suivante, météo ;
    * 6. les spores que font germer les cellules devenues adultes, à chaque
    *    pas ;
-   * 7. le cycle de vie et la règle de mort, à chaque pas ;
-   * 8. les objectifs : captures du cycle, points, puis vainqueur.
+   * 7. les pickups ramassés, à chaque pas, et leur réapparition ;
+   * 8. le cycle de vie et la règle de mort, à chaque pas ;
+   * 9. les objectifs : captures du cycle, points, puis vainqueur.
    *
    * Les étapes 3 et 5 ne tournent que le pas où un cycle s'ouvre, les
    * captures et le vainqueur aussi.
@@ -158,6 +169,7 @@ export class GameEngine {
         touchedCells: drain(state.board.touched),
         touchedModifiers: drain(state.attributes.touched),
         touchedSpores: drain(state.board.touchedSpores),
+        touchedPickups: drain(state.loots.touchedPickups),
       };
     }
 
@@ -186,6 +198,7 @@ export class GameEngine {
     evolutionSystem(state);
     weatherEffectsSystem(state);
     sporeSystem(state);
+    events.push(...pickupSystem(state));
     lifecycleSystem(state);
     captureSystem(state);
     scoreSystem(state);
@@ -198,6 +211,7 @@ export class GameEngine {
       touchedCells: drain(state.board.touched),
       touchedModifiers: drain(state.attributes.touched),
       touchedSpores: drain(state.board.touchedSpores),
+      touchedPickups: drain(state.loots.touchedPickups),
     };
   }
 

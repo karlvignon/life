@@ -19,7 +19,8 @@ interface TileInfoPanelProps {
 }
 
 /**
- * Ce que porte la case survolée : sa cellule (essence, vie, qui la tient) et
+ * Ce que porte la case survolée : sa cellule (essence, vie, qui la tient), ou
+ * comment se ramasse le pickup qui s'y trouve, et
  * les modificateurs qui agissent sur elle. Absent quand le pointeur n'est
  * sur aucune case. Il se lit sans se toucher : la carte reste visée dessous.
  */
@@ -27,7 +28,7 @@ export function TileInfoPanel({ ui, className }: TileInfoPanelProps) {
   const t = useTranslate();
   const view = useViewStore(ui.tileInfo);
   if (view === null) return null;
-  const { cell, modifiers } = view;
+  const { cell, pickup, modifiers } = view;
   return (
     // Sans `data-ui` : le panneau ne prend pas le pointeur. S'il le prenait,
     // le survoler ôterait le survol de la case, donc le panneau lui-même.
@@ -56,6 +57,11 @@ export function TileInfoPanel({ ui, className }: TileInfoPanelProps) {
           </p>
         </div>
       </header>
+      {pickup && (
+        <p className="font-mono text-[0.6875rem] text-muted-foreground">
+          {t(`map:tileInfo.pickup.${pickup}`)}
+        </p>
+      )}
       {cell && <TileCell cell={cell} />}
       {modifiers.length > 0 && <TileModifiers modifiers={modifiers} />}
     </section>

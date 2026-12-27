@@ -96,6 +96,7 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-behavior-ink: var(--behavior-ink);
+  --color-gold: var(--gold);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
   --color-border: var(--border);
@@ -172,6 +173,26 @@
         var(--glow-amber),
         transparent 60%
       );
+  }
+
+  /* Encre sombre sur papier clair : l'inverse du thème, pour ce qu'il contient. */
+  .paper {
+    --background: oklch(0.99 0.012 90);
+    --foreground: oklch(0.27 0.035 65);
+    --muted-foreground: oklch(0.46 0.045 70);
+    --warning: oklch(0.52 0.115 70);
+    --border: oklch(0.45 0.07 75 / 22%);
+    --gold: oklch(0.74 0.135 82);
+  }
+
+  /* Blanc cassé, doré depuis un coin. */
+  .paper-gold {
+    background-color: oklch(0.955 0.018 90);
+    background-image: linear-gradient(
+      160deg,
+      color-mix(in oklch, var(--gold) 80%, transparent),
+      transparent 60%
+    );
   }
 
   /* Panneau en verre dépoli : la surface de toute l'interface. */

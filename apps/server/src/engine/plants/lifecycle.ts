@@ -69,6 +69,11 @@ export interface LifecycleResolution {
   /** Les modificateurs innés de la cellule sont actifs : invariants rétablis. */
   refresh(cell: CellState): void;
   enqueueHooks(phase: LifecycleHookPhase, cell: CellState): void;
+  /**
+   * Effets de naissance d'un pouvoir donné à la cellule après la sienne :
+   * ceux de ce seul comportement.
+   */
+  enqueueGraft(cell: CellState, behaviorId: string): void;
   /** Exécute les effets de mort de la cellule puis la retire de sa case. */
   kill(cell: CellState): void;
   /**
@@ -110,7 +115,11 @@ export function createLifecycleResolution(
   /** Essence de la cellule posée sur la case : ni réservée, ni déjà morte. */
   const essenceAt = (x: number, y: number) => cellAt(board, x, y)?.essenceId;
 
-  const enqueueHooks = (phase: LifecycleHookPhase, cell: CellState): void => {
+  const enqueueHooks = (
+    phase: LifecycleHookPhase,
+    cell: CellState,
+    definitions = definitionsOf(cell),
+  ): void => {
     if (!isAdult(state, cell)) return;
     // Réduite au silence, la cellule n'a plus de pouvoir : aucun de ses
     // effets ne se déclenche, et celui qu'elle manque ne revient pas.
@@ -118,7 +127,7 @@ export function createLifecycleResolution(
     for (const effect of collectHookEffects(
       gridOf(board),
       phase,
-      definitionsOf(cell),
+      definitions,
       cell,
       cycle,
       essenceAt,
@@ -220,7 +229,9 @@ export function createLifecycleResolution(
         return definition !== undefined && isLifecycleDefinition(definition);
       }),
     refresh: (cell) => refreshCell(state, cell),
-    enqueueHooks,
+    enqueueHooks: (phase, cell) => enqueueHooks(phase, cell),
+    enqueueGraft: (cell, behaviorId) =>
+      enqueueHooks("birth", cell, [behaviors.get(behaviorId)]),
     kill,
     killDepleted() {
       for (const cell of takeDepleted(state)) kill(cell);

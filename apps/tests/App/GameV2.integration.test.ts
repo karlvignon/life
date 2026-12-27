@@ -46,13 +46,18 @@ import { DEFAULT_PLAYER_ID } from "@/client/code/Player/Types/PlayerUi.type";
 import { registerGamePresentation } from "@/game-v2/code/App/registerGamePresentation";
 import { CardsViewResource } from "@/game-v2/code/Cards/Resources/CardsView.resource";
 import type { Stage } from "@/game-v2/code/Core/view";
+import { LootsViewResource } from "@/game-v2/code/Loots/view";
 import { MapViewResource, plantSide } from "@/game-v2/code/Map/view";
 import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
 import { POISON_POWER } from "@/shared/content/cards/CardPower";
+import { FLORA_CELL_CARD } from "@/shared/content/cards/Flora/cell.card";
+import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
 import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
 import { gridKindChoiceOf } from "@/shared/content/lobbyConfig";
+import type { PickupLayout } from "@/shared/content/loots";
 import type { GridKind } from "@/shared/content/map/grid";
 import { SIMULATION_TICK_RATE } from "@/shared/content/simulationSpeed";
+import { removePickup } from "@/server/src/engine/loots/loots";
 import { LocalSession } from "../LocalSession";
 import { SERVICE_COVERAGE } from "./serviceCoverage";
 
@@ -102,7 +107,11 @@ afterEach(() => {
  * dessiné ; tout le reste (visée par rayon, caméra, modèles de vue publiés)
  * est le chemin d'une vraie partie.
  */
-function createGame(gridKind: GridKind, config: GameConfig = {}) {
+function createGame(
+  gridKind: GridKind,
+  config: GameConfig = {},
+  pickups?: PickupLayout,
+) {
   const platform = new FakePlatform(SCREEN.width, SCREEN.height);
   const world = new World();
   const scheduler = new RecordingScheduler().attach(world);
@@ -124,6 +133,7 @@ function createGame(gridKind: GridKind, config: GameConfig = {}) {
     layout: {
       spawns: [{ playerId: DEFAULT_PLAYER_ID, ...SPAWN }],
       sacredTrees: [],
+      pickups,
     },
   });
   const client = new GameClient(
@@ -544,6 +554,87 @@ describe.each(["square", "hex"] as const)(
       game.clickCell({ x: NEAR_SPAWN.x + 1, y: NEAR_SPAWN.y });
       expect(game.plantCubes()).toBe(2);
       expect(game.behaviorBadges()).toBe(1);
+    });
+
+    it("shows a pickup until a plant of the player gets it, then the card won", () => {
+      const other = { x: NEAR_SPAWN.x, y: NEAR_SPAWN.y + 2 };
+      const game = createGame(
+        gridKind,
+        {},
+        {
+          sites: [
+            { ...NEAR_SPAWN, kind: "stepOn" },
+            { ...other, kind: "surround" },
+          ],
+          seed: 3,
+        },
+      );
+      const { object } = game.world.resources.get(LootsViewResource).pickups;
+      const { hand, notice } = game.ui.cards;
+      expect(object.children).toHaveLength(2);
+      expect(game.stage.scene.children).toContain(object);
+      game.hoverCell(NEAR_SPAWN);
+      expect(game.ui.map.tileInfo.get()?.pickup).toBe("stepOn");
+
+      game.selectCard(STARTING_HAND[0]!);
+      game.clickCell(NEAR_SPAWN);
+
+      expect(object.children).toHaveLength(1);
+      expect(game.ui.map.tileInfo.get()?.pickup).toBeNull();
+      const won = hand.get().cards.slice(STARTING_HAND.length);
+      expect(won).toHaveLength(1);
+      expect(won[0]!.data).toMatchObject({ loot: true, consumable: true });
+      expect(notice.get()?.success).toBe(true);
+
+      // Un pickup qui part d'une case restée vide quitte aussi l'infobulle.
+      game.hoverCell(other);
+      expect(game.ui.map.tileInfo.get()?.pickup).toBe("surround");
+      const { loots } = game.session.engine.state;
+      removePickup(loots, [...loots.pickups.keys()][0]!);
+      game.act();
+      expect(object.children).toEqual([]);
+      expect(game.ui.map.tileInfo.get()?.pickup).toBeNull();
+    });
+
+    it("gives a power to a living plant with a behavior card", () => {
+      const game = createGame(gridKind);
+      const { hand, notice } = game.ui.cards;
+      const card = LOOT_CARDS.find(
+        ({ graft, familyId }) =>
+          graft?.powerId === POISON_POWER.id && familyId === "flora",
+      )!;
+      const player = [...game.session.engine.state.players.values()][0]!;
+      player.hand.push(card.id);
+      game.session.send({
+        kind: "set-rules",
+        rules: { staminaCostsDisabled: true },
+      });
+      game.act();
+      const isInHand = () =>
+        hand.get().cards.some(({ data }) => data.id === card.id);
+      expect(isInHand()).toBe(true);
+
+      // Visée : un anneau, rien qui se poserait. Une case vide est refusée.
+      const { preview } = game.world.resources.get(CardsViewResource);
+      game.selectCard(card.id);
+      game.hoverCell(NEAR_SPAWN);
+      expect(preview.ringColor).toBe(POISON_POWER.behavior.display.color);
+      expect(preview.cubeCount).toBe(0);
+      game.clickCell(NEAR_SPAWN);
+      expect(notice.get()?.success).toBe(false);
+      expect(isInHand()).toBe(true);
+      expect(game.plantCubes()).toBe(0);
+
+      game.selectCard(FLORA_CELL_CARD.id);
+      game.clickCell(NEAR_SPAWN);
+      expect(game.plantCubes()).toBe(1);
+      expect(game.behaviorBadges()).toBe(0);
+
+      game.selectCard(card.id);
+      game.clickCell(NEAR_SPAWN);
+      expect(game.plantCubes()).toBe(1);
+      expect(game.behaviorBadges()).toBe(1);
+      expect(isInHand()).toBe(false);
     });
 
     it("has no debug panel unless the game is launched with one", () => {

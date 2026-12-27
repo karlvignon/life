@@ -34,6 +34,7 @@ import { SPORE_TRAIL_CARD } from "./Flora/spore-trail.card";
 import { TREE_CELL_CARD } from "./Tree/cell.card";
 import { GUARDIAN_TREE_CARD } from "./Tree/guardian-tree.card";
 import { SPORE_TREE_CARD } from "./Tree/spore-tree.card";
+import { LOOT_CARDS } from "./Loot/loot.cards";
 
 export const ESSENCE_DEFINITIONS: ReadonlyArray<EssenceCatalogEntry> =
   Object.freeze([
@@ -91,4 +92,5 @@ export const CARD_DEFINITIONS: ReadonlyArray<CardDefinition> = Object.freeze([
   SPORE_TREE_CARD,
   // En fin de catalogue : le rang des cartes qui précèdent ne bouge pas.
   MUSHROOM_SPROUT_2_CARD,
+  ...LOOT_CARDS,
 ]);

@@ -58,12 +58,15 @@ const builtIn = BUILT_IN_CARDS.map(({ id }) => id);
 const full = builtIn.slice(0, DECK_SIZE);
 
 describe("built-in cards", () => {
-  it("are the cards a match lets its players play, fixtures aside", () => {
+  it("are the cards a match lets its players play, fixtures and loots aside", () => {
     const playable = createMatchContent().cards.cards;
 
     expect(builtIn).toEqual(
       playable
-        .filter(({ familyId }) => familyId !== FIXTURE_SPAWN_CARD.familyId)
+        .filter(
+          ({ familyId, loot }) =>
+            familyId !== FIXTURE_SPAWN_CARD.familyId && !loot,
+        )
         .map(({ id }) => id),
     );
     expect(builtIn.length).toBeGreaterThan(DECK_SIZE);

@@ -3,9 +3,14 @@ import {
   PlayerIdentityComponentType,
   SelectedPlayerResource,
 } from "../../Core/Contracts/Player.contract";
+import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
+import { createMatchContent } from "@/shared/content/matchContent";
 import { World } from "../../Core/ECS/World";
+import { message } from "../../Core/I18n/Message";
 import { DeltaTimeResource } from "../../Core/Runtime/RuntimeResources";
+import { CardCatalogResource } from "../Resources/CardCatalog.resource";
 import { CardFacts } from "../Resources/CardFacts.resource";
+import { describeCardLabel } from "./presentCard";
 import { describeCardSave } from "./presentCardSave";
 import {
   describePlayRejection,
@@ -104,6 +109,25 @@ describe("advancePlayNotice", () => {
     expect(frame()).toBe(true);
     expect(timer.notice).toEqual(describeCardSave("saved"));
     expect(timer.notice?.success).toBe(true);
+  });
+
+  it("tells the player which card they found on the map", () => {
+    const { world, facts, timer, frame } = setup();
+    const [loot] = LOOT_CARDS;
+    const catalog = createMatchContent().cards;
+    world.resources.add(CardCatalogResource, catalog);
+    facts.emit("card:looted", { playerId: OTHER, cardId: loot!.id });
+    expect(frame()).toBe(false);
+
+    facts.emit("card:looted", { playerId: LOCAL, cardId: loot!.id });
+
+    expect(frame()).toBe(true);
+    expect(timer.notice).toEqual({
+      text: message("cards:looted", {
+        card: describeCardLabel(loot!.id, loot!.label),
+      }),
+      success: true,
+    });
   });
 
   it("keeps the message on screen for its duration, then clears it", () => {

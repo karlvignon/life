@@ -19,6 +19,7 @@ import {
 } from "./lobbyConfig";
 import { LOBBY_PRESETS } from "./lobbyPresets/lobbyPresets";
 import { RACE_PRESET } from "./lobbyPresets/race.preset";
+import { PICKUP_KINDS, STARTING_PICKUPS } from "./loots";
 import { planMatchLayout } from "./matchLayout";
 
 describe("lobby config", () => {
@@ -198,15 +199,44 @@ describe("preset of a lobby", () => {
         random: () => seed,
       });
 
-    expect(fixtureSetupOf(resolveLobbyConfig({ preset: RACE }))).toBe(
+    expect(fixtureSetupOf(resolveLobbyConfig({ preset: RACE }))).toMatchObject(
       RACE_PRESET.fixtures,
     );
-    expect(layoutOf(RACE, 0.1)).toEqual(layoutOf(RACE, 0.8));
+    const { spawns, sacredTrees } = layoutOf(RACE, 0.1);
+    expect(layoutOf(RACE, 0.8)).toMatchObject({ spawns, sacredTrees });
     expect(layoutOf(0, 0.1)).not.toEqual(layoutOf(0, 0.8));
   });
 });
 
 describe("fixture setup of a lobby", () => {
+  it.each([0, presetChoiceOf(RACE_PRESET)])(
+    "scatters the starting pickups of each kind, where they can be surrounded (preset %s)",
+    (preset) => {
+      const config = resolveLobbyConfig({ preset });
+      const grid = squareGrid({
+        width: config.gridWidth,
+        height: config.gridHeight,
+      });
+
+      const { pickups } = planMatchLayout(fixtureSetupOf(config), {
+        grid,
+        playerIds: Array.from({ length: seatCount(config) }, (_, i) => `p${i}`),
+        random: Math.random,
+      });
+
+      for (const kind of PICKUP_KINDS) {
+        expect(
+          pickups!.sites.filter((site) => site.kind === kind),
+        ).toHaveLength(STARTING_PICKUPS[kind]);
+      }
+      for (const { x, y } of pickups!.sites) {
+        for (const { x: dx, y: dy } of grid.neighborOffsets) {
+          expect(grid.contains(x + dx, y + dy)).toBe(true);
+        }
+      }
+    },
+  );
+
   it("plants as many sacred trees as the lobby asks for", () => {
     const config = resolveLobbyConfig({ sacredTreeCount: 5 });
 

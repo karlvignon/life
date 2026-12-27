@@ -11,6 +11,9 @@
     "cellOccupied": "Cell already occupied",
     "outOfSeedRange": "Out of seed range",
     "rotationInvalid": "This rotation is not possible",
+    "targetNoCell": "Play this card on a living cell",
+    "targetWrongFamily": "This cell's family cannot have this power",
+    "targetHasPower": "This cell already has this power",
     "cardNoCell": "The card has no cell",
     "cardCellOutsideGrid": "A cell is outside the grid",
     "cardCellDuplicated": "Two cells are on the same square",
@@ -27,6 +30,7 @@
     "full": "Your cards is full: card not saved",
     "unavailable": "The card cannot be saved right now"
   },
+  "looted": "Card found: {{card}}",
   "card": {
     "pattern_one": "{{width}}×{{height}}  ·  {{count}} CELL",
     "pattern_other": "{{width}}×{{height}}  ·  {{count}} CELLS",
@@ -35,7 +39,9 @@
     "select": "Play {{card}}",
     "edit": "Edit {{card}}",
     "discard": "Remove {{card}} from your hand",
-    "locked": "Locked card"
+    "locked": "Locked card",
+    "consumable": "Single use",
+    "graft": "On a living cell"
   },
   "hand": {
     "createCard": "Create card",

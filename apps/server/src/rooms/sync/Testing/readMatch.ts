@@ -1,4 +1,5 @@
 import type { ActiveModifierEntry } from "@/shared/content/activeModifiers";
+import { PICKUP_KINDS } from "@/shared/content/loots";
 import { decodeBehaviorInstances } from "@/shared/content/behaviorInstances";
 import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 import { packIndex, unpackIndex } from "@/shared/content/map/grid";
@@ -40,6 +41,8 @@ export interface ReadMatch {
   cells: Omit<CellState, "newborn" | "origin">[];
   /** Par index de case. */
   spores: { x: number; y: number; playerId: string; teamId: string }[];
+  /** Par index de case. */
+  pickups: { x: number; y: number; kind: string | undefined }[];
   /** Par rang de pose. */
   modifiers: ActiveModifierEntry[];
   createdCards: CustomCardDraft[];
@@ -110,6 +113,9 @@ export function readEngine(state: MatchState): ReadMatch {
         playerId,
         teamId,
       })),
+    pickups: [...state.loots.pickups.entries()]
+      .sort(([left], [right]) => left - right)
+      .map(([index, { kind }]) => ({ ...unpackIndex(index, width), kind })),
     modifiers: [...state.attributes.modifiers.values()].sort(
       (left, right) => left.id - right.id,
     ),
@@ -196,6 +202,13 @@ export function readSchema(schema: MatchSchema, width: number): ReadMatch {
           teamId: owner.player.teamId,
         };
       }),
+    pickups: [...schema.pickups.entries()]
+      .map(([key, { kind }]) => ({ index: Number(key), kind }))
+      .sort((left, right) => left.index - right.index)
+      .map(({ index, kind }) => ({
+        ...unpackIndex(index, width),
+        kind: PICKUP_KINDS[kind],
+      })),
     modifiers: [...schema.modifiers.entries()]
       .map(([key, modifier]): ActiveModifierEntry => ({
         id: Number(key),

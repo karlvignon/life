@@ -36,6 +36,12 @@ const LAYOUT: MatchLayout = {
   ],
 };
 
+/** Une disposition d'un seul pickup, sur cette case. */
+const pickupAt = (x: number, y: number): MatchLayout["pickups"] => ({
+  sites: [{ x, y, kind: "stepOn" }],
+  seed: 1,
+});
+
 describe("placeFixtures", () => {
   it("gives each player a spawn of their own, which opens their seed range", () => {
     const engine = createTestEngine();
@@ -167,6 +173,18 @@ describe("placeFixtures", () => {
       "a tile that already holds a cell",
       { spawns: [], sacredTrees: [{ x: 6, y: 6 }] },
     ],
+    [
+      "a pickup outside the grid",
+      { spawns: [], sacredTrees: [], pickups: pickupAt(7, 1) },
+    ],
+    [
+      "a pickup on a fixture",
+      {
+        spawns: [],
+        sacredTrees: [{ x: 3, y: 3 }],
+        pickups: pickupAt(3, 3),
+      },
+    ],
   ])("refuses %s, and then places nothing at all", (_, wrong) => {
     const engine = createTestEngine();
     spawnCells(engine, [{ x: 6, y: 6 }]);
@@ -177,6 +195,7 @@ describe("placeFixtures", () => {
         // Une disposition juste, à laquelle s'ajoute ce qui ne va pas.
         spawns: [{ playerId: RED_PLAYER, x: 5, y: 5 }, ...wrong.spawns],
         sacredTrees: [{ x: 1, y: 5 }, ...wrong.sacredTrees],
+        pickups: wrong.pickups,
       }),
     ).toThrow(RangeError);
 

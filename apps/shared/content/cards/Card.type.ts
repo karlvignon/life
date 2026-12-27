@@ -77,6 +77,14 @@ export type CardPatterns = Readonly<
 export type CardRulesText =
   string | Readonly<Partial<Record<GridKind, string>>>;
 
+/**
+ * Greffe : la carte ne pose aucune cellule, elle donne ce pouvoir à une
+ * cellule vivante d'une famille qui l'accepte (`CardPowerDefinition.familyIds`).
+ */
+export interface CardGraftDefinition {
+  readonly powerId: string;
+}
+
 interface CardDefinitionBase {
   readonly id: CardId;
   readonly familyId: EssenceFamilyId;
@@ -85,10 +93,17 @@ interface CardDefinitionBase {
   readonly rulesText?: CardRulesText;
   readonly flavorText?: string;
   readonly behaviors?: ReadonlyArray<CardBehaviorDefinition>;
-  /** Carte à usage unique : elle quitte la main une fois posée. */
+  /** Carte à usage unique : elle quitte la main une fois jouée. */
   readonly consumable?: boolean;
+  /** Carte de loot : elle se gagne en partie et n'entre dans aucun deck. */
+  readonly loot?: boolean;
   /** Carte donnée à chaque joueur dans sa main de départ. */
   readonly inStartingHand?: boolean;
+  /**
+   * Carte behavior : elle se joue sur une cellule vivante, et son motif d'une
+   * case n'est que la case visée. Absente pour une carte qui pose des cellules.
+   */
+  readonly graft?: CardGraftDefinition;
 }
 
 /** Carte dont le motif est dessiné case par case. */

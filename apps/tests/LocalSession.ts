@@ -154,6 +154,9 @@ export class LocalSession implements GameSession {
     for (const index of result.touchedSpores) {
       this.changes.spores.add(String(index));
     }
+    for (const index of result.touchedPickups) {
+      this.changes.pickups.add(String(index));
+    }
     for (const id of result.touchedModifiers) {
       this.changes.modifiers.add(String(id));
     }

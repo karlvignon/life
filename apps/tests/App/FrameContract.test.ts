@@ -92,6 +92,7 @@ describe("frame contract of the client", () => {
       "RenderExtraction › map.waypoint-extraction",
       "RenderExtraction › map.tile-info-extraction",
       "RenderExtraction › map.debug-overlay-extraction",
+      "RenderExtraction › loots.pickups-extraction",
       "Render › core.render-timer",
       "Render › core.event-flush",
       "Render › core.frame-end",

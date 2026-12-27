@@ -100,14 +100,12 @@ describe("LobbyPolicy", () => {
       ...RACE_PRESET.settings,
       preset: RACE,
     });
-    // Sa disposition est écrite d'avance : l'aléa n'y change rien.
+    // Ses fixtures sont écrites d'avance : l'aléa ne place que les pickups.
     const players = ["ada", "bob"];
-    expect(policy.layoutFor(config, players)).toEqual(
-      createLobbyPolicy({ dev: true, random: () => 0.9 }).layoutFor(
-        config,
-        players,
-      ),
-    );
+    const { pickups, ...fixtures } = policy.layoutFor(config, players);
+    const other = createLobbyPolicy({ dev: true, random: () => 0.9 });
+    expect(other.layoutFor(config, players)).toMatchObject(fixtures);
+    expect(pickups?.sites.length).toBeGreaterThan(0);
   });
 
   it("imposes the default configuration otherwise", () => {

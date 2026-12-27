@@ -22,11 +22,16 @@ describe("cards of the game", () => {
   it("cost what their content is worth, never above the maximum", () => {
     for (const definition of CARD_DEFINITIONS) {
       const card = catalog.getCard(definition.id)!;
-      const cells = card.pattern
-        .getCells()
-        .reduce((sum, { essence }) => sum + cellCost(essence.familyId), 0);
+      // Une carte behavior ne pose rien : elle paie son pouvoir, sans cellule.
+      const cells = card.graft
+        ? 0
+        : card.pattern
+            .getCells()
+            .reduce((sum, { essence }) => sum + cellCost(essence.familyId), 0);
+      const grafted = card.graft ? CARD_COST.power : 0;
       expect(card.staminaCost, card.id).toBe(
         cells +
+          grafted +
           card.assignedEssences.length * CARD_COST.assignedEssence +
           countCardPowers(
             definition.behaviors,
@@ -63,8 +68,13 @@ describe("cards of the game", () => {
       }));
     };
     const redrawn = playable.cards.filter(
-      ({ familyId }) => playable.getFamily(familyId)?.creatable,
+      ({ familyId, graft }) =>
+        !graft && playable.getFamily(familyId)?.creatable,
     );
+    // Le créateur dessine des plantes : une carte behavior n'en a pas.
+    for (const card of playable.cards.filter(({ graft }) => graft)) {
+      expect(cardDraftCells(card), card.id).toBeNull();
+    }
     expect(redrawn.map(({ id }) => id)).toEqual(
       expect.arrayContaining([...DEFAULT_DECK]),
     );

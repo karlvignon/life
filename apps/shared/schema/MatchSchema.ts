@@ -142,6 +142,20 @@ export const SporeSchema = schema(
 export type SporeSchema = SchemaType<typeof SporeSchema>;
 
 /**
+ * Un pickup posé sur une case libre, à personne. La clé de `pickups` est
+ * l'index de sa case. Rien n'y change après la pose. Ce qu'il donnera ne se
+ * sait qu'au ramassage.
+ */
+export const PickupSchema = schema(
+  {
+    /** Rang de son type dans `PICKUP_KINDS`. */
+    kind: t.uint8(),
+  },
+  "Pickup",
+);
+export type PickupSchema = SchemaType<typeof PickupSchema>;
+
+/**
  * Un modificateur actif. La clé de `modifiers` est son rang de pose. Rien
  * n'y change après la pose : il apparaît, puis disparaît.
  */
@@ -213,6 +227,7 @@ export const MatchSchema = schema(
     players: t.map(PlayerSchema),
     cells: t.map(CellSchema),
     spores: t.map(SporeSchema),
+    pickups: t.map(PickupSchema),
     modifiers: t.map(ModifierSchema),
     /** Dans l'ordre où la partie les a connues. */
     createdCards: t.array(CreatedCardSchema),

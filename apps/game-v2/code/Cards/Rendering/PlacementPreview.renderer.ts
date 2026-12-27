@@ -10,6 +10,7 @@ import {
   MeshStandardMaterial,
   Shape,
   ShapeGeometry,
+  TorusGeometry,
   type Object3D,
 } from "three";
 import type { PlacementPreview } from "@/client/code/Cards/Utilities/CardPlacement";
@@ -27,13 +28,18 @@ const ARROW_HEAD_WIDTH = 0.6;
 const ARROW_SHAFT_WIDTH = 0.14;
 /** Écart entre le haut des cubes et la flèche qui les survole. */
 const ARROW_CLEARANCE = 0.25;
+/** Anneau d'une carte behavior, en parts de la taille d'une case. */
+const RING_RADIUS = 0.56;
+const RING_TUBE = 0.045;
 /** Emplacements de cubes réservés d'avance ; il en vient d'autres au besoin. */
 const INITIAL_CAPACITY = 32;
 
 /**
  * Ce que la carte sélectionnée poserait sur la case visée : un cube
  * translucide par cellule, à la couleur de son essence et à la taille d'une
- * plante adulte, et une flèche qui montre où regardent les cellules.
+ * plante adulte, et une flèche qui montre où regardent les cellules. Une
+ * carte behavior ne pose rien : un anneau à la couleur de son pouvoir
+ * entoure la plante visée.
  */
 export class PlacementPreviewRenderer {
   readonly object: Object3D;
@@ -47,6 +53,7 @@ export class PlacementPreviewRenderer {
     metalness: 0,
   });
   private readonly arrow: Mesh<ShapeGeometry, MeshBasicMaterial>;
+  private readonly ring: Mesh<TorusGeometry, MeshBasicMaterial>;
   private readonly matrix = new Matrix4();
   private readonly color = new Color();
   private readonly side: number;
@@ -72,7 +79,18 @@ export class PlacementPreviewRenderer {
       }),
     );
     this.arrow.position.y = this.side + ARROW_CLEARANCE * display.cellSize;
-    this.group.add(this.cubes, this.arrow);
+    this.ring = new Mesh(
+      new TorusGeometry(
+        RING_RADIUS * display.cellSize,
+        RING_TUBE * display.cellSize,
+        8,
+        48,
+      ).rotateX(-Math.PI / 2),
+      new MeshBasicMaterial(),
+    );
+    // À mi-hauteur d'une plante adulte : il la ceint au lieu de s'y cacher.
+    this.ring.position.y = this.side / 2;
+    this.group.add(this.cubes, this.arrow, this.ring);
     this.group.visible = false;
     this.object = this.group;
   }
@@ -80,6 +98,13 @@ export class PlacementPreviewRenderer {
   /** Nombre de cubes montrés ; 0 quand rien n'est visé. */
   get cubeCount(): number {
     return this.group.visible ? this.cubes.count : 0;
+  }
+
+  /** Couleur de l'anneau d'une carte behavior ; null quand il n'y en a pas. */
+  get ringColor(): number | null {
+    return this.group.visible && this.ring.visible
+      ? this.ring.material.color.getHex()
+      : null;
   }
 
   /** Direction, au sol, que montre la flèche : (x, z), de longueur 1. */
@@ -92,7 +117,20 @@ export class PlacementPreviewRenderer {
     this.group.visible = preview !== null;
     if (!preview) return;
 
-    const { cells } = preview;
+    const { graft } = preview;
+    this.ring.visible = graft !== null;
+    this.arrow.visible = graft === null;
+    if (graft) {
+      const { x, y } = this.display.cellCenter(
+        preview.origin.x,
+        preview.origin.y,
+      );
+      this.ring.position.x = x;
+      this.ring.position.z = y;
+      this.ring.material.color.setHex(graft.power.behavior.display.color);
+    }
+
+    const cells = graft ? [] : preview.cells;
     if (cells.length > this.cubes.instanceMatrix.count) {
       this.group.remove(this.cubes);
       this.cubes.dispose();
@@ -120,6 +158,8 @@ export class PlacementPreviewRenderer {
     this.material.dispose();
     this.arrow.geometry.dispose();
     this.arrow.material.dispose();
+    this.ring.geometry.dispose();
+    this.ring.material.dispose();
   }
 
   /**

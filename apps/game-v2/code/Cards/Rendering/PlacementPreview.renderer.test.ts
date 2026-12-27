@@ -2,6 +2,7 @@ import { InstancedMesh, Matrix4, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import type { PlacementPreview } from "@/client/code/Cards/Utilities/CardPlacement";
 import { createMapDisplay } from "@/client/code/Core/Display/createMapDisplay";
+import { POISON_POWER, SILENCER_POWER } from "@/shared/content/cards/CardPower";
 import { createMapGrid } from "@/shared/content/map/mapGrid";
 import { PlacementPreviewRenderer } from "./PlacementPreview.renderer";
 
@@ -24,6 +25,7 @@ function preview(
     },
     cells: cells.map((cell) => ({ ...cell, essence: ESSENCE, behaviors: [] })),
     behaviors: [],
+    graft: null,
   };
 }
 
@@ -115,6 +117,38 @@ describe.each(["square", "hex"] as const)(
       const last = display.cellCenter(9, 9);
       expect(positions[cells.length - 1]!.x).toBeCloseTo(last.x);
       expect(positions[cells.length - 1]!.z).toBeCloseTo(last.y);
+    });
+
+    it("rings the target of a behavior card in the color of its power", () => {
+      const renderer = new PlacementPreviewRenderer(display);
+      const aimed = preview([{ x: 4, y: 5 }]);
+      const ring = renderer.object.children[2]!;
+      renderer.sync(aimed);
+      expect(renderer.ringColor).toBeNull();
+
+      for (const power of [POISON_POWER, SILENCER_POWER]) {
+        renderer.sync({
+          ...aimed,
+          graft: {
+            power,
+            behavior: {
+              behaviorId: power.behavior.id,
+              inheritanceRemaining: 0,
+            },
+          },
+        });
+
+        expect(renderer.ringColor).toBe(power.behavior.display.color);
+        // Rien ne sera posé : ni cube ni sens de pose.
+        expect(renderer.cubeCount).toBe(0);
+        const center = display.cellCenter(4, 5);
+        expect(ring.position.x).toBeCloseTo(center.x);
+        expect(ring.position.z).toBeCloseTo(center.y);
+      }
+
+      renderer.sync(aimed);
+      expect(renderer.ringColor).toBeNull();
+      expect(renderer.cubeCount).toBe(1);
     });
 
     it("points its arrow where the placed cells will face", () => {

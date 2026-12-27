@@ -1,7 +1,7 @@
 import type { BehaviorInstance } from "../behaviors";
 import type { EssenceDefinition } from "../essenceDefinitions";
 import { rotatePattern, type CellOffset, type MapGrid } from "../map/grid";
-import type { Card } from "./Card";
+import type { Card, CardGraft } from "./Card";
 
 /**
  * Case de la grille visée, avec l'essence de la cellule à y poser et les
@@ -27,6 +27,11 @@ export interface PlacementPreview {
   readonly cells: ReadonlyArray<PlacementPreviewCell>;
   /** Comportements de la carte, portés par chaque cellule posée. */
   readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
+  /**
+   * Carte behavior : le pouvoir que recevrait la cellule de la case visée.
+   * Rien n'est posé. Null pour une carte qui pose ses cellules.
+   */
+  readonly graft: CardGraft | null;
 }
 
 /** Motif de la carte, orienté puis posé sur la case visée de la grille. */
@@ -46,5 +51,6 @@ export function projectCard(
       return { x, y, essence: cell.essence, behaviors: cell.behaviors };
     }),
     behaviors: card.behaviors,
+    graft: card.graft,
   };
 }

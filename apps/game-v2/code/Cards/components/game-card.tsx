@@ -25,13 +25,17 @@ interface GameCardProps {
  */
 export function GameCard({ card, selected = false, className }: GameCardProps) {
   const t = useTranslate();
-  const { pattern, stats } = card;
+  const { pattern, stats, graft } = card;
   return (
     <article
       style={{ "--essence": toCssColor(card.essence.color) } as CSSProperties}
       className={cn(
-        "flex h-60 w-42 flex-col gap-1.5 rounded-xl border border-border bg-[oklch(0.2_0.028_208)] p-2 text-left shadow-xl shadow-black/50 transition-[border-color,box-shadow]",
-        "bg-[linear-gradient(160deg,color-mix(in_oklch,var(--essence)_16%,transparent),transparent_45%)]",
+        "flex h-60 w-42 flex-col gap-1.5 rounded-xl border border-border p-2 text-left shadow-xl shadow-black/50 transition-[border-color,box-shadow]",
+        // Une carte behavior ne pose rien : du papier doré, pas la nuit des
+        // cartes de plantes.
+        graft
+          ? "paper paper-gold border-gold text-foreground"
+          : "bg-[oklch(0.2_0.028_208)] bg-[linear-gradient(160deg,color-mix(in_oklch,var(--essence)_16%,transparent),transparent_45%)]",
         selected &&
           "border-primary shadow-[0_0_0_1px_var(--primary),0_0_28px_-4px_var(--primary)]",
         className,
@@ -51,21 +55,44 @@ export function GameCard({ card, selected = false, className }: GameCardProps) {
       </header>
 
       <div className="rounded-lg border border-border bg-background/60 p-1">
-        <CardPattern
-          pattern={pattern}
-          aspectRatio={PATTERN_ASPECT_RATIO}
-          className="w-full"
-        />
+        {graft ? (
+          <div
+            className="flex items-center justify-center"
+            style={{ aspectRatio: PATTERN_ASPECT_RATIO }}
+          >
+            <BehaviorIcon display={graft.power.display} className="size-12" />
+          </div>
+        ) : (
+          <CardPattern
+            pattern={pattern}
+            aspectRatio={PATTERN_ASPECT_RATIO}
+            className="w-full"
+          />
+        )}
       </div>
 
       <p className="flex items-center gap-1.5 text-[0.625rem] font-semibold tracking-wider text-muted-foreground uppercase">
-        <span className="size-2 shrink-0 rounded-full bg-(--essence) shadow-[0_0_8px_var(--essence)]" />
-        <span className="truncate">{t(card.familyLabel)}</span>
+        {/* Une carte behavior accepte parfois plusieurs familles : aucune
+            couleur ne les dit toutes. */}
+        {!graft && (
+          <span className="size-2 shrink-0 rounded-full bg-(--essence) shadow-[0_0_8px_var(--essence)]" />
+        )}
+        <span className="truncate">
+          {(graft?.familyLabels ?? [card.familyLabel])
+            .map((label) => t(label))
+            .join(" · ")}
+        </span>
+        {card.consumable && (
+          <span className="ml-auto shrink-0 rounded bg-warning/15 px-1 py-0.5 text-[0.5rem] leading-none tracking-normal text-warning">
+            {t("cards:card.consumable")}
+          </span>
+        )}
       </p>
 
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-1 overflow-hidden rounded-lg bg-foreground/6 px-2 py-1.5 text-center">
-        {/* La légende dit en icônes ce que le texte dit en lettres. */}
-        {card.powerLegend.length > 0 ? (
+        {/* La légende dit en icônes ce que le texte d'une carte créée dit en
+            lettres ; celui d'une carte behavior explique son pouvoir. */}
+        {card.powerLegend.length > 0 && !graft ? (
           <ul className="flex flex-col gap-1 self-center text-[0.6875rem] leading-none font-medium text-foreground/90">
             {card.powerLegend.map(({ id, label, display }) => (
               <li key={id} className="flex items-center gap-1.5">
@@ -75,7 +102,11 @@ export function GameCard({ card, selected = false, className }: GameCardProps) {
             ))}
           </ul>
         ) : (
-          <p className="line-clamp-4 text-[0.625rem] leading-snug text-foreground/90">
+          // Trois lignes tiennent ; un texte plus long se lit en entier au survol.
+          <p
+            title={card.rulesText ? t(card.rulesText) : undefined}
+            className="line-clamp-3 text-[0.625rem] leading-snug text-foreground/90"
+          >
             {card.rulesText ? t(card.rulesText) : "—"}
           </p>
         )}
@@ -86,21 +117,27 @@ export function GameCard({ card, selected = false, className }: GameCardProps) {
         )}
       </div>
 
-      <footer className="px-6 text-center font-mono text-[0.5625rem] leading-tight">
-        <p className="truncate text-muted-foreground">
-          {t("cards:card.pattern", {
-            width: pattern.bounds.width,
-            height: pattern.bounds.height,
-            count: pattern.cellCount,
-          })}
-        </p>
-        <p className="truncate font-semibold">
-          {t("cards:card.stats", {
-            life: formatStat(stats.life),
-            maximumLife: formatStat(stats.maximumLife),
-            reproducibility: formatStat(stats.reproducibility),
-          })}
-        </p>
+      <footer className="flex min-h-6 flex-col justify-center px-6 text-center font-mono text-[0.5625rem] leading-tight">
+        {graft ? (
+          <p className="text-muted-foreground">{t("cards:card.graft")}</p>
+        ) : (
+          <>
+            <p className="truncate text-muted-foreground">
+              {t("cards:card.pattern", {
+                width: pattern.bounds.width,
+                height: pattern.bounds.height,
+                count: pattern.cellCount,
+              })}
+            </p>
+            <p className="truncate font-semibold">
+              {t("cards:card.stats", {
+                life: formatStat(stats.life),
+                maximumLife: formatStat(stats.maximumLife),
+                reproducibility: formatStat(stats.reproducibility),
+              })}
+            </p>
+          </>
+        )}
       </footer>
     </article>
   );

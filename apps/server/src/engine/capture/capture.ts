@@ -2,6 +2,7 @@ import type {
   BehaviorInstance,
   CaptureCondition,
 } from "@/shared/content/behaviors";
+import type { CellIndex } from "@/shared/content/map/grid";
 import { NEUTRAL_PLAYER_ID, type PlayerId } from "@/shared/content/players";
 import {
   gridOf,
@@ -11,19 +12,20 @@ import {
 } from "../board/board";
 
 /**
- * Joueur qui encercle la cellule : toutes ses voisines existent, sont vivantes
- * et sont toutes à lui. `null` sinon : une voisine vide, à personne ou à un
- * autre joueur, ou une cellule au bord de la grille, que rien n'encercle.
+ * Joueur qui encercle la case, qu'elle porte une cellule ou non : toutes ses
+ * voisines existent, sont vivantes et sont toutes à lui. `null` sinon : une
+ * voisine vide, à personne ou à un autre joueur, ou une case au bord de la
+ * grille, que rien n'encercle.
  */
-export function surroundingPlayer(
+export function surroundingPlayerAt(
   board: BoardState,
-  cell: Readonly<CellState>,
+  target: CellIndex,
 ): PlayerId | null {
   let neighbors = 0;
   let playerId: PlayerId | null = null;
   let broken = false;
   const grid = gridOf(board);
-  grid.forEachNeighborIndex(indexOf(board, cell.x, cell.y), (index) => {
+  grid.forEachNeighborIndex(target, (index) => {
     neighbors += 1;
     const neighbor = board.cells.get(index);
     if (!neighbor || neighbor.playerId === NEUTRAL_PLAYER_ID) {
@@ -35,6 +37,14 @@ export function surroundingPlayer(
     }
   });
   return broken || neighbors < grid.neighborOffsets.length ? null : playerId;
+}
+
+/** Joueur qui encercle cette cellule. */
+export function surroundingPlayer(
+  board: BoardState,
+  cell: Readonly<CellState>,
+): PlayerId | null {
+  return surroundingPlayerAt(board, indexOf(board, cell.x, cell.y));
 }
 
 /** Joueur qui remplit la condition de capture de la cellule ce cycle-ci. */

@@ -660,6 +660,7 @@ describe("a whole game without a renderer", () => {
       x: 8,
       y: 5,
       cell: null,
+      pickup: null,
       modifiers: [
         {
           // Posée tant que l'arbre vit : un nom, pas d'échéance.
@@ -690,7 +691,13 @@ describe("a whole game without a renderer", () => {
 
     // Une case diagonale n'est pas dans l'aura orthogonale de l'arbre.
     game.hoverCell(8, 6);
-    expect(tileInfo.view).toEqual({ x: 8, y: 6, cell: null, modifiers: [] });
+    expect(tileInfo.view).toEqual({
+      x: 8,
+      y: 6,
+      cell: null,
+      pickup: null,
+      modifiers: [],
+    });
 
     const revision = tileInfo.revision;
     game.frame();

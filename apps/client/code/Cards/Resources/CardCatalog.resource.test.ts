@@ -294,9 +294,11 @@ describe("CardCatalog", () => {
       "blind-seeding",
     ]);
 
-    // Seule la Spawn est à usage unique.
+    // Avec les cartes de loot, seule la Spawn est à usage unique.
     expect(
-      catalog.cards.filter((card) => card.consumable).map(({ id }) => id),
+      catalog.cards
+        .filter((card) => card.consumable && !card.loot)
+        .map(({ id }) => id),
     ).toEqual(["fixture:spawn"]);
   });
 

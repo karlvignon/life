@@ -16,6 +16,7 @@ import type { AttributesState } from "./attributes/modifiers";
 import type { BoardState } from "./board/board";
 import type { CardsState } from "./cards/cards";
 import type { ClockState } from "./clock/clock";
+import type { LootsState } from "./loots/loots";
 import type { ObjectivesState } from "./objectives/objectives";
 import type { PlantsState } from "./plants/plants";
 import type { PlayerState } from "./player/player";
@@ -42,8 +43,9 @@ export interface MatchState {
   attributes: AttributesState;
   plants: PlantsState;
   objectives: ObjectivesState;
+  loots: LootsState;
   /**
-   * Disposition de départ, une fois ses fixtures posées (`placeFixtures`) ;
+   * Disposition de départ, une fois ses fixtures et ses pickups posés (`placeFixtures`) ;
    * `null` pour une partie sans fixture. Vider la carte y ramène.
    */
   layout: MatchLayout | null;
@@ -105,4 +107,6 @@ export interface StepResult {
   readonly touchedModifiers: ReadonlySet<number>;
   /** Cases dont le spore est apparu, a changé d'équipe ou a disparu. */
   readonly touchedSpores: ReadonlySet<CellIndex>;
+  /** Cases dont le pickup est apparu ou a disparu. */
+  readonly touchedPickups: ReadonlySet<CellIndex>;
 }

@@ -34,6 +34,11 @@ export interface PlayerSeed {
    * entrent au catalogue de la partie avec lui.
    */
   readonly cards?: ReadonlyArray<CustomCardDraft>;
+  /**
+   * Cartes à usage unique de son LootPool ; toutes les cartes de loot du jeu
+   * par défaut.
+   */
+  readonly loots?: ReadonlyArray<CardId>;
   readonly maximumStamina?: number;
   readonly initialStamina?: number;
 }

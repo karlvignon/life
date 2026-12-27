@@ -26,6 +26,7 @@ import { SimulationStepResource } from "@/client/code/Core/Contracts/Simulation.
 import { WeatherSnapshotResource } from "@/client/code/Core/Contracts/Weather.contract";
 import type { World } from "@/client/code/Core/ECS/World";
 import { SimulationSpeedResource } from "@/client/code/Core/Runtime/RuntimeResources";
+import { PickupsResource, type PickupRecord } from "@/client/code/Loots/main";
 import { SporesResource, type SporeRecord } from "@/client/code/Map/main";
 import type { SessionState } from "@/client/code/Net/main";
 import { ObjectivesResource } from "@/client/code/Objectives/main";
@@ -56,6 +57,7 @@ export interface ComparableGame {
   readonly hands: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly cells: ReadonlyArray<CellRecord>;
   readonly spores: ReadonlyArray<SporeRecord>;
+  readonly pickups: ReadonlyArray<PickupRecord>;
   readonly modifiers: ReadonlyArray<ActiveModifierEntry>;
   readonly createdCards: ReadonlyArray<CustomCardDraft>;
 }
@@ -117,6 +119,9 @@ export function worldStateOf(world: World): ComparableGame {
     ),
     cells: cellsOf(world).sort(byPosition),
     spores: [...resources.get(SporesResource).byIndex.values()].sort(
+      byPosition,
+    ),
+    pickups: [...resources.get(PickupsResource).byIndex.values()].sort(
       byPosition,
     ),
     modifiers: [...resources.get(ModifierStoreResource).snapshot()].sort(
@@ -203,6 +208,13 @@ export function matchStateOf(state: MatchState): ComparableGame {
         y: Math.floor(index / state.board.width),
         playerId,
         teamId,
+      }))
+      .sort(byPosition),
+    pickups: [...state.loots.pickups.entries()]
+      .map(([index, { kind }]): PickupRecord => ({
+        x: index % state.board.width,
+        y: Math.floor(index / state.board.width),
+        kind,
       }))
       .sort(byPosition),
     modifiers: [...state.attributes.modifiers.values()].sort(

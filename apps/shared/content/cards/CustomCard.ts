@@ -199,11 +199,13 @@ export function createCustomCard(
  * Le dessin qui refait cette carte dans le créateur : ses cellules, centrées
  * sur la grille, avec leur famille, leur essence et leurs pouvoirs. `null`
  * pour une carte que le créateur ne sait pas dessiner : motif plus grand que
- * sa grille, ou famille fermée à la création.
+ * sa grille, famille fermée à la création, ou carte behavior, qui ne pose
+ * aucune cellule.
  */
 export function cardDraftCells(
   card: Card,
 ): ReadonlyArray<CustomCardCellDraft> | null {
+  if (card.graft) return null;
   const { width, height } = card.pattern.getBounds();
   if (width > CUSTOM_CARD_GRID_SIZE || height > CUSTOM_CARD_GRID_SIZE) {
     return null;

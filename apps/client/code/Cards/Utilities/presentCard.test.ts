@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { HEAL_POWER, POISON_POWER } from "@/shared/content/cards/CardPower";
+import {
+  getCardPower,
+  HEAL_POWER,
+  POISON_POWER,
+} from "@/shared/content/cards/CardPower";
+import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
 import { CardFactory } from "@/shared/content/cards/CardFactory";
 import { cardPattern } from "@/shared/content/cards/CardPattern";
 import { createCustomCard } from "@/shared/content/cards/CustomCard";
@@ -9,7 +14,7 @@ import { contentMessage, literal } from "../../Core/I18n/Message";
 import { translate } from "../../Core/I18n/translate";
 import { createEssenceCatalog } from "../../Plants/main";
 import { CardCatalog } from "../Resources/CardCatalog.resource";
-import { transformToCardViewData } from "./presentCard";
+import { describeFamilyLabel, transformToCardViewData } from "./presentCard";
 
 describe("transformToCardViewData", () => {
   const catalog = new CardCatalog(createEssenceCatalog());
@@ -90,6 +95,24 @@ describe("transformToCardViewData", () => {
       transformToCardViewData(catalog.getCard(POISON_FLORA_CARD.id)!)
         .powerLegend,
     ).toEqual([]);
+  });
+
+  it("tells the power a behavior card gives, and the families that take it", () => {
+    for (const { id, graft } of LOOT_CARDS) {
+      const power = getCardPower(graft!.powerId)!;
+
+      const view = transformToCardViewData(catalog.getCard(id)!);
+
+      expect(view.graft?.power).toMatchObject({
+        id: power.id,
+        display: power.behavior.display,
+      });
+      expect(view.graft?.familyLabels).toEqual(
+        power.familyIds.map(describeFamilyLabel),
+      );
+    }
+    const plant = catalog.getCard(POISON_FLORA_CARD.id)!;
+    expect(transformToCardViewData(plant).graft).toBeNull();
   });
 
   it("names the essences a card assigns to its cells", () => {

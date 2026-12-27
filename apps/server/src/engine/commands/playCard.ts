@@ -9,11 +9,12 @@ import {
   type CellSeed,
 } from "../board/board";
 import { freeTargets, placementIssue } from "../board/placement";
+import { canPlay, completePlay } from "../cards/payment";
 import { hasBlindSeeding, seedCoverage } from "../cards/seeding";
 import { matchContent } from "../content";
-import { isInHand, removeFromHand } from "../player/hand";
-import { canAfford, spendStamina } from "../player/stamina";
+import { isInHand } from "../player/hand";
 import type { Command, CommandResult, MatchState } from "../types";
+import { graftPower } from "./graftPower";
 
 type PlayCardCommand = Extract<Command, { type: "playCard" }>;
 
@@ -25,7 +26,8 @@ type PlayCardCommand = Extract<Command, { type: "playCard" }>;
  * Ordre des refus : la possession, l'orientation, la règle de pose, puis le
  * paiement. Un refus dit d'abord pourquoi le motif ne tient pas.
  *
- * Une carte ne se joue jamais sur une cellule vivante. Un motif qui en
+ * Une carte behavior donne son pouvoir à une cellule vivante (`graftPower`).
+ * Toute autre carte ne se joue jamais sur une cellule vivante. Un motif qui en
  * recouvre ne pose que sa différence : ses cases vides reçoivent une cellule,
  * les autres restent comme elles sont. Seules les cases posées comptent pour
  * la portée de semis ; la carte coûte son prix entier, quel que soit le
@@ -49,6 +51,8 @@ export function playCard(
   if (!grid.rotations.includes(cmd.rotation)) {
     return { ok: false, code: "ROTATION_INVALID" };
   }
+  if (card.graft) return graftPower(state, player, card, card.graft, cmd);
+
   const projection = projectCard(
     grid,
     card,
@@ -81,8 +85,7 @@ export function playCard(
     }
   }
 
-  const cost = state.cards.rules.staminaCostsDisabled ? 0 : card.staminaCost;
-  if (!canAfford(player, cost)) {
+  if (!canPlay(state, player, card)) {
     return { ok: false, code: "NOT_ENOUGH_STAMINA" };
   }
   if (seeds.some((seed) => cellSeedIssue(seed) !== null)) {
@@ -93,20 +96,7 @@ export function playCard(
   for (const seed of seeds) {
     insertCell(board, createCell(board, seed, state.clock.cycle));
   }
-  spendStamina(player, cost);
-  // Carte à usage unique : elle quitte la main une fois posée.
-  if (card.consumable) removeFromHand(player, card.id);
-
-  return {
-    ok: true,
-    events: [
-      {
-        playerId: player.id,
-        type: "cardPlayed",
-        payload: { commandId: cmd.commandId, cardId: card.id },
-      },
-    ],
-  };
+  return completePlay(state, player, card, cmd.commandId);
 }
 
 /**

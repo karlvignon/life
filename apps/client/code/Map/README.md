@@ -183,6 +183,9 @@ L'infobulle d'une cellule qui est la tête d'une course vers un waypoint
 (Sprout 2) dit où en est son attente (`RUN`), lue par `runnerBuffer`
 (`apps/shared/content/runners.ts`) : la même lecture que le moteur.
 
+L'infobulle d'une case vide dit le type du pickup qui s'y trouve
+(`TileInfoView.pickup`), lu dans `PickupsResource` de Loots.
+
 L'infobulle extraite (`TileInfoView`, `Types/TileInfo.type.ts`) ne porte aucune
 phrase : le nom d'une essence et celui d'un modificateur sont des `Message`
 (`apps/client/code/Core/I18n/Message.ts`) du contenu de jeu

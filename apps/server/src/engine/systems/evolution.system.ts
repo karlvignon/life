@@ -62,6 +62,9 @@ export function evolutionSystem(state: MatchState): void {
       teamId: cell.teamId,
       behaviors: cell.behaviors,
       bornAtCycle: cell.bornAtCycle,
+      adultAtCycle:
+        cell.bornAtCycle +
+        balance.getGrowthCycles(essences.get(cell.essenceId).familyId),
     });
   }
   const snapshot: EvolutionSnapshot = {

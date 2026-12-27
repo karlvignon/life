@@ -4,6 +4,7 @@ import {
   birthShapeForm,
 } from "../birthShapes";
 import { BLIND_SEEDING_BEHAVIOR, type BehaviorDefinition } from "../behaviors";
+import { TREE_SAPLING_CYCLES } from "../essences";
 import { FIXTURE_BEHAVIORS } from "../fixtures";
 import type { GridKind, GridShape } from "../map/grid";
 import { byGridKind, DEFAULT_GRID_KIND } from "../map/mapGrid";
@@ -13,6 +14,9 @@ export const FAMILY_BIRTH_BEHAVIOR_ID = "family-birth";
 
 /** Naissance d'un Sprout 2 : la tête de sa course, vers le waypoint. */
 export const MUSHROOM_SPROUT_2_BIRTH_BEHAVIOR_ID = "mushroom-sprout-2-birth";
+
+/** Naissance d'un arbre : le rejeton d'un autre, à côté de lui. */
+export const TREE_SAPLING_BEHAVIOR_ID = "tree-sapling-birth";
 
 /** Annule tous les dégâts subis : porté par les Fixtures. */
 export const FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID = "fixture-damage-immunity";
@@ -92,6 +96,13 @@ function builtinBehaviors(shape: GridShape): ReadonlyArray<BehaviorDefinition> {
       thresholdDegrees: 25,
       every: 10,
       lifeLoss: COLD_DAMAGE,
+    },
+    {
+      id: TREE_SAPLING_BEHAVIOR_ID,
+      kind: "evolution.sapling",
+      inheritableScore: 0,
+      every: TREE_SAPLING_CYCLES,
+      offsets: shape.adjacentOffsets,
     },
     {
       id: "tree-temperature-aura",

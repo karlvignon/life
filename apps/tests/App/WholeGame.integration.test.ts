@@ -1063,7 +1063,7 @@ describe("a whole game without a renderer", () => {
   it("deals each player the cards marked for the starting hand, not the spawn card", () => {
     const game = createGame({ initialHand: undefined });
 
-    expect(STARTING_HAND).toContain("tree:tree-birth");
+    expect(STARTING_HAND).toContain("tree:cell");
     expect(STARTING_HAND).not.toContain("fixture:spawn");
     for (const playerId of [DEFAULT_PLAYER_ID, THIRD_LOCAL_PLAYER_ID]) {
       expect(game.hand(playerId).cardIds).toEqual(STARTING_HAND);
@@ -1072,8 +1072,8 @@ describe("a whole game without a renderer", () => {
     expect(game.hand(THIRD_LOCAL_PLAYER_ID)).not.toBe(game.hand());
 
     // Sans sélecteur de famille, une carte en main se choisit directement.
-    game.selectCard("tree:tree-birth");
-    expect(game.selectedCardId()).toBe("tree:tree-birth");
+    game.selectCard("tree:cell");
+    expect(game.selectedCardId()).toBe("tree:cell");
     game.selectCard("flora:flora-birth");
     expect(game.selectedCardId()).toBe("flora:flora-birth");
   });

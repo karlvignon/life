@@ -223,7 +223,7 @@ describe("GameEngine.step", () => {
         play(RED_PLAYER, "mushroom:mushroom-birth", 9, 8),
       ],
       5: [play(BLUE_PLAYER, "flora:toxic-bloom", 6, 4)],
-      9: [play(RED_PLAYER, "tree:tree-birth", 10, 3)],
+      9: [play(RED_PLAYER, "tree:four-corners", 10, 3)],
     };
     const run = () => {
       const engine = new GameEngine({

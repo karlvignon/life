@@ -89,9 +89,13 @@ Pour une équipe donnée, les propositions sont essayées dans cet ordre :
 
 Une cellule n'a pas de sens : la forme de naissance d'une famille vaut dans
 tous ceux de la grille (`distinctTurns`, `evolution/generations.ts`). En cases
-hexagonales, Mushroom et Tree naissent donc dans le même triangle, à l'endroit
-comme à l'envers ; une case dont les six voisines sont de la famille en porte
+hexagonales, un Mushroom naît donc dans un triangle, à l'endroit comme à
+l'envers ; une case dont les six voisines sont de la famille en porte
 deux, soit deux propositions, dont la première payable est retenue.
+
+Un Tree ne suit aucune forme : chaque arbre fait ses rejetons seul
+(`evolution.sapling`, voir `LIFECYCLE.md`). Un rejeton est une proposition
+comme une autre, avec l'arbre pour seul parent.
 
 La première proposition dont tous les parents peuvent payer le coût de
 reproduction de l'essence (`reproductionCost`) est retenue. Une proposition

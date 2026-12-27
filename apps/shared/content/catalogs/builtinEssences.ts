@@ -1,6 +1,7 @@
 import {
   MUSHROOM_SPROUT_2_ESSENCE_ID,
   MUSHROOM_SPROUT_2_REPRODUCTION_POINTS,
+  TREE_REPRODUCTION_POINTS,
 } from "../essences";
 import { defineEssence } from "../essenceDefinitions";
 import { SACRED_TREE_ESSENCE_ID } from "../fixtures";
@@ -8,6 +9,7 @@ import {
   FAMILY_BIRTH_BEHAVIOR_ID,
   FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID,
   MUSHROOM_SPROUT_2_BIRTH_BEHAVIOR_ID,
+  TREE_SAPLING_BEHAVIOR_ID,
 } from "./builtinBehaviors";
 
 export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
@@ -74,7 +76,8 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     id: "tree",
     name: "Tree",
     color: 0x16a34a,
-    evolutionBehaviorIds: [FAMILY_BIRTH_BEHAVIOR_ID],
+    initialState: { reproductionPoints: TREE_REPRODUCTION_POINTS },
+    evolutionBehaviorIds: [TREE_SAPLING_BEHAVIOR_ID],
     lifecycleBehaviorIds: ["tree-temperature-aura"],
   }),
   // En fin de catalogue : le rang des essences qui précèdent ne bouge pas.

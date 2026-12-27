@@ -74,7 +74,7 @@ export const BUSY_SCRIPT: Script = {
   6: [
     // La carte que le pas 4 a créée : la première de la partie.
     play(P1, "custom:1", 8, 8),
-    play(P3, "tree:tree-birth", 13, 4),
+    play(P3, "tree:four-corners", 13, 4),
     play(P1, "mushroom:turning-mushroom", 5, 9),
   ],
   9: [{ kind: "set-speed", stepsPerSecond: 10 }],

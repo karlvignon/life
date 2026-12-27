@@ -17,13 +17,17 @@ describe("PlantsBalance", () => {
         DEFAULT_FAMILY_BIRTH_SHAPE[familyId],
       );
     }
+    // Un arbre ne suit aucune forme : il fait des rejetons.
+    expect(balance.getBirthShape("tree")).toBeUndefined();
     expect(balance.getBirthShape("static")).toBeUndefined();
   });
 
   it("accepts birth shapes chosen at launch, family by family", () => {
     const balance = new PlantsBalance({ birthShapes: { mushroom: "ring" } });
     expect(balance.getBirthShape("mushroom")).toBe("ring");
-    expect(balance.getBirthShape("tree")).toBe(DEFAULT_FAMILY_BIRTH_SHAPE.tree);
+    expect(balance.getBirthShape("flora")).toBe(
+      DEFAULT_FAMILY_BIRTH_SHAPE.flora,
+    );
   });
 
   it("starts every family on its default growth duration", () => {
@@ -61,7 +65,7 @@ describe("PlantsBalance", () => {
       () =>
         new PlantsBalance({
           birthShapes: {
-            tree: "spiral",
+            flora: "spiral",
           } as unknown as PlantsBalanceConfig["birthShapes"],
         }),
     ).toThrow(RangeError);

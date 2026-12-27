@@ -86,7 +86,6 @@ export function referencePath(name: string): URL {
 const RECORDED_BIRTH_SHAPES: BirthShapeAssignments = {
   mushroom: "cross",
   flora: "ring",
-  tree: "diagonal",
 };
 
 /** Rejoue une partie enregistrée et rend l'empreinte de chaque pas. */

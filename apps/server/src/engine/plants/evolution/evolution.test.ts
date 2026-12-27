@@ -95,12 +95,6 @@ describe("immutable Plants definitions parity", () => {
       alive: birthParentsAround(3, 3, "mushroom"),
       expectedBirth: [3, 3],
     },
-    {
-      family: "Tree",
-      essenceId: "tree",
-      alive: birthParentsAround(3, 3, "tree"),
-      expectedBirth: [3, 3],
-    },
   ])("preserves $family evolution", ({ essenceId, alive, expectedBirth }) => {
     const cells = alive.map(([x, y]) => cell(x, y, essenceId));
     const generations = computeEvolutionGenerations(
@@ -374,7 +368,7 @@ describe("birth shapes", () => {
   it.each(shapes)(
     "gives a family the $shapeId chosen for the current game",
     ({ shapeId, parents }) => {
-      const cells = parents.map(([x, y]) => cell(x, y, "tree"));
+      const cells = parents.map(([x, y]) => cell(x, y, "flora"));
       const birthsWith = (chosen: BirthShapeId | undefined) =>
         computeEvolutionGenerations(
           { grid, cycle: 1, cells, waypoints: NO_WAYPOINTS },
@@ -425,7 +419,7 @@ describe("a birth shape read in every direction of the grid", () => {
       .flatMap(({ births }) => births)
       .filter(({ index }) => index === hex.indexOf(CENTER.x, CENTER.y));
 
-  it.each(["mushroom", "tree"])(
+  it.each(["mushroom", "flora"])(
     "lets a %s be born in either triangle of a hexagonal cell",
     (essenceId) => {
       expect(turned).not.toEqual(triangle);
@@ -467,8 +461,8 @@ describe("a birth shape read in every direction of the grid", () => {
   });
 
   it("proposes a square shape once: turned, it is the same", () => {
-    const cells = birthParentsAround(3, 3, "tree").map(([x, y]) =>
-      cell(x!, y!, "tree"),
+    const cells = birthParentsAround(3, 3, "mushroom").map(([x, y]) =>
+      cell(x!, y!, "mushroom"),
     );
     const births = computeEvolutionGenerations(
       { grid, cycle: 1, cells, waypoints: NO_WAYPOINTS },
@@ -507,6 +501,7 @@ function cell(
     teamId,
     behaviors: [],
     bornAtCycle: 0,
+    adultAtCycle: 0,
   };
 }
 

@@ -161,6 +161,24 @@ Puis les compétitions de naissance sont arbitrées
 Une évolution ne remplace jamais directement une cellule vivante par une autre
 essence : une case déjà occupée ne peut pas recevoir une naissance d'évolution.
 
+#### Rejetons
+
+Un arbre ne naît d'aucun motif : chaque arbre en fait naître un autre à côté
+de lui (`evaluateSapling`, `./evolution/generations.ts` ; règle
+`evolution.sapling` de l'essence `tree`).
+
+- **Quand.** Tous les `TREE_SAPLING_CYCLES` cycles, comptés depuis la taille
+  adulte de l'arbre : chacun a son propre rythme.
+- **Où.** Sur l'une des cases libres à côté de lui (`adjacentOffsets` : quatre
+  en cases carrées, six en cases hexagonales), tirée du cycle et de sa place :
+  la même partie rejoue pareil. Sans case libre, il attend la fois suivante et
+  ne paie rien.
+- **Combien.** C'est une naissance comme une autre : arbitrage, coût de
+  reproduction, héritage et pousse. Une lignée s'éteint quand elle n'a plus
+  de reproductibilité.
+
+Le silence ne l'arrête pas : il coupe les pouvoirs, pas la reproduction.
+
 #### Course vers un waypoint
 
 Le Sprout 2 ne naît d'aucun motif : il court vers le waypoint de son joueur

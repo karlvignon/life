@@ -103,12 +103,24 @@ export interface WaypointRunEvolutionDefinition extends BehaviorDefinitionBase {
   readonly kind: "evolution.waypoint-run";
 }
 
+/**
+ * Rejeton : la cellule fait naître, seule, sa pareille sur l'une des cases
+ * `offsets` qui est libre, tirée au hasard. Tous les `every` cycles, comptés
+ * depuis sa taille adulte.
+ */
+export interface SaplingEvolutionDefinition extends BehaviorDefinitionBase {
+  readonly kind: "evolution.sapling";
+  readonly every: number;
+  readonly offsets: ReadonlyArray<Readonly<CellOffset>>;
+}
+
 export type EvolutionBehaviorDefinition =
   | LifeLikeBehaviorDefinition
   | PatternBirthBehaviorDefinition
   | FamilyBirthBehaviorDefinition
   | RelativeSequenceEvolutionDefinition
-  | WaypointRunEvolutionDefinition;
+  | WaypointRunEvolutionDefinition
+  | SaplingEvolutionDefinition;
 
 // ------------------------------------------------------------------ weather
 
@@ -393,6 +405,10 @@ export function validateBehaviorDefinition(
       validateNeighborCounts(definition.survivalNeighborCounts, shape);
       return;
     case "evolution.pattern-birth":
+      validateOffsets(definition.offsets);
+      return;
+    case "evolution.sapling":
+      validateInterval(definition.every);
       validateOffsets(definition.offsets);
       return;
     case "evolution.family-birth":

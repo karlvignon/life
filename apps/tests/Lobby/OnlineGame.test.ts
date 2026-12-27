@@ -368,7 +368,7 @@ describe("online game", () => {
     sessionA.send(place(playerA!, "flora:flora-birth"));
     sessionB.send(place(playerB!, "mushroom:mushroom-birth"));
     // Adultes, les arbres refroidissent leurs voisines : des modificateurs.
-    sessionB.send(place(playerB!, "tree:tree-birth"));
+    sessionB.send(place(playerB!, "tree:four-corners"));
     await until(
       () =>
         frame() &&
@@ -754,7 +754,7 @@ describe("online game", () => {
     );
     const place = cardPlanner(() => matchOf(roomId)!);
     session.send(place(player!, "flora:flora-birth"));
-    session.send(place(player!, "tree:tree-birth"));
+    session.send(place(player!, "tree:four-corners"));
     await until(() => frame() && shown().cells.length > 6, "a living game");
 
     // Le SDK ne revient de lui-même que dans une room tenue assez longtemps.

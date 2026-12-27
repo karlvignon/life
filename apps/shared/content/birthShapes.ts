@@ -100,12 +100,12 @@ export type BirthShapeId = keyof typeof BIRTH_SHAPES;
 
 /**
  * Forme de naissance de chaque famille au lancement d'une partie. La partie
- * en cours garde la sienne dans `GameBalance`, où elle peut changer.
+ * en cours garde la sienne dans `GameBalance`, où elle peut changer. Les
+ * arbres n'en suivent aucune : ils font des rejetons (`evolution.sapling`).
  */
 export const DEFAULT_FAMILY_BIRTH_SHAPE = {
   mushroom: "cross",
   flora: "ring",
-  tree: "diagonal",
 } as const satisfies Record<string, BirthShapeId>;
 
 /** Famille dont les naissances suivent une forme. */

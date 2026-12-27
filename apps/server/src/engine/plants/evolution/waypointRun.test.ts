@@ -106,6 +106,7 @@ describe.each(GRID_KINDS)("a run on a map of %s cells", (gridKind) => {
     playerId: PLAYER,
     teamId: "team",
     bornAtCycle,
+    adultAtCycle: bornAtCycle,
     behaviors: [
       OTHER_BEHAVIOR,
       {

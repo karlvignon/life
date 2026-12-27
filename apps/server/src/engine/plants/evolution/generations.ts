@@ -11,6 +11,7 @@ import type {
   BehaviorDefinition,
   LifeLikeBehaviorDefinition,
   PatternBirthBehaviorDefinition,
+  SaplingEvolutionDefinition,
 } from "@/shared/content/behaviors";
 import type { PlayerId } from "@/shared/content/players";
 import {
@@ -22,6 +23,7 @@ import {
   type EvolutionSnapshot,
   type EvolutionWaypoint,
 } from "./types";
+import { variationTarget } from "../../weather/weather";
 import { nextSequenceOffset } from "./relativeSequence";
 import { proposeRunnerBirth } from "./waypointRun";
 
@@ -147,6 +149,8 @@ export function evaluateEvolutionBehavior(
       return evaluatePatternBirth(definition, input);
     case "evolution.relative-sequence":
       return evaluateRelativeSequence(input);
+    case "evolution.sapling":
+      return evaluateSapling(definition, input);
     case "evolution.waypoint-run":
       return evaluateWaypointRun(input);
     default:
@@ -246,6 +250,35 @@ function distinctTurns(
     if (!turns.has(key)) turns.set(key, turned);
   }
   return [...turns.values()];
+}
+
+/**
+ * Rejetons : à son heure, chaque cellule fait naître sur l'une des cases
+ * libres à côté d'elle. Sans case libre, elle attend la fois suivante. La case
+ * est tirée du cycle et de la place du parent : la même partie rejoue pareil.
+ */
+function evaluateSapling(
+  { every, offsets }: SaplingEvolutionDefinition,
+  { grid, occupied, sources, cycle }: EvaluationInput,
+): EvolutionProposal {
+  const births: EvolutionBirth[] = [];
+  for (const { index: parent, adultAtCycle } of sources) {
+    const age = cycle - adultAtCycle;
+    if (age <= 0 || age % every !== 0) continue;
+    const position = grid.positionOf(parent);
+    const free = offsets
+      .map((offset) => grid.translate(position, offset))
+      .filter(({ x, y }) => grid.contains(x, y))
+      .map(({ x, y }) => grid.indexOf(x, y))
+      .filter((index) => !occupied.has(index));
+    if (free.length === 0) continue;
+    // `+ 1` : le rang 0 de `variationTarget` n'est pas un tirage.
+    const draw = variationTarget(parent + 1, Math.imul(cycle, 0x9e3779b1));
+    // Il peut valoir exactement 1.
+    const rank = Math.min(free.length - 1, Math.floor(draw * free.length));
+    births.push({ index: free[rank]!, parentIndices: [parent] });
+  }
+  return { births, deaths: [] };
 }
 
 function evaluateRelativeSequence(input: EvaluationInput): EvolutionProposal {

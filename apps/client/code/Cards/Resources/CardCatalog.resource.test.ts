@@ -131,11 +131,11 @@ describe("CardCatalog", () => {
     expect(
       positions(
         catalogWithFloraShape("cross")
-          .getCard("tree:tree-birth")!
+          .getCard("mushroom:mushroom-birth")!
           .pattern.getCells(),
       ),
     ).toEqual(
-      layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.tree, "square").parents,
+      layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.mushroom, "square").parents,
     );
   });
 

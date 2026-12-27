@@ -27,7 +27,7 @@ import {
  */
 const behaviors = Object.freeze([seedRangeBehavior(3)]);
 
-/** Une carte par famille, sur le motif qui fait naître une cellule. */
+/** La carte d'une famille à forme de naissance : ce motif. */
 const birthCard = (familyId: string): CardDefinition => ({
   id: `${familyId}:${familyId}-birth`,
   familyId,
@@ -109,7 +109,14 @@ export const RULE_CARDS: ReadonlyArray<CardDefinition> = [
     label: "5-cell cross",
     behaviors,
   },
-  birthCard("tree"),
+  {
+    id: "tree:four-corners",
+    familyId: "tree",
+    patterns: { square: cardPattern("x=3;y=3;cells=101000101") },
+    label: "4 corners",
+    behaviors,
+    inStartingHand: true,
+  },
   startCard("mushroom"),
   startCard("flora"),
   startCard("tree"),

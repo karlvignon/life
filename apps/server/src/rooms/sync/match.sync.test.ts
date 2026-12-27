@@ -114,7 +114,7 @@ const SCRIPT: Readonly<Record<number, Command[]>> = {
       override: { enabled: true, windStrength: 7.5, degrees: -12.25 },
     },
   ],
-  9: [play(BOB, "tree:tree-birth", 10, 3)],
+  9: [play(BOB, "tree:four-corners", 10, 3)],
   14: [
     {
       type: "setCardRules",

@@ -25,6 +25,9 @@ export interface EvolutionCellSnapshot {
   readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
   /** Cycle où la cellule est née, ou a été posée. */
   readonly bornAtCycle: number;
+  /** Cycle où elle atteint sa taille adulte ; celui de sa naissance si sa
+   * famille ne pousse pas. */
+  readonly adultAtCycle: number;
 }
 
 /** L'état qu'une règle donne à un comportement du nouveau-né. */

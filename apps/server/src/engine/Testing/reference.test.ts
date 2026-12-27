@@ -17,6 +17,13 @@ vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
     await original(),
   ),
 );
+// Le rythme des arbres au moment de l'enregistrement : le régler dans le
+// contenu ne change pas ce que ces parties rejouent.
+vi.mock("@/shared/content/essences", async (original) => ({
+  ...(await original<object>()),
+  TREE_SAPLING_CYCLES: 20,
+  TREE_REPRODUCTION_POINTS: 10,
+}));
 
 /**
  * Le moteur rejoue des parties enregistrées et doit passer par les mêmes

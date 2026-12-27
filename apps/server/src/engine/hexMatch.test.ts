@@ -121,7 +121,7 @@ describe("a match on a map of hexagonal cells", () => {
     expect(cellAt(partial.state.board, CENTER.x, CENTER.y)).toBeUndefined();
   });
 
-  it.each(["mushroom", "tree"])(
+  it.each(["mushroom", "flora"])(
     "gives birth to a %s in both triangles",
     (essenceId) => {
       const { neighborOffsets } = gridOf(hexEngine().state.board);

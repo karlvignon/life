@@ -1,4 +1,4 @@
-import type { BehaviorInstance } from "@/server/src/content/behaviors";
+import type { BehaviorInstance } from "@/shared/content/behaviors";
 import { defineComponent } from "../../Core/ECS/ComponentType";
 
 export type { BehaviorInstance };

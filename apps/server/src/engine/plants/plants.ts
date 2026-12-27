@@ -1,4 +1,4 @@
-import type { CellIndex } from "../../content/grid";
+import type { CellIndex } from "@/shared/content/map/grid";
 
 /**
  * Ce que les règles des plantes se passent d'un système à l'autre pendant un

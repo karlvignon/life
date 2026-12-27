@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CardId } from "../../content/cards/Card.type";
-import { BLUE_TEAM_ID } from "../../content/roster";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import { BLUE_TEAM_ID } from "@/shared/content/roster";
 import { addToHand, isInHand, removeFromHand } from "./hand";
 import { createPlayer } from "./player";
 

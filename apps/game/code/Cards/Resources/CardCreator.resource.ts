@@ -2,8 +2,8 @@ import type {
   CardId,
   EssenceFamilyId,
   EssenceId,
-} from "@/server/src/content/cards/Card.type";
-import type { CardPowerId } from "@/server/src/content/cards/CardPower";
+} from "@/shared/content/cards/Card.type";
+import type { CardPowerId } from "@/shared/content/cards/CardPower";
 import {
   customCardCost,
   customCardIssues,
@@ -11,17 +11,33 @@ import {
   type CustomCardCellDraft,
   type CustomCardDraft,
   type CustomCardIssue,
-} from "@/server/src/content/cards/CustomCard";
+} from "@/shared/content/cards/CustomCard";
 import { defineResource } from "../../Core/ECS/ComponentType";
 
+/** Carte de la main dont le créateur repart. */
+export interface EditedCard {
+  readonly cardId: CardId;
+  readonly label: string;
+  /** Son dessin, en coordonnées de la grille (`cardDraftCells`). */
+  readonly cells: ReadonlyArray<CustomCardCellDraft>;
+  /**
+   * Vrai pour une carte créée pendant la partie : la nouvelle prend sa
+   * place. Faux pour une carte verrouillée : la nouvelle en est une copie.
+   */
+  readonly replaceable: boolean;
+}
+
 /**
- * Carte en cours de création par le joueur. La grille part vide ; la famille,
- * l'essence et les pouvoirs sélectionnés forment le « pinceau » que le
- * prochain clic pose sur une case. Chaque cellule garde donc les siens.
- * `revision` change à chaque modification visible par la modale.
+ * Carte en cours de création par le joueur. La grille part vide, ou du
+ * dessin d'une carte de sa main ; la famille, l'essence et les pouvoirs
+ * sélectionnés forment le « pinceau » que le prochain clic pose sur une
+ * case. Chaque cellule garde donc les siens. `revision` change à chaque
+ * modification visible par la modale.
  */
 export class CardCreator {
   private opened = false;
+  private edited: EditedCard | null = null;
+  private saved = false;
   private familyId: EssenceFamilyId | null = null;
   private essenceId: EssenceId | null = null;
   private readonly powerIds = new Set<CardPowerId>();
@@ -34,6 +50,16 @@ export class CardCreator {
 
   get isOpen(): boolean {
     return this.opened;
+  }
+
+  /** Carte dont le dessin est parti ; `null` pour une carte vierge. */
+  get editedCard(): EditedCard | null {
+    return this.edited;
+  }
+
+  /** Vrai si la carte sera aussi gardée au-delà de la partie. */
+  get isSaved(): boolean {
+    return this.saved;
   }
 
   /** Famille des prochaines cellules ; `null` tant qu'aucune n'est choisie. */
@@ -59,19 +85,44 @@ export class CardCreator {
     return customCardCost(this.toDraft("", ""));
   }
 
+  /**
+   * Prix de la prochaine cellule prise seule : sa famille, son essence et ses
+   * pouvoirs. 0 tant qu'aucune famille n'est choisie.
+   */
+  get brushCost(): number {
+    const brush = this.brushAt(0, 0);
+    return customCardCost({ id: "", label: "", cells: brush ? [brush] : [] });
+  }
+
   /** Ce qui empêche encore de valider la carte ; vide quand elle est prête. */
   get issues(): ReadonlyArray<CustomCardIssue> {
     return customCardIssues(this.toDraft("", ""));
   }
 
-  /** Ouvre le créateur sur une carte vierge : la création repart de zéro. */
-  open(): void {
+  /**
+   * Ouvre le créateur sur une carte vierge, ou sur le dessin de `edited` :
+   * le pinceau prend alors la famille de sa première cellule. La carte n'est
+   * gardée au-delà de la partie que si le joueur le demande ensuite.
+   */
+  open(edited: EditedCard | null = null): void {
     if (this.opened) return;
     this.opened = true;
-    this.familyId = null;
+    this.edited = edited;
+    this.saved = false;
+    this.familyId = edited?.cells[0]?.familyId ?? null;
     this.essenceId = null;
     this.powerIds.clear();
     this.cellsByKey.clear();
+    for (const cell of edited?.cells ?? []) {
+      this.cellsByKey.set(`${cell.x}:${cell.y}`, cell);
+    }
+    this.currentRevision++;
+  }
+
+  /** Garder ou non la carte au-delà de la partie. */
+  toggleSave(): void {
+    if (!this.opened) return;
+    this.saved = !this.saved;
     this.currentRevision++;
   }
 

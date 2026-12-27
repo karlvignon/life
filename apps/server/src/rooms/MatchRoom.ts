@@ -1,29 +1,35 @@
 import { randomUUID } from "node:crypto";
 import { Room, validate, type Client } from "@colyseus/core";
 import { StateView } from "@colyseus/schema";
-import type { ErrorCode } from "../contracts/errors";
-import type { ServerEvents } from "../contracts/events";
-import { ClearMapDto } from "../contracts/messages/clearMap.message";
-import { CreateCardDto } from "../contracts/messages/createCard.message";
-import { JoinMatchDto } from "../contracts/messages/joinMatch.message";
-import { PlayCardDto } from "../contracts/messages/playCard.message";
-import { SetCardRulesDto } from "../contracts/messages/setCardRules.message";
-import { SetSpeedDto } from "../contracts/messages/setSpeed.message";
-import { SetWeatherOverrideDto } from "../contracts/messages/setWeatherOverride.message";
-import { StartMatchDto } from "../contracts/messages/startMatch.message";
-import { TakeSeatDto } from "../contracts/messages/takeSeat.message";
-import { RECONNECTION_SECONDS } from "../contracts/rooms";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import type { CardSaveResult, ServerEvents } from "@/shared/contracts/events";
+import { ClearMapDto } from "@/shared/contracts/messages/clearMap.message";
+import { CreateCardDto } from "@/shared/contracts/messages/createCard.message";
+import { DiscardCardDto } from "@/shared/contracts/messages/discardCard.message";
+import { JoinMatchDto } from "@/shared/contracts/messages/joinMatch.message";
+import { PlayCardDto } from "@/shared/contracts/messages/playCard.message";
+import { SetCardRulesDto } from "@/shared/contracts/messages/setCardRules.message";
+import { SetSpeedDto } from "@/shared/contracts/messages/setSpeed.message";
+import { SetWaypointDto } from "@/shared/contracts/messages/setWaypoint.message";
+import { SetWeatherOverrideDto } from "@/shared/contracts/messages/setWeatherOverride.message";
+import { StartMatchDto } from "@/shared/contracts/messages/startMatch.message";
+import { TakeSeatDto } from "@/shared/contracts/messages/takeSeat.message";
+import { RECONNECTION_SECONDS } from "@/shared/contracts/rooms";
 import {
   readyToStart,
   type LobbyPhase,
   type LobbyStatus,
-} from "../content/lobby";
-import type { CustomCardDraft } from "../content/cards/CustomCard";
-import { COLLECTION_SIZE, type Deck } from "../content/deck";
-import { seatCount, type LobbyConfig } from "../content/lobbyConfig";
+} from "@/shared/content/lobby";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { deckEntry, type Deck } from "@/shared/content/deck";
+import {
+  gridKindOf,
+  seatCount,
+  type LobbyConfig,
+} from "@/shared/content/lobbyConfig";
 import { GameEngine } from "../engine/engine";
 import type { Command } from "../engine/types";
-import { MatchSchema } from "../schema/MatchSchema";
+import { MatchSchema } from "@/shared/schema/MatchSchema";
 import { loadAccountCards } from "../services/account/deck.service";
 import type { Services } from "../services/services";
 import { authenticated, type ClientAuth } from "./authenticated";
@@ -57,8 +63,9 @@ type Intent = Command extends infer TCommand
  * Au lancement, chaque joueur a son spawn posé et les sacred-trees sont en
  * place, là où la politique de la room le décide. Chaque joueur commence
  * avec le deck de son compte, lu à son entrée. Une carte qu'il crée en
- * partie est gardée pour son compte après le pas qui l'a acceptée : la
- * partie n'attend jamais la base (R7).
+ * partie ne vit que dans cette partie, sauf s'il demande à la garder : elle
+ * l'est alors pour son compte après le pas qui l'a acceptée, sans que la
+ * partie attende la base (R7).
  */
 export abstract class MatchRoom extends Room<{
   state: MatchSchema;
@@ -82,11 +89,20 @@ export abstract class MatchRoom extends Room<{
   /** Deck de chaque compte assis, lu à son entrée. */
   private readonly decks = new Map<string, Deck>();
   /**
-   * Cartes que chaque compte assis peut encore garder. Une création en file
-   * y prend sa place avant que le moteur n'en décide, et la rend s'il la
-   * refuse : la collection d'un compte ne déborde pas.
+   * Numéro que portera la prochaine carte créée de chaque compte assis
+   * (`Custom N`), à la suite de celles qu'il garde déjà. Une création en file
+   * prend le sien avant que le moteur n'en décide, et le rend s'il ne lui
+   * sert pas.
    */
-  private readonly collectionRoom = new Map<string, number>();
+  private readonly cardNumbers = new Map<string, number>();
+  /**
+   * Pour une carte de cette partie, la carte gardée dont elle est une
+   * version : elle-même une fois gardée, celle dont elle a été copiée ou
+   * modifiée sinon. Garder une nouvelle version remplace l'ancienne.
+   */
+  private readonly keptVersions = new Map<string, string>();
+  /** Gardes en cours de chaque compte : elles passent l'une après l'autre. */
+  private readonly keeping = new Map<string, Promise<void>>();
 
   messages = {
     takeSeat: validate(TakeSeatDto, async (client: MatchClient, dto) => {
@@ -109,25 +125,27 @@ export abstract class MatchRoom extends Room<{
     }),
     createCard: validate(CreateCardDto, (client: MatchClient, dto) => {
       const accountId = this.accountOf(client);
-      const room =
-        accountId === null ? undefined : this.collectionRoom.get(accountId);
-      if (accountId === null || room === undefined || !this.engine) {
+      const number =
+        accountId === null ? undefined : this.cardNumbers.get(accountId);
+      if (accountId === null || number === undefined || !this.engine) {
         this.reject(client, dto.commandId, "PLAYER_NOT_FOUND");
         return;
       }
-      if (room <= 0) {
-        this.reject(client, dto.commandId, "COLLECTION_FULL");
-        return;
-      }
-      this.collectionRoom.set(accountId, room - 1);
+      this.cardNumbers.set(accountId, number + 1);
       this.submit(client, {
         type: "createCard",
-        // Unique d'une partie à l'autre : la carte survit à celle-ci.
+        // Unique d'une partie à l'autre : la carte peut survivre à celle-ci.
         cardId: `custom:${randomUUID()}`,
-        // Son rang dans la collection du compte.
-        label: `Custom ${COLLECTION_SIZE - room + 1}`,
+        // Le moteur lui préfère le nom de la carte qu'elle remplace.
+        label: customLabel(number),
         ...dto,
       });
+    }),
+    discardCard: validate(DiscardCardDto, (client: MatchClient, dto) => {
+      this.submit(client, { type: "discardCard", ...dto });
+    }),
+    setWaypoint: validate(SetWaypointDto, (client: MatchClient, dto) => {
+      this.submit(client, { type: "setWaypoint", ...dto });
     }),
     clearMap: validate(ClearMapDto, (client: MatchClient, dto) => {
       this.submitTuning(client, { type: "clearMap", ...dto });
@@ -181,10 +199,8 @@ export abstract class MatchRoom extends Room<{
       );
       if (seat === null) throw new Error("this seat is not free");
       this.decks.set(accountId, cards.deck);
-      this.collectionRoom.set(
-        accountId,
-        COLLECTION_SIZE - cards.created.length,
-      );
+      this.cardNumbers.set(accountId, cards.created.length + 1);
+      for (const { id } of cards.created) this.keptVersions.set(id, id);
     } else if (this.seats.seatOf(accountId) === null) {
       // Les places d'une partie lancée sont à leurs joueurs.
       throw new Error("this game has started without this account");
@@ -235,7 +251,7 @@ export abstract class MatchRoom extends Room<{
     } else {
       this.seats.release(accountId);
       this.decks.delete(accountId);
-      this.collectionRoom.delete(accountId);
+      this.cardNumbers.delete(accountId);
     }
     await this.publish();
   }
@@ -243,13 +259,16 @@ export abstract class MatchRoom extends Room<{
   /** Lance la partie pour toute la room, d'un seul coup. */
   private async start(): Promise<void> {
     const engine = new GameEngine(this.policy.matchConfigFor(this.config));
+    const gridKind = gridKindOf(this.config);
     for (const seat of this.seats.view) {
       const deck = this.decks.get(seat.playerId);
+      // De son deck, la partie ne reçoit que ce qui se joue sur sa grille.
+      const entry = deck && deckEntry(deck, gridKind);
       engine.addPlayer(seat.playerId, {
         teamId: seat.teamId,
         label: seat.label,
-        hand: deck?.cardIds,
-        cards: deck?.createdCards,
+        hand: entry?.hand,
+        cards: entry?.cards,
       });
     }
     // Chacun part d'un spawn déjà posé, et les sacred-trees sont en place.
@@ -287,8 +306,8 @@ export abstract class MatchRoom extends Room<{
   }
 
   /**
-   * Après le pas : garde pour leur compte les cartes qu'il vient de créer, et
-   * rend sa place à chaque création que le moteur a refusée.
+   * Après le pas : suit les cartes qu'il vient de créer, et garde pour leur
+   * compte celles que leur auteur a demandé de garder.
    */
   private keepCreatedCards(
     engine: GameEngine,
@@ -296,32 +315,64 @@ export abstract class MatchRoom extends Room<{
   ): void {
     for (const command of commands) {
       if (command.type !== "createCard") continue;
-      const { playerId, cardId } = command;
+      const { playerId, cardId, editedCardId, save } = command;
       const created = engine.state.cards.created.find(
         ({ id }) => id === cardId,
       );
-      if (created) {
-        this.keep(playerId, created);
-      } else {
-        const room = this.collectionRoom.get(playerId);
-        if (room !== undefined) this.collectionRoom.set(playerId, room + 1);
-      }
+      // Refusée, ou nommée d'après la carte qu'elle remplace : son numéro
+      // n'a pas servi.
+      if (created?.label !== command.label) this.giveNumberBack(command);
+      if (!created) continue;
+      const origin =
+        editedCardId === undefined
+          ? undefined
+          : this.keptVersions.get(editedCardId);
+      if (origin !== undefined) this.keptVersions.set(cardId, origin);
+      if (save === true) this.keep(playerId, created);
     }
   }
 
-  /** Sans attendre : une base lente ou en panne ne retient pas la partie. */
+  /** Le numéro pris par cette création, si aucune autre n'a suivi. */
+  private giveNumberBack(
+    command: Extract<Command, { type: "createCard" }>,
+  ): void {
+    const next = this.cardNumbers.get(command.playerId);
+    if (next !== undefined && command.label === customLabel(next - 1)) {
+      this.cardNumbers.set(command.playerId, next - 1);
+    }
+  }
+
+  /**
+   * Garde cette carte pour le compte de son auteur et le lui dit : son dessin
+   * vaut pour la grille de cette partie. Sans
+   * attendre : une base lente ou en panne ne retient pas la partie. Dans
+   * tous les cas la carte reste jouable dans cette partie.
+   */
   private keep(accountId: string, card: CustomCardDraft): void {
-    this.services.collection.add(accountId, card).then(
-      (kept) => {
-        // La carte reste jouable dans cette partie, sans plus.
-        if (kept !== "added") {
-          console.warn(`created card ${card.id} was not kept: ${kept}`);
-        }
-      },
-      (error: unknown) => {
-        console.error(`created card ${card.id} was not kept`, error);
-      },
-    );
+    const told = (result: CardSaveResult) =>
+      this.sendTo(accountId, "cardSaved", { cardId: card.id, result });
+    const kept = (this.keeping.get(accountId) ?? Promise.resolve())
+      // La version gardée se lit à son tour : la garde d'avant l'a peut-être
+      // fixée.
+      .then(() =>
+        this.services.collection.save(
+          accountId,
+          card,
+          gridKindOf(this.config),
+          this.keptVersions.get(card.id),
+        ),
+      )
+      .then(
+        (keptId) => {
+          if (keptId !== null) this.keptVersions.set(card.id, keptId);
+          told(keptId !== null ? "saved" : "full");
+        },
+        (error: unknown) => {
+          console.error(`created card ${card.id} was not kept`, error);
+          told("unavailable");
+        },
+      );
+    this.keeping.set(accountId, kept);
   }
 
   /** Met en file ce qu'un joueur demande ; le prochain pas en décide (R1). */
@@ -392,6 +443,11 @@ export abstract class MatchRoom extends Room<{
     syncLobby(status, this.state);
     await this.setMetadata(status);
   }
+}
+
+/** Nom d'une carte créée en partie, par son numéro pour son compte. */
+function customLabel(number: number): string {
+  return `Custom ${number}`;
 }
 
 /**

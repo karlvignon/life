@@ -1,4 +1,4 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
+import type { CardId } from "@/shared/content/cards/Card.type";
 import { defineComponent } from "../../Core/ECS/ComponentType";
 
 /**
@@ -13,7 +13,13 @@ export interface CardHandComponent {
    * jamais modifiée en place.
    */
   cardIds: ReadonlyArray<CardId>;
-  /** Change à chaque ajout ou retrait. */
+  /**
+   * Celles que le joueur a créées pendant cette partie : il peut les
+   * remplacer et les retirer. Les autres, avec lesquelles il est entré, sont
+   * verrouillées.
+   */
+  ownCardIds: ReadonlyArray<CardId>;
+  /** Change à chaque ajout, retrait ou remplacement. */
   revision: number;
 }
 

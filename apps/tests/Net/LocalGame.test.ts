@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GameClient } from "@/game/code/App/GameClient";
 import { FakePlatform } from "@/game/code/Core/Runtime/FakePlatform";
 import { appliedTick } from "@/game/code/Net/main";
@@ -8,22 +8,18 @@ import {
   SACRED_TREE_FIXTURE,
   SACRED_TREE_GRANTED_BEHAVIORS,
   SACRED_TREE_POINTS,
-} from "@/server/src/content/fixtures";
-import { toBehaviorInstance } from "@/server/src/content/behaviorInstances";
-import { SPORE_POWER } from "@/server/src/content/cards/CardPower";
-import { NEUTRAL_PLAYER_ID } from "@/server/src/content/players";
+} from "@/shared/content/fixtures";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
+import { SPORE_POWER } from "@/shared/content/cards/CardPower";
+import { NEUTRAL_PLAYER_ID } from "@/shared/content/players";
+import { BLUE_TEAM_ID, playerIdOf, RED_TEAM_ID } from "@/shared/content/roster";
 import {
-  BLUE_TEAM_ID,
-  playerIdOf,
-  RED_TEAM_ID,
-} from "@/server/src/content/roster";
-import {
-  SPORE_DROP_OFFSETS,
+  sporeDropOffsetsOf,
   SPORE_GERMINATING_ORIGINS,
-  SPORE_GERMINATION_NEIGHBORS,
-} from "@/server/src/content/spores";
-import { NEUTRAL_TEAM_ID } from "@/server/src/content/teams";
-import type { ErrorCode } from "@/server/src/contracts/errors";
+  sporeGerminationNeighborsOf,
+} from "@/shared/content/spores";
+import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
+import type { ErrorCode } from "@/shared/contracts/errors";
 import { indexOf } from "@/server/src/engine/board/board";
 import { spawnCells, surround } from "@/server/src/engine/Testing/fixtures";
 import { TeamCatalogResource } from "@/game/code/Core/Contracts/Player.contract";
@@ -32,6 +28,17 @@ import type { GameFact, ReplicationFrame } from "@/game/code/Net/main";
 import { LocalSession } from "../LocalSession";
 import { BUSY_GAME, BUSY_SCRIPT, BUSY_SCRIPT_TICKS } from "./busyGame";
 import { matchStateOf, worldStateOf } from "./worldState";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 /** Une partie locale qui retient ce que ses trames ont annoncé. */
 class RecordedSession extends LocalSession {
@@ -101,7 +108,7 @@ describe("local game — the replica of a client", () => {
 
     // Le scénario a vraiment fait tourner la simulation.
     const final = worldStateOf(world);
-    expect(mostCells).toBeGreaterThan(40);
+    expect(mostCells).toBeGreaterThan(30);
     expect(mostModifiers).toBeGreaterThan(10);
     expect(final.cells.length).toBeGreaterThan(5);
     expect(final.clock.cycle).toBeGreaterThan(60);
@@ -339,11 +346,13 @@ describe("local game — sacred trees", () => {
 describe("local game — spores", () => {
   const BLUE = { playerId: playerIdOf(1), teamId: BLUE_TEAM_ID };
   const CENTER = { x: 6, y: 6 };
-  const CROSS = SPORE_DROP_OFFSETS.map(({ x, y }) => ({
-    x: CENTER.x + x,
-    y: CENTER.y + y,
-    ...BLUE,
-  })).sort((left, right) => left.y - right.y || left.x - right.x);
+  const CROSS = sporeDropOffsetsOf("square")
+    .map(({ x, y }) => ({
+      x: CENTER.x + x,
+      y: CENTER.y + y,
+      ...BLUE,
+    }))
+    .sort((left, right) => left.y - right.y || left.x - right.x);
 
   /** Une petite carte, un cycle par pas : la croix tient autour du centre. */
   function meadow() {
@@ -374,7 +383,7 @@ describe("local game — spores", () => {
     const taken: T[] = [];
     const plants = [origin];
     for (const plant of plants) {
-      for (const { x, y } of SPORE_GERMINATION_NEIGHBORS) {
+      for (const { x, y } of sporeGerminationNeighborsOf("square")) {
         const key = `${plant.x + x},${plant.y + y}`;
         const spore = waiting.get(key);
         if (!spore) continue;

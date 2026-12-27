@@ -11,6 +11,11 @@ export type { GameConfig } from "./GameConfig";
 export interface GameOptions {
   /** Le joueur a demandé à quitter la partie. */
   readonly onLeave?: () => void;
+  /**
+   * Une frame a levé une erreur : le jeu ne tourne plus. Sans cette option,
+   * l'erreur remonte au ticker.
+   */
+  readonly onCrash?: (error: unknown) => void;
 }
 
 /**
@@ -23,7 +28,16 @@ export class Game {
   private readonly platform: PixiPlatform;
   private readonly client: GameClient;
   private readonly onTick = (ticker: Ticker): void => {
-    this.client.frame(ticker.deltaMS);
+    try {
+      this.client.frame(ticker.deltaMS);
+    } catch (error) {
+      // Une frame qui lève lèverait à chaque tick, avant le rendu : l'écran
+      // resterait figé et le joueur ne pourrait plus quitter la partie.
+      this.app.ticker.remove(this.onTick);
+      if (!this.options.onCrash) throw error;
+      this.options.onCrash(error);
+      return;
+    }
     if (this.client.leaveRequested) this.options.onLeave?.();
   };
 
@@ -45,7 +59,10 @@ export class Game {
 
   destroy(): void {
     this.app.ticker.remove(this.onTick);
-    this.client.destroy();
-    this.platform.destroy();
+    try {
+      this.client.destroy();
+    } finally {
+      this.platform.destroy();
+    }
   }
 }

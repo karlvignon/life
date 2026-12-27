@@ -86,7 +86,7 @@ l'occupante meurt d'abord, effets de mort compris, puis la nouvelle naît.
 
 Une famille peut avoir une durée de pousse (`growthCycles`, réglée au
 lancement). Tant qu'une cellule pousse (`./growth.ts`, sur les règles de
-`apps/server/src/content/growth.ts`) :
+`apps/shared/content/growth.ts`) :
 
 - sa reproductibilité effective vaut 0 : elle ne paie aucune naissance ;
 - ses comportements sont sans effet : pas de `onCycle` ni de `onDeath`, et
@@ -113,6 +113,11 @@ des fonctions pures de `./evolution/` :
 5. attribuer le propriétaire et la rotation déterminés par l'arbitrage, et
    faire naître la cellule avec ses comportements hérités, avant tout
    `onBirth`.
+
+Une règle peut donner elle-même un état à un comportement du nouveau-né
+(`EvolutionBirth.behaviorState`) : il est posé après l'héritage, et retiré
+des parents de la naissance. Seule la course vers un waypoint s'en sert
+aujourd'hui (voir « Course vers un waypoint »).
 
 Tout se calcule sur l'instantané pris au début de l'évolution : les parents
 qu'elle élimine sont encore là pendant l'héritage. Ils ne meurent pas
@@ -158,6 +163,47 @@ Puis les compétitions de naissance sont arbitrées
 Une évolution ne remplace jamais directement une cellule vivante par une autre
 essence : une case déjà occupée ne peut pas recevoir une naissance d'évolution.
 
+#### Course vers un waypoint
+
+Le Sprout 2 ne naît d'aucun motif : il court vers le waypoint de son joueur
+(`./evolution/waypointRun.ts` ; règle `evolution.waypoint-run` de l'essence,
+comportement `cell.waypoint-runner` de la cellule).
+
+Une course n'a qu'une **tête** : la cellule qui porte l'état `runner`. Les
+cellules qu'elle laisse derrière elle sont sa **traînée** : elles gardent le
+comportement, sans état, et ne font plus rien.
+
+1. Une tête est prête quand elle a `bufferCycles` cycles d'âge
+   (`cycle - bornAtCycle`). Rien n'est compté ni réécrit d'un cycle à
+   l'autre : une tête ne fait naître qu'une fois, son âge suffit.
+2. Prête, elle lit le waypoint de son joueur (`state.board.waypoints`). S'il
+   a été posé ou déplacé depuis son dernier cap (`revision` différente), elle
+   prend un **cap** : la droite qui part de sa case vers lui, donnée par le
+   plus petit décalage entier qui pointe de ce côté. Sinon elle garde son
+   cap. Sans cap ni waypoint, elle attend. Posé sous elle, un waypoint est
+   tenu pour atteint : elle garde son cap.
+3. Son but est la première case libre de sa droite, après le rang qu'elle y
+   a atteint. La droite passe par le waypoint et continue au-delà : une
+   course n'a aucune notion d'arrivée.
+4. Si rien d'autre que des cellules de son essence et de son équipe ne l'en
+   sépare, elle y va par la droite. Sinon elle prend le plus court chemin
+   qui contourne tout le reste (`MapGrid.findContourningPath`). Aucun
+   chemin : elle reste prête, et réessaie au cycle suivant.
+5. Elle propose la première case de ce chemin qui n'est pas une cellule de
+   son essence et de son équipe : elle traverse les siennes au lieu de les
+   longer. Elle en est le seul parent, et paie le coût de reproduction.
+6. Naissance acceptée : le nouveau-né reçoit l'état `runner` et le cap (son
+   rang avance s'il est né sur la droite), la tête perd le sien. Naissance
+   refusée par la compétition : la tête reste prête.
+
+Ce qui arrête une course est sa reproductibilité : chaque tête paie, et son
+nouveau-né part avec ce qu'il lui reste. Le bord de la carte l'arrête aussi.
+
+Seule cette règle désigne une tête : une cellule née d'une tête par une
+autre voie (spore, effet) hérite du comportement sans état, donc en traînée.
+L'état ne porte jamais la case du waypoint, seulement le cap et la
+`revision` : les comportements d'une cellule sont publics, le waypoint non.
+
 ### 2.3 Météo
 
 `weatherEffectsSystem` passe après l'évolution : il voit ses nouveau-nés et
@@ -180,30 +226,34 @@ case) et appartient à l'équipe de la plante qui l'a déposé. Il n'a ni vie ni
 comportement. Une case porte une cellule ou un spore, jamais les deux :
 `dropSpore` refuse une case occupée, et `insertCell` efface le spore de la
 case où une cellule arrive, quelle que soit son équipe (`../board/board.ts`).
-Ses valeurs sont dans `apps/server/src/content/spores.ts`.
+Ses valeurs sont dans `apps/shared/content/spores.ts`.
 
 - **Dépôt.** L'effet `drop-spore` d'un `onDeath` (pouvoir Spore,
-  `apps/server/src/content/cards/CardPower.ts`) laisse un spore sur chaque
+  `apps/shared/content/cards/CardPower.ts`) laisse un spore sur chaque
   case visée qui est dans la grille, sans cellule et sans naissance en
   attente. Un spore déjà là est remplacé : le dernier déposé l'emporte. Comme
   tout effet de mort, il n'a pas lieu si la plante meurt avant sa taille
   adulte.
 - **Forme du dépôt.** Elle est celle des cibles de l'effet : `sporeBehavior`
   (`CardPower.ts`) en fait un comportement depuis une liste de décalages. Le
-  pouvoir Spore dépose en croix (`SPORE_DROP_OFFSETS`) ; la carte SporeTrail,
-  en ligne devant la plante (`SPORE_TRAIL_OFFSETS`). Comme toute cible
-  d'effet, la forme tourne avec la cellule : « devant » est le nord d'une
-  cellule non tournée, et suit la rotation choisie à la pose.
+  pouvoir Spore dépose le long des cases à côté de la plante
+  (`sporeDropOffsetsOf` : une croix en cases carrées, une étoile à six
+  branches en cases hexagonales) ; la carte SporeTrail, en ligne devant la
+  plante (`sporeTrailOffsetsOf`). Comme toute cible d'effet, la forme tourne
+  avec la cellule : « devant » est celui de la grille pour une cellule non
+  tournée (`GridShape.forward` : le nord en cases carrées, le nord-est en
+  cases hexagonales), et suit la rotation choisie à la pose.
 - **Germination.** `sporeSystem` passe avant `lifecycleSystem`. Une cellule
   qui devient adulte (`comesOfAge`, `./growth.ts`) fait pousser sa pareille
-  sur chaque spore de son équipe posé sur l'une de ses quatre voisines
-  directes (`SPORE_GERMINATION_NEIGHBORS` : pas de diagonale), et le
+  sur chaque spore de son équipe posé sur l'une des cases à côté d'elle
+  (`sporeGerminationNeighborsOf` : ses quatre voisines directes en cases
+  carrées, sans diagonale ; ses six voisines en cases hexagonales), et le
   consomme (`./spores.ts`). Le spore d'une autre équipe ne bouge pas. Une
   cellule condamnée par ce cycle ne fait rien germer.
 - **Qui fait germer.** Seulement une cellule dont l'origine est admise
   (`SPORE_GERMINATING_ORIGINS`) : par défaut `card`, la plante qu'un joueur a
   posée. Chaque cellule garde son origine toute sa vie (`CellState.origin`,
-  `apps/server/src/content/cellOrigins.ts`) : `card`, `evolution`, `effect`
+  `apps/shared/content/cellOrigins.ts`) : `card`, `evolution`, `effect`
   (`spawn-essence`), `spore` ou `fixture`. Une carte ne se joue jamais sur
   une cellule vivante : aucune ne change d'origine en cours de vie. L'origine
   reste dans le moteur : elle n'est pas répliquée.
@@ -308,7 +358,7 @@ jeu n'écrit un attribut elle-même : `life`, `maximumLife` et
 Un effet instantané écrit une base, une fois. Un modificateur ne touche
 jamais la base : la valeur courante d'un attribut vaut
 `(base + Σ add) × (1 + Σ percent)`, bornée par sa définition
-(`apps/server/src/content/attributes.ts`, `apps/server/src/content/modifiers.ts`). Elle ne dépend pas de l'ordre de pose.
+(`apps/shared/content/attributes.ts`, `apps/shared/content/modifiers.ts`). Elle ne dépend pas de l'ordre de pose.
 `life` et `reproductionPoints` sont des ressources : elles ne reçoivent que des
 effets instantanés, leur valeur courante est leur base.
 
@@ -336,7 +386,7 @@ autres modificateurs `guard` de la case ne comptent pas.
 - Seul un coup porté par une cellule se détourne. Un effet sans cellule
   source (météo) frappe sa cible en entier.
 - La part détournée se répartit entre les gardiens au prorata de ce que
-  chacun apporte (`splitDamage`, `apps/server/src/content/effects.ts`). La
+  chacun apporte (`splitDamage`, `apps/shared/content/effects.ts`). La
   somme des parts vaut le coup.
 - Chaque part est réduite par la `damageResistance` de celle qui la reçoit :
   un gardien résistant encaisse mieux la sienne.

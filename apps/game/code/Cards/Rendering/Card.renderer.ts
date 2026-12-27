@@ -1,14 +1,17 @@
 import {
+  Circle,
   Container,
   FederatedPointerEvent,
   Graphics,
   Rectangle,
   Text,
 } from "pixi.js";
-import type { Card } from "@/server/src/content/cards/Card";
+import type { Card } from "@/shared/content/cards/Card";
+import { createMapDisplay } from "../../Core/Display/createMapDisplay";
+import { offsetsExtent } from "../../Core/Display/MapDisplay";
 import { transformToCardViewData, type CardViewData } from "./presentCard";
 import type { CardEvents } from "../Types/CardUi.type";
-import type { CardId } from "@/server/src/content/cards/CardCatalog.type";
+import type { CardId } from "@/shared/content/cards/CardCatalog.type";
 
 export const CARD_VIEW_WIDTH = 150;
 export const CARD_VIEW_HEIGHT = 210;
@@ -30,6 +33,13 @@ const RULES_Y = 129;
 const RULES_WIDTH = 128;
 const RULES_HEIGHT = 47;
 const FOOTER_Y = 181;
+/** Repères du pied de carte, de part et d'autre de la ligne du motif. */
+const MARK_Y = 185;
+const MARK_LEFT_X = 17;
+const MARK_RIGHT_X = 129;
+const MARK_RADIUS = 7.5;
+/** Cible d'un repère cliquable : plus large que son dessin. */
+const MARK_HIT_RADIUS = 10;
 
 const CARD_BACKGROUND = 0x111827;
 const CARD_BACKGROUND_HOVER = 0x172235;
@@ -44,6 +54,23 @@ const RULES_TEXT = 0x202735;
 const FLAVOR_TEXT = 0x5b6472;
 const COST_GEM = 0x2563eb;
 const COST_GEM_BORDER = 0xb9dbff;
+const MARK_BACKGROUND = 0x202b3d;
+const MARK_BORDER = 0x536176;
+const DISCARD_COLOR = 0xf87171;
+
+/**
+ * Ce qu'une carte en main permet, montré par les repères de son pied. Absent :
+ * la carte s'affiche sans repère, hors d'une main.
+ */
+export interface CardMarks {
+  /** Le créateur sait la redessiner : repère « modifier ». */
+  readonly editable: boolean;
+  /**
+   * Vrai pour une carte créée pendant la partie : repère « retirer ». Faux :
+   * le joueur est entré avec, un cadenas la dit verrouillée.
+   */
+  readonly own: boolean;
+}
 
 export type CardHoverChanged = (
   cardView: CardRenderer,
@@ -58,6 +85,7 @@ export class CardRenderer extends Container {
   private readonly chrome = new Graphics();
   private readonly content = new Container();
   private readonly onHoverChanged?: CardHoverChanged;
+  private readonly marks?: CardMarks;
   private active = false;
   private hovered = false;
 
@@ -65,9 +93,11 @@ export class CardRenderer extends Container {
     events: CardEvents,
     card: Card,
     onHoverChanged?: CardHoverChanged,
+    marks?: CardMarks,
   ) {
     super();
 
+    this.marks = marks;
     this.events = events;
     this.card = card;
     this.data = transformToCardViewData(card);
@@ -160,7 +190,31 @@ export class CardRenderer extends Container {
       flavorText,
       this.createFooter(),
       this.createCostText(),
+      ...this.createMarks(),
     );
+  }
+
+  /**
+   * Repères du pied de carte. À gauche : un cadenas discret sur une carte
+   * verrouillée, « retirer » sur une carte créée pendant la partie. À
+   * droite : « modifier ». Un clic sur un repère ne choisit pas la carte.
+   */
+  private createMarks(): Container[] {
+    const { marks } = this;
+    if (!marks) return [];
+    const cardId = this.card.id;
+    const left = marks.own
+      ? pressableMark("cardDiscard", drawTrash(), () =>
+          this.events.emit("card:discard", { cardId }),
+        )
+      : drawLock();
+    left.position.set(MARK_LEFT_X, MARK_Y);
+    if (!marks.editable) return [left];
+    const edit = pressableMark("cardEdit", drawPencil(), () =>
+      this.events.emit("card-creator:edit", { cardId }),
+    );
+    edit.position.set(MARK_RIGHT_X, MARK_Y);
+    return [left, edit];
   }
 
   private createTitleText(): Text {
@@ -221,6 +275,83 @@ export class CardRenderer extends Container {
   }
 
   private createPatternPreview(): Container {
+    return this.data.pattern.gridKind === "square"
+      ? this.createSquarePatternPreview()
+      : this.createShapedPatternPreview();
+  }
+
+  /**
+   * Motif d'une carte à cases non carrées : chaque case du cadre est dessinée
+   * là où son décalage la mène (`MapDisplay.offsetVector`), comme elle se
+   * posera sur la carte. Le cadre d'un motif hexagonal est donc penché.
+   */
+  private createShapedPatternPreview(): Container {
+    const preview = new Container();
+    const grid = new Graphics();
+    const { gridKind, bounds, cells } = this.data.pattern;
+    const offsets: { x: number; y: number }[] = [];
+    for (let y = 0; y < bounds.height; y++) {
+      for (let x = 0; x < bounds.width; x++) offsets.push({ x, y });
+    }
+    // Taille d'une case : la plus grande qui tient dans le cadre, 14 au plus.
+    const unit = offsetsExtent(createMapDisplay(gridKind, 1), offsets);
+    const cellSize = Math.max(
+      1,
+      Math.min(
+        14,
+        (PREVIEW_WIDTH - 12) / unit.width,
+        (PREVIEW_HEIGHT - 12) / unit.height,
+      ),
+    );
+    const display = createMapDisplay(gridKind, cellSize);
+    const extent = offsetsExtent(display, offsets);
+    const originX = PREVIEW_X + (PREVIEW_WIDTH - extent.width) / 2 - extent.x;
+    const originY = PREVIEW_Y + (PREVIEW_HEIGHT - extent.height) / 2 - extent.y;
+    const centerOf = (offset: { x: number; y: number }) => {
+      const vector = display.offsetVector(offset);
+      return { x: originX + vector.x, y: originY + vector.y };
+    };
+    const cellColors = new Map(
+      cells.map(({ x, y, color }) => [`${x}:${y}`, color]),
+    );
+    const inset = cellSize >= 6 ? 1 : 0;
+
+    for (const offset of offsets) {
+      const cellColor = cellColors.get(`${offset.x}:${offset.y}`);
+      const isAlive = cellColor !== undefined;
+      const center = centerOf(offset);
+      grid.poly(display.outline(center.x, center.y, inset)).fill({
+        color: cellColor ?? 0x1e293b,
+        alpha: isAlive ? 1 : 0.7,
+      });
+      if (isAlive && cellSize >= 4) {
+        grid.stroke({ width: 1, color: 0xffffff, alpha: 0.28 });
+      }
+    }
+
+    const annotations = this.data.pattern.annotations.map((annotation) => {
+      const marker = new Text({
+        text: annotation.label,
+        style: {
+          align: "center",
+          fill: 0xf7c65c,
+          fontFamily: "Arial, sans-serif",
+          fontSize: Math.max(7, Math.min(12, cellSize * 0.7)),
+          fontWeight: "800",
+          stroke: { color: 0x0a1020, width: 2 },
+        },
+      });
+      marker.anchor.set(0.5);
+      const center = centerOf(annotation);
+      marker.position.set(center.x, center.y);
+      return marker;
+    });
+
+    preview.addChild(grid, ...annotations);
+    return preview;
+  }
+
+  private createSquarePatternPreview(): Container {
     const preview = new Container();
     const grid = new Graphics();
     const { width, height } = this.data.pattern.bounds;
@@ -407,6 +538,75 @@ export class CardRenderer extends Container {
       .fill(COST_GEM)
       .stroke({ width: 2, color: COST_GEM_BORDER });
   }
+}
+
+/** Un repère qui se clique : son dessin sur une pastille. */
+function pressableMark(
+  label: string,
+  icon: Graphics,
+  onPress: () => void,
+): Container {
+  const mark = new Container();
+  mark.label = label;
+  const disc = new Graphics()
+    .circle(0, 0, MARK_RADIUS)
+    .fill(MARK_BACKGROUND)
+    .stroke({ width: 1, color: MARK_BORDER });
+  mark.addChild(disc, icon);
+  mark.eventMode = "static";
+  mark.cursor = "pointer";
+  mark.hitArea = new Circle(0, 0, MARK_HIT_RADIUS);
+  mark.on("pointerdown", (event: FederatedPointerEvent) => {
+    // La carte sous le repère n'est pas choisie.
+    event.stopPropagation();
+    onPress();
+  });
+  return mark;
+}
+
+/** Crayon penché, la pointe en bas à gauche. */
+function drawPencil(): Graphics {
+  const pencil = new Graphics()
+    .rect(-1.4, -4.6, 2.8, 6)
+    .fill(TEXT_PRIMARY)
+    .poly([-1.4, 2.2, 1.4, 2.2, 0, 4.8])
+    .fill(TEXT_PRIMARY)
+    .rect(-1.4, -6.4, 2.8, 1.1)
+    .fill(TEXT_MUTED);
+  pencil.rotation = Math.PI / 4;
+  return pencil;
+}
+
+function drawTrash(): Graphics {
+  return new Graphics()
+    .moveTo(-4, -2.8)
+    .lineTo(4, -2.8)
+    .moveTo(-1.4, -2.8)
+    .lineTo(-1.4, -4.4)
+    .lineTo(1.4, -4.4)
+    .lineTo(1.4, -2.8)
+    .moveTo(-2.9, -2.8)
+    .lineTo(-2.3, 4.4)
+    .lineTo(2.3, 4.4)
+    .lineTo(2.9, -2.8)
+    .moveTo(0, -0.8)
+    .lineTo(0, 2.6)
+    .stroke({ width: 1.1, color: DISCARD_COLOR, cap: "round", join: "round" });
+}
+
+/** Cadenas sans pastille ni clic : il dit seulement que la carte reste. */
+function drawLock(): Graphics {
+  const lock = new Graphics()
+    .moveTo(-2.4, -0.6)
+    .lineTo(-2.4, -2.6)
+    .arc(0, -2.6, 2.4, Math.PI, 0)
+    .lineTo(2.4, -0.6)
+    .stroke({ width: 1.2, color: TEXT_MUTED })
+    .roundRect(-3.8, -0.6, 7.6, 5.6, 1.4)
+    .fill(TEXT_MUTED);
+  lock.label = "cardLock";
+  lock.alpha = 0.6;
+  return lock;
 }
 
 function fitSingleLine(

@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import type {
   DegreeDamageBehaviorDefinition,
   LifecycleEffectsDefinition,
-} from "../../content/behaviors";
-import { GUARDIAN_POWER } from "../../content/cards/CardPower";
+} from "@/shared/content/behaviors";
+import { GUARDIAN_POWER } from "@/shared/content/cards/CardPower";
 import {
   BUILTIN_BEHAVIOR_DEFINITIONS,
   FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID,
-} from "../../content/catalogs/builtinBehaviors";
+} from "@/shared/content/catalogs/builtinBehaviors";
 import { modifiersAt } from "../attributes/modifiers";
 import { indexOf } from "../board/board";
 import type { GameEngine } from "../engine";

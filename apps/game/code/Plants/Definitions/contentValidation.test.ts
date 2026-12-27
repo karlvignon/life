@@ -1,24 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { CARD_DEFINITIONS } from "@/server/src/content/cards/Card.catalog";
-import { CARD_POWERS } from "@/server/src/content/cards/CardPower";
+import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
+import { CARD_POWERS } from "@/shared/content/cards/CardPower";
 import {
   validateBehaviorDefinition,
   validateCellBehaviorDefinition,
   type CellBehaviorDefinition,
-} from "@/server/src/content/behaviors";
+} from "@/shared/content/behaviors";
 import {
   EFFECT_LIMITS,
   validateEffectDefinition,
   validateEffectDefinitions,
   type EffectDefinition,
-} from "@/server/src/content/effects";
+} from "@/shared/content/effects";
 import { createBehaviorCatalog, createEssenceCatalog } from "../main";
 import {
   defineEssence,
   validateEssenceDefinition,
   type InitialCellState,
-} from "@/server/src/content/essenceDefinitions";
-import { toBehaviorInstance } from "@/server/src/content/behaviorInstances";
+} from "@/shared/content/essenceDefinitions";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
 
 const SELF = { x: 0, y: 0 };
 
@@ -182,7 +182,9 @@ describe("validateCellBehaviorDefinition", () => {
       ...CARD_POWERS.map(({ behavior }) => behavior),
       ...CARD_DEFINITIONS.flatMap((card) => [
         ...(card.behaviors ?? []),
-        ...(card.pattern?.cells ?? []).flatMap((cell) => cell.behaviors ?? []),
+        ...(card.patterns?.square?.cells ?? []).flatMap(
+          (cell) => cell.behaviors ?? [],
+        ),
       ]),
     ];
     expect(shipped.length).toBeGreaterThan(0);

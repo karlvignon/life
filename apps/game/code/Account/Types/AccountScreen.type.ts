@@ -1,4 +1,4 @@
-import type { AuthErrorCode } from "@/server/src/contracts/account";
+import type { AuthErrorCode } from "@/shared/contracts/account";
 
 /** Ce que l'écran de connexion doit montrer. */
 export interface AccountScreenState {

@@ -1,9 +1,10 @@
 import {
   SPORE_GERMINATING_ORIGINS,
-  SPORE_GERMINATION_NEIGHBORS,
-} from "../../content/spores";
+  sporeGerminationNeighborsOf,
+} from "@/shared/content/spores";
 import {
   createCell,
+  gridOf,
   indexOf,
   insertCell,
   sporeAt,
@@ -39,6 +40,7 @@ export function sporeSystem(state: MatchState): void {
   // Dans l'ordre du plateau : deux plantes qui se disputent un spore sont
   // départagées par leur ordre de naissance.
   const matured: CellState[] = [];
+  const grid = gridOf(board);
   const { cycleOpened } = state.clock;
   for (const cell of board.cells.values()) {
     // Hors d'un cycle, seule une cellule qui vient de naître peut devenir
@@ -52,9 +54,8 @@ export function sporeSystem(state: MatchState): void {
   // chaque germination consomme un spore, elle se vide donc toujours.
   for (let cursor = 0; cursor < matured.length; cursor++) {
     const parent = matured[cursor]!;
-    for (const offset of SPORE_GERMINATION_NEIGHBORS) {
-      const x = parent.x + offset.x;
-      const y = parent.y + offset.y;
+    for (const offset of sporeGerminationNeighborsOf(grid.kind)) {
+      const { x, y } = grid.translate(parent, offset);
       if (sporeAt(board, x, y)?.teamId !== parent.teamId) continue;
       const clone = createCell(
         board,

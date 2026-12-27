@@ -1,10 +1,10 @@
-import { toBehaviorInstance } from "../../content/behaviorInstances";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
 import {
   isCellBehaviorDefinition,
   type BehaviorInstance,
   type CapturableBehaviorDefinition,
-} from "../../content/behaviors";
-import type { BehaviorCatalog } from "../../content/catalogs/BehaviorCatalog";
+} from "@/shared/content/behaviors";
+import type { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
 import { refreshCell } from "../attributes/effects";
 import { touchCell, type CellState } from "../board/board";
 import { captorOf, captureStep } from "../capture/capture";

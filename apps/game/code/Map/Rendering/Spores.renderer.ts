@@ -1,11 +1,12 @@
 import { Container, Graphics } from "pixi.js";
+import type { MapDisplay } from "../../Core/Display/MapDisplay";
 import type { SporesSnapshot } from "../Types/Spore.type";
 
-/** Rayon du spore, en part du côté d'une case. */
+/** Rayon du spore, en part de la taille d'une case (`MapDisplay.cellSize`). */
 const SPORE_RADIUS_RATIO = 0.18;
 const SPORE_ALPHA = 0.85;
 const SPORE_HALO_ALPHA = 0.25;
-/** Rayon du halo, en part du côté d'une case. */
+/** Rayon du halo, en part de la taille d'une case. */
 const SPORE_HALO_RADIUS_RATIO = 0.32;
 
 /**
@@ -15,7 +16,7 @@ const SPORE_HALO_RADIUS_RATIO = 0.32;
 export class SporesRenderer extends Container {
   private readonly spores = new Graphics();
 
-  constructor(private readonly cellSize: number) {
+  constructor(private readonly display: MapDisplay) {
     super();
     this.eventMode = "none";
     this.addChild(this.spores);
@@ -23,14 +24,13 @@ export class SporesRenderer extends Container {
 
   sync(snapshot: SporesSnapshot): void {
     this.spores.clear();
-    const half = this.cellSize / 2;
+    const { cellSize } = this.display;
     for (const { x, y, color } of snapshot.spores) {
-      const centerX = x * this.cellSize + half;
-      const centerY = y * this.cellSize + half;
+      const center = this.display.cellCenter(x, y);
       this.spores
-        .circle(centerX, centerY, this.cellSize * SPORE_HALO_RADIUS_RATIO)
+        .circle(center.x, center.y, cellSize * SPORE_HALO_RADIUS_RATIO)
         .fill({ color, alpha: SPORE_HALO_ALPHA })
-        .circle(centerX, centerY, this.cellSize * SPORE_RADIUS_RATIO)
+        .circle(center.x, center.y, cellSize * SPORE_RADIUS_RATIO)
         .fill({ color, alpha: SPORE_ALPHA });
     }
   }

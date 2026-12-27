@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ATTRIBUTES } from "../../content/attributes";
-import { RED_TEAM_ID } from "../../content/roster";
+import { ATTRIBUTES } from "@/shared/content/attributes";
+import { RED_TEAM_ID } from "@/shared/content/roster";
 import { removeCell, type CellSeed, type CellState } from "../board/board";
 import type { GameEngine } from "../engine";
 import { createTestEngine, RED_PLAYER, spawnCells } from "../Testing/fixtures";

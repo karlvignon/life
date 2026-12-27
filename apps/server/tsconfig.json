@@ -3,7 +3,11 @@
   "compilerOptions": {
     // Pas de DOM : le serveur est typé comme il tourne, hors navigateur.
     "lib": ["ES2020"],
-    "types": ["node"]
+    "types": ["node"],
+    // `@/shared/...` : ce que le serveur et le jeu lisent tous les deux.
+    "paths": {
+      "@/*": ["../*"]
+    }
   },
   "include": ["src"]
 }

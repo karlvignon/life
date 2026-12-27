@@ -1,4 +1,4 @@
-import type { PlayerId } from "../../content/players";
+import type { PlayerId } from "@/shared/content/players";
 import { matchContent } from "../content";
 import type { MatchState } from "../types";
 

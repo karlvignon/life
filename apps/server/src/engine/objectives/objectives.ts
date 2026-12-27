@@ -1,5 +1,5 @@
-import type { PlayerId } from "../../content/players";
-import type { TeamId } from "../../content/teams";
+import type { PlayerId } from "@/shared/content/players";
+import type { TeamId } from "@/shared/content/teams";
 
 /**
  * Où en est la partie : ce que chaque joueur a marqué, et qui l'a gagnée.

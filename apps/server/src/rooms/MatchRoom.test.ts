@@ -1,23 +1,37 @@
 import { Client, type Room } from "@colyseus/sdk";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ErrorCode } from "../contracts/errors";
-import type { ServerEventName, ServerEvents } from "../contracts/events";
-import type { ClientMessages } from "../contracts/messages";
-import { MATCH_LIST_ROOM, MATCH_ROOM } from "../contracts/rooms";
-import type { CustomCardDraft } from "../content/cards/CustomCard";
-import { BUILT_IN_CARDS, COLLECTION_SIZE, DEFAULT_DECK } from "../content/deck";
-import { SACRED_TREE_ESSENCE_ID, SPAWN_FIXTURE } from "../content/fixtures";
-import { unpackIndex, type CellOffset } from "../content/grid";
-import type { LobbyStatus } from "../content/lobby";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import type { ServerEventName, ServerEvents } from "@/shared/contracts/events";
+import type { ClientMessages } from "@/shared/contracts/messages";
+import { MATCH_LIST_ROOM, MATCH_ROOM } from "@/shared/contracts/rooms";
+import {
+  BUILT_IN_CARDS,
+  COLLECTION_SIZE,
+  DEFAULT_DECK,
+  type CollectionCard,
+} from "@/shared/content/deck";
+import {
+  SACRED_TREE_ESSENCE_ID,
+  SPAWN_FIXTURE,
+} from "@/shared/content/fixtures";
+import {
+  packIndex,
+  unpackIndex,
+  type CellOffset,
+} from "@/shared/content/map/grid";
+import type { LobbyStatus } from "@/shared/content/lobby";
 import {
   DEFAULT_LOBBY_CONFIG,
+  gridKindChoiceOf,
   HOSTED_SIMULATION_SPEED,
+  presetChoiceOf,
   seatCount,
   type LobbyConfig,
-} from "../content/lobbyConfig";
-import { roomForCard } from "../content/Testing/cardRoom";
-import { NEUTRAL_OWNER_RANK } from "../content/players";
-import type { MatchSchema } from "../schema/MatchSchema";
+} from "@/shared/content/lobbyConfig";
+import { roomForCard } from "@/shared/content/Testing/cardRoom";
+import { RACE_PRESET } from "@/shared/content/lobbyPresets/race.preset";
+import { NEUTRAL_OWNER_RANK } from "@/shared/content/players";
+import { NO_WAYPOINT, type MatchSchema } from "@/shared/schema/MatchSchema";
 import { startTestServer, type TestServer } from "./Testing/testServer";
 
 /** Petite carte : la room n'a pas besoin de plus pour être observée. */
@@ -69,6 +83,7 @@ const EVENT_NAMES: ServerEventName[] = [
   "commandRejected",
   "cardPlayed",
   "cardCreated",
+  "cardSaved",
   "mapCleared",
 ];
 
@@ -222,14 +237,42 @@ const CELLS = [
   { x: 2, y: 1, familyId: "mushroom" },
 ];
 
+/**
+ * Un autre dessin, d'une seule cellule : il passe sous tout barème. Pas celui
+ * des cartes qui remplissent une collection (`ownCard`) : il le remplacerait.
+ */
+const OTHER_CELLS = [{ x: 1, y: 1, familyId: "tree" }];
+
 /** Demande une carte, et attend que le serveur en ait décidé. */
-async function createCard(by: Seat): Promise<ReceivedEvent> {
+async function createCard(
+  by: Seat,
+  asked: Omit<ClientMessages["createCard"], "commandId" | "cells"> & {
+    cells?: ClientMessages["createCard"]["cells"];
+  } = {},
+): Promise<ReceivedEvent> {
   const commandId = nextCommandId();
-  by.send("createCard", { commandId, cells: CELLS });
+  by.send("createCard", { cells: CELLS, ...asked, commandId });
+  return answerTo(by, commandId);
+}
+
+/** Ce que le serveur a répondu à cette commande. */
+async function answerTo(by: Seat, commandId: string): Promise<ReceivedEvent> {
   const answered = (event: ReceivedEvent) =>
-    event.type !== "mapCleared" && event.payload.commandId === commandId;
-  await until(() => by.events.some(answered), "the answer to a card creation");
+    "commandId" in event.payload && event.payload.commandId === commandId;
+  await until(() => by.events.some(answered), `the answer to ${commandId}`);
   return by.events.find(answered)!;
+}
+
+/** Ce qu'a donné la garde de cette carte, une fois que le serveur l'a dit. */
+async function saveResultOf(by: Seat, cardId: string) {
+  const told = () =>
+    by.events.flatMap((event) =>
+      event.type === "cardSaved" && event.payload.cardId === cardId
+        ? [event.payload.result]
+        : [],
+    );
+  await until(() => told().length > 0, "the result of a save");
+  return told()[0]!;
 }
 
 /** Identifiant de la carte que cette réponse annonce créée. */
@@ -242,6 +285,10 @@ function createdCardId(answer: ReceivedEvent): string {
 
 const handOf = (viewer: Seat, accountId = viewer.accountId) => [
   ...(viewer.state.players.get(accountId)?.hand ?? []),
+];
+
+const ownCardsOf = (viewer: Seat, accountId = viewer.accountId) => [
+  ...(viewer.state.players.get(accountId)?.ownCards ?? []),
 ];
 
 afterEach(async () => {
@@ -572,6 +619,37 @@ describe("MatchRoom — playing", () => {
     expect(a.state.players.get(a.accountId)!.points).toBe(0);
   });
 
+  it("starts a race where its preset says: both spawns on a row, the tree at the far end", async () => {
+    await serve(true);
+    const preset = presetChoiceOf(RACE_PRESET);
+    // Le preset décide de tout : rien de ce qui est demandé à côté ne compte.
+    const a = await create({ ...SMALL, preset, teamCount: 4 });
+    const b = await quickJoin();
+    await launch(a);
+    await running(a, b);
+
+    expect(a.status().config).toEqual({
+      ...DEFAULT_LOBBY_CONFIG,
+      ...RACE_PRESET.settings,
+      preset,
+    });
+    for (const client of [a, b]) {
+      const placed = (essenceId: string) =>
+        cellsOf(client)
+          .filter((cell) => cell.essenceId === essenceId)
+          .map(({ x, y }) => ({ x, y }))
+          .sort((left, right) => left.x - right.x);
+      expect(placed(SPAWN_FIXTURE.essenceId)).toEqual([
+        { x: 10, y: 10 },
+        { x: 20, y: 10 },
+      ]);
+      expect(placed(SACRED_TREE_ESSENCE_ID)).toEqual([{ x: 15, y: 90 }]);
+    }
+    // L'hôte, première place, part de la première séparation.
+    expect(spawnOf(a)).toMatchObject({ x: 10, y: 10 });
+    expect(spawnOf(b)).toMatchObject({ x: 20, y: 10 });
+  });
+
   it("makes each account the player of its seat", async () => {
     await serve(true);
     const ada = await visitor("Ada");
@@ -723,6 +801,50 @@ describe("MatchRoom — commands", () => {
     expect([...owners]).toEqual([a.state.players.get(b.accountId)!.rank]);
   });
 
+  it("places the waypoint of its sender, which the other players never learn", async () => {
+    await serve(true);
+    const a = await create(DUEL);
+    const b = await quickJoin();
+    await launch(a);
+    await running(a, b);
+    const waypointOf = (client: typeof a, accountId: string) =>
+      client.state.players.get(accountId)!.waypoint ?? NO_WAYPOINT;
+    const width = a.state.config.get("gridWidth")!;
+
+    b.send("setWaypoint", {
+      commandId: nextCommandId(),
+      position: { x: 3, y: 2 },
+    });
+    await until(
+      () => waypointOf(b, b.accountId) !== NO_WAYPOINT,
+      "its waypoint",
+    );
+    expect(waypointOf(b, b.accountId)).toBe(packIndex(3, 2, width));
+
+    // Un pas plus tard, l'autre joueur n'en sait toujours rien.
+    a.send("setWaypoint", {
+      commandId: nextCommandId(),
+      position: { x: 1, y: 1 },
+    });
+    await until(
+      () => waypointOf(a, a.accountId) !== NO_WAYPOINT,
+      "the other waypoint",
+    );
+    expect(waypointOf(a, b.accountId)).toBe(NO_WAYPOINT);
+    expect(waypointOf(b, a.accountId)).toBe(NO_WAYPOINT);
+
+    const commandId = nextCommandId();
+    b.send("setWaypoint", { commandId, position: { x: -1, y: 0 } });
+    await until(() => b.rejections().length > 0, "the refusal");
+    expect(b.rejections()).toEqual([{ commandId, code: "CELL_OUT_OF_BOUNDS" }]);
+
+    b.send("setWaypoint", { commandId: nextCommandId(), position: null });
+    await until(
+      () => waypointOf(b, b.accountId) === NO_WAYPOINT,
+      "the waypoint removed",
+    );
+  });
+
   it("refuses a card played away from the spawn of its player", async () => {
     await serve(true);
     const a = await create({ ...SOLO, gridWidth: 40, gridHeight: 40 });
@@ -850,10 +972,10 @@ describe("MatchRoom — commands", () => {
 });
 
 describe("MatchRoom — deck and collection", () => {
-  const ownCard = (id: string): CustomCardDraft => ({
+  const ownCard = (id: string): CollectionCard => ({
     id,
     label: id,
-    cells: [{ x: 0, y: 0, familyId: "flora" }],
+    drawings: { square: [{ x: 0, y: 0, familyId: "flora" }] },
   });
   const kept = (accountId: string) =>
     server!.services.collection.list(accountId);
@@ -927,14 +1049,14 @@ describe("MatchRoom — deck and collection", () => {
     expect(handOf(a)).toEqual(DEFAULT_DECK);
   });
 
-  it("keeps for the account the card it creates during a game", async () => {
+  it("keeps a created card in its game only, unless its author asks to save it", async () => {
     await serve(true);
     const a = await create(SOLO);
     await launch(a);
     await running(a);
 
     const first = createdCardId(await createCard(a));
-    const second = createdCardId(await createCard(a));
+    const second = createdCardId(await createCard(a, { save: true }));
 
     await until(() => handOf(a).includes(second), "the cards in hand");
     const drafts = [...a.state.createdCards].map(({ id, label }) => ({
@@ -945,18 +1067,15 @@ describe("MatchRoom — deck and collection", () => {
       { id: first, label: "Custom 1" },
       { id: second, label: "Custom 2" },
     ]);
-    let collection: CustomCardDraft[] = [];
-    await until(() => {
-      void kept(a.accountId).then((cards) => (collection = cards));
-      return collection.length === 2;
-    }, "the cards to be kept");
-    expect(collection).toEqual([
-      { id: first, label: "Custom 1", cells: CELLS },
-      { id: second, label: "Custom 2", cells: CELLS },
+    expect(ownCardsOf(a)).toEqual([first, second]);
+    expect(await saveResultOf(a, second)).toBe("saved");
+    expect(await kept(a.accountId)).toEqual([
+      { id: second, label: "Custom 2", drawings: { square: CELLS } },
     ]);
+    expect(a.events.filter(({ type }) => type === "cardSaved")).toHaveLength(1);
   });
 
-  it("keeps a created card for its author only, and names it after their collection", async () => {
+  it("saves a created card for its author only, and names it after their collection", async () => {
     await serve(true);
     const [ada, eve] = [await visitor("Ada"), await visitor("Eve")];
     await fill(eve.accountId, COLLECTION_SIZE - 2);
@@ -965,95 +1084,226 @@ describe("MatchRoom — deck and collection", () => {
     await launch(a);
     await running(a, b);
 
-    const cardId = createdCardId(await createCard(b));
+    const cardId = createdCardId(await createCard(b, { save: true }));
 
-    let collection: CustomCardDraft[] = [];
-    await until(() => {
-      void kept(eve.accountId).then((cards) => (collection = cards));
-      return collection.length === 3;
-    }, "the card to be kept");
-    expect(collection.at(-1)).toEqual({
+    expect(await saveResultOf(b, cardId)).toBe("saved");
+    expect((await kept(eve.accountId)).at(-1)).toEqual({
       id: cardId,
       label: "Custom 3",
-      cells: CELLS,
+      drawings: { square: CELLS },
     });
     expect(await kept(ada.accountId)).toEqual([]);
+    // Ni sa main ni ce qu'il en fait ne se voient d'un autre joueur.
+    expect(ownCardsOf(a, eve.accountId)).toEqual([]);
+    expect(a.events.some(({ type }) => type === "cardSaved")).toBe(false);
   });
 
-  it("refuses a creation when the collection of the account is full", async () => {
+  it("creates without limit, and tells the author when a full collection kept nothing", async () => {
     await serve(true);
-    const [ada, eve] = [await visitor("Ada"), await visitor("Eve")];
+    const ada = await visitor();
     await fill(ada.accountId, 0);
-    const a = await create(DUEL, ada);
-    const b = await quickJoin(eve);
-    await launch(a);
-    await running(a, b);
-    await until(() => handOf(a).length > 0, "a hand");
-    const hand = handOf(a);
-
-    const refused = await createCard(a);
-
-    expect(refused).toEqual({
-      type: "commandRejected",
-      payload: {
-        commandId: expect.any(String),
-        code: "COLLECTION_FULL" satisfies ErrorCode,
-      },
-    });
-    // La limite est celle d'un compte : l'autre joueur crée la sienne.
-    expect((await createCard(b)).type).toBe("cardCreated");
-    await aWhile();
-    expect(handOf(a)).toEqual(hand);
-    expect(await kept(ada.accountId)).toHaveLength(COLLECTION_SIZE);
-  });
-
-  it("lets an account create up to its last free place, and no further", async () => {
-    await serve(true);
-    const ada = await visitor();
-    await fill(ada.accountId, 1);
     const a = await create(SOLO, ada);
     await launch(a);
     await running(a);
 
-    // Une création refusée par le jeu ne prend pas la place.
-    expect(await createNothing(a)).toBe("CARD_NO_CELL" satisfies ErrorCode);
-    const last = createdCardId(await createCard(a));
-    const refused = await createCard(a);
-
-    expect(refused.type).toBe("commandRejected");
-    expect(a.rejections().at(-1)!.code).toBe(
-      "COLLECTION_FULL" satisfies ErrorCode,
+    const unsaved = createdCardId(await createCard(a));
+    const refused = createdCardId(
+      await createCard(a, { cells: OTHER_CELLS, save: true }),
     );
-    let collection: CustomCardDraft[] = [];
-    await until(() => {
-      void kept(ada.accountId).then((cards) => (collection = cards));
-      return collection.length === COLLECTION_SIZE;
-    }, "the last card to be kept");
-    expect(collection.at(-1)!.id).toBe(last);
+
+    expect(await saveResultOf(a, refused)).toBe("full");
+    await until(() => handOf(a).includes(refused), "the cards in hand");
+    expect(handOf(a)).toEqual([...DEFAULT_DECK, unsaved, refused]);
+    const collection = await kept(ada.accountId);
+    expect(collection).toHaveLength(COLLECTION_SIZE);
+    expect(collection.map(({ id }) => id)).not.toContain(refused);
   });
 
-  it("counts the creations asked in the same step against the free places", async () => {
+  it("replaces in the hand a card created in this game, under its name", async () => {
+    await serve(true);
+    const a = await create(SOLO);
+    await launch(a);
+    await running(a);
+    const first = createdCardId(await createCard(a));
+    const second = createdCardId(await createCard(a));
+
+    // Une création refusée par le jeu ne prend pas de numéro non plus.
+    expect(await createNothing(a)).toBe("CARD_NO_CELL" satisfies ErrorCode);
+    const replacement = createdCardId(
+      await createCard(a, { cells: OTHER_CELLS, editedCardId: first }),
+    );
+    const third = createdCardId(await createCard(a));
+
+    await until(() => handOf(a).includes(third), "the cards in hand");
+    expect(handOf(a)).toEqual([...DEFAULT_DECK, replacement, second, third]);
+    expect(ownCardsOf(a)).toEqual([second, replacement, third]);
+    const labels = new Map(
+      [...a.state.createdCards].map(({ id, label }) => [id, label]),
+    );
+    expect(labels.get(replacement)).toBe("Custom 1");
+    expect(labels.get(third)).toBe("Custom 3");
+    // L'ancienne version n'est plus en main.
+    expect(
+      (await createCard(a, { editedCardId: first })).payload,
+    ).toMatchObject({ code: "CARD_NOT_IN_HAND" satisfies ErrorCode });
+  });
+
+  it("adds a copy of a card the player came with, and saving it replaces the kept version", async () => {
     await serve(true);
     const ada = await visitor();
-    await fill(ada.accountId, 2);
+    const own = ownCard("custom:ada-1");
+    const aside = ownCard("custom:ada-aside");
+    await server!.services.collection.add(ada.accountId, own);
+    await server!.services.collection.add(ada.accountId, {
+      ...aside,
+      drawings: { square: CELLS },
+    });
+    await server!.services.decks.save(ada.accountId, [own.id]);
     const a = await create(SOLO, ada);
     await launch(a);
     await running(a);
-    const ids = [nextCommandId(), nextCommandId(), nextCommandId()];
+    await until(() => handOf(a).length > 0, "a hand");
 
-    for (const commandId of ids) {
-      a.send("createCard", { commandId, cells: CELLS });
+    const copy = createdCardId(
+      await createCard(a, {
+        cells: OTHER_CELLS,
+        editedCardId: own.id,
+        save: true,
+      }),
+    );
+
+    expect(await saveResultOf(a, copy)).toBe("saved");
+    await until(() => handOf(a).includes(copy), "the copy in hand");
+    // La carte d'origine reste en main, verrouillée ; la copie s'y ajoute.
+    expect(handOf(a)).toEqual([own.id, copy]);
+    expect(ownCardsOf(a)).toEqual([copy]);
+    // La version gardée garde son identifiant et son nom : son deck la joue
+    // sous son nouveau dessin.
+    expect(await kept(ada.accountId)).toEqual([
+      { id: own.id, label: own.label, drawings: { square: OTHER_CELLS } },
+      { ...aside, drawings: { square: CELLS } },
+    ]);
+  });
+
+  it("deals a game on another grid only the cards drawn for it, and saves a drawing under its grid", async () => {
+    await serve(true);
+    const ada = await visitor();
+    const onSquare = {
+      ...ownCard("custom:ada-square"),
+      drawings: { square: CELLS },
+    };
+    // Un dessin à elle : ni `CELLS` ni `OTHER_CELLS`, que la partie garde.
+    const onHex = {
+      ...ownCard("custom:ada-hex"),
+      drawings: {
+        hex: [
+          { x: 0, y: 0, familyId: "flora" },
+          { x: 1, y: 0, familyId: "flora" },
+        ],
+      },
+    };
+    // Une seule cellule : le dessin vaut sur toute grille.
+    const oneCell = ownCard("custom:ada-one");
+    for (const card of [onSquare, onHex, oneCell]) {
+      await server!.services.collection.add(ada.accountId, card);
     }
+    await server!.services.decks.save(ada.accountId, [
+      onSquare.id,
+      onHex.id,
+      oneCell.id,
+      DEFAULT_DECK[0]!,
+    ]);
+    const a = await create({ ...SOLO, gridKind: gridKindChoiceOf("hex") }, ada);
+    await launch(a);
+    await running(a);
+    await until(() => handOf(a).length > 0, "a hand");
 
-    await until(() => a.events.length === 3, "the three answers");
-    expect(a.events.map(({ type }) => type).sort()).toEqual([
-      "cardCreated",
-      "cardCreated",
-      "commandRejected",
+    expect(handOf(a)).toEqual([onHex.id, oneCell.id, DEFAULT_DECK[0]]);
+    expect([...a.state.createdCards].map(({ id }) => id)).toEqual([
+      onHex.id,
+      oneCell.id,
     ]);
-    expect(a.rejections()).toEqual([
-      { commandId: ids[2], code: "COLLECTION_FULL" satisfies ErrorCode },
+
+    // Une nouvelle version de la carte d'une cellule, dessinée ici.
+    const next = createdCardId(
+      await createCard(a, { editedCardId: oneCell.id, save: true }),
+    );
+    const fresh = createdCardId(
+      await createCard(a, { cells: OTHER_CELLS, save: true }),
+    );
+
+    expect(await saveResultOf(a, next)).toBe("saved");
+    expect(await saveResultOf(a, fresh)).toBe("saved");
+    expect(await kept(ada.accountId)).toEqual([
+      onSquare,
+      onHex,
+      { ...oneCell, drawings: { ...oneCell.drawings, hex: CELLS } },
+      { id: fresh, label: "Custom 5", drawings: { hex: OTHER_CELLS } },
     ]);
+  });
+
+  it("deals the default deck to a player whose deck has no card for the grid of the game", async () => {
+    await serve(true);
+    const ada = await visitor();
+    const onSquare = {
+      ...ownCard("custom:ada-square"),
+      drawings: { square: CELLS },
+    };
+    await server!.services.collection.add(ada.accountId, onSquare);
+    await server!.services.decks.save(ada.accountId, [onSquare.id]);
+    const a = await create({ ...SOLO, gridKind: gridKindChoiceOf("hex") }, ada);
+    await launch(a);
+    await running(a);
+    await until(() => handOf(a).length > 0, "a hand");
+
+    expect(handOf(a)).toEqual(DEFAULT_DECK);
+    expect([...a.state.createdCards]).toEqual([]);
+  });
+
+  it("saves the next version of a card over the one it kept", async () => {
+    await serve(true);
+    const a = await create(SOLO);
+    await launch(a);
+    await running(a);
+    const first = createdCardId(await createCard(a, { save: true }));
+    expect(await saveResultOf(a, first)).toBe("saved");
+
+    const next = createdCardId(
+      await createCard(a, {
+        cells: OTHER_CELLS,
+        editedCardId: first,
+        save: true,
+      }),
+    );
+
+    expect(await saveResultOf(a, next)).toBe("saved");
+    expect(await kept(a.accountId)).toEqual([
+      { id: first, label: "Custom 1", drawings: { square: OTHER_CELLS } },
+    ]);
+  });
+
+  it("discards a card created in this game, and none the player came with", async () => {
+    await serve(true);
+    const a = await create(SOLO);
+    await launch(a);
+    await running(a);
+    const cardId = createdCardId(await createCard(a, { save: true }));
+    expect(await saveResultOf(a, cardId)).toBe("saved");
+    await until(() => handOf(a).includes(cardId), "the card in hand");
+
+    const locked = nextCommandId();
+    a.send("discardCard", { commandId: locked, cardId: DEFAULT_DECK[0]! });
+    const discarded = nextCommandId();
+    a.send("discardCard", { commandId: discarded, cardId });
+
+    expect((await answerTo(a, locked)).payload).toMatchObject({
+      code: "CARD_LOCKED" satisfies ErrorCode,
+    });
+    await until(() => !handOf(a).includes(cardId), "the card out of the hand");
+    expect(handOf(a)).toEqual(DEFAULT_DECK);
+    expect(ownCardsOf(a)).toEqual([]);
+    // Ce qui est gardé le reste : seule la main de cette partie change.
+    expect((await kept(a.accountId)).map(({ id }) => id)).toEqual([cardId]);
   });
 
   it("goes on with the game when the card cannot be kept", async () => {
@@ -1061,12 +1311,13 @@ describe("MatchRoom — deck and collection", () => {
     const a = await create(SOLO);
     await launch(a);
     await running(a);
-    server!.services.collection.add = async () => {
+    server!.services.collection.save = async () => {
       throw new Error("the database is away");
     };
 
-    const cardId = createdCardId(await createCard(a));
+    const cardId = createdCardId(await createCard(a, { save: true }));
 
+    expect(await saveResultOf(a, cardId)).toBe("unavailable");
     await until(() => handOf(a).includes(cardId), "the card in hand");
     const tick = a.state.tick;
     await until(() => a.state.tick > tick + 2, "the game to go on");

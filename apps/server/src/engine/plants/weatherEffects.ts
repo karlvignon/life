@@ -1,5 +1,5 @@
-import type { WeatherValues } from "../../content/weather";
-import type { BehaviorDefinition } from "../../content/behaviors";
+import type { WeatherValues } from "@/shared/content/weather";
+import type { BehaviorDefinition } from "@/shared/content/behaviors";
 
 /** Météo vue par une cellule, modificateurs de sa case appliqués. */
 export type LocalWeather = WeatherValues;

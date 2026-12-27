@@ -11,7 +11,7 @@ import {
 /**
  * La réplique du moteur Attribute + Effect + Modifier, côté client. Le
  * vocabulaire (table des attributs, agrégation, effets, modificateurs) est
- * dans `apps/server/src/content`, et ce qui change l'état (effets,
+ * dans `apps/shared/content`, et ce qui change l'état (effets,
  * expiration, libération à la mort d'une cellule) dans
  * `apps/server/src/engine/attributes`. Ici :
  *
@@ -41,7 +41,7 @@ export {
 export type {
   ActiveModifierEntry,
   ActiveModifierRecord,
-} from "@/server/src/content/activeModifiers";
+} from "@/shared/content/activeModifiers";
 export {
   createCellAttributeReader,
   type CellAttributeReader,

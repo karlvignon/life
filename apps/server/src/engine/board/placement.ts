@@ -1,5 +1,5 @@
-import type { ErrorCode } from "../../contracts/errors";
-import type { CellIndex } from "../../content/grid";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import type { CellIndex } from "@/shared/content/map/grid";
 import { indexOf, isInside, type BoardState } from "./board";
 
 /** Case visée par une pose. */

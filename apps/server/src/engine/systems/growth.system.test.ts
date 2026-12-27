@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CellBehaviorDefinition } from "../../content/behaviors";
-import { NO_GROWTH_CYCLES } from "../../content/growth";
+import type { CellBehaviorDefinition } from "@/shared/content/behaviors";
+import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
 import {
   createTestEngineWith,
   lifeAt,

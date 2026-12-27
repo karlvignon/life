@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
-import type { TeamId } from "../../content/teams";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
+import type { TeamId } from "@/shared/content/teams";
 import { createTestEngine } from "../Testing/fixtures";
 
 const RECOVERY = 10;

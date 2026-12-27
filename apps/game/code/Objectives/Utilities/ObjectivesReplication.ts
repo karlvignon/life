@@ -1,5 +1,5 @@
-import type { PlayerId } from "@/server/src/content/players";
-import type { TeamId } from "@/server/src/content/teams";
+import type { PlayerId } from "@/shared/content/players";
+import type { TeamId } from "@/shared/content/teams";
 import type { World } from "../../Core/ECS/World";
 import { ObjectivesResource } from "../Resources/Objectives.resource";
 

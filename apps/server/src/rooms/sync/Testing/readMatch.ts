@@ -1,17 +1,17 @@
-import type { ActiveModifierEntry } from "../../../content/activeModifiers";
-import { decodeBehaviorInstances } from "../../../content/behaviorInstances";
-import type { CustomCardDraft } from "../../../content/cards/CustomCard";
-import { packIndex, unpackIndex } from "../../../content/grid";
-import { lifeIdOf } from "../../../content/lives";
+import type { ActiveModifierEntry } from "@/shared/content/activeModifiers";
+import { decodeBehaviorInstances } from "@/shared/content/behaviorInstances";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { packIndex, unpackIndex } from "@/shared/content/map/grid";
+import { lifeIdOf } from "@/shared/content/lives";
 import {
   NEUTRAL_OWNER_RANK,
   NEUTRAL_PLAYER_ID,
-} from "../../../content/players";
-import { NEUTRAL_TEAM_ID } from "../../../content/teams";
+} from "@/shared/content/players";
+import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
 import { pointsOf } from "../../../engine/objectives/objectives";
 import type { CellState } from "../../../engine/board/board";
 import type { MatchState } from "../../../engine/types";
-import type { MatchSchema } from "../../../schema/MatchSchema";
+import type { MatchSchema } from "@/shared/schema/MatchSchema";
 
 /** Une partie en données simples, comparable d'un côté à l'autre du réseau. */
 export interface ReadMatch {

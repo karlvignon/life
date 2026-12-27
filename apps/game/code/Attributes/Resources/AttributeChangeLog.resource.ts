@@ -1,4 +1,4 @@
-import type { AttributeId } from "@/server/src/content/attributes";
+import type { AttributeId } from "@/shared/content/attributes";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import type { EntityId } from "../../Core/ECS/EntityId";
 

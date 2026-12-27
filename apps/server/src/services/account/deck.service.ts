@@ -1,7 +1,10 @@
 import { eq } from "drizzle-orm";
-import type { CardId } from "../../content/cards/Card.type";
-import type { CustomCardDraft } from "../../content/cards/CustomCard";
-import { resolveDeck, type Deck } from "../../content/deck";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import {
+  resolveDeck,
+  type CollectionCard,
+  type Deck,
+} from "@/shared/content/deck";
 import type { Database } from "../db/client";
 import { decks } from "../db/tables";
 import { isAccountId } from "./account.service";
@@ -49,7 +52,7 @@ export function createDeckService(db: Database): DeckService {
 /** Ce qu'un compte garde de ses cartes d'une partie à l'autre. */
 export interface AccountCards {
   /** Ses cartes créées, de la plus ancienne à la plus récente. */
-  readonly created: ReadonlyArray<CustomCardDraft>;
+  readonly created: ReadonlyArray<CollectionCard>;
   /** Le deck avec lequel il entre en partie. */
   readonly deck: Deck;
 }

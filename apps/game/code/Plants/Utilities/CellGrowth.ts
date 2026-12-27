@@ -4,7 +4,7 @@ import {
   effectiveReproductionPoints,
   GROWN,
   type CellGrowth,
-} from "@/server/src/content/growth";
+} from "@/shared/content/growth";
 import { SimulationStepResource } from "../../Core/Contracts/Simulation.contract";
 import type { EntityId } from "../../Core/ECS/EntityId";
 import type { World } from "../../Core/ECS/World";

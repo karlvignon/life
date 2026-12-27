@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SeasonWeatherSnapshot } from "../../content/weather";
+import type { SeasonWeatherSnapshot } from "@/shared/content/weather";
 import { resolveSeasonRules, transitionAt } from "./season";
 
 describe("season calendar", () => {

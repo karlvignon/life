@@ -3,11 +3,11 @@ import {
   isTileAttributeId,
   type AttributeId,
   type TileAttributeId,
-} from "@/server/src/content/attributes";
+} from "@/shared/content/attributes";
 import {
   aggregateAttribute,
   type ModifierDefinition,
-} from "@/server/src/content/modifiers";
+} from "@/shared/content/modifiers";
 import {
   GridPositionComponentType,
   LifeIdentityComponentType,

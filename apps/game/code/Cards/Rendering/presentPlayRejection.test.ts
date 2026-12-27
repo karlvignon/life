@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ERROR_CODES } from "@/server/src/contracts/errors";
+import { ERROR_CODES } from "@/shared/contracts/errors";
 import { describePlayRejection } from "./presentPlayRejection";
 
 describe("describePlayRejection", () => {

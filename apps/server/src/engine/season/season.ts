@@ -2,12 +2,12 @@ import {
   DEFAULT_SEASON_DURATION_IN_CYCLES,
   DEFAULT_SEASONS,
   type SeasonConfig,
-} from "../../content/seasons";
+} from "@/shared/content/seasons";
 import type {
   SeasonWeatherSnapshot,
   WeatherRange,
   WeatherTransition,
-} from "../../content/weather";
+} from "@/shared/content/weather";
 
 /** Position courante dans le calendrier des saisons. */
 export interface SeasonState {

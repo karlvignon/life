@@ -3,9 +3,12 @@ import type {
   ActiveModifierRecord,
   ModifierPlacement,
   ModifierTarget,
-} from "../../content/activeModifiers";
-import { isCellAttributeId, isTileAttributeId } from "../../content/attributes";
-import type { CellIndex } from "../../content/grid";
+} from "@/shared/content/activeModifiers";
+import {
+  isCellAttributeId,
+  isTileAttributeId,
+} from "@/shared/content/attributes";
+import type { CellIndex } from "@/shared/content/map/grid";
 
 /**
  * Modificateurs actifs de la partie, qu'ils visent une case ou une cellule,

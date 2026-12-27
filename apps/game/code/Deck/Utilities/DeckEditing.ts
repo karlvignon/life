@@ -1,5 +1,5 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
-import { DECK_SIZE } from "@/server/src/content/deck";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import { DECK_SIZE } from "@/shared/content/deck";
 
 /**
  * Le deck avec cette carte en plus, ou en moins si elle y était. Une carte

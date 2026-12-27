@@ -1,15 +1,17 @@
 import { expect } from "vitest";
-import type { ErrorCode } from "../../contracts/errors";
-import type { CellBehaviorDefinition } from "../../content/behaviors";
-import { NO_GROWTH_CYCLES } from "../../content/growth";
-import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import type { CellBehaviorDefinition } from "@/shared/content/behaviors";
+import { unpackIndex } from "@/shared/content/map/grid";
+import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
 import {
   SIMULATION_TICK_MS,
   SIMULATION_TICK_RATE,
-} from "../../content/simulationSpeed";
+} from "@/shared/content/simulationSpeed";
 import {
   cellAt,
   createCell,
+  gridOf,
   insertCell,
   type CellSeed,
   type CellState,
@@ -23,7 +25,7 @@ export const BLUE_PLAYER = "p1";
 export const RED_PLAYER = "p2";
 
 export interface TestMatchOptions extends MatchConfig {
-  /** Côté de la carte, carrée ; 7 par défaut. */
+  /** Nombre de cases par côté de la carte ; 7 par défaut. */
   readonly size?: number;
 }
 
@@ -32,14 +34,14 @@ export interface TestMatchOptions extends MatchConfig {
  * naissance (sauf `gameData.growthCycles`), un joueur par équipe.
  */
 export function createTestEngine(options: TestMatchOptions = {}): GameEngine {
-  const { size = 7, ...config } = options;
+  const { size = 7, map, ...config } = options;
   const engine = new GameEngine({
     simulation: {
       initialSpeed: SIMULATION_TICK_RATE,
       minSpeed: 0,
       maxSpeed: SIMULATION_TICK_RATE,
     },
-    map: { gridWidth: size, gridHeight: size },
+    map: { gridWidth: size, gridHeight: size, ...map },
     ...config,
     gameData: { growthCycles: NO_GROWTH_CYCLES, ...config.gameData },
   });
@@ -99,23 +101,14 @@ export function surround(
   cell: Partial<CellSeed> = {},
 ): CellState[] {
   const { board } = engine.state;
-  const free: { x: number; y: number }[] = [];
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      const neighbor = { x: x + dx, y: y + dy };
-      if (dx === 0 && dy === 0) continue;
-      if (
-        neighbor.x < 0 ||
-        neighbor.y < 0 ||
-        neighbor.x >= board.width ||
-        neighbor.y >= board.height ||
-        cellAt(board, neighbor.x, neighbor.y)
-      ) {
-        continue;
-      }
-      free.push(neighbor);
-    }
-  }
+  const grid = gridOf(board);
+  const free = grid.neighborOffsets
+    .map((offset) => grid.translate({ x, y }, offset))
+    .filter(
+      (neighbor) =>
+        grid.contains(neighbor.x, neighbor.y) &&
+        !cellAt(board, neighbor.x, neighbor.y),
+    );
   return spawnCells(
     engine,
     free.map((neighbor) => ({ ...cell, ...neighbor })),
@@ -143,9 +136,10 @@ export function livingPositions(engine: GameEngine): string[] {
   const { board } = engine.state;
   return [...board.cells.keys()]
     .sort((left, right) => left - right)
-    .map(
-      (index) => `${index % board.width},${Math.floor(index / board.width)}`,
-    );
+    .map((index) => {
+      const { x, y } = unpackIndex(index, board.width);
+      return `${x},${y}`;
+    });
 }
 
 /** Vie de la cellule de cette case, ou null si la case est vide. */

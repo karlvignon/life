@@ -1,4 +1,4 @@
-import type { WeatherOverride } from "@/server/src/content/weather";
+import type { WeatherOverride } from "@/shared/content/weather";
 import { CardCommandQueueResource } from "../../Cards/main";
 import { DevSettingsResource } from "../../Core/Contracts/DevSettings.contract";
 import { SessionRequestsResource } from "../../Core/Runtime/ClientResources";
@@ -67,9 +67,6 @@ export class DevUIInputSystem implements System {
     }
     for (const { enabled } of events.read("reproductibility-map:toggle")) {
       settings.reproductibilityMapEnabled = enabled;
-    }
-    for (const { enabled } of events.read("seed-range-map:toggle")) {
-      settings.seedRangeMapEnabled = enabled;
     }
     for (const { enabled } of events.read("team-colors:toggle")) {
       settings.teamColorsEnabled = enabled;

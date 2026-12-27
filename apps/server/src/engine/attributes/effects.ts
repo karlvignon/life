@@ -2,11 +2,11 @@ import type {
   ActiveModifierEntry,
   ActiveModifierRecord,
   ModifierPlacement,
-} from "../../content/activeModifiers";
-import { isCellAttributeId } from "../../content/attributes";
-import type { EffectDefinition } from "../../content/effects";
-import type { EssenceId } from "../../content/essences";
-import { isInside, touchCell, type CellState } from "../board/board";
+} from "@/shared/content/activeModifiers";
+import { isCellAttributeId } from "@/shared/content/attributes";
+import type { EffectDefinition } from "@/shared/content/effects";
+import type { EssenceId } from "@/shared/content/essences";
+import { indexOf, isInside, touchCell, type CellState } from "../board/board";
 import type { MatchState } from "../types";
 import {
   addCellModifier,
@@ -334,5 +334,5 @@ function instant(
 
 function isOnBoard(state: MatchState, cell: CellState): boolean {
   const { board } = state;
-  return board.cells.get(cell.y * board.width + cell.x) === cell;
+  return board.cells.get(indexOf(board, cell.x, cell.y)) === cell;
 }

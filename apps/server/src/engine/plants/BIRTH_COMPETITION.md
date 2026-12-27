@@ -70,6 +70,15 @@ Une cellule qui pousse encore entre dans l'instantané avec une
 reproductibilité de 0 : elle peut compléter un motif, mais ne peut payer
 aucun coût non nul.
 
+Une proposition n'a pas à venir d'un motif, ni ses parents à toucher la case
+visée : la tête d'un Sprout 2 propose seule la prochaine case de sa course,
+qui peut être plus loin quand elle traverse des cellules de son essence
+(voir « Course vers un waypoint » dans [`LIFECYCLE.md`](./LIFECYCLE.md)).
+Elle entre en compétition comme les autres : un seul parent, qui paie s'il
+gagne. Ce qu'une règle donne en plus au nouveau-né
+(`EvolutionBirth.behaviorState`) suit la proposition gagnante, et elle
+seule.
+
 ## Priorité au sein d'une équipe
 
 Pour une équipe donnée, les propositions sont essayées dans cet ordre :
@@ -137,8 +146,9 @@ compétition ne fait que calculer et exposer ces paiements
 
 ## Exemple Mushroom / Sprout
 
-Dans la configuration suivante, `e` est la case disputée, `m` une cellule
-Mushroom et `s` une cellule Sprout, toutes de même orientation :
+Dans la configuration suivante, en cases carrées, `e` est la case disputée,
+`m` une cellule Mushroom et `s` une cellule Sprout, toutes tournées vers le
+haut :
 
 ```text
 0 m 0
@@ -151,8 +161,9 @@ Si les cinq cellules appartiennent à la même équipe, et que la famille
 `mushroom` naît en croix (sa forme par défaut) :
 
 - l'évolution de la famille en croix propose `e` avec quatre parents ;
-- l'évolution verticale du Sprout (`mushroom-sprout-birth`) propose aussi `e`
-  avec deux parents ;
+- l'évolution du Sprout (`mushroom-sprout-birth` : deux pousses l'une
+  derrière l'autre font naître la case devant elles) propose aussi `e` avec
+  deux parents ;
 - la croix est prioritaire : Mushroom passe avant Sprout ;
 - seuls ses quatre parents paient ;
 - la cellule Sprout du bas, inutile à la croix, ne paie pas ;
@@ -170,13 +181,14 @@ proposition gagnante.
 
 ## Fichiers responsables
 
-- `apps/server/src/content/essenceDefinitions.ts` : famille, priorité et
+- `apps/shared/content/essenceDefinitions.ts` : famille, priorité et
   comportements d'évolution d'une essence ;
 - `evolution/generations.ts` : groupes famille/équipe et propositions de
   chaque essence ;
 - `evolution/competition.ts` : arbitrage et coûts ;
 - `evolution/inheritance.ts` : sélection du parent et transmission des
   comportements héritables ;
+- `evolution/waypointRun.ts` : proposition d'une tête de course ;
 - `evolution/merge.ts` : cases occupées après le pas ;
 - `evolution/types.ts` : données échangées entre ces étapes ;
 - `../systems/evolution.system.ts` : le système qui les enchaîne et applique

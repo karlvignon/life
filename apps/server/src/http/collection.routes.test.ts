@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { COLLECTION_ERROR, SAVE_DECK_MAX_CARDS } from "../contracts/collection";
-import type { CustomCardDraft } from "../content/cards/CustomCard";
-import { BUILT_IN_CARDS, DECK_SIZE, DEFAULT_DECK } from "../content/deck";
+import {
+  COLLECTION_ERROR,
+  SAVE_DECK_MAX_CARDS,
+} from "@/shared/contracts/collection";
+import {
+  BUILT_IN_CARDS,
+  DECK_SIZE,
+  DEFAULT_DECK,
+  type CollectionCard,
+} from "@/shared/content/deck";
 import { startTestServer, type TestServer } from "../rooms/Testing/testServer";
 
 let server: TestServer;
@@ -42,10 +49,10 @@ const saveDeck = (token: string | undefined, cardIds: unknown) =>
 const removeCard = (token: string | undefined, cardId: unknown) =>
   call("POST", "/collection/remove-card", token, { cardId });
 
-const card = (id: string): CustomCardDraft => ({
+const card = (id: string): CollectionCard => ({
   id,
   label: id,
-  cells: [{ x: 0, y: 0, familyId: "flora" }],
+  drawings: { square: [{ x: 0, y: 0, familyId: "flora" }] },
 });
 const builtIn = BUILT_IN_CARDS.map(({ id }) => id);
 

@@ -30,7 +30,13 @@ export class PixiPlatform implements GamePlatform {
     this.heldKeys.clear();
   };
 
+  /** Le clic droit est une commande du jeu : pas de menu du navigateur. */
+  private readonly onContextMenu = (event: Event): void => {
+    event.preventDefault();
+  };
+
   constructor(private readonly app: Application) {
+    this.app.canvas.addEventListener("contextmenu", this.onContextMenu);
     this.app.canvas.addEventListener("pointerenter", this.onPointerEnter);
     this.app.canvas.addEventListener("pointermove", this.onPointerEnter);
     this.app.canvas.addEventListener("pointerleave", this.onPointerLeave);
@@ -96,6 +102,7 @@ export class PixiPlatform implements GamePlatform {
   }
 
   destroy(): void {
+    this.app.canvas.removeEventListener("contextmenu", this.onContextMenu);
     this.app.canvas.removeEventListener("pointerenter", this.onPointerEnter);
     this.app.canvas.removeEventListener("pointermove", this.onPointerEnter);
     this.app.canvas.removeEventListener("pointerleave", this.onPointerLeave);

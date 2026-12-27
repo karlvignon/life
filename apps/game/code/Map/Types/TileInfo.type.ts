@@ -1,5 +1,5 @@
-import type { ModifiableAttributeId } from "@/server/src/content/attributes";
-import type { ModifierOperation } from "@/server/src/content/modifiers";
+import type { ModifiableAttributeId } from "@/shared/content/attributes";
+import type { ModifierOperation } from "@/shared/content/modifiers";
 
 export interface TileInfoModifierView {
   /** Nom donné par l'effet qui l'a posé ; null pour un modificateur inné. */
@@ -24,6 +24,14 @@ export interface TileInfoCaptureView {
   readonly playerId: string | null;
 }
 
+/** Attente d'une tête de course (`cell.waypoint-runner`) avant de faire naître. */
+export interface TileInfoRunnerView {
+  /** Cycles déjà attendus depuis sa naissance, plafonnés à `required`. */
+  readonly waited: number;
+  /** Cycles qu'il faut avoir attendus. */
+  readonly required: number;
+}
+
 export interface TileInfoCellView {
   readonly essenceName: string;
   readonly essenceColor: number;
@@ -33,6 +41,8 @@ export interface TileInfoCellView {
   readonly playerId: string | null;
   /** null pour une cellule qui ne se capture pas. */
   readonly capture: Readonly<TileInfoCaptureView> | null;
+  /** null pour une cellule qui n'est la tête d'aucune course. */
+  readonly runner: Readonly<TileInfoRunnerView> | null;
 }
 
 /** Données prêtes à afficher pour la case survolée. */

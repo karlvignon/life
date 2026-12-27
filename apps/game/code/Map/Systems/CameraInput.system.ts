@@ -53,18 +53,30 @@ export class CameraInputSystem implements System {
     const seconds = world.resources.get(DeltaTimeResource).milliseconds / 1000;
     const camera = world.resources.get(MapCameraResource);
     const grid = world.resources.get(CellGridResource);
-    const { cellSize } = world.resources.get(MapViewportResource);
+    const { display } = world.resources.get(MapViewportResource);
 
     camera.zoom = clamp(
       camera.zoom * CAMERA_ZOOM_RATE ** (zoom * seconds),
       CAMERA_MIN_ZOOM,
       CAMERA_MAX_ZOOM,
     );
-    // Vitesse constante à l'écran : en cases, elle dépend du zoom.
-    const cells = (CAMERA_PAN_SPEED * seconds) / (cellSize * camera.zoom);
+    // Vitesse constante à l'écran : en colonnes et en lignes, elle dépend du
+    // zoom et de leur pas.
+    const pixels = CAMERA_PAN_SPEED * seconds;
+    const columns = pixels / (display.pitch.x * camera.zoom);
+    const rows = pixels / (display.pitch.y * camera.zoom);
     // Le point visé reste sur la carte : elle ne peut pas quitter l'écran.
-    camera.centerX = clamp(camera.centerX + panX * cells, 0, grid.width);
-    camera.centerY = clamp(camera.centerY + panY * cells, 0, grid.height);
+    const extent = display.mapSize(grid);
+    camera.centerX = clamp(
+      camera.centerX + panX * columns,
+      0,
+      extent.width / display.pitch.x,
+    );
+    camera.centerY = clamp(
+      camera.centerY + panY * rows,
+      0,
+      extent.height / display.pitch.y,
+    );
   }
 }
 

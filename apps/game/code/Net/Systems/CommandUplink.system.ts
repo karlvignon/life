@@ -33,6 +33,11 @@ export class CommandUplinkSystem implements System {
     if (MapUiEvents.of(world).read("map:clear").length > 0) {
       outbox.push({ kind: "clear-map" });
     }
+    for (const { playerId, position } of MapUiEvents.of(world).read(
+      "map:set-waypoint",
+    )) {
+      outbox.push({ kind: "set-waypoint", playerId, position });
+    }
     for (const { stepsPerSecond } of SimulationControlEvents.of(world).read(
       "simulation:set-speed",
     )) {

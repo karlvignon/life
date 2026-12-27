@@ -1,4 +1,4 @@
-import type { TeamId, TeamReference } from "@/server/src/content/teams";
+import type { TeamId, TeamReference } from "@/shared/content/teams";
 import type {
   MatchBannerView,
   ScoreboardView,

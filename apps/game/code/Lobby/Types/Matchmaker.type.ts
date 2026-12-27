@@ -1,6 +1,6 @@
-import type { PlayerId } from "@/server/src/content/players";
-import type { LobbyConfig } from "@/server/src/content/lobbyConfig";
-import type { LobbyView } from "@/server/src/content/lobby";
+import type { PlayerId } from "@/shared/content/players";
+import type { LobbyConfig } from "@/shared/content/lobbyConfig";
+import type { LobbyView } from "@/shared/content/lobby";
 import type { GameSession } from "../../Net/main";
 
 /** Ce qu'un client sait de sa salle à un instant. */

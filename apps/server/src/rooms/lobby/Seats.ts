@@ -1,6 +1,6 @@
-import { emptySeats, seatLabelOf, type SeatView } from "../../content/lobby";
-import type { LobbyConfig } from "../../content/lobbyConfig";
-import type { PlayerId } from "../../content/players";
+import { emptySeats, seatLabelOf, type SeatView } from "@/shared/content/lobby";
+import type { LobbyConfig } from "@/shared/content/lobbyConfig";
+import type { PlayerId } from "@/shared/content/players";
 
 /**
  * Places d'une room : quel compte tient quel joueur de l'effectif. Une place

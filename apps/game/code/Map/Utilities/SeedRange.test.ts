@@ -1,4 +1,4 @@
-import { seedRangeBehavior } from "@/server/src/content/cards/SeedRange";
+import { seedRangeBehavior } from "@/shared/content/cards/SeedRange";
 import { describe, expect, it } from "vitest";
 import { cellRecord } from "../Testing/cellRecord";
 import {

@@ -2,21 +2,21 @@ import { describe, expect, it } from "vitest";
 import type {
   CellBehaviorDefinition,
   LifecycleEffectsDefinition,
-} from "../../content/behaviors";
-import { ATTRIBUTES } from "../../content/attributes";
-import { GUARDIAN_POWER, SPORE_POWER } from "../../content/cards/CardPower";
-import { BUILTIN_BEHAVIOR_DEFINITIONS } from "../../content/catalogs/builtinBehaviors";
-import { splitDamage } from "../../content/effects";
-import { createInitialCellState } from "../../content/essenceDefinitions";
-import { NO_GROWTH_CYCLES } from "../../content/growth";
-import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
+} from "@/shared/content/behaviors";
+import { ATTRIBUTES } from "@/shared/content/attributes";
+import { GUARDIAN_POWER, SPORE_POWER } from "@/shared/content/cards/CardPower";
+import { BUILTIN_BEHAVIOR_DEFINITIONS } from "@/shared/content/catalogs/builtinBehaviors";
+import { splitDamage } from "@/shared/content/effects";
+import { createInitialCellState } from "@/shared/content/essenceDefinitions";
+import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
 import {
-  SPORE_DROP_OFFSETS,
+  sporeDropOffsetsOf,
   SPORE_DROP_RANGE,
   SPORE_TRAIL_RANGE,
-} from "../../content/spores";
-import { SPORE_TRAIL_BEHAVIOR } from "../../content/cards/Flora/spore-trail.card";
-import { toBehaviorInstance } from "../../content/behaviorInstances";
+} from "@/shared/content/spores";
+import { SPORE_TRAIL_BEHAVIOR } from "@/shared/content/cards/Flora/spore-trail.card";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
 import { modifiersAt } from "../attributes/modifiers";
 import { cellAt, dropSpore, indexOf } from "../board/board";
 import { matchContent } from "../content";
@@ -494,10 +494,11 @@ describe("lifecycleSystem", () => {
       size: number,
     ): Record<string, string> {
       return Object.fromEntries(
-        SPORE_DROP_OFFSETS.map(({ x, y }) => ({
-          x: origin.x + x,
-          y: origin.y + y,
-        }))
+        sporeDropOffsetsOf("square")
+          .map(({ x, y }) => ({
+            x: origin.x + x,
+            y: origin.y + y,
+          }))
           .filter(({ x, y }) => x >= 0 && y >= 0 && x < size && y < size)
           .map(({ x, y }) => [`${x},${y}`, teamId]),
       );
@@ -515,7 +516,7 @@ describe("lifecycleSystem", () => {
       expect(livingPositions(engine)).toEqual([]);
       expect(spores(engine)).toEqual(crossFrom(CENTER, RED_TEAM_ID, SIZE));
       expect(Object.keys(spores(engine))).toHaveLength(
-        SPORE_DROP_OFFSETS.length,
+        sporeDropOffsetsOf("square").length,
       );
       expect(result.touchedSpores).toEqual(
         new Set(engine.state.board.spores.keys()),
@@ -559,10 +560,12 @@ describe("lifecycleSystem", () => {
     it("drops nothing outside the grid nor on a tile a cell holds", () => {
       const engine = createTestEngine({ size: SIZE });
       const corner = { x: 0, y: 0 };
-      const [blocked] = SPORE_DROP_OFFSETS.map(({ x, y }) => ({
-        x: corner.x + x,
-        y: corner.y + y,
-      })).filter(({ x, y }) => x >= 0 && y >= 0);
+      const [blocked] = sporeDropOffsetsOf("square")
+        .map(({ x, y }) => ({
+          x: corner.x + x,
+          y: corner.y + y,
+        }))
+        .filter(({ x, y }) => x >= 0 && y >= 0);
       spawnCells(engine, [{ ...corner, behaviors: SPORED }, blocked!]);
       stepWithoutCycle(engine);
 
@@ -576,7 +579,7 @@ describe("lifecycleSystem", () => {
 
     it("replaces the spore another team left on a tile of the cross", () => {
       const engine = createTestEngine({ size: SIZE });
-      const [first] = SPORE_DROP_OFFSETS;
+      const [first] = sporeDropOffsetsOf("square");
       const tile = { x: CENTER.x + first!.x, y: CENTER.y + first!.y };
       dropSpore(engine.state.board, tile.x, tile.y, RED);
       spawnCells(engine, [{ ...CENTER, behaviors: SPORED }]);
@@ -602,7 +605,7 @@ describe("lifecycleSystem", () => {
     });
 
     it("lets a birth of the same death take a tile: no spore under the newborn", () => {
-      const [first] = SPORE_DROP_OFFSETS;
+      const [first] = sporeDropOffsetsOf("square");
       /** À sa mort, fait naître une cellule sur la première case de la croix. */
       const heir: CellBehaviorDefinition = {
         id: "test-heir",

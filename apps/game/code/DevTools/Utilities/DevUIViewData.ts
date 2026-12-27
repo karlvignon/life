@@ -1,7 +1,4 @@
-import type {
-  WeatherOverride,
-  WeatherValues,
-} from "@/server/src/content/weather";
+import type { WeatherOverride, WeatherValues } from "@/shared/content/weather";
 import {
   MAX_OVERRIDE_DEGREES,
   MAX_OVERRIDE_WIND_STRENGTH,
@@ -31,7 +28,6 @@ export interface DevUIViewData {
   readonly degrees: DevUISliderView;
   readonly cardStaminaCostsDisabled: boolean;
   readonly reproductibilityMapEnabled: boolean;
-  readonly seedRangeMapEnabled: boolean;
   readonly teamColorsEnabled: boolean;
 }
 
@@ -49,7 +45,6 @@ export interface DevUISources {
   readonly cardStaminaCostsDisabled: boolean;
   readonly settings: {
     readonly reproductibilityMapEnabled: boolean;
-    readonly seedRangeMapEnabled: boolean;
     readonly teamColorsEnabled: boolean;
   };
 }
@@ -92,7 +87,6 @@ export function presentDevUI(sources: DevUISources): DevUIViewData {
     },
     cardStaminaCostsDisabled: sources.cardStaminaCostsDisabled,
     reproductibilityMapEnabled: settings.reproductibilityMapEnabled,
-    seedRangeMapEnabled: settings.seedRangeMapEnabled,
     teamColorsEnabled: settings.teamColorsEnabled,
   });
 }

@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LOBBY_CONFIG } from "@/server/src/content/lobbyConfig";
-import { AUTH_ERROR } from "@/server/src/contracts/account";
-import { emptySeats, type LobbyView } from "@/server/src/content/lobby";
-import { COLLECTION_ERROR } from "@/server/src/contracts/collection";
-import {
-  BUILT_IN_CARDS,
-  DECK_SIZE,
-  DEFAULT_DECK,
-} from "@/server/src/content/deck";
+import { DEFAULT_LOBBY_CONFIG } from "@/shared/content/lobbyConfig";
+import { AUTH_ERROR } from "@/shared/contracts/account";
+import { emptySeats, type LobbyView } from "@/shared/content/lobby";
+import { COLLECTION_ERROR } from "@/shared/contracts/collection";
+import { BUILT_IN_CARDS, DECK_SIZE, DEFAULT_DECK } from "@/shared/content/deck";
 import type { Account, Accounts } from "../Account/main";
 import type {
   Collection,
@@ -28,6 +24,7 @@ import {
   CREATE_REFUSED,
   DECK_LOAD_FAILED,
   DECK_SAVE_REFUSED,
+  GAME_FAILED,
   JOIN_REFUSED,
   type AppScreen,
 } from "./AppFlow";
@@ -128,7 +125,7 @@ function setup(
   collections: Partial<Collections> = {},
 ) {
   const screens: AppScreen[] = [];
-  const games: { destroyed: boolean }[] = [];
+  const games: { destroyed: boolean; destroy(): void }[] = [];
   const waits: number[] = [];
   const directories: FakeDirectory[] = [];
   const flow = new AppFlow({
@@ -612,6 +609,47 @@ describe("AppFlow — leaving", () => {
     expect(kinds(screens).at(-1)).toBe("browsing");
   });
 
+  it("leaves a game that failed, and says so on the list", async () => {
+    const { flow, lobby, games, screens } = await inLobby();
+    lobby.start();
+
+    await flow.gameFailed();
+
+    expect(games[0]!.destroyed).toBe(true);
+    expect(lobby.left).toBe(true);
+    expect(screens.at(-1)).toMatchObject({
+      kind: "browsing",
+      notice: GAME_FAILED,
+    });
+  });
+
+  it("gives its seat back and shows the list even when its game cannot stop", async () => {
+    const next = new FakeLobby("b");
+    const lobby = new FakeLobby("a");
+    const rooms = [lobby, next];
+    const { flow, games, screens } = setup({
+      join: async () => rooms.shift()!,
+    });
+    await flow.start();
+    await flow.joinLobby("a", 1);
+    lobby.start();
+    games[0]!.destroy = () => {
+      throw new Error("the game cannot stop");
+    };
+
+    await expect(flow.leave()).rejects.toThrow("the game cannot stop");
+
+    expect(lobby.left).toBe(true);
+    expect(kinds(screens).at(-1)).toBe("browsing");
+    // Ce jeu n'est plus le jeu courant : la salle suivante s'affiche.
+    await flow.joinLobby("b", 1);
+    next.change();
+    expect(screens.at(-1)).toEqual({
+      kind: "waiting",
+      membership: membership("b"),
+    });
+  });
+
   it("stops for good", async () => {
     const { flow, lobby, games, screens } = await inLobby();
     lobby.start();
@@ -648,7 +686,7 @@ describe("AppFlow — the deck", () => {
   const OWN = {
     id: "custom:own",
     label: "Mine",
-    cells: [{ x: 0, y: 0, familyId: "flora" }],
+    drawings: { square: [{ x: 0, y: 0, familyId: "flora" }] },
   };
   const KEPT: Collection = { cards: [OWN], deck: DEFAULT_DECK };
   const extra = BUILT_IN_CARDS.map(({ id }) => id).find(

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GameClient } from "@/game/code/App/GameClient";
 import { PreSimulationStage } from "@/game/code/Core/Contracts/Simulation.contract";
 import { RecordingScheduler } from "@/game/code/Core/ECS/Testing/AccessRecorder";
@@ -9,6 +9,17 @@ import { GameRuntime } from "@/game/code/Core/Runtime/GameRuntime";
 import { LocalSession } from "../LocalSession";
 import { BUSY_GAME, BUSY_SCRIPT, BUSY_SCRIPT_TICKS } from "../Net/busyGame";
 import { SERVICE_COVERAGE } from "./serviceCoverage";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 /**
  * Contrat de frame du client : l'ordre de ses systèmes, la façon dont il est
@@ -63,6 +74,7 @@ describe("frame contract of the client", () => {
       "Input › map.camera-input",
       "Input › map.grid-layout",
       "Input › map.hover-input",
+      "Input › map.waypoint-input",
       "Input › cards.selection-input",
       "Input › cards.play-input",
       "Input › cards.creator-input",
@@ -75,7 +87,9 @@ describe("frame contract of the client", () => {
       // Réactions aux faits reçus pendant la frame.
       "PostSimulation › cards.selection-reset",
       "RenderExtraction › map.render-extraction",
+      "RenderExtraction › map.seed-range-extraction",
       "RenderExtraction › map.spores-extraction",
+      "RenderExtraction › map.waypoint-extraction",
       "RenderExtraction › map.tile-info-extraction",
       "RenderExtraction › map.debug-overlay-extraction",
       "Render › core.render-timer",

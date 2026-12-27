@@ -3,7 +3,7 @@ import type {
   ActiveModifierEntry,
   ActiveModifierRecord,
   ModifierTarget,
-} from "@/server/src/content/activeModifiers";
+} from "@/shared/content/activeModifiers";
 
 /**
  * Les modificateurs actifs reçus du serveur, qu'ils visent une case ou une

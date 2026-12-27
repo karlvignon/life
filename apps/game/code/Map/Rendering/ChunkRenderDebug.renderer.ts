@@ -1,4 +1,5 @@
 import { Graphics } from "pixi.js";
+import type { MapDisplay } from "../../Core/Display/MapDisplay";
 import type { ChunkRenderFlashes } from "./ChunkRenderFlashes";
 import { CHUNK_SIZE } from "../Utilities/ChunkIndex";
 
@@ -6,7 +7,7 @@ const BORDER_COLOR = 0x00ff88;
 const BORDER_WIDTH = 2;
 
 export class ChunkRenderDebugRenderer extends Graphics {
-  constructor(private readonly cellSize: number) {
+  constructor(private readonly display: MapDisplay) {
     super();
     this.eventMode = "none";
   }
@@ -28,12 +29,14 @@ export class ChunkRenderDebugRenderer extends Graphics {
         continue;
       }
 
-      this.rect(
-        startX * this.cellSize,
-        startY * this.cellSize,
-        widthInCells * this.cellSize,
-        heightInCells * this.cellSize,
-      ).stroke({
+      // Le cadre qui contient les cases du bloc.
+      const frame = this.display.cellsRect(
+        startX,
+        startY,
+        widthInCells,
+        heightInCells,
+      );
+      this.rect(frame.x, frame.y, frame.width, frame.height).stroke({
         width: BORDER_WIDTH,
         color: BORDER_COLOR,
         alpha: marker.opacity,

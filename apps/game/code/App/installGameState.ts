@@ -1,10 +1,7 @@
-import {
-  CARD_DEFINITIONS,
-  DEFAULT_CARD_SEED_RANGE_VALUE,
-} from "@/server/src/content/cards/Card.catalog";
-import { CARD_POWERS } from "@/server/src/content/cards/CardPower";
-import { createCustomCard } from "@/server/src/content/cards/CustomCard";
-import { seedRangeBehavior } from "@/server/src/content/cards/SeedRange";
+import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
+import { createCustomCard } from "@/shared/content/cards/CustomCard";
+import { DEFAULT_GRID_KIND } from "@/shared/content/map/mapGrid";
+import { cardContentBehaviors } from "@/shared/content/matchContent";
 import { installAttributeState } from "../Attributes/main";
 import { installCardsState } from "../Cards/main";
 import { installCoreState } from "../Core/main";
@@ -40,33 +37,34 @@ export function installGameState(
     players: rules.players,
   });
   installObjectivesState(runtime, { victory: rules.victory });
+  // La forme des cases décide de la grille, des catalogues et de l'affichage.
+  const gridKind = rules.map?.gridKind ?? DEFAULT_GRID_KIND;
   // Avant Map et Plants, qui lisent les attributs et lui remettent des effets.
   installAttributeState(runtime.world);
   installMapState(
     runtime.world,
     rules.map?.gridWidth ?? DEFAULT_GRID_WIDTH,
     rules.map?.gridHeight ?? DEFAULT_GRID_HEIGHT,
+    gridKind,
   );
-  const createdCards = (rules.customCards ?? []).map(createCustomCard);
+  // Un dessin vaut pour le type de grille de la partie où il est fait.
+  const createdCards = (rules.customCards ?? []).map((draft) =>
+    createCustomCard(draft, gridKind),
+  );
   installPlantsState(runtime, {
     balance: {
       birthShapes: rules.gameData?.birthShapes,
       growthCycles: rules.gameData?.growthCycles,
     },
-    // Tous les pouvoirs sont connus dès le lancement : une carte créée en
-    // cours de partie peut donner n'importe lequel à ses cellules.
-    contentBehaviors: [
-      ...CARD_POWERS.map(({ behavior }) => behavior),
-      // Portée de semis des cartes créées, même si aucune carte intégrée ne
-      // la déclarait.
-      seedRangeBehavior(DEFAULT_CARD_SEED_RANGE_VALUE),
-      ...[...CARD_DEFINITIONS, ...createdCards].flatMap(
-        ({ behaviors }) => behaviors ?? [],
-      ),
-    ],
+    gridKind,
+    contentBehaviors: cardContentBehaviors(
+      [...CARD_DEFINITIONS, ...createdCards],
+      gridKind,
+    ),
   });
   installCardsState(runtime, {
     definitions: CARD_DEFINITIONS,
+    gridKind,
     createdCards,
     initialHand: rules.initialHand,
     rules: rules.cardRules,

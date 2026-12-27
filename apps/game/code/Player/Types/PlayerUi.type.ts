@@ -1,11 +1,8 @@
-import type { PlayerId } from "@/server/src/content/players";
-import type { TeamId } from "@/server/src/content/teams";
+import type { PlayerId } from "@/shared/content/players";
+import type { TeamId } from "@/shared/content/teams";
 import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
 
-export type {
-  PlayerConfig,
-  RosterPlayerConfig,
-} from "@/server/src/content/roster";
+export type { PlayerConfig, RosterPlayerConfig } from "@/shared/content/roster";
 
 export interface PlayerSelectionOption {
   readonly id: PlayerId;

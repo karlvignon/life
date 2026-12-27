@@ -1,4 +1,4 @@
-import { EssenceCatalog } from "@/server/src/content/catalogs/EssenceCatalog";
+import { EssenceCatalog } from "@/shared/content/catalogs/EssenceCatalog";
 import { defineResource } from "../../Core/ECS/ComponentType";
 
 export { EssenceCatalog };

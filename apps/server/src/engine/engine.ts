@@ -1,6 +1,6 @@
-import type { CellIndex } from "../content/grid";
-import type { MatchLayout } from "../content/matchLayout";
-import type { PlayerId } from "../content/players";
+import type { CellIndex } from "@/shared/content/map/grid";
+import type { MatchLayout } from "@/shared/content/matchLayout";
+import type { PlayerId } from "@/shared/content/players";
 import { createAttributes } from "./attributes/modifiers";
 import { createBoard } from "./board/board";
 import { createCards } from "./cards/cards";
@@ -8,9 +8,11 @@ import { createdCardRefusal, registerCreatedCard } from "./cards/created";
 import { createClock } from "./clock/clock";
 import { clearMap } from "./commands/clearMap";
 import { createCard } from "./commands/createCard";
+import { discardCard } from "./commands/discardCard";
 import { playCard } from "./commands/playCard";
 import { setCardRules } from "./commands/setCardRules";
 import { setSpeed } from "./commands/setSpeed";
+import { setWaypoint } from "./commands/setWaypoint";
 import { setWeatherOverride } from "./commands/setWeatherOverride";
 import { matchContent } from "./content";
 import { placeStartingFixtures } from "./fixtures/fixtures";
@@ -54,7 +56,7 @@ export function createMatchState(config: MatchConfig = {}): MatchState {
     weather: createWeather(season.transition, rules.weather),
     players: new Map(),
     cards: createCards(config.cardRules),
-    board: createBoard(rules.grid.width, rules.grid.height),
+    board: createBoard(rules.grid.width, rules.grid.height, rules.grid.kind),
     attributes: createAttributes(),
     plants: createPlants(),
     objectives: createObjectives(),
@@ -101,13 +103,16 @@ export class GameEngine {
       if (createdCardRefusal(state, draft)) refused.add(draft.id);
       else registerCreatedCard(state, draft);
     }
+    // Une carte du jeu sans motif pour la grille de la partie ne s'y joue
+    // pas : elle n'entre pas en main, d'où que la main vienne.
+    const { cards, unplayableCardIds } = matchContent(state);
     const hand = (
       seed.hand ??
       state.rules.initialHand ??
-      matchContent(state)
-        .cards.cards.filter((card) => card.inStartingHand)
-        .map(({ id }) => id)
-    ).filter((cardId) => !refused.has(cardId));
+      cards.cards.filter((card) => card.inStartingHand).map(({ id }) => id)
+    ).filter(
+      (cardId) => !refused.has(cardId) && !unplayableCardIds.has(cardId),
+    );
     state.players.set(playerId, createPlayer(playerId, seed, hand));
   }
 
@@ -202,6 +207,10 @@ export class GameEngine {
         return playCard(this.state, cmd);
       case "createCard":
         return createCard(this.state, cmd);
+      case "discardCard":
+        return discardCard(this.state, cmd);
+      case "setWaypoint":
+        return setWaypoint(this.state, cmd);
       case "clearMap":
         return clearMap(this.state, cmd);
       case "setSpeed":

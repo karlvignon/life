@@ -1,5 +1,6 @@
 import { Text } from "pixi.js";
 import { describe, expect, it } from "vitest";
+import { createMapDisplay } from "../../Core/Display/createMapDisplay";
 import { formatReproductibilityScore } from "./ReproductibilityMap.renderer";
 import { ReproductibilityMapRenderer } from "./ReproductibilityMap.renderer";
 
@@ -11,7 +12,9 @@ describe("ReproductibilityMapRenderer", () => {
   });
 
   it("synchronizes labels with the current living-cell scores", () => {
-    const view = new ReproductibilityMapRenderer(16);
+    const view = new ReproductibilityMapRenderer(
+      createMapDisplay("square", 16),
+    );
 
     view.sync({
       livingCells: [
@@ -38,5 +41,23 @@ describe("ReproductibilityMapRenderer", () => {
     expect(labels[0].text).toBe("8");
 
     view.destroy();
+  });
+
+  it("writes each score at the centre of its cell, whatever the shape of the cells", () => {
+    for (const kind of ["square", "hex"] as const) {
+      const display = createMapDisplay(kind, 16);
+      const view = new ReproductibilityMapRenderer(display);
+
+      view.sync({ livingCells: [{ x: 2, y: 3, score: 4 }] });
+
+      const [label] = view.children.filter(
+        (child): child is Text => child instanceof Text,
+      );
+      const center = display.cellCenter(2, 3);
+      expect(label!.position.x).toBeCloseTo(center.x);
+      expect(label!.position.y).toBeCloseTo(center.y);
+
+      view.destroy();
+    }
   });
 });

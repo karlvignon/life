@@ -52,10 +52,6 @@ export class DevUIRenderer extends Container {
   private readonly reproductibilityMapCheckbox = new Graphics();
   private readonly reproductibilityMapCheckmark = new Graphics();
   private readonly reproductibilityMapLabel: Text;
-  private readonly seedRangeMapToggle = new Container();
-  private readonly seedRangeMapCheckbox = new Graphics();
-  private readonly seedRangeMapCheckmark = new Graphics();
-  private readonly seedRangeMapLabel: Text;
   private readonly teamColorsToggle = new Container();
   private readonly teamColorsCheckbox = new Graphics();
   private readonly teamColorsCheckmark = new Graphics();
@@ -125,14 +121,6 @@ export class DevUIRenderer extends Container {
         fontSize: 12,
       },
     });
-    this.seedRangeMapLabel = new Text({
-      text: "Selected team SeedRange",
-      style: {
-        fill: SECONDARY_TEXT_COLOR,
-        fontFamily: "monospace",
-        fontSize: 12,
-      },
-    });
     this.teamColorsLabel = new Text({
       text: "Team colors (blue / red)",
       style: {
@@ -195,12 +183,6 @@ export class DevUIRenderer extends Container {
       this.reproductibilityMapCheckmark,
       this.reproductibilityMapLabel,
     );
-    this.seedRangeMapLabel.position.set(CHECKBOX_SIZE + 7, 0);
-    this.seedRangeMapToggle.addChild(
-      this.seedRangeMapCheckbox,
-      this.seedRangeMapCheckmark,
-      this.seedRangeMapLabel,
-    );
     this.teamColorsLabel.position.set(CHECKBOX_SIZE + 7, 0);
     this.teamColorsToggle.addChild(
       this.teamColorsCheckbox,
@@ -228,7 +210,6 @@ export class DevUIRenderer extends Container {
       this.speedSlider,
       this.cardCostToggle,
       this.reproductibilityMapToggle,
-      this.seedRangeMapToggle,
       this.teamColorsToggle,
       this.leaveButton,
     );
@@ -261,7 +242,6 @@ export class DevUIRenderer extends Container {
     this.drawCheckbox(enabled);
     this.drawCardCostCheckbox(view.cardStaminaCostsDisabled);
     this.drawReproductibilityMapCheckbox(view.reproductibilityMapEnabled);
-    this.drawSeedRangeMapCheckbox(view.seedRangeMapEnabled);
     this.drawTeamColorsCheckbox(view.teamColorsEnabled);
     this.speedSlider.setState(
       view.speed.normalized,
@@ -318,13 +298,6 @@ export class DevUIRenderer extends Container {
       "pointerdown",
       this.onToggleReproductibilityMap,
     );
-    this.seedRangeMapToggle.eventMode = "static";
-    this.seedRangeMapToggle.cursor = "pointer";
-    this.seedRangeMapToggle.hitArea = {
-      contains: (x: number, y: number) =>
-        x >= 0 && x <= CONTROL_WIDTH && y >= 0 && y <= CHECKBOX_SIZE,
-    };
-    this.seedRangeMapToggle.on("pointerdown", this.onToggleSeedRangeMap);
     this.teamColorsToggle.eventMode = "static";
     this.teamColorsToggle.cursor = "pointer";
     this.teamColorsToggle.hitArea = {
@@ -345,7 +318,6 @@ export class DevUIRenderer extends Container {
       "pointerdown",
       this.onToggleReproductibilityMap,
     );
-    this.seedRangeMapToggle.off("pointerdown", this.onToggleSeedRangeMap);
     this.teamColorsToggle.off("pointerdown", this.onToggleTeamColors);
     this.leaveButton.off("pointerdown", this.onLeaveGame);
   }
@@ -392,16 +364,6 @@ export class DevUIRenderer extends Container {
     });
   };
 
-  private readonly onToggleSeedRangeMap = (): void => {
-    if (!this.view) {
-      return;
-    }
-
-    this.events.emit("seed-range-map:toggle", {
-      enabled: !this.view.seedRangeMapEnabled,
-    });
-  };
-
   private readonly onToggleTeamColors = (): void => {
     if (!this.view) {
       return;
@@ -423,8 +385,7 @@ export class DevUIRenderer extends Container {
     const speedY = gameplayTitleY + this.gameplayTitle.height + 8;
     const cardCostY = speedY + this.speedSlider.controlHeight + 8;
     const reproductibilityMapY = cardCostY + CHECKBOX_SIZE + 8;
-    const seedRangeMapY = reproductibilityMapY + CHECKBOX_SIZE + 8;
-    const teamColorsY = seedRangeMapY + CHECKBOX_SIZE + 8;
+    const teamColorsY = reproductibilityMapY + CHECKBOX_SIZE + 8;
 
     this.separator.clear();
     this.separator
@@ -445,7 +406,6 @@ export class DevUIRenderer extends Container {
       PANEL_PADDING,
       reproductibilityMapY,
     );
-    this.seedRangeMapToggle.position.set(PANEL_PADDING, seedRangeMapY);
     this.teamColorsToggle.position.set(PANEL_PADDING, teamColorsY);
     this.leaveButton.position.set(
       PANEL_PADDING,
@@ -471,14 +431,6 @@ export class DevUIRenderer extends Container {
 
   private drawTeamColorsCheckbox(enabled: boolean): void {
     drawCheckbox(this.teamColorsCheckbox, this.teamColorsCheckmark, enabled);
-  }
-
-  private drawSeedRangeMapCheckbox(enabled: boolean): void {
-    drawCheckbox(
-      this.seedRangeMapCheckbox,
-      this.seedRangeMapCheckmark,
-      enabled,
-    );
   }
 
   /**

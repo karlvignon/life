@@ -1,11 +1,18 @@
-import { clampAttribute } from "../../content/attributes";
-import type { BehaviorInstance } from "../../content/behaviors";
-import type { CellOrigin } from "../../content/cellOrigins";
-import type { EssenceId } from "../../content/essences";
-import { packIndex, type CellIndex } from "../../content/grid";
-import { lifeIdOf } from "../../content/lives";
-import type { PlayerId } from "../../content/players";
-import type { TeamId } from "../../content/teams";
+import { clampAttribute } from "@/shared/content/attributes";
+import type { BehaviorInstance } from "@/shared/content/behaviors";
+import type { CellOrigin } from "@/shared/content/cellOrigins";
+import type { EssenceId } from "@/shared/content/essences";
+import {
+  isInBounds,
+  packIndex,
+  type CellIndex,
+  type GridKind,
+  type MapGrid,
+} from "@/shared/content/map/grid";
+import { createMapGrid, DEFAULT_GRID_KIND } from "@/shared/content/map/mapGrid";
+import { lifeIdOf } from "@/shared/content/lives";
+import type { PlayerId } from "@/shared/content/players";
+import type { TeamId } from "@/shared/content/teams";
 
 /**
  * Cellule vivante. `lifeId` identifie une vie, pas une case : une cellule qui
@@ -53,6 +60,8 @@ export type CellSeed = Omit<CellState, "lifeId" | "bornAtCycle" | "newborn">;
 export interface BoardState {
   readonly width: number;
   readonly height: number;
+  /** Forme des cases : la grille du plateau s'en déduit (`gridOf`). */
+  readonly kind: GridKind;
   /** Dernier numéro de vie attribué. */
   lifeSequence: number;
   /**
@@ -69,9 +78,33 @@ export interface BoardState {
   spores: Map<CellIndex, SporeState>;
   /** Cases dont le spore est apparu ou a disparu depuis la dernière lecture. */
   touchedSpores: Set<CellIndex>;
+  /**
+   * Le waypoint de chaque joueur qui en a posé un (`board/waypoints.ts`) :
+   * la case qu'il désigne comme cible à ce qui, sur la carte, en suit une.
+   */
+  waypoints: Map<PlayerId, WaypointState>;
+  /** Dernier numéro de pose attribué à un waypoint. */
+  waypointRevision: number;
 }
 
-export function createBoard(width: number, height: number): BoardState {
+/**
+ * Le waypoint d'un joueur : une case de la carte, libre ou non. Les autres
+ * joueurs ne le voient pas.
+ */
+export interface WaypointState {
+  readonly index: CellIndex;
+  /**
+   * Numéro de sa pose, différent à chaque fois qu'il est posé ou déplacé :
+   * ce qui le suit sait qu'il a changé sans avoir à retenir où il était.
+   */
+  readonly revision: number;
+}
+
+export function createBoard(
+  width: number,
+  height: number,
+  kind: GridKind = DEFAULT_GRID_KIND,
+): BoardState {
   for (const [label, value] of [
     ["width", width],
     ["height", height],
@@ -83,16 +116,36 @@ export function createBoard(width: number, height: number): BoardState {
   return {
     width,
     height,
+    kind,
     lifeSequence: 0,
     cells: new Map(),
     touched: new Set(),
     spores: new Map(),
     touchedSpores: new Set(),
+    waypoints: new Map(),
+    waypointRevision: 0,
   };
 }
 
+const grids = new WeakMap<BoardState, MapGrid>();
+
+/**
+ * La grille du plateau : ce par quoi passe tout calcul qui dépend de la forme
+ * des cases (voisines, distance, portée, rotation, case atteinte par un
+ * décalage). Fonction pure de l'état, mémorisée par plateau : l'état reste
+ * une donnée, et un plateau recopié retrouve la même grille.
+ */
+export function gridOf(board: BoardState): MapGrid {
+  let grid = grids.get(board);
+  if (!grid) {
+    grid = createMapGrid(board.kind, board);
+    grids.set(board, grid);
+  }
+  return grid;
+}
+
 export function isInside(board: BoardState, x: number, y: number): boolean {
-  return x >= 0 && x < board.width && y >= 0 && y < board.height;
+  return isInBounds(x, y, board);
 }
 
 export function indexOf(board: BoardState, x: number, y: number): CellIndex {

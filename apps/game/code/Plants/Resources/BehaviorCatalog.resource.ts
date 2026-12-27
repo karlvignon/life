@@ -1,4 +1,4 @@
-import { BehaviorCatalog } from "@/server/src/content/catalogs/BehaviorCatalog";
+import { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
 import { defineResource } from "../../Core/ECS/ComponentType";
 
 export { BehaviorCatalog };

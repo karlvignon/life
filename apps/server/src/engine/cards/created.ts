@@ -1,12 +1,12 @@
-import type { ErrorCode } from "../../contracts/errors";
-import type { CardDefinition } from "../../content/cards/Card.type";
-import type { CreatedCardIssue } from "../../content/cards/CardCatalog";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import type { CardDefinition } from "@/shared/content/cards/Card.type";
+import type { CreatedCardIssue } from "@/shared/content/cards/CardCatalog";
 import {
   createCustomCard,
   customCardIssues,
   type CustomCardDraft,
   type CustomCardIssue,
-} from "../../content/cards/CustomCard";
+} from "@/shared/content/cards/CustomCard";
 import { matchContent } from "../content";
 import type { MatchState } from "../types";
 
@@ -42,7 +42,7 @@ export function createdCardRefusal(
 
   let definition: CardDefinition;
   try {
-    definition = createCustomCard(draft);
+    definition = createCustomCard(draft, state.rules.grid.kind);
   } catch {
     return "CARD_INVALID";
   }

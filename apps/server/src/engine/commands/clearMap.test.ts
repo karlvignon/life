@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { LifecycleEffectsDefinition } from "../../content/behaviors";
+import type { LifecycleEffectsDefinition } from "@/shared/content/behaviors";
 import {
   SACRED_TREE_CAPTURE_BEHAVIOR,
   SACRED_TREE_CAPTURE_CYCLES,
   SACRED_TREE_FIXTURE,
   SPAWN_FIXTURE,
-} from "../../content/fixtures";
-import type { MatchLayout } from "../../content/matchLayout";
-import { NEUTRAL_PLAYER_ID } from "../../content/players";
+} from "@/shared/content/fixtures";
+import type { MatchLayout } from "@/shared/content/matchLayout";
+import { NEUTRAL_PLAYER_ID } from "@/shared/content/players";
 import { addTileModifier } from "../attributes/modifiers";
 import { cellAt, dropSpore, indexOf } from "../board/board";
 import { pointsOf } from "../objectives/objectives";

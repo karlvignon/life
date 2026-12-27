@@ -1,5 +1,5 @@
-import type { PlayerId } from "@/server/src/content/players";
-import type { TeamId, TeamReference } from "@/server/src/content/teams";
+import type { PlayerId } from "@/shared/content/players";
+import type { TeamId, TeamReference } from "@/shared/content/teams";
 import {
   PlayerIdentityComponentType,
   StaminaComponentType,
@@ -7,7 +7,7 @@ import {
 } from "../../Core/Contracts/Player.contract";
 import type { EntityId } from "../../Core/ECS/EntityId";
 import type { World } from "../../Core/ECS/World";
-import type { RosterPlayerConfig } from "@/server/src/content/roster";
+import type { RosterPlayerConfig } from "@/shared/content/roster";
 import { createStamina } from "../Utilities/Stamina";
 
 /**

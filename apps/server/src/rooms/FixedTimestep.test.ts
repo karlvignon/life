@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SIMULATION_TICK_MS } from "../content/simulationSpeed";
+import { SIMULATION_TICK_MS } from "@/shared/content/simulationSpeed";
 import { FixedTimestep, MAX_CATCH_UP_TICKS } from "./FixedTimestep";
 
 describe("FixedTimestep", () => {

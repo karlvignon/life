@@ -1,25 +1,27 @@
-import type { CellBehaviorDefinition } from "../content/behaviors";
-import type { BirthShapeAssignments } from "../content/birthShapes";
-import type { CardId } from "../content/cards/Card.type";
-import type { GrowthCyclesByFamily } from "../content/growth";
+import type { CellBehaviorDefinition } from "@/shared/content/behaviors";
+import type { BirthShapeAssignments } from "@/shared/content/birthShapes";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { GrowthCyclesByFamily } from "@/shared/content/growth";
+import type { GridKind } from "@/shared/content/map/grid";
 import {
   DEFAULT_GRID_HEIGHT,
+  DEFAULT_GRID_KIND,
   DEFAULT_GRID_WIDTH,
   type MapGridConfig,
-} from "../content/mapGrid";
+} from "@/shared/content/map/mapGrid";
 import {
   createPlayerBalance,
   type PlayerBalanceConfig,
-} from "../content/playerBalance";
-import type { PlantsBalanceConfig } from "../content/plantsBalance";
+} from "@/shared/content/playerBalance";
+import type { PlantsBalanceConfig } from "@/shared/content/plantsBalance";
 import {
   createTeams,
   DEFAULT_ROSTER_SHAPE,
   type RosterShape,
   type TeamConfig,
-} from "../content/roster";
-import type { SeasonConfig } from "../content/seasons";
-import type { SimulationSpeedConfig } from "../content/simulationSpeed";
+} from "@/shared/content/roster";
+import type { SeasonConfig } from "@/shared/content/seasons";
+import type { SimulationSpeedConfig } from "@/shared/content/simulationSpeed";
 import type { CardRules } from "./cards/cards";
 import { resolveSpeedBounds, type SpeedBounds } from "./clock/clock";
 import type { VictoryRules } from "./objectives/objectives";
@@ -32,7 +34,7 @@ import { DEFAULT_WEATHER_CONFIG, type WeatherConfig } from "./weather/weather";
  */
 export interface MatchConfig {
   readonly simulation?: SimulationSpeedConfig;
-  /** Dimensions de la carte, en cases. */
+  /** Dimensions de la carte, en cases, et forme de ces cases. */
   readonly map?: MapGridConfig;
   readonly season?: SeasonConfig;
   /** Variation de la météo, graines comprises. */
@@ -66,7 +68,11 @@ export interface MatchConfig {
  */
 export interface MatchRules {
   readonly speed: SpeedBounds;
-  readonly grid: { readonly width: number; readonly height: number };
+  readonly grid: {
+    readonly kind: GridKind;
+    readonly width: number;
+    readonly height: number;
+  };
   readonly season: SeasonRules;
   readonly weather: WeatherConfig;
   readonly staminaRecoveryPerCycle: number;
@@ -95,6 +101,7 @@ export function resolveMatchRules(config: MatchConfig = {}): MatchRules {
   return {
     speed: resolveSpeedBounds(config.simulation),
     grid: {
+      kind: config.map?.gridKind ?? DEFAULT_GRID_KIND,
       width: config.map?.gridWidth ?? DEFAULT_GRID_WIDTH,
       height: config.map?.gridHeight ?? DEFAULT_GRID_HEIGHT,
     },

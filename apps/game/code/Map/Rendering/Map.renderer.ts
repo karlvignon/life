@@ -1,5 +1,10 @@
 import { Container, Graphics } from "pixi.js";
 import {
+  pathBounds,
+  splitAtHeight,
+  type MapDisplay,
+} from "../../Core/Display/MapDisplay";
+import {
   cellToChunk,
   chunkKey,
   getChunkCount,
@@ -13,11 +18,13 @@ import {
   type MapRenderSnapshot,
   type MapRenderUpdate,
 } from "../Types/Render.type";
+import { coreInset } from "./CellCore";
 import { growthInset } from "./GrowthSize";
 import { lifeGaugeHeight, spentLifeColor } from "./LifeGauge";
 
 export class MapRenderer extends Container {
-  readonly cellSize: number;
+  /** Forme et place des cases à l'écran : carrées ou hexagonales. */
+  readonly display: MapDisplay;
 
   private readonly backgroundLayer: Graphics;
   private readonly livingLayer: Container;
@@ -30,10 +37,10 @@ export class MapRenderer extends Container {
   private readonly livingCells = new Map<string, CellVisualState>();
   private readonly chunkGraphics = new Map<string, Graphics>();
 
-  constructor(cellSize: number) {
+  constructor(display: MapDisplay) {
     super();
 
-    this.cellSize = cellSize;
+    this.display = display;
     this.backgroundLayer = new Graphics();
     this.livingLayer = new Container();
     this.overlayLayer = new Container();
@@ -98,19 +105,19 @@ export class MapRenderer extends Container {
   private drawBackground(): void {
     this.backgroundLayer.clear();
 
-    const cellSize = this.cellSize;
-    const width = this.gridWidth * cellSize;
-    const height = this.gridHeight * cellSize;
-    if (width === 0 || height === 0) return;
+    const bounds = { width: this.gridWidth, height: this.gridHeight };
+    const fill = this.display.mapFill(bounds);
+    if (fill.length === 0) return;
 
-    // Un aplat et un quadrillage : le coût suit le nombre de lignes et de
-    // colonnes, pas le nombre de cases.
-    this.backgroundLayer.rect(0, 0, width, height).fill(DEAD_CELL_COLOR);
-    for (let x = 0; x <= this.gridWidth; x++) {
-      this.backgroundLayer.moveTo(x * cellSize, 0).lineTo(x * cellSize, height);
-    }
-    for (let y = 0; y <= this.gridHeight; y++) {
-      this.backgroundLayer.moveTo(0, y * cellSize).lineTo(width, y * cellSize);
+    // Un aplat puis le quadrillage : tracés une fois, quand la carte change
+    // de dimensions.
+    for (const polygon of fill) this.backgroundLayer.poly(polygon);
+    this.backgroundLayer.fill(DEAD_CELL_COLOR);
+    for (const line of this.display.gridLines(bounds)) {
+      this.backgroundLayer.moveTo(line[0]!, line[1]!);
+      for (let index = 2; index < line.length; index += 2) {
+        this.backgroundLayer.lineTo(line[index]!, line[index + 1]!);
+      }
     }
     this.backgroundLayer.stroke({ width: 1, color: DEAD_CELL_BORDER_COLOR });
   }
@@ -150,7 +157,7 @@ export class MapRenderer extends Container {
     const startY = cy * CHUNK_SIZE;
     const endX = Math.min(startX + CHUNK_SIZE, this.gridWidth);
     const endY = Math.min(startY + CHUNK_SIZE, this.gridHeight);
-    const cellSize = this.cellSize;
+    const display = this.display;
 
     for (let y = startY; y < endY; y++) {
       for (let x = startX; x < endX; x++) {
@@ -159,24 +166,28 @@ export class MapRenderer extends Container {
           continue;
         }
 
-        // Une cellule qui pousse occupe un carré centré, plus petit que sa
-        // case.
-        const inset = growthInset(cellSize, cell.growthRatio);
-        const size = cellSize - inset * 2;
-        const left = x * cellSize + inset;
-        const top = y * cellSize + inset;
-        // Jauge de vie : la couleur vive monte du bas du carré sur un fond
-        // assombri qui montre la vie perdue.
-        const gauge = lifeGaugeHeight(size, cell.lifeRatio);
-        if (gauge < size) {
-          graphic
-            .rect(left, top, size, size - gauge)
-            .fill(spentLifeColor(cell.fillColor));
-        }
-        if (gauge > 0) {
-          graphic
-            .rect(left, top + size - gauge, size, gauge)
-            .fill(cell.fillColor);
+        // Une cellule qui pousse a la forme de sa case, centrée et plus
+        // petite : chaque bord est rentré de la même marge.
+        const inset = growthInset(display.cellSize, cell.growthRatio);
+        const body = display.cellOutline(x, y, inset);
+        // Jauge de vie : la couleur vive monte du bas de la cellule sur un
+        // fond assombri qui montre la vie perdue.
+        const { y: top, height } = pathBounds(body);
+        const waterline =
+          top + height - lifeGaugeHeight(height, cell.lifeRatio);
+        fillGauge(graphic, body, waterline, cell.fillColor);
+        // Le centre d'une cellule adverse suit le même niveau de vie.
+        const core =
+          cell.coreColor === null
+            ? null
+            : coreInset(display.cellSize - inset * 2);
+        if (core !== null) {
+          fillGauge(
+            graphic,
+            display.cellOutline(x, y, inset + core),
+            waterline,
+            cell.coreColor!,
+          );
         }
       }
     }
@@ -203,4 +214,16 @@ export class MapRenderer extends Container {
     this.livingCells.clear();
     this.overlayLayer.removeChildren();
   }
+}
+
+/** Forme vive sous `waterline`, assombrie au-dessus. */
+function fillGauge(
+  graphic: Graphics,
+  shape: ReadonlyArray<number>,
+  waterline: number,
+  color: number,
+): void {
+  const { above, below } = splitAtHeight(shape, waterline);
+  if (above.length > 0) graphic.poly(above).fill(spentLifeColor(color));
+  if (below.length > 0) graphic.poly(below).fill(color);
 }

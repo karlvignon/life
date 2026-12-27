@@ -1,4 +1,4 @@
-import type { WeatherOverride } from "@/server/src/content/weather";
+import type { WeatherOverride } from "@/shared/content/weather";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import { defineFrameEvents } from "../../Core/Events/FrameEvents";
 

@@ -4,7 +4,7 @@ import {
   DISPLAY_NAME_MAX_LENGTH,
   DISPLAY_NAME_MIN_LENGTH,
   PASSWORD_MIN_LENGTH,
-} from "@/server/src/contracts/account";
+} from "@/shared/contracts/account";
 import {
   ACCOUNT_ISSUE_TEXT,
   signInIssue,

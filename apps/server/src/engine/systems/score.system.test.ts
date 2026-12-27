@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { toBehaviorInstance } from "../../content/behaviorInstances";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
 import {
   NO_INHERITANCE,
   type ScoreBehaviorDefinition,
-} from "../../content/behaviors";
+} from "@/shared/content/behaviors";
 import {
   SACRED_TREE_CAPTURE_CYCLES,
   SACRED_TREE_POINTS,
-} from "../../content/fixtures";
-import { NEUTRAL_PLAYER_ID } from "../../content/players";
-import { RED_TEAM_ID } from "../../content/roster";
-import { NEUTRAL_TEAM_ID } from "../../content/teams";
+} from "@/shared/content/fixtures";
+import { NEUTRAL_PLAYER_ID } from "@/shared/content/players";
+import { RED_TEAM_ID } from "@/shared/content/roster";
+import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
 import { removeCell } from "../board/board";
 import { pointsOf } from "../objectives/objectives";
 import {

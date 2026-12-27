@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCardHand, isCardInHand } from "./CardHand";
+import { createCardHand, isCardInHand, isOwnCard } from "./CardHand";
 
 const START = "mushroom:start";
 const CELL = "mushroom:cell";
@@ -12,6 +12,14 @@ describe("CardHand", () => {
     expect(hand.revision).toBe(0);
     // Une carte donnée deux fois n'y figure qu'une fois.
     expect(createCardHand([START, CELL, START]).cardIds).toEqual([START, CELL]);
+  });
+
+  it("starts with no card created during the game", () => {
+    const hand = createCardHand([START, CELL]);
+
+    expect(hand.ownCardIds).toEqual([]);
+    expect(isOwnCard(hand, START)).toBe(false);
+    expect(isOwnCard({ ...hand, ownCardIds: [CELL] }, CELL)).toBe(true);
   });
 
   it("does not let its card list be edited from outside", () => {

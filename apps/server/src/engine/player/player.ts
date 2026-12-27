@@ -1,8 +1,8 @@
-import type { CardId } from "../../content/cards/Card.type";
-import type { CustomCardDraft } from "../../content/cards/CustomCard";
-import { DEFAULT_MAXIMUM_STAMINA } from "../../content/playerBalance";
-import type { PlayerId } from "../../content/players";
-import type { TeamId } from "../../content/teams";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { DEFAULT_MAXIMUM_STAMINA } from "@/shared/content/playerBalance";
+import type { PlayerId } from "@/shared/content/players";
+import type { TeamId } from "@/shared/content/teams";
 
 /** Participant d'une partie : sa place dans une équipe, sa stamina, sa main. */
 export interface PlayerState {
@@ -14,6 +14,12 @@ export interface PlayerState {
   readonly maximumStamina: number;
   /** Cartes en main, sans doublon, dans l'ordre où elles y sont entrées. */
   hand: CardId[];
+  /**
+   * Celles de sa main qu'il a créées pendant cette partie : il peut les
+   * remplacer et les retirer. Les autres, avec lesquelles il est entré, sont
+   * verrouillées.
+   */
+  ownCards: CardId[];
 }
 
 /** Ce que la room sait d'un joueur qui entre dans la partie. */
@@ -60,5 +66,6 @@ export function createPlayer(
     maximumStamina,
     // Une carte donnée deux fois n'y figure qu'une fois.
     hand: [...new Set(hand)],
+    ownCards: [],
   };
 }

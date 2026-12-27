@@ -1,12 +1,17 @@
 import {
   DEFAULT_LOBBY_CONFIG,
   fixtureSetupOf,
+  gridKindOf,
   matchSettingsOf,
   resolveLobbyConfig,
   type LobbyConfig,
-} from "../../content/lobbyConfig";
-import { planMatchLayout, type MatchLayout } from "../../content/matchLayout";
-import type { PlayerId } from "../../content/players";
+} from "@/shared/content/lobbyConfig";
+import { createMapGrid } from "@/shared/content/map/mapGrid";
+import {
+  planMatchLayout,
+  type MatchLayout,
+} from "@/shared/content/matchLayout";
+import type { PlayerId } from "@/shared/content/players";
 import type { MatchConfig } from "../../engine/rules";
 
 /**
@@ -63,7 +68,10 @@ export function createLobbyPolicy({
     matchConfigFor: matchSettingsOf,
     layoutFor: (config, playerIds) =>
       planMatchLayout(fixtureSetupOf(config), {
-        grid: { width: config.gridWidth, height: config.gridHeight },
+        grid: createMapGrid(gridKindOf(config), {
+          width: config.gridWidth,
+          height: config.gridHeight,
+        }),
         playerIds,
         random,
       }),

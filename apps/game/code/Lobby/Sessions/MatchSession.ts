@@ -1,11 +1,11 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
-import type { PlayerId } from "@/server/src/content/players";
-import type { ServerEvents } from "@/server/src/contracts/events";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { PlayerId } from "@/shared/content/players";
+import type { ServerEvents } from "@/shared/contracts/events";
 import type {
   ClientMessageName,
   ClientMessages,
-} from "@/server/src/contracts/messages";
-import type { MatchSchema } from "@/server/src/schema/MatchSchema";
+} from "@/shared/contracts/messages";
+import type { MatchSchema } from "@/shared/schema/MatchSchema";
 import type {
   GameCommand,
   GameFact,
@@ -44,6 +44,11 @@ export function createMatchChanges(): MatchChanges {
 type PendingCard =
   | {
       readonly kind: "play";
+      readonly playerId: PlayerId;
+      readonly cardId: CardId;
+    }
+  | {
+      readonly kind: "discard";
       readonly playerId: PlayerId;
       readonly cardId: CardId;
     }
@@ -119,6 +124,12 @@ export class MatchSession implements GameSession {
           },
         });
         return;
+      case "cardSaved":
+        this.facts.push({
+          type: "card:saved",
+          payload: { playerId: this.playerId, ...payload },
+        });
+        return;
       case "commandRejected": {
         const asked = this.settle(payload.commandId);
         const { playerId } = asked;
@@ -131,6 +142,11 @@ export class MatchSession implements GameSession {
           this.facts.push({
             type: "card:create-rejected",
             payload: { playerId, reason: payload.code },
+          });
+        } else if (asked.kind === "discard") {
+          this.facts.push({
+            type: "card:discard-rejected",
+            payload: { playerId, cardId: asked.cardId, reason: payload.code },
           });
         }
         return;
@@ -203,13 +219,34 @@ export class MatchSession implements GameSession {
               ...(powerIds !== undefined && { powerIds: [...powerIds] }),
             }),
           ),
+          ...(command.editedCardId !== undefined && {
+            editedCardId: command.editedCardId,
+          }),
+          ...(command.save && { save: true }),
         });
+        return;
+      case "discard-card":
+        this.pending.set(commandId, {
+          kind: "discard",
+          playerId: command.playerId,
+          cardId: command.cardId,
+        });
+        this.link.send("discardCard", { commandId, cardId: command.cardId });
         return;
       case "set-rules":
         this.link.send("setCardRules", { commandId, ...command.rules });
         return;
       case "clear-map":
         this.link.send("clearMap", { commandId });
+        return;
+      case "set-waypoint":
+        this.link.send("setWaypoint", {
+          commandId,
+          position: command.position && {
+            x: command.position.x,
+            y: command.position.y,
+          },
+        });
         return;
       case "set-speed":
         // Le serveur ferme la connexion d'un message hors de sa forme.

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppFlow, type AppScreen } from "@/game/code/App/AppFlow";
 import { GameClient } from "@/game/code/App/GameClient";
 import { FakePlatform } from "@/game/code/Core/Runtime/FakePlatform";
@@ -9,6 +9,10 @@ import {
   type LobbySession,
   type ReconnectionStore,
 } from "@/game/code/Lobby/main";
+import {
+  WaypointExtractionResource,
+  WaypointsResource,
+} from "@/game/code/Map/main";
 import { appliedTick, type GameSession } from "@/game/code/Net/main";
 import {
   startTestServer,
@@ -18,30 +22,27 @@ import {
   DEFAULT_LOBBY_CONFIG,
   seatCount,
   type LobbyConfig,
-} from "@/server/src/content/lobbyConfig";
+} from "@/shared/content/lobbyConfig";
 import {
   readyToStart,
   seatIndexOf,
   type LobbyView,
-} from "@/server/src/content/lobby";
+} from "@/shared/content/lobby";
+import { SACRED_TREE_FIXTURE, SPAWN_FIXTURE } from "@/shared/content/fixtures";
+import type { CellOffset } from "@/shared/content/map/grid";
+import { cardFootprint, roomForCard } from "@/shared/content/Testing/cardRoom";
+import { lifeSequenceOf } from "@/shared/content/lives";
+import type { ErrorCode } from "@/shared/contracts/errors";
 import {
-  SACRED_TREE_FIXTURE,
-  SPAWN_FIXTURE,
-} from "@/server/src/content/fixtures";
-import type { CellOffset } from "@/server/src/content/grid";
-import {
-  cardFootprint,
-  roomForCard,
-} from "@/server/src/content/Testing/cardRoom";
-import { lifeSequenceOf } from "@/server/src/content/lives";
-import type { ErrorCode } from "@/server/src/contracts/errors";
-import {
+  createCell,
   dropSpore,
   indexOf,
+  insertCell,
   removeSpore,
 } from "@/server/src/engine/board/board";
+import { waypointOf } from "@/server/src/engine/board/waypoints";
 import type { MatchState } from "@/server/src/engine/types";
-import { CELL_ATTRIBUTE_PRECISION } from "@/server/src/schema/MatchSchema";
+import { CELL_ATTRIBUTE_PRECISION } from "@/shared/schema/MatchSchema";
 import type { CellRecord } from "@/game/code/Core/Contracts/Cell.contract";
 import type { GameCommand, GameFact } from "@/game/code/Net/main";
 import {
@@ -49,6 +50,17 @@ import {
   worldStateOf,
   type ComparableGame,
 } from "../Net/worldState";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 const SMALL = { ...DEFAULT_LOBBY_CONFIG, gridWidth: 12, gridHeight: 12 };
 const SOLO: LobbyConfig = { ...SMALL, teamCount: 1, playersPerTeam: 1 };
@@ -121,6 +133,11 @@ const withoutAttributes = (cell: CellRecord) =>
  * (`reconnection.minUptime`, 5 s), plus une marge.
  */
 const SDK_MIN_UPTIME_MS = 5_300;
+/**
+ * Rangées d'une carte de 40 de large à remplir pour que l'état d'une partie
+ * tienne dans plusieurs tampons de l'encodeur : un millier de cellules.
+ */
+const BIG_GAME_ROWS = 25;
 
 let server: TestServer | undefined;
 const cleanups: (() => unknown)[] = [];
@@ -495,6 +512,57 @@ describe("online game", () => {
     expect(worldStateOf(clients[0]!.runtime.world).spores).toHaveLength(2);
   });
 
+  it("shows a waypoint to the client of its player, and to no other", async () => {
+    const { url, matchOf } = await serve();
+    const a = track(await (await newPlayer(url)).create(DUEL));
+    const b = await joinFirst(url);
+    await launch(a);
+    const [sessionA, sessionB] = await Promise.all([started(a), started(b)]);
+    const [clientA, clientB] = [play(sessionA), play(sessionB)];
+    const [playerA] = sessionA.welcome.controlledPlayers;
+    const [playerB] = sessionB.welcome.controlledPlayers;
+    const match = () => matchOf(a.membership!.view.roomId)!;
+    const frame = () => {
+      clientA.frame(16);
+      clientB.frame(16);
+      return true;
+    };
+    const known = (client: GameClient) =>
+      Object.fromEntries(
+        client.runtime.world.resources.get(WaypointsResource).byPlayer,
+      );
+    const shown = (client: GameClient) =>
+      client.runtime.world.resources.get(WaypointExtractionResource).marker;
+    const serverWaypoint = (playerId: string) =>
+      waypointOf(match().board, playerId)?.index;
+
+    sessionA.send({
+      kind: "set-waypoint",
+      playerId: playerA!,
+      position: { x: 4, y: 7 },
+    });
+    await until(() => frame() && shown(clientA) !== null, "its waypoint");
+    expect(known(clientA)).toEqual({ [playerA!]: { x: 4, y: 7 } });
+    expect(shown(clientA)).toMatchObject({ x: 4, y: 7 });
+    expect(serverWaypoint(playerA!)).toBe(indexOf(match().board, 4, 7));
+
+    // L'autre client pose le sien : il l'apprend, pas celui du premier.
+    sessionB.send({
+      kind: "set-waypoint",
+      playerId: playerB!,
+      position: { x: 9, y: 2 },
+    });
+    await until(() => frame() && shown(clientB) !== null, "the other waypoint");
+    expect(known(clientB)).toEqual({ [playerB!]: { x: 9, y: 2 } });
+    expect(known(clientA)).toEqual({ [playerA!]: { x: 4, y: 7 } });
+
+    sessionA.send({ kind: "set-waypoint", playerId: playerA!, position: null });
+    await until(() => frame() && shown(clientA) === null, "no waypoint left");
+    expect(known(clientA)).toEqual({});
+    expect(serverWaypoint(playerA!)).toBeUndefined();
+    expect(known(clientB)).toEqual({ [playerB!]: { x: 9, y: 2 } });
+  });
+
   it("tells a client why its card was not played", async () => {
     const { url, matchOf } = await serve();
     const lobby = track(await (await newPlayer(url)).create(SOLO));
@@ -579,6 +647,80 @@ describe("online game", () => {
     expect(await shownBy(play(after), "the game where it left it")).toEqual(
       left,
     );
+  });
+
+  it("comes back into a game larger than one buffer of the encoder", async () => {
+    const { url, matchOf } = await serve();
+    const host = track(
+      await (
+        await newPlayer(url)
+      ).create({ ...DUEL, gridWidth: 40, gridHeight: 40 }),
+    );
+    const matchmaker = await newPlayer(url);
+    const directory = await matchmaker.browse();
+    cleanups.push(() => directory.leave());
+    await until(() => directory.lobbies.length > 0, "a listed lobby");
+    const { roomId } = directory.lobbies[0]!;
+    const first = track(await matchmaker.join(roomId, 1));
+    await launch(host);
+    const stayed = play(await started(host));
+    const [player] = (await started(first)).welcome.controlledPlayers;
+    const match = () => matchOf(roomId)!;
+    const { id: playerId, teamId } = match().players.get(player!)!;
+    const cellsOf = (cells: ReadonlyArray<CellRecord>) =>
+      JSON.stringify(cells.map(withoutAttributes));
+    /** Ce client montre les cellules que le serveur tient, toutes entières. */
+    const showsTheGame = (client: GameClient, what: string) =>
+      until(
+        () => (
+          client.frame(16),
+          cellsOf(worldStateOf(client.runtime.world).cells) ===
+            cellsOf(matchStateOf(match()).cells)
+        ),
+        what,
+      );
+
+    // La partie pousse rangée par rangée, comme elle le ferait en jouant :
+    // aucun patch n'est gros, mais l'état entier dépasse de loin le tampon
+    // de l'encodeur (`Encoder.BUFFER_SIZE`, 16 Ko).
+    const { board, clock } = match();
+    for (let y = 0; y < BIG_GAME_ROWS; y++) {
+      for (let x = 0; x < board.width; x++) {
+        if (board.cells.has(indexOf(board, x, y))) continue;
+        insertCell(
+          board,
+          createCell(
+            board,
+            {
+              x,
+              y,
+              essenceId: "static",
+              life: 100,
+              maximumLife: 100,
+              reproductionPoints: 10,
+              playerId,
+              teamId,
+              rotationDegrees: 0,
+              behaviors: [],
+              origin: "card",
+            },
+            clock.cycle,
+          ),
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(board.cells.size).toBeGreaterThan(BIG_GAME_ROWS * (board.width - 1));
+    await showsTheGame(stayed, "the big game where it never left");
+
+    // Qui revient reçoit l'état entier d'un coup.
+    await first.leave();
+    await until(
+      () => directory.lobbies[0]?.seats[1]?.connected === false,
+      "its seat to wait for it",
+    );
+    const back = play(await started(track(await matchmaker.join(roomId, 1))));
+    await showsTheGame(back, "the big game where it comes back");
   });
 
   it("shows the game again after a short network cut", async () => {

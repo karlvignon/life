@@ -3,10 +3,14 @@ import { Container, Graphics, Text } from "pixi.js";
 const PADDING_X = 10;
 const PADDING_Y = 5;
 const BACKGROUND_COLOR = 0x1f2937;
-const BORDER_COLOR = 0xef4444;
+const REFUSAL_BORDER = 0xef4444;
+const SUCCESS_BORDER = 0x22c55e;
 const TEXT_COLOR = 0xf9fafb;
 
-/** Bandeau qui dit au joueur pourquoi sa carte n'a pas été jouée. */
+/**
+ * Bandeau qui dit au joueur ce qu'il est advenu de sa carte : pourquoi elle
+ * n'a pas été jouée, si elle a été sauvegardée.
+ */
 export class PlayNoticeRenderer extends Container {
   private readonly background = new Graphics();
   private readonly message = new Text({
@@ -24,10 +28,17 @@ export class PlayNoticeRenderer extends Container {
     this.addChild(this.background, this.message);
   }
 
-  /** Affiche le message, ou masque le bandeau avec `null`. */
-  show(text: string | null): void {
+  private shown = "";
+
+  /**
+   * Affiche le message, ou masque le bandeau avec `null`. `success` : une
+   * bonne nouvelle, bordée de vert ; un refus sinon.
+   */
+  show(text: string | null, success = false): void {
     this.visible = text !== null;
-    if (text === null || text === this.message.text) return;
+    const shown = `${success}:${text}`;
+    if (text === null || shown === this.shown) return;
+    this.shown = shown;
     this.message.text = text;
     this.background
       .clear()
@@ -39,6 +50,6 @@ export class PlayNoticeRenderer extends Container {
         6,
       )
       .fill({ color: BACKGROUND_COLOR, alpha: 0.92 })
-      .stroke({ color: BORDER_COLOR, width: 1 });
+      .stroke({ color: success ? SUCCESS_BORDER : REFUSAL_BORDER, width: 1 });
   }
 }

@@ -6,45 +6,35 @@ const appsRoot = resolve(repositoryRoot, "apps");
 
 /**
  * Les paquets du dépôt et, pour chacun, le dossier de ses sources : les
- * features du jeu, les couches du serveur.
+ * features du jeu, les couches du serveur, et celles que le serveur et le
+ * jeu lisent tous les deux (`shared`).
  */
 const PACKAGES = {
   game: { root: "game", features: "game/code" },
   server: { root: "server", features: "server/src" },
+  shared: { root: "shared", features: "shared" },
   tests: { root: "tests", features: null },
 };
 
-/** Ce qu'un paquet a le droit d'importer. `tests` voit tout. */
+/**
+ * Ce qu'un paquet a le droit d'importer. `shared` ne lit que lui-même, le
+ * serveur et le jeu le lisent sans se lire l'un l'autre, `tests` voit tout.
+ */
 const ALLOWED_PACKAGES = {
-  server: ["server"],
-  game: ["game"],
-  tests: ["tests", "game", "server"],
+  shared: ["shared"],
+  server: ["server", "shared"],
+  game: ["game", "shared"],
+  tests: ["tests", "game", "server", "shared"],
 };
 
 /**
- * Couches du serveur (docs/ARCHITECTURE.md §3). Ce ne sont pas des features :
- * leurs frontières sont celles de `life/server-layers`.
+ * Couches de l'architecture (docs/ARCHITECTURE.md §3), par paquet : contrats,
+ * contenu et Schema sont dans `shared`, le reste dans le serveur. Ce ne sont
+ * pas des features : leurs frontières sont celles de `life/server-layers`.
  */
-const SERVER_LAYERS = [
-  "contracts",
-  "content",
-  "schema",
-  "engine",
-  "rooms",
-  "services",
-  "http",
-];
-
-/**
- * Ce que le serveur publie au jeu : ses contrats et son contenu
- * (« partageables avec le client »), et le type de son état.
- */
-const SERVER_EXPORTS = {
-  game: [
-    "server/src/contracts/",
-    "server/src/content/",
-    "server/src/schema/",
-  ],
+const PACKAGE_LAYERS = {
+  shared: ["contracts", "content", "schema"],
+  server: ["engine", "rooms", "services", "http"],
 };
 
 /**
@@ -85,11 +75,12 @@ function locate(absolute) {
       ? inApps.slice(prefix.length)
       : null;
   const layer =
-    name === "server" && inSource !== null
-      ? (SERVER_LAYERS.find((entry) => inSource.startsWith(`${entry}/`)) ??
-        null)
+    inSource !== null
+      ? ((PACKAGE_LAYERS[name] ?? []).find((entry) =>
+          inSource.startsWith(`${entry}/`),
+        ) ?? null)
       : null;
-  // Une couche du serveur n'est pas une feature.
+  // Une couche n'est pas une feature.
   const inFeatures = layer === null ? inSource : null;
   return { package: name, inApps, inFeatures, inSource, layer };
 }
@@ -173,10 +164,10 @@ const featureBoundaries = {
 };
 
 /**
- * Sens des imports entre paquets : `server` ne lit que lui-même ; `game` ne
- * lit du serveur que ce qu'il publie (`SERVER_EXPORTS`) ; `tests` lit tout.
- * Le serveur ne reçoit ainsi aucun code d'affichage, et le navigateur aucune
- * règle de jeu.
+ * Sens des imports entre paquets : `shared` ne lit que lui-même ; `server` et
+ * `game` lisent `shared`, jamais l'un l'autre ; `tests` lit tout. Le serveur
+ * ne reçoit ainsi aucun code d'affichage, et le navigateur aucune règle de
+ * jeu.
  */
 const packageBoundaries = {
   meta: {
@@ -197,7 +188,7 @@ const packageBoundaries = {
     ],
     messages: {
       cross:
-        "apps/{{from}} cannot import apps/{{to}} ('{{target}}'): the server only publishes its contracts, content and state schema.",
+        "apps/{{from}} cannot import apps/{{to}} ('{{target}}'): what the server and the game both read lives in apps/shared.",
     },
   },
   create(context) {
@@ -211,13 +202,10 @@ const packageBoundaries = {
     );
     if (exempt) return {};
 
-    const published = SERVER_EXPORTS[file.package] ?? [];
-
     return importVisitors((node) => {
       const absolute = resolveImport(context.filename, node.source?.value);
       const target = absolute && locate(absolute);
       if (!target || allowed.includes(target.package)) return;
-      if (published.some((entry) => target.inApps.startsWith(entry))) return;
       context.report({
         node,
         messageId: "cross",
@@ -232,7 +220,7 @@ const packageBoundaries = {
 };
 
 /**
- * Dépendances entre couches du serveur (docs/ARCHITECTURE.md §6) : le moteur
+ * Dépendances entre couches (docs/ARCHITECTURE.md §6) : le moteur
  * ignore Colyseus et la base, les contrats et le contenu ne dépendent de
  * rien, les services ne connaissent ni le moteur ni la room. Les tests sont
  * libres : ils comparent, montent et simulent ce qu'ils veulent.

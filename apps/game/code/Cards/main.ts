@@ -1,7 +1,5 @@
-import type {
-  CardDefinition,
-  CardId,
-} from "@/server/src/content/cards/Card.type";
+import type { CardDefinition, CardId } from "@/shared/content/cards/Card.type";
+import { CellGridResource } from "../Core/Contracts/Cell.contract";
 import { PlayerIdentityComponentType } from "../Core/Contracts/Player.contract";
 import type { GameRuntime } from "../Core/Runtime/GameRuntime";
 import { EssenceCatalogResource, PlantsBalanceResource } from "../Plants/main";
@@ -128,7 +126,7 @@ export {
 } from "./Storage/CardReplication";
 export { CARDS_SYSTEMS } from "./SystemNames";
 export type { CardCatalogOptions };
-export type { CardId } from "@/server/src/content/cards/Card.type";
+export type { CardId } from "@/shared/content/cards/Card.type";
 
 /**
  * Part cliente des cartes : la carte sélectionnée, le brouillon du créateur
@@ -137,9 +135,13 @@ export type { CardId } from "@/server/src/content/cards/Card.type";
  */
 export function registerCardsClient(runtime: GameRuntime): void {
   const catalog = runtime.world.resources.get(CardCatalogResource);
+  const grid = runtime.world.resources.get(CellGridResource).geometry;
   CardUiEvents.install(runtime.world);
   runtime
-    .addResource(CardSelectionResource, new CardSelection(catalog.families[0]))
+    .addResource(
+      CardSelectionResource,
+      new CardSelection(catalog.families[0], grid),
+    )
     .addResource(CardCreatorResource, new CardCreator())
     .addSystem(new CardSelectionInputSystem())
     .addSystem(new CardPlayInputSystem())

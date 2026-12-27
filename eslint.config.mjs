@@ -115,26 +115,23 @@ export default tseslint.config(
     },
   },
   {
-    // Lus aussi par le client (docs/ARCHITECTURE.md §3) : ni navigateur, ni
-    // processus.
-    files: [
-      "apps/server/src/contracts/**/*.ts",
-      "apps/server/src/content/**/*.ts",
-    ],
+    // Lu par le serveur et par le client (docs/ARCHITECTURE.md §13) : ni
+    // navigateur, ni processus.
+    files: ["apps/shared/**/*.ts"],
     rules: {
       "no-restricted-globals": [
         "error",
         {
           name: "window",
-          message: "Contracts and content run on the server too.",
+          message: "apps/shared runs on the server too.",
         },
         {
           name: "document",
-          message: "Contracts and content run on the server too.",
+          message: "apps/shared runs on the server too.",
         },
         {
           name: "process",
-          message: "Contracts and content run in the browser too.",
+          message: "apps/shared runs in the browser too.",
         },
       ],
     },
@@ -172,7 +169,11 @@ export default tseslint.config(
   {
     // Un seul point d'entrée pour changer un attribut de cellule : un effet.
     // C'est aussi le point d'accroche de leur réplication.
-    files: [...inFeatures("**/*.ts"), "apps/server/src/**/*.ts"],
+    files: [
+      ...inFeatures("**/*.ts"),
+      "apps/server/src/**/*.ts",
+      "apps/shared/**/*.ts",
+    ],
     ignores: [
       ...inFeatures("Attributes/**"),
       "apps/**/*.test.ts",

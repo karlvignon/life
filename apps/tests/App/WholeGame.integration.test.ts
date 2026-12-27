@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GameClient } from "@/game/code/App/GameClient";
 import { ModifierStoreResource } from "@/game/code/Attributes/main";
 import {
@@ -38,10 +38,12 @@ import {
   HoveredGridCellResource,
   MapCameraResource,
   MapDebugOverlaysResource,
+  SeedRangeExtractionResource,
   MapExtractionResource,
   MapUiEvents,
   MapViewportResource,
   TileInfoExtractionResource,
+  WaypointExtractionResource,
 } from "@/game/code/Map/main";
 import type { MapRenderUpdate } from "@/game/code/Map/Types/Render.type";
 import type { GameCommand } from "@/game/code/Net/main";
@@ -59,34 +61,57 @@ import { WeatherUiEvents } from "@/game/code/Weather/main";
 import {
   DEFAULT_FAMILY_BIRTH_SHAPE,
   layoutBirthShape,
-} from "@/server/src/content/birthShapes";
+} from "@/shared/content/birthShapes";
 import {
   CARD_DEFINITIONS,
   DEFAULT_CARD_SEED_RANGE_VALUE,
-} from "@/server/src/content/cards/Card.catalog";
-import { SELECTABLE_ESSENCE_FAMILY_IDS } from "@/server/src/content/cards/CardCatalog";
-import { CARD_COST } from "@/server/src/content/cards/CardCost";
+} from "@/shared/content/cards/Card.catalog";
+import { SELECTABLE_ESSENCE_FAMILY_IDS } from "@/shared/content/cards/CardCatalog";
+import { CARD_COST, cellCost } from "@/shared/content/cards/CardCost";
 import {
   CARD_POWERS,
   DUPLICATION_POWER,
+  EXPLOSIVE_DAMAGE,
+  POISON_DAMAGE,
   POISON_POWER,
-} from "@/server/src/content/cards/CardPower";
-import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
-import { FIXTURE_SPAWN_CARD } from "@/server/src/content/cards/Fixture/spawn.card";
-import { TURNING_MUSHROOM_CARD } from "@/server/src/content/cards/Mushroom/turning-mushroom.card";
+} from "@/shared/content/cards/CardPower";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { COLD_DAMAGE } from "@/shared/content/catalogs/builtinBehaviors";
+import {
+  FAMILY_LIFE,
+  MUSHROOM_SPROUT_2_ESSENCE_ID,
+} from "@/shared/content/essences";
+import { SPROUT_2_RUNNER } from "@/shared/content/cards/EssenceBehaviors";
+import { FIXTURE_SPAWN_CARD } from "@/shared/content/cards/Fixture/spawn.card";
+import { MUSHROOM_SPROUT_2_CARD } from "@/shared/content/cards/Mushroom/mushroom-sprout-2.card";
+import { TURNING_MUSHROOM_CARD } from "@/shared/content/cards/Mushroom/turning-mushroom.card";
 import {
   declaredSeedRange,
   seedRangeBehavior,
-} from "@/server/src/content/cards/SeedRange";
-import { NO_GROWTH_CYCLES } from "@/server/src/content/growth";
+} from "@/shared/content/cards/SeedRange";
+import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
+import { BLUE_TEAM_COLOR, RED_TEAM_COLOR } from "@/shared/content/roster";
 import {
   SIMULATION_TICK_MS,
   SIMULATION_TICK_RATE,
-} from "@/server/src/content/simulationSpeed";
+} from "@/shared/content/simulationSpeed";
+import { gridOf, indexOf } from "@/server/src/engine/board/board";
+import { waypointOf } from "@/server/src/engine/board/waypoints";
 import type { PlayerSeed } from "@/server/src/engine/player/player";
 import { computeSeasonalWeather } from "@/server/src/engine/weather/weather";
 import { LocalSession, type LocalSessionOptions } from "../LocalSession";
 import { SERVICE_COVERAGE } from "./serviceCoverage";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 const CELL_SIZE = 16;
 const GRID = { gridWidth: 20, gridHeight: 15 };
@@ -262,6 +287,23 @@ function createGame({ player, customCards, ...match }: GameSetup = {}) {
       );
       game.act();
     },
+    /** Clic droit au centre d'une case : pose, déplace ou retire le waypoint. */
+    rightClickCell(x: number, y: number): void {
+      platform.press(
+        x * CELL_SIZE + CELL_SIZE / 2,
+        y * CELL_SIZE + CELL_SIZE / 2,
+        2,
+      );
+      game.act();
+    },
+    /** Le waypoint que le client montre au joueur qui tient la souris. */
+    shownWaypoint() {
+      return world.resources.get(WaypointExtractionResource).marker;
+    },
+    /** La case du waypoint de ce joueur, d'après le serveur. */
+    serverWaypoint(playerId: string = DEFAULT_PLAYER_ID) {
+      return waypointOf(session.engine.state.board, playerId)?.index;
+    },
     hoverCell(x: number, y: number): void {
       platform.pointer = {
         x: x * CELL_SIZE + CELL_SIZE / 2,
@@ -348,7 +390,7 @@ describe("a whole game without a renderer", () => {
       teamId: "blue",
     });
     expect(game.cellCount()).toBe(1);
-    expect(game.costOf("mushroom:start")).toBe(CARD_COST.cell);
+    expect(game.costOf("mushroom:start")).toBe(cellCost("mushroom"));
     expect(game.stamina()).toBe(100 - game.costOf("mushroom:start"));
   });
 
@@ -410,8 +452,10 @@ describe("a whole game without a renderer", () => {
 
   it("rejects a card the player cannot afford, unless costs are disabled", () => {
     // Juste assez pour la carte START, pas pour la croix qui suit.
-    const game = createGame({ player: { initialStamina: 2 * CARD_COST.cell } });
-    const afterStart = 2 * CARD_COST.cell - game.costOf("tree:start");
+    const game = createGame({
+      player: { initialStamina: 2 * cellCost("tree") },
+    });
+    const afterStart = 2 * cellCost("tree") - game.costOf("tree:start");
     expect(game.costOf("tree:five-cell-cross")).toBeGreaterThan(afterStart);
     game.selectCard("tree:start");
     game.clickCell(5, 5);
@@ -649,31 +693,35 @@ describe("a whole game without a renderer", () => {
     expect(tileInfo.view).toBeNull();
   });
 
-  it("extracts debug overlays for the selected team only when enabled", () => {
+  it("always extracts the seed range of the selected team", () => {
+    const game = createGame();
+    const seedRange = game.world.resources.get(SeedRangeExtractionResource);
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    game.frame();
+    // Carré de rayon 4 autour de (5,5), moins la case occupée.
+    expect(seedRange.snapshot.freeCells).toHaveLength(9 * 9 - 1);
+
+    game.selectPlayer(THIRD_LOCAL_PLAYER_ID);
+    expect(seedRange.snapshot.freeCells).toHaveLength(0);
+  });
+
+  it("extracts the reproductibility overlay only when enabled", () => {
     const game = createGame();
     const overlays = game.world.resources.get(MapDebugOverlaysResource);
     const settings = game.world.resources.get(DevSettingsResource);
     game.selectCard("mushroom:start");
     game.clickCell(5, 5);
-    expect(overlays.seedRange).toBeNull();
     expect(overlays.reproductibility).toBeNull();
 
-    settings.seedRangeMapEnabled = true;
     settings.reproductibilityMapEnabled = true;
     game.frame();
-    // Carré de rayon 4 autour de (5,5), moins la case occupée.
-    expect(overlays.seedRange?.coveredCells).toHaveLength(9 * 9 - 1);
     expect(overlays.reproductibility?.livingCells).toEqual([
       { x: 5, y: 5, score: expect.any(Number) },
     ]);
 
-    game.selectPlayer(THIRD_LOCAL_PLAYER_ID);
-    expect(overlays.seedRange?.coveredCells).toHaveLength(0);
-
-    settings.seedRangeMapEnabled = false;
     settings.reproductibilityMapEnabled = false;
     game.frame();
-    expect(overlays.seedRange).toBeNull();
     expect(overlays.reproductibility).toBeNull();
   });
 
@@ -756,6 +804,7 @@ describe("a whole game without a renderer", () => {
   it("births the empty cell of the flora birth pattern on the next cycle", () => {
     const { birth, parents } = layoutBirthShape(
       DEFAULT_FAMILY_BIRTH_SHAPE.flora,
+      "square",
     );
     const game = createGame();
     game.selectCard("flora:start");
@@ -765,7 +814,7 @@ describe("a whole game without a renderer", () => {
     expect(game.cellCount()).toBe(1 + parents.length);
     expect(game.cellAt(9 + birth.x, 5 + birth.y)).toBeNull();
     expect(game.costOf("flora:flora-birth")).toBe(
-      parents.length * CARD_COST.cell,
+      parents.length * cellCost("flora"),
     );
     expect(game.stamina()).toBe(
       100 - game.costOf("flora:start") - game.costOf("flora:flora-birth"),
@@ -778,7 +827,7 @@ describe("a whole game without a renderer", () => {
   });
 
   it("starts a game with the birth shapes given at launch", () => {
-    const { birth, parents } = layoutBirthShape("cross");
+    const { birth, parents } = layoutBirthShape("cross", "square");
     const game = createGame({ gameData: { birthShapes: { flora: "cross" } } });
     game.selectCard("flora:start");
     game.clickCell(8, 6);
@@ -794,7 +843,7 @@ describe("a whole game without a renderer", () => {
 
   it("plays the birth card and applies the birth rule of the launch shape", () => {
     for (const shapeId of ["cross", "diagonal"] as const) {
-      const { birth, parents } = layoutBirthShape(shapeId);
+      const { birth, parents } = layoutBirthShape(shapeId, "square");
       const game = createGame({
         gameData: { birthShapes: { flora: shapeId } },
       });
@@ -818,7 +867,7 @@ describe("a whole game without a renderer", () => {
 
   it("lets a pattern of another shape give birth to nothing", () => {
     // Sous « cross », la diagonale posée case par case ne fait rien naître.
-    const diagonal = layoutBirthShape("diagonal");
+    const diagonal = layoutBirthShape("diagonal", "square");
     const game = createGame({ gameData: { birthShapes: { flora: "cross" } } });
     game.selectCard("flora:start");
     game.clickCell(8, 6);
@@ -861,7 +910,7 @@ describe("a whole game without a renderer", () => {
         },
       ],
     });
-    const cost = 3 * CARD_COST.cell + CARD_COST.assignedEssence;
+    const cost = 3 * cellCost("mushroom") + CARD_COST.assignedEssence;
     expect(game.costOf("custom:sprout-line")).toBe(cost);
 
     game.selectCard("mushroom:start");
@@ -934,7 +983,11 @@ describe("a whole game without a renderer", () => {
     const game = createGame(MIXED_CARD_GAME);
     // Les essences de famille sont gratuites, quelle que soit la famille.
     const cost =
-      4 * CARD_COST.cell + CARD_COST.assignedEssence + CARD_COST.power;
+      2 * cellCost("mushroom") +
+      cellCost("flora") +
+      cellCost("tree") +
+      CARD_COST.assignedEssence +
+      CARD_COST.power;
     expect(game.costOf("custom:mixed")).toBe(cost);
     expect(game.cardInHand("custom:mixed")).toMatchObject({
       // La carte prend la famille de sa première cellule.
@@ -1032,16 +1085,11 @@ describe("a whole game without a renderer", () => {
     }
   });
 
-  it("deals each player a birth pattern card per family, the toxic bloom and the spore trail, not the spawn card", () => {
+  it("deals each player the cards marked for the starting hand, not the spawn card", () => {
     const game = createGame({ initialHand: undefined });
 
-    expect(STARTING_HAND).toEqual([
-      "mushroom:mushroom-birth",
-      "flora:flora-birth",
-      "flora:toxic-bloom",
-      "flora:spore-trail",
-      "tree:tree-birth",
-    ]);
+    expect(STARTING_HAND).toContain("tree:tree-birth");
+    expect(STARTING_HAND).not.toContain("fixture:spawn");
     for (const playerId of [DEFAULT_PLAYER_ID, THIRD_LOCAL_PLAYER_ID]) {
       expect(game.hand(playerId).cardIds).toEqual(STARTING_HAND);
     }
@@ -1058,7 +1106,7 @@ describe("a whole game without a renderer", () => {
   it("uses up the spawn card once placed, and opens the map to the other cards", () => {
     const game = createGame({ initialHand: OPENING_HAND });
     const spawnCost = game.costOf("fixture:spawn");
-    expect(spawnCost).toBe(CARD_COST.cell);
+    expect(spawnCost).toBe(cellCost("fixture"));
 
     // Sans portée préalable : la cellule tombe au centre de la grille 3×3.
     game.selectCard("fixture:spawn");
@@ -1078,7 +1126,10 @@ describe("a whole game without a renderer", () => {
     expect(game.selectedCardId()).toBeNull();
 
     // Les autres cartes se posent dans la portée ouverte, et restent en main.
-    const { parents } = layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.mushroom);
+    const { parents } = layoutBirthShape(
+      DEFAULT_FAMILY_BIRTH_SHAPE.mushroom,
+      "square",
+    );
     game.selectCard("mushroom:mushroom-birth");
     game.clickCell(7, 5);
     expect(game.cellCount()).toBe(1 + parents.length);
@@ -1183,7 +1234,7 @@ describe("a whole game without a renderer", () => {
     emit("card-creator:cell", { x: 3, y: 3 });
     emit("card-creator:cell", { x: 3, y: 3 });
     game.frame();
-    const cost = 3 * CARD_COST.cell + CARD_COST.assignedEssence;
+    const cost = 3 * cellCost("mushroom") + CARD_COST.assignedEssence;
     expect(creator.cost).toBe(cost);
 
     emit("card-creator:validate", undefined);
@@ -1218,7 +1269,7 @@ describe("a whole game without a renderer", () => {
     game.act();
     expect(game.cardInHand("custom:2")).toMatchObject({
       familyId: "tree",
-      staminaCost: CARD_COST.cell,
+      staminaCost: cellCost("tree"),
     });
   });
 
@@ -1250,7 +1301,7 @@ describe("a whole game without a renderer", () => {
       { x: 3, y: 0, familyId: "flora", powerIds: [POISON_POWER.id] },
     ]);
     // Le pouvoir est payé une fois, pour deux cellules qui le portent.
-    const cost = 4 * CARD_COST.cell + CARD_COST.power;
+    const cost = cellCost("mushroom") + 3 * cellCost("flora") + CARD_COST.power;
     expect(creator.cost).toBe(cost);
 
     step("card-creator:validate", undefined);
@@ -1271,7 +1322,7 @@ describe("a whole game without a renderer", () => {
     expect(game.behaviorIdsAt(8, 6)).toContain(poisonId);
     expect(game.behaviorIdsAt(9, 6)).toContain(poisonId);
 
-    // Le poison de la cellule agit : 10 dégâts par cycle sur ses voisines.
+    // Le poison de la cellule agit à chaque cycle sur ses voisines.
     const life = (x: number, y: number) =>
       game.world.requireComponent(
         game.world.resources
@@ -1281,7 +1332,96 @@ describe("a whole game without a renderer", () => {
       ).life;
     const before = life(7, 6);
     game.advanceCycles(1);
-    expect(life(7, 6)).toBe(before - 10);
+    expect(life(7, 6)).toBe(before - POISON_DAMAGE);
+  });
+
+  it("edits a card of the hand: a copy of one the player came with, in place of one created in this game", () => {
+    const game = createGame({
+      initialHand: ["mushroom:start", "flora:toxic-bloom"],
+    });
+    const creator = game.world.resources.get(CardCreatorResource);
+    const emit = game.events.emit.bind(game.events);
+
+    // Une carte qui n'est pas en main ne s'ouvre pas.
+    emit("card-creator:edit", { cardId: "tree:cell" });
+    game.frame();
+    expect(creator.isOpen).toBe(false);
+
+    // Carte avec laquelle le joueur est entré : le créateur part de son
+    // dessin, et la validation en fait une copie.
+    emit("card-creator:edit", { cardId: "flora:toxic-bloom" });
+    game.frame();
+    expect(creator.editedCard).toMatchObject({
+      cardId: "flora:toxic-bloom",
+      label: "ToxicBloom",
+      replaceable: false,
+    });
+    expect(creator.selectedFamilyId).toBe("flora");
+    expect(creator.cost).toBe(game.costOf("flora:toxic-bloom"));
+    emit("card-creator:cell", { x: 0, y: 0 });
+    emit("card-creator:validate", undefined);
+    game.act();
+    expect(game.hand().cardIds).toEqual([
+      "mushroom:start",
+      "flora:toxic-bloom",
+      "custom:1",
+    ]);
+    expect(game.hand().ownCardIds).toEqual(["custom:1"]);
+    expect(game.costOf("custom:1")).toBe(
+      game.costOf("flora:toxic-bloom") + cellCost("flora"),
+    );
+
+    // Une autre carte, pour voir que la suivante reprend bien sa place.
+    emit("card-creator:open", undefined);
+    emit("card-creator:family", { familyId: "tree" });
+    emit("card-creator:cell", { x: 0, y: 0 });
+    emit("card-creator:validate", undefined);
+    game.act();
+
+    // Carte créée pendant la partie : la nouvelle la remplace, à sa place
+    // et sous son nom.
+    emit("card-creator:edit", { cardId: "custom:1" });
+    game.frame();
+    expect(creator.editedCard).toMatchObject({ replaceable: true });
+    emit("card-creator:cell", { x: 0, y: 0 });
+    emit("card-creator:validate", undefined);
+    game.act();
+    expect(game.hand().cardIds).toEqual([
+      "mushroom:start",
+      "flora:toxic-bloom",
+      "custom:3",
+      "custom:2",
+    ]);
+    expect(game.hand().ownCardIds).toEqual(["custom:2", "custom:3"]);
+    expect(game.cardInHand("custom:3")).toMatchObject({
+      label: "Custom 1",
+      staminaCost: game.costOf("flora:toxic-bloom"),
+    });
+  });
+
+  it("discards a card created in this game, and none the player came with", () => {
+    const game = createGame({ initialHand: ["mushroom:start"] });
+    const emit = game.events.emit.bind(game.events);
+    emit("card-creator:open", undefined);
+    emit("card-creator:family", { familyId: "tree" });
+    emit("card-creator:cell", { x: 0, y: 0 });
+    emit("card-creator:validate", undefined);
+    game.act();
+    game.selectCard("custom:1");
+
+    emit("card:discard", { cardId: "mushroom:start" });
+    game.act();
+    expect(game.hand().cardIds).toEqual(["mushroom:start", "custom:1"]);
+
+    emit("card:discard", { cardId: "custom:1" });
+    game.act();
+    expect(game.hand().cardIds).toEqual(["mushroom:start"]);
+    expect(game.hand().ownCardIds).toEqual([]);
+    // La carte retirée n'est plus celle que le joueur s'apprête à poser.
+    game.frame();
+    expect(
+      game.world.resources.get(CardSelectionResource).getSelectedCardId(),
+    ).toBeNull();
   });
 
   it("creates nothing while the card is incomplete, cancelled or never opened", () => {
@@ -1312,7 +1452,7 @@ describe("a whole game without a renderer", () => {
     emit("card-creator:family", { familyId: "mushroom" });
     game.frame();
     emit("card-creator:essence", { essenceId: "flora" });
-    emit("card-creator:essence", { essenceId: "turning-mushroom" });
+    emit("card-creator:essence", { essenceId: "sacred-tree" });
     game.frame();
     expect(creator.selectedEssenceId).toBeNull();
     // Un pouvoir inconnu, ou réservé à une autre famille, est refusé aussi.
@@ -1333,7 +1473,10 @@ describe("a whole game without a renderer", () => {
   });
 
   it("lets a family reproduce only once its cells are grown", () => {
-    const { birth } = layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.flora);
+    const { birth } = layoutBirthShape(
+      DEFAULT_FAMILY_BIRTH_SHAPE.flora,
+      "square",
+    );
     const game = createGame({ gameData: { growthCycles: { flora: 2 } } });
     placeSpawn(game);
     game.selectCard("flora:flora-birth");
@@ -1432,10 +1575,11 @@ describe("a whole game without a renderer", () => {
     const lifeAt = (x: number, y: number) =>
       componentAt(game, x, y, VitalityComponentType).life;
     const full = lifeAt(5, 5);
+    const flora = lifeAt(7, 5);
 
     // Le poison frappe ses deux voisines ; la Fixture annule tous ses dégâts.
     game.advanceCycles(3);
-    expect(lifeAt(7, 5)).toBe(full - 30);
+    expect(lifeAt(7, 5)).toBe(flora - 3 * POISON_DAMAGE);
     expect(lifeAt(5, 5)).toBe(full);
   });
 
@@ -1482,11 +1626,11 @@ describe("a whole game without a renderer", () => {
     game.advanceCycles(1);
     expect(lifeOfNeighbor()).toBe(full);
 
-    // Adulte au cycle 2, il retire 10 points de vie par cycle.
+    // Adulte au cycle 2, il frappe à chaque cycle.
     game.advanceCycles(1);
-    expect(lifeOfNeighbor()).toBe(full - 10);
+    expect(lifeOfNeighbor()).toBe(full - POISON_DAMAGE);
     game.advanceCycles(1);
-    expect(lifeOfNeighbor()).toBe(full - 20);
+    expect(lifeOfNeighbor()).toBe(full - 2 * POISON_DAMAGE);
   });
 
   it("gives no death effect to a cell that dies while growing", () => {
@@ -1510,10 +1654,10 @@ describe("a whole game without a renderer", () => {
       game.clickCell(9, 5);
       game.advanceCycles(explosiveAge);
 
-      // Le prochain coup de poison (10 dégâts) l'achève : sa vie est forcée
+      // Le prochain coup de poison l'achève : sa vie est forcée
       // dans le moteur, le client la découvre avec sa mort.
       const { board } = game.session.engine.state;
-      board.cells.get(5 * board.width + 8)!.life = 10;
+      board.cells.get(5 * board.width + 8)!.life = POISON_DAMAGE;
       game.advanceCycles(1);
       expect(game.cellAt(8, 5)).toBeNull();
       return game;
@@ -1526,10 +1670,14 @@ describe("a whole game without a renderer", () => {
     const witness = componentAt(young, 9, 5, VitalityComponentType);
     expect(witness.life).toBe(witness.maximumLife);
 
-    // Morte adulte : l'explosion emporte ses deux voisines.
+    // Morte adulte : l'explosion frappe ses deux voisines.
     const adult = killExplosive(GROWTH);
-    expect(adult.cellAt(7, 5)).toBeNull();
-    expect(adult.cellAt(9, 5)).toBeNull();
+    const left = FAMILY_LIFE.flora! - EXPLOSIVE_DAMAGE;
+    for (const x of [7, 9]) {
+      if (left <= 0) expect(adult.cellAt(x, 5)).toBeNull();
+      else
+        expect(componentAt(adult, x, 5, VitalityComponentType).life).toBe(left);
+    }
   });
 
   it("holds the birth effect of a cell until it is grown, then applies it once", () => {
@@ -1649,11 +1797,21 @@ describe("a whole game without a renderer", () => {
     game.advanceCycles(9);
     expect(extraction.pendingUpdate).toBeNull();
 
-    // Au cycle 10, le froid (< 25 °C) retire 10 points de vie au champignon.
+    // Au cycle 10, le froid (< 25 °C) blesse le champignon.
     game.advanceCycles(1);
     expect(extraction.pendingUpdate).toMatchObject({
       kind: "delta",
-      delta: { changedCells: [{ x: 5, y: 5, alive: true, lifeRatio: 0.9 }] },
+      delta: {
+        changedCells: [
+          {
+            x: 5,
+            y: 5,
+            alive: true,
+            lifeRatio:
+              (FAMILY_LIFE.mushroom! - COLD_DAMAGE) / FAMILY_LIFE.mushroom!,
+          },
+        ],
+      },
     });
   });
 
@@ -1666,7 +1824,10 @@ describe("a whole game without a renderer", () => {
     game.clickCell(9, 6);
     extraction.pendingUpdate = null;
 
-    // Le poison retire 10 points de vie par cycle aux 8 cases voisines.
+    // Le poison frappe à chaque cycle les 8 cases voisines.
+    const life = FAMILY_LIFE.flora!;
+    const cyclesToDie = Math.ceil(life / POISON_DAMAGE);
+    expect(cyclesToDie).toBeGreaterThan(3);
     game.advanceCycles(2);
     const update = extraction.pendingUpdate as MapRenderUpdate | null;
     expect(update?.kind).toBe("delta");
@@ -1674,20 +1835,30 @@ describe("a whole game without a renderer", () => {
       update?.kind === "delta"
         ? update.delta.changedCells.find(({ x, y }) => x === 8 && y === 6)
         : undefined;
-    expect(start).toMatchObject({ alive: true, lifeRatio: 0.8 });
+    expect(start).toMatchObject({
+      alive: true,
+      lifeRatio: (life - 2 * POISON_DAMAGE) / life,
+    });
 
     extraction.pendingUpdate = null;
     game.advanceCycles(1);
     expect(extraction.pendingUpdate).toMatchObject({
       kind: "delta",
       delta: {
-        changedCells: [{ x: 8, y: 6, alive: true, lifeRatio: 0.7 }],
+        changedCells: [
+          {
+            x: 8,
+            y: 6,
+            alive: true,
+            lifeRatio: (life - 3 * POISON_DAMAGE) / life,
+          },
+        ],
       },
     });
 
     // À 0 point de vie, la case est extraite comme morte.
     extraction.pendingUpdate = null;
-    game.advanceCycles(7);
+    game.advanceCycles(cyclesToDie - 3);
     expect(game.cellAt(8, 6)).toBeNull();
     const last = extraction.pendingUpdate as MapRenderUpdate | null;
     expect(
@@ -1695,6 +1866,116 @@ describe("a whole game without a renderer", () => {
         ? last.delta.changedCells.find(({ x, y }) => x === 8 && y === 6)
         : undefined,
     ).toMatchObject({ alive: false, lifeRatio: 0 });
+  });
+
+  it("places the waypoint of the player on a right click, moves it, and removes it on a second one", () => {
+    const game = createGame();
+    const { board } = game.session.engine.state;
+    expect(game.shownWaypoint()).toBeNull();
+
+    game.rightClickCell(7, 4);
+    expect(game.serverWaypoint()).toBe(indexOf(board, 7, 4));
+    expect(game.shownWaypoint()).toEqual({
+      x: 7,
+      y: 4,
+      color: BLUE_TEAM_COLOR,
+    });
+
+    game.rightClickCell(12, 9);
+    expect(game.serverWaypoint()).toBe(indexOf(board, 12, 9));
+    expect(game.shownWaypoint()).toMatchObject({ x: 12, y: 9 });
+
+    // Sur la case où il est déjà : il est retiré.
+    game.rightClickCell(12, 9);
+    expect(game.serverWaypoint()).toBeUndefined();
+    expect(game.shownWaypoint()).toBeNull();
+  });
+
+  it("places a waypoint with no card in hand, on a tile that is taken, without playing anything", () => {
+    const game = createGame();
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    const cells = game.cellCount();
+    const stamina = game.stamina();
+
+    // La carte est encore choisie : le clic droit ne la joue pas.
+    game.rightClickCell(5, 5);
+    game.rightClickCell(9, 9);
+
+    expect(game.shownWaypoint()).toMatchObject({ x: 9, y: 9 });
+    expect(game.cellCount()).toBe(cells);
+    expect(game.stamina()).toBe(stamina);
+  });
+
+  it("keeps a waypoint per player, and shows only the one of the player holding the mouse", () => {
+    const game = createGame();
+    const { board } = game.session.engine.state;
+    game.rightClickCell(3, 3);
+
+    game.selectPlayer(THIRD_LOCAL_PLAYER_ID);
+    expect(game.shownWaypoint()).toBeNull();
+    game.rightClickCell(15, 10);
+    expect(game.shownWaypoint()).toEqual({
+      x: 15,
+      y: 10,
+      color: RED_TEAM_COLOR,
+    });
+    expect(game.serverWaypoint(THIRD_LOCAL_PLAYER_ID)).toBe(
+      indexOf(board, 15, 10),
+    );
+    // Celui du premier joueur n'a pas bougé.
+    expect(game.serverWaypoint()).toBe(indexOf(board, 3, 3));
+
+    game.selectPlayer(DEFAULT_PLAYER_ID);
+    expect(game.shownWaypoint()).toMatchObject({ x: 3, y: 3 });
+  });
+
+  it("ignores a right click off the map", () => {
+    const game = createGame();
+    game.platform.press(-5, -5, 2);
+    game.act();
+    expect(game.serverWaypoint()).toBeUndefined();
+    expect(game.shownWaypoint()).toBeNull();
+  });
+
+  it("runs a Sprout 2 toward the waypoint of its player, and tells its head from its trail", () => {
+    const required = SPROUT_2_RUNNER.bufferCycles;
+    const game = createGame();
+    const grid = gridOf(game.session.engine.state.board);
+    const tileInfo = game.world.resources.get(TileInfoExtractionResource);
+    const runnerAt = ({ x, y }: { x: number; y: number }) => {
+      game.hoverCell(x, y);
+      return tileInfo.view?.cell?.runner;
+    };
+    game.selectCard("mushroom:start");
+    game.clickCell(2, 2);
+    game.selectCard(MUSHROOM_SPROUT_2_CARD.id);
+    game.clickCell(5, 2);
+    const start = { x: 5, y: 2 };
+    const target = { x: 9, y: 4 };
+    const path = grid.findStraightPath(start, target);
+
+    // Sans waypoint, la tête est prête et attend.
+    game.advanceCycles(required);
+    expect(game.cellCount()).toBe(2);
+    expect(runnerAt(start)).toEqual({ waited: required, required });
+
+    game.rightClickCell(target.x, target.y);
+    for (let born = 1; born < path.length; born++) {
+      game.advanceCycles(1);
+      const head = path[born]!;
+      expect(game.cellAt(head.x, head.y)).toMatchObject({
+        essenceId: MUSHROOM_SPROUT_2_ESSENCE_ID,
+      });
+      // La née vient d'arriver : elle n'a rien attendu, et celle d'avant
+      // n'est plus une tête.
+      expect(runnerAt(head)).toEqual({ waited: 0, required });
+      expect(runnerAt(path[born - 1]!)).toBeNull();
+
+      game.advanceCycles(required - 1);
+      expect(runnerAt(head)).toEqual({ waited: required - 1, required });
+      expect(game.cellCount()).toBe(2 + born);
+    }
   });
 
   it("releases every platform listener on destroy", () => {

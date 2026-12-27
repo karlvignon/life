@@ -5,8 +5,11 @@ import { DebugOverlayExtractionSystem } from "./Systems/DebugOverlayExtraction.s
 import { GridLayoutSystem } from "./Systems/GridLayout.system";
 import { HoverInputSystem } from "./Systems/HoverInput.system";
 import { MapExtractionSystem } from "./Systems/MapExtraction.system";
+import { SeedRangeExtractionSystem } from "./Systems/SeedRangeExtraction.system";
 import { SporesExtractionSystem } from "./Systems/SporesExtraction.system";
 import { TileInfoExtractionSystem } from "./Systems/TileInfoExtraction.system";
+import { WaypointExtractionSystem } from "./Systems/WaypointExtraction.system";
+import { WaypointInputSystem } from "./Systems/WaypointInput.system";
 import { DEFAULT_CELL_SIZE, type MapConfig } from "./Types/Map.type";
 
 /**
@@ -25,8 +28,11 @@ export function registerMapExtraction(
     .addSystem(new CameraInputSystem())
     .addSystem(new GridLayoutSystem())
     .addSystem(new HoverInputSystem())
+    .addSystem(new WaypointInputSystem())
     .addSystem(new MapExtractionSystem())
+    .addSystem(new SeedRangeExtractionSystem())
     .addSystem(new SporesExtractionSystem())
+    .addSystem(new WaypointExtractionSystem())
     .addSystem(new TileInfoExtractionSystem())
     .addSystem(new DebugOverlayExtractionSystem());
 }
@@ -36,6 +42,7 @@ export {
   installMapState,
 } from "./Resources/installMapResources";
 export { MapExtractionResource } from "./Resources/MapExtraction.resource";
+export { SeedRangeExtractionResource } from "./Resources/SeedRangeExtraction.resource";
 export { MapDebugOverlaysResource } from "./Resources/MapDebugOverlays.resource";
 export { HoveredGridCellResource } from "./Resources/HoveredGridCell.resource";
 export { TileInfoExtractionResource } from "./Resources/TileInfoExtraction.resource";
@@ -51,6 +58,13 @@ export {
   type Spores,
 } from "./Resources/Spores.resource";
 export type { SporeChanges, SporeRecord } from "./Types/Spore.type";
+export { applyWaypoints } from "./Storage/WaypointReplication";
+export {
+  WaypointExtractionResource,
+  WaypointsResource,
+  type Waypoints,
+} from "./Resources/Waypoints.resource";
+export type { WaypointReplica } from "./Types/Waypoint.type";
 export {
   MapFacts,
   MapUiEvents,
@@ -61,5 +75,5 @@ export {
   DEFAULT_GRID_HEIGHT,
   DEFAULT_GRID_WIDTH,
   type MapGridConfig,
-} from "@/server/src/content/mapGrid";
+} from "@/shared/content/map/mapGrid";
 export { MAP_SYSTEMS } from "./SystemNames";

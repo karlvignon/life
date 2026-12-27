@@ -1,12 +1,13 @@
-import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
-import type { PlayerId } from "@/server/src/content/players";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import type { PlayerId } from "@/shared/content/players";
 import type { GameRulesConfig } from "../../App/main";
-import type { WeatherOverride } from "@/server/src/content/weather";
+import type { WeatherOverride } from "@/shared/content/weather";
 import type { ModifierChanges } from "../../Attributes/main";
 import type { CardCommand, CardFactMap, CardsReplica } from "../../Cards/main";
 import type { CellChanges } from "../../Core/Contracts/Cell.contract";
 import type { SimulationClockState } from "../../Core/main";
-import type { SporeChanges } from "../../Map/main";
+import type { CellOffset } from "@/shared/content/map/grid";
+import type { SporeChanges, WaypointReplica } from "../../Map/main";
 import type { ObjectivesReplica } from "../../Objectives/main";
 import type { PlayerReplica } from "../../Player/main";
 import type { WeatherReplica } from "../../Weather/main";
@@ -25,6 +26,12 @@ import type { WeatherReplica } from "../../Weather/main";
 export type GameCommand =
   | CardCommand
   | { readonly kind: "clear-map" }
+  | {
+      readonly kind: "set-waypoint";
+      readonly playerId: PlayerId;
+      /** `null` retire le waypoint. */
+      readonly position: Readonly<CellOffset> | null;
+    }
   | { readonly kind: "set-speed"; readonly stepsPerSecond: number }
   | {
       readonly kind: "weather-override";
@@ -44,7 +51,7 @@ export type GameFact =
 
 /**
  * Petit état de la partie, envoyé en entier : horloge, joueurs, mains,
- * règles, météo, objectifs. Sur le réseau, c'est lui que porte le Schema
+ * règles, météo, objectifs, waypoints. Sur le réseau, c'est lui que porte le Schema
  * Colyseus.
  */
 export interface SessionState {
@@ -54,6 +61,8 @@ export interface SessionState {
   readonly objectives: ObjectivesReplica;
   readonly cards: CardsReplica;
   readonly weather: WeatherReplica;
+  /** Waypoints que ce client a le droit de connaître : celui de son joueur. */
+  readonly waypoints: ReadonlyArray<WaypointReplica>;
 }
 
 /**

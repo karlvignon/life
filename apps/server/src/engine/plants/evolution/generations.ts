@@ -1,20 +1,17 @@
-import { birthShapeBehaviorId } from "../../../content/birthShapes";
+import { birthShapeBehaviorId } from "@/shared/content/birthShapes";
 import {
-  forEachMooreNeighborIndex,
-  isInBounds,
-  packIndex,
-  rotateOffset,
-  unpackIndex,
+  oppositeOffset,
   type CellIndex,
-  type GridBounds,
-} from "../../../content/grid";
-import type { BehaviorCatalog } from "../../../content/catalogs/BehaviorCatalog";
-import type { EssenceCatalog } from "../../../content/catalogs/EssenceCatalog";
+  type MapGrid,
+} from "@/shared/content/map/grid";
+import type { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
+import type { EssenceCatalog } from "@/shared/content/catalogs/EssenceCatalog";
 import type {
   BehaviorDefinition,
   LifeLikeBehaviorDefinition,
   PatternBirthBehaviorDefinition,
-} from "../../../content/behaviors";
+} from "@/shared/content/behaviors";
+import type { PlayerId } from "@/shared/content/players";
 import {
   DEFAULT_EVOLUTION_RULES,
   type EssenceGeneration,
@@ -22,8 +19,10 @@ import {
   type EvolutionCellSnapshot,
   type EvolutionRules,
   type EvolutionSnapshot,
+  type EvolutionWaypoint,
 } from "./types";
 import { nextSequenceOffset } from "./relativeSequence";
+import { proposeRunnerBirth } from "./waypointRun";
 
 /**
  * Première étape du pas : ce que chaque essence propose (naissances, morts),
@@ -77,12 +76,14 @@ export function computeEvolutionGenerations(
         );
         if (!definition) continue;
         const proposal = evaluateEvolutionBehavior(definition, {
-          bounds: snapshot.bounds,
+          grid: snapshot.grid,
           occupied,
           familyIndices,
           sourceIndices,
           sources,
           behaviors,
+          cycle: snapshot.cycle,
+          waypoints: snapshot.waypoints,
         });
         for (const death of proposal.deaths) survivors.delete(death);
         for (const birth of proposal.births) {
@@ -118,13 +119,15 @@ function resolveFamilyBirth(
 }
 
 interface EvaluationInput {
-  readonly bounds: GridBounds;
+  readonly grid: MapGrid;
   readonly occupied: ReadonlySet<CellIndex>;
   readonly familyIndices: ReadonlySet<CellIndex>;
   readonly sourceIndices: ReadonlySet<CellIndex>;
   readonly sources: ReadonlyArray<EvolutionCellSnapshot>;
   /** Catalogue où lire la configuration des comportements des cellules. */
   readonly behaviors: BehaviorCatalog;
+  readonly cycle: number;
+  readonly waypoints: ReadonlyMap<PlayerId, Readonly<EvolutionWaypoint>>;
 }
 
 interface EvolutionProposal {
@@ -143,6 +146,8 @@ export function evaluateEvolutionBehavior(
       return evaluatePatternBirth(definition, input);
     case "evolution.relative-sequence":
       return evaluateRelativeSequence(input);
+    case "evolution.waypoint-run":
+      return evaluateWaypointRun(input);
     default:
       return { births: [], deaths: [] };
   }
@@ -155,7 +160,7 @@ function evaluateLifeLike(
   const candidates = new Set<CellIndex>();
   for (const index of input.familyIndices) {
     candidates.add(index);
-    forEachMooreNeighborIndex(index, input.bounds, (neighbor) =>
+    input.grid.forEachNeighborIndex(index, (neighbor) =>
       candidates.add(neighbor),
     );
   }
@@ -163,7 +168,7 @@ function evaluateLifeLike(
   const deaths: CellIndex[] = [];
   for (const index of [...candidates].sort((a, b) => a - b)) {
     const parents: CellIndex[] = [];
-    forEachMooreNeighborIndex(index, input.bounds, (neighbor) => {
+    input.grid.forEachNeighborIndex(index, (neighbor) => {
       if (input.familyIndices.has(neighbor)) parents.push(neighbor);
     });
     if (input.familyIndices.has(index)) {
@@ -190,16 +195,19 @@ function evaluatePatternBirth(
   const rotations = new Map(
     input.sources.map((cell) => [cell.index, cell.rotationDegrees]),
   );
+  const { grid } = input;
   const candidates = new Map<CellIndex, Set<number>>();
   for (const parentIndex of [...parentPool].sort((a, b) => a - b)) {
-    const parent = unpackIndex(parentIndex, input.bounds.width);
+    const parent = grid.positionOf(parentIndex);
     const rotation = rotations.get(parentIndex) ?? 0;
     for (const offset of definition.offsets) {
-      const rotated = rotateOffset(offset, rotation);
-      const x = parent.x - rotated.x;
-      const y = parent.y - rotated.y;
-      if (!isInBounds(x, y, input.bounds)) continue;
-      const index = packIndex(x, y, input.bounds.width);
+      // La case à naître est celle d'où ce décalage mène au parent.
+      const { x, y } = grid.translate(
+        parent,
+        oppositeOffset(grid.rotateOffset(offset, rotation)),
+      );
+      if (!grid.contains(x, y)) continue;
+      const index = grid.indexOf(x, y);
       const values = candidates.get(index) ?? new Set<number>();
       values.add(rotation);
       candidates.set(index, values);
@@ -210,16 +218,15 @@ function evaluatePatternBirth(
     ([a], [b]) => a - b,
   )) {
     if (input.occupied.has(index)) continue;
-    const center = unpackIndex(index, input.bounds.width);
+    const center = grid.positionOf(index);
     for (const rotation of candidateRotations) {
       const parents: CellIndex[] = [];
       const complete = definition.offsets.every((offset) => {
-        const rotated = rotateOffset(offset, rotation);
-        const parentIndex = packIndex(
-          center.x + rotated.x,
-          center.y + rotated.y,
-          input.bounds.width,
+        const parent = grid.translate(
+          center,
+          grid.rotateOffset(offset, rotation),
         );
+        const parentIndex = grid.indexOf(parent.x, parent.y);
         parents.push(parentIndex);
         return (
           parentPool.has(parentIndex) &&
@@ -244,12 +251,13 @@ function evaluateRelativeSequence(input: EvaluationInput): EvolutionProposal {
   for (const source of input.sources) {
     const offset = nextSequenceOffset(source.behaviors, input.behaviors);
     if (!offset) continue;
-    const rotated = rotateOffset(offset, source.rotationDegrees);
-    const parent = unpackIndex(source.index, input.bounds.width);
-    const x = parent.x + rotated.x;
-    const y = parent.y + rotated.y;
-    if (!isInBounds(x, y, input.bounds)) continue;
-    const index = packIndex(x, y, input.bounds.width);
+    const { grid } = input;
+    const { x, y } = grid.translate(
+      grid.positionOf(source.index),
+      grid.rotateOffset(offset, source.rotationDegrees),
+    );
+    if (!grid.contains(x, y)) continue;
+    const index = grid.indexOf(x, y);
     if (!input.occupied.has(index)) {
       births.push({
         index,
@@ -257,6 +265,23 @@ function evaluateRelativeSequence(input: EvaluationInput): EvolutionProposal {
         rotationDegrees: source.rotationDegrees,
       });
     }
+  }
+  return { births, deaths: [] };
+}
+
+/** Chaque tête de course propose sa naissance ; les autres cellules, rien. */
+function evaluateWaypointRun(input: EvaluationInput): EvolutionProposal {
+  const births: EvolutionBirth[] = [];
+  for (const source of input.sources) {
+    const birth = proposeRunnerBirth(source, {
+      grid: input.grid,
+      cycle: input.cycle,
+      occupied: input.occupied,
+      allies: input.sourceIndices,
+      waypoints: input.waypoints,
+      behaviors: input.behaviors,
+    });
+    if (birth) births.push(birth);
   }
   return { births, deaths: [] };
 }

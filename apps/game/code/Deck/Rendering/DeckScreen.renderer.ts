@@ -1,5 +1,5 @@
 import { Container, Graphics, Text, type TextStyleOptions } from "pixi.js";
-import type { CardId } from "@/server/src/content/cards/Card.type";
+import type { CardId } from "@/shared/content/cards/Card.type";
 import type { DeckScreenState } from "../Types/DeckScreen.type";
 import { presentDeck, type DeckCardLine } from "../Utilities/DeckPresentation";
 

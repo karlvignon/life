@@ -1,4 +1,4 @@
-import type { CustomCardDraft } from "../../content/cards/CustomCard";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 
 /** Règles de partie des cartes : elles font autorité sur tout coût. */
 export interface CardRules {

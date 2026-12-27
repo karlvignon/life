@@ -1,6 +1,6 @@
-import type { LobbyStatus } from "../../content/lobby";
-import { LOBBY_CONFIG_KEYS } from "../../content/lobbyConfig";
-import { SeatSchema, type MatchSchema } from "../../schema/MatchSchema";
+import type { LobbyStatus } from "@/shared/content/lobby";
+import { LOBBY_CONFIG_KEYS } from "@/shared/content/lobbyConfig";
+import { SeatSchema, type MatchSchema } from "@/shared/schema/MatchSchema";
 
 /**
  * Recopie ce qu'une room publie d'elle-même (phase, configuration, places)

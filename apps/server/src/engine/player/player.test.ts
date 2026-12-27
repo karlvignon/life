@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MAXIMUM_STAMINA } from "../../content/playerBalance";
-import { BLUE_TEAM_ID } from "../../content/roster";
+import { DEFAULT_MAXIMUM_STAMINA } from "@/shared/content/playerBalance";
+import { BLUE_TEAM_ID } from "@/shared/content/roster";
 import { createTestEngine } from "../Testing/fixtures";
 import { createPlayer, type PlayerSeed } from "./player";
 

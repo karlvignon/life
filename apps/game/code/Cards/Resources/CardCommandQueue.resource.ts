@@ -1,7 +1,7 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
-import type { CustomCardCellDraft } from "@/server/src/content/cards/CustomCard";
-import type { CellOffset, CellRotation } from "@/server/src/content/grid";
-import type { PlayerId } from "@/server/src/content/players";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { CustomCardCellDraft } from "@/shared/content/cards/CustomCard";
+import type { CellOffset, GridRotation } from "@/shared/content/map/grid";
+import type { PlayerId } from "@/shared/content/players";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import type { CardRules } from "./CardRules.resource";
 
@@ -17,13 +17,26 @@ export type CardCommand =
       readonly cardId: CardId;
       /** Case visée : coin haut-gauche du motif orienté. */
       readonly origin: CellOffset;
-      readonly rotation: CellRotation;
+      readonly rotation: GridRotation;
     }
   | {
       readonly kind: "create-card";
       readonly playerId: PlayerId;
       /** Cellules dessinées ; l'identifiant et le coût sont fixés par Cards. */
       readonly cells: ReadonlyArray<CustomCardCellDraft>;
+      /**
+       * Carte de la main dont ce dessin est parti : remplacée si le joueur
+       * l'a créée pendant la partie, copiée sinon.
+       */
+      readonly editedCardId?: CardId;
+      /** Vrai : garder aussi la carte dans « Your cards », après la partie. */
+      readonly save?: boolean;
+    }
+  | {
+      /** Retire de la main une carte créée pendant la partie. */
+      readonly kind: "discard-card";
+      readonly playerId: PlayerId;
+      readonly cardId: CardId;
     }
   | {
       readonly kind: "set-rules";

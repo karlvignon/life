@@ -1,12 +1,13 @@
 import { describe, expect, it, test } from "vitest";
-import type { ErrorCode } from "../../contracts/errors";
-import { CARD_COST } from "../../content/cards/CardCost";
-import { CARD_POWERS } from "../../content/cards/CardPower";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import { CARD_COST, cellCost } from "@/shared/content/cards/CardCost";
+import { CARD_POWERS } from "@/shared/content/cards/CardPower";
 import {
   CUSTOM_CARD_GRID_SIZE,
   customCardCost,
-} from "../../content/cards/CustomCard";
+} from "@/shared/content/cards/CustomCard";
 import { matchContent } from "../content";
+import { removeFromHand } from "../player/hand";
 import {
   BLUE_PLAYER,
   createTestEngine,
@@ -77,7 +78,7 @@ describe("createCard", () => {
     // Le catalogue de la partie la connaît, au coût recalculé de son dessin.
     const card = matchContent(engine.state).cards.getCard("card:abc")!;
     expect(card.label).toBe("Ma carte");
-    expect(card.staminaCost).toBe(CELLS.length * CARD_COST.cell);
+    expect(card.staminaCost).toBe(cellCost("mushroom") + cellCost("flora"));
   });
 
   it("garde sa propre copie du dessin", () => {
@@ -121,10 +122,84 @@ describe("createCard", () => {
     ).toEqual(["fixture", "mushroom", "flora"]);
   });
 
+  it("note la carte comme créée pendant la partie, pour son auteur seul", () => {
+    const engine = createTestEngine({ initialHand: ["mushroom:cell"] });
+
+    stepWithoutCycle(engine, [create()]);
+
+    expect(engine.state.players.get(BLUE_PLAYER)!.ownCards).toEqual([
+      "card:abc",
+    ]);
+    expect(engine.state.players.get(RED_PLAYER)!.ownCards).toEqual([]);
+  });
+
+  it("remplace une carte créée pendant la partie, à sa place et sous son nom", () => {
+    const engine = createTestEngine({ initialHand: ["mushroom:cell"] });
+    stepWithoutCycle(engine, [
+      create(),
+      create({ commandId: "c2", cardId: "card:other", label: "Autre" }),
+    ]);
+    const cells: Cells = [{ x: 0, y: 0, familyId: "tree" }];
+
+    const result = stepWithoutCycle(engine, [
+      create({
+        commandId: "c3",
+        cardId: "card:next",
+        label: "Custom 3",
+        cells,
+        editedCardId: "card:abc",
+      }),
+    ]);
+
+    expect(result.rejections).toEqual([]);
+    const player = engine.state.players.get(BLUE_PLAYER)!;
+    expect(player.hand).toEqual(["mushroom:cell", "card:next", "card:other"]);
+    expect(player.ownCards).toEqual(["card:other", "card:next"]);
+    // Elle garde le nom de celle qu'elle remplace, que la partie connaît
+    // toujours : ses cellules déjà posées ne changent pas.
+    expect(engine.state.cards.created).toEqual([
+      { id: "card:abc", label: "Ma carte", cells: CELLS },
+      { id: "card:other", label: "Autre", cells: CELLS },
+      { id: "card:next", label: "Ma carte", cells },
+    ]);
+  });
+
+  it("ajoute une copie d'une carte avec laquelle le joueur est entré", () => {
+    const engine = createTestEngine({ initialHand: ["mushroom:cell"] });
+
+    const result = stepWithoutCycle(engine, [
+      create({ editedCardId: "mushroom:cell" }),
+    ]);
+
+    expect(result.rejections).toEqual([]);
+    const player = engine.state.players.get(BLUE_PLAYER)!;
+    expect(player.hand).toEqual(["mushroom:cell", "card:abc"]);
+    expect(player.ownCards).toEqual(["card:abc"]);
+    expect(engine.state.cards.created).toEqual([
+      { id: "card:abc", label: "Ma carte", cells: CELLS },
+    ]);
+  });
+
+  it("oublie qu'une carte créée est en main quand elle la quitte", () => {
+    const engine = createTestEngine({ initialHand: ["mushroom:cell"] });
+    stepWithoutCycle(engine, [create()]);
+    const player = engine.state.players.get(BLUE_PLAYER)!;
+
+    removeFromHand(player, "card:abc");
+
+    expect(player.hand).toEqual(["mushroom:cell"]);
+    expect(player.ownCards).toEqual([]);
+  });
+
   describe("refus, sans modifier l'état", () => {
     test.each<[ErrorCode, string, () => Partial<CreateCard>]>([
       ["PLAYER_NOT_FOUND", "auteur inconnu", () => ({ playerId: "ghost" })],
       ["CARD_NO_CELL", "dessin vide", () => ({ cells: [] })],
+      [
+        "CARD_NOT_IN_HAND",
+        "carte modifiée absente de sa main",
+        () => ({ editedCardId: "card:ghost" }),
+      ],
       [
         "CARD_CELL_OUTSIDE_GRID",
         "cellule hors de la grille de création",

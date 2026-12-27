@@ -4,12 +4,16 @@ import {
   FederatedPointerEvent,
   FederatedWheelEvent,
   Graphics,
+  Polygon,
   Rectangle,
   Text,
 } from "pixi.js";
+import { createMapDisplay } from "../../Core/Display/createMapDisplay";
+import { offsetsExtent, type MapDisplay } from "../../Core/Display/MapDisplay";
 import type { CardEvents } from "../Types/CardUi.type";
 import { BUTTON_HEIGHT, ButtonRenderer } from "./Button.renderer";
 import type {
+  BrushBudget,
   CardCreatorCellView,
   CardCreatorPowerOption,
   CardCreatorViewData,
@@ -60,11 +64,23 @@ const TEXT_COLOR = 0xf9fafb;
 const TEXT_MUTED = 0x9ca3af;
 const COST_OVER_COLOR = 0xf87171;
 const CREATE_ACCENT = 0x22c55e;
+/** Pastille du prix de la prochaine cellule, selon le budget qui reste. */
+const BRUSH_BUDGET_COLORS: Readonly<Record<BrushBudget, number>> = {
+  within: 0x16a34a,
+  tight: 0xfacc15,
+  over: 0xdc2626,
+};
+const BRUSH_COST_RADIUS = BUTTON_HEIGHT / 2;
+const TITLE_MINIMUM_FONT_SIZE = 11;
+const SAVE_ROW_PADDING = 10;
+const SWITCH_WIDTH = 36;
+const SWITCH_HEIGHT = 20;
 
 /**
  * Modale du créateur de carte. À gauche : la famille et l'essence des
- * prochaines cellules, la grille de cases, le coût et les actions. À droite :
- * les pouvoirs de la famille choisie, dans une liste qui défile à la molette.
+ * prochaines cellules, la grille de cases, le coût, l'interrupteur « Save »
+ * et les actions. À droite : les pouvoirs de la famille choisie, dans une
+ * liste qui défile à la molette.
  * Purement visuelle : chaque geste part en événement, l'état revient par
  * `sync`.
  */
@@ -100,9 +116,20 @@ export class CardCreatorRenderer extends Container {
     }
 
     let y = PANEL_PADDING;
-    const title = createText("Create a card", 16, TEXT_COLOR);
+    const title = createText(data.title, 16, TEXT_COLOR);
     title.position.set(PANEL_PADDING, y);
     this.content.addChild(title);
+    if (data.note) {
+      // Sur la ligne du titre, à droite : la modale garde sa hauteur.
+      const note = createText(data.note, 11, TEXT_MUTED, false);
+      const room = PANEL_WIDTH - PANEL_PADDING * 2 - note.width - COLUMN_GAP;
+      shrinkToWidth(title, room, TITLE_MINIMUM_FONT_SIZE);
+      note.position.set(
+        PANEL_WIDTH - PANEL_PADDING - note.width,
+        y + (title.height - note.height) / 2,
+      );
+      this.content.addChild(note);
+    }
     y += title.height + SECTION_GAP;
     // La colonne des pouvoirs occupe toute la hauteur, sous le titre.
     const powersTop = y;
@@ -151,6 +178,7 @@ export class CardCreatorRenderer extends Container {
     hint.position.set(CONTENT_CENTER_X - hint.width / 2, y);
     this.content.addChild(hint);
     y += hint.height + SECTION_GAP;
+    y = this.addSaveToggle(data.saved, y);
 
     const actionWidth = (CONTENT_WIDTH - BUTTON_GAP) / 2;
     const cancel = new ButtonRenderer({
@@ -160,7 +188,7 @@ export class CardCreatorRenderer extends Container {
     });
     cancel.position.set(PANEL_PADDING, y);
     const create = new ButtonRenderer({
-      label: "Create",
+      label: data.validateLabel,
       width: actionWidth,
       accentColor: CREATE_ACCENT,
       enabled: data.canCreate,
@@ -168,10 +196,18 @@ export class CardCreatorRenderer extends Container {
     });
     create.position.set(PANEL_PADDING + actionWidth + BUTTON_GAP, y);
     this.content.addChild(cancel, create);
+    this.addBrushCost(data, y + BUTTON_HEIGHT / 2);
+    // La liste des pouvoirs s'arrête au-dessus de la pastille.
+    const powersBottom = y - BUTTON_GAP;
     y += cancel.height + PANEL_PADDING;
 
     this.panelHeight = y;
-    this.addPowerList(data, powersTop, y - PANEL_PADDING);
+    const divider = new Graphics()
+      .moveTo(POWERS_X - COLUMN_GAP / 2, PANEL_PADDING)
+      .lineTo(POWERS_X - COLUMN_GAP / 2, y - PANEL_PADDING)
+      .stroke({ width: 1, color: PANEL_BORDER });
+    this.content.addChild(divider);
+    this.addPowerList(data, powersTop, powersBottom);
     this.panelBackground
       .clear()
       .roundRect(0, 0, PANEL_WIDTH, this.panelHeight, 12)
@@ -269,6 +305,84 @@ export class CardCreatorRenderer extends Container {
   }
 
   /**
+   * Interrupteur « Save » : la carte n'est gardée au-delà de la partie que
+   * s'il est allumé. Toute la ligne se clique ; renvoie le y suivant.
+   */
+  private addSaveToggle(saved: boolean, y: number): number {
+    const row = new Container();
+    row.label = "cardCreatorSave";
+    row.position.set(PANEL_PADDING, y);
+    const background = new Graphics()
+      .roundRect(0, 0, CONTENT_WIDTH, BUTTON_HEIGHT, 6)
+      .fill(saved ? POWER_ROW_ACTIVE : POWER_ROW_BACKGROUND)
+      .stroke({
+        width: saved ? 2 : 1,
+        color: saved ? CREATE_ACCENT : PANEL_BORDER,
+      });
+    const label = createText("Save", 12, saved ? TEXT_COLOR : TEXT_MUTED);
+    label.position.set(SAVE_ROW_PADDING, (BUTTON_HEIGHT - label.height) / 2);
+    const detail = createText(
+      saved ? "kept in Your cards" : "this game only",
+      10,
+      TEXT_MUTED,
+      false,
+    );
+    detail.position.set(
+      label.x + label.width + 8,
+      (BUTTON_HEIGHT - detail.height) / 2,
+    );
+    const trackX = CONTENT_WIDTH - SAVE_ROW_PADDING - SWITCH_WIDTH;
+    const trackY = (BUTTON_HEIGHT - SWITCH_HEIGHT) / 2;
+    const knobRadius = SWITCH_HEIGHT / 2 - 3;
+    const toggle = new Graphics()
+      .roundRect(trackX, trackY, SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_HEIGHT / 2)
+      .fill(saved ? CREATE_ACCENT : SCROLLBAR_THUMB)
+      .circle(
+        saved
+          ? trackX + SWITCH_WIDTH - SWITCH_HEIGHT / 2
+          : trackX + SWITCH_HEIGHT / 2,
+        BUTTON_HEIGHT / 2,
+        knobRadius,
+      )
+      .fill(0xffffff);
+    row.addChild(background, label, detail, toggle);
+    row.eventMode = "static";
+    row.cursor = "pointer";
+    row.hitArea = new Rectangle(0, 0, CONTENT_WIDTH, BUTTON_HEIGHT);
+    row.on("pointerdown", (event: FederatedPointerEvent) => {
+      event.stopPropagation();
+      this.events.emit("card-creator:save", undefined);
+    });
+    this.content.addChild(row);
+    return y + BUTTON_HEIGHT + BUTTON_GAP;
+  }
+
+  /**
+   * Prix de la prochaine cellule, dans un rond en bas à droite de la colonne
+   * des pouvoirs, centré sur la ligne des actions.
+   */
+  private addBrushCost(data: CardCreatorViewData, centerY: number): void {
+    const centerX = POWERS_X + POWERS_WIDTH - BRUSH_COST_RADIUS;
+    const disc = new Graphics()
+      .circle(centerX, centerY, BRUSH_COST_RADIUS)
+      .fill(BRUSH_BUDGET_COLORS[data.brushBudget]);
+    // Le contour sombre garde le blanc lisible sur la couleur.
+    const value = new Text({
+      text: String(data.brushCost),
+      style: {
+        fill: 0xffffff,
+        fontFamily: "monospace",
+        fontSize: 13,
+        fontWeight: "bold",
+        stroke: { color: GLYPH_STROKE, width: 3 },
+      },
+    });
+    value.anchor.set(0.5);
+    value.position.set(centerX, centerY);
+    this.content.addChild(disc, value);
+  }
+
+  /**
    * Colonne des pouvoirs, de `top` à `bottom` : un titre puis la liste, qui
    * défile à la molette quand elle dépasse sa fenêtre.
    */
@@ -277,17 +391,13 @@ export class CardCreatorRenderer extends Container {
     top: number,
     bottom: number,
   ): void {
-    const divider = new Graphics()
-      .moveTo(POWERS_X - COLUMN_GAP / 2, PANEL_PADDING)
-      .lineTo(POWERS_X - COLUMN_GAP / 2, bottom)
-      .stroke({ width: 1, color: PANEL_BORDER });
     const heading = createText(
       `Powers (+${data.powerCost} each)`,
       11,
       TEXT_MUTED,
     );
     heading.position.set(POWERS_X, top);
-    this.content.addChild(divider, heading);
+    this.content.addChild(heading);
 
     const viewportY = top + heading.height + LABEL_GAP;
     const viewportHeight = Math.max(0, bottom - viewportY);
@@ -445,6 +555,96 @@ export class CardCreatorRenderer extends Container {
   }
 
   private addGrid(data: CardCreatorViewData, startY: number): number {
+    return data.gridKind === "square"
+      ? this.addSquareGrid(data, startY)
+      : this.addShapedGrid(data, startY);
+  }
+
+  /**
+   * Grille de création d'une carte à cases non carrées : chaque case est là
+   * où son décalage la mène (`MapDisplay.offsetVector`), comme le motif se
+   * posera sur la carte. Une grille hexagonale est donc penchée.
+   */
+  private addShapedGrid(data: CardCreatorViewData, startY: number): number {
+    const offsets: { x: number; y: number }[] = [];
+    for (let y = 0; y < data.gridSize; y++) {
+      for (let x = 0; x < data.gridSize; x++) offsets.push({ x, y });
+    }
+    // La plus grande case qui tient dans la colonne, sans dépasser le pas
+    // de la grille carrée.
+    const unit = offsetsExtent(createMapDisplay(data.gridKind, 1), offsets);
+    const display = createMapDisplay(
+      data.gridKind,
+      Math.min(GRID_CELL_SIZE + GRID_GAP, CONTENT_WIDTH / unit.width),
+    );
+    const extent = offsetsExtent(display, offsets);
+    const originX = CONTENT_CENTER_X - extent.width / 2 - extent.x;
+    const originY = startY - extent.y;
+    const cells = new Map(
+      data.cells.map((cell) => [`${cell.x}:${cell.y}`, cell]),
+    );
+
+    for (const offset of offsets) {
+      const { x, y } = offset;
+      const tile = this.createShapedTile(x, y, cells.get(`${x}:${y}`), display);
+      const vector = display.offsetVector(offset);
+      tile.position.set(originX + vector.x, originY + vector.y);
+      this.content.addChild(tile);
+    }
+    return startY + extent.height + SECTION_GAP;
+  }
+
+  /** Une case de la grille de création, dessinée autour de son centre. */
+  private createShapedTile(
+    x: number,
+    y: number,
+    cell: CardCreatorCellView | undefined,
+    display: MapDisplay,
+  ): Container {
+    const tile = new Container();
+    const background = new Graphics()
+      .poly(display.outline(0, 0, GRID_GAP / 2))
+      .fill(cell?.color ?? EMPTY_CELL_COLOR)
+      .stroke({
+        width: 1,
+        color: cell ? 0xffffff : EMPTY_CELL_BORDER,
+        alpha: cell ? 0.35 : 1,
+      });
+    if (cell?.assigned) {
+      background
+        .circle(0, 0, display.cellSize / 6)
+        .fill({ color: 0xffffff, alpha: 0.85 });
+    }
+    tile.addChild(background);
+    if (cell?.powerGlyphs) {
+      const glyphs = new Text({
+        text: cell.powerGlyphs,
+        style: {
+          fill: POWER_ACCENT,
+          fontFamily: "monospace",
+          fontSize: 11,
+          fontWeight: "bold",
+          stroke: { color: GLYPH_STROKE, width: 3 },
+        },
+      });
+      // Sous le centre : les coins d'une case qui n'est pas carrée sont
+      // hors de sa forme.
+      glyphs.anchor.set(0.5, 0);
+      glyphs.position.set(0, 2);
+      tile.addChild(glyphs);
+    }
+    tile.label = `cardCreatorCell:${x}:${y}`;
+    tile.eventMode = "static";
+    tile.cursor = "pointer";
+    tile.hitArea = new Polygon(display.outline(0, 0));
+    tile.on("pointerdown", (event: FederatedPointerEvent) => {
+      event.stopPropagation();
+      this.events.emit("card-creator:cell", { x, y });
+    });
+    return tile;
+  }
+
+  private addSquareGrid(data: CardCreatorViewData, startY: number): number {
     const side =
       data.gridSize * GRID_CELL_SIZE + (data.gridSize - 1) * GRID_GAP;
     const startX = CONTENT_CENTER_X - side / 2;
@@ -530,6 +730,15 @@ export class CardCreatorRenderer extends Container {
       (this.parentBounds.width - PANEL_WIDTH * scale) / 2,
       (this.parentBounds.height - this.panelHeight * scale) / 2,
     );
+  }
+}
+
+/** Rétrécit un texte trop large, sans descendre sous `minimumSize`. */
+function shrinkToWidth(text: Text, width: number, minimumSize: number): void {
+  let fontSize = Number(text.style.fontSize);
+  while (text.width > width && fontSize > minimumSize) {
+    fontSize -= 0.5;
+    text.style.fontSize = fontSize;
   }
 }
 

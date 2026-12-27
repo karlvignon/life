@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   validateBehaviorDefinition,
   type DegreeDamageBehaviorDefinition,
-} from "../../content/behaviors";
+} from "@/shared/content/behaviors";
 import { weatherLifeDelta } from "./weatherEffects";
 
 const damage = (

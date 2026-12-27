@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { ActiveModifierRecord } from "../../content/activeModifiers";
-import { ATTRIBUTES } from "../../content/attributes";
+import type { ActiveModifierRecord } from "@/shared/content/activeModifiers";
+import { ATTRIBUTES } from "@/shared/content/attributes";
 import {
   innateModifiers,
   type BehaviorDefinition,
   type CellModifiersBehaviorDefinition,
-} from "../../content/behaviors";
-import { BUILTIN_BEHAVIOR_DEFINITIONS } from "../../content/catalogs/builtinBehaviors";
-import { BUILTIN_ESSENCE_DEFINITIONS } from "../../content/catalogs/builtinEssences";
-import { resolveDamage } from "../../content/effects";
-import { aggregateAttribute } from "../../content/modifiers";
-import type { WeatherValues } from "../../content/weather";
+} from "@/shared/content/behaviors";
+import { BUILTIN_BEHAVIOR_DEFINITIONS } from "@/shared/content/catalogs/builtinBehaviors";
+import { BUILTIN_ESSENCE_DEFINITIONS } from "@/shared/content/catalogs/builtinEssences";
+import { resolveDamage } from "@/shared/content/effects";
+import { aggregateAttribute } from "@/shared/content/modifiers";
+import type { WeatherValues } from "@/shared/content/weather";
 import type { CellSeed, CellState } from "../board/board";
 import type { GameEngine } from "../engine";
 import { createTestEngineWith, spawnCells } from "../Testing/fixtures";

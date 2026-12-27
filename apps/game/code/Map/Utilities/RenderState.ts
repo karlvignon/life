@@ -10,8 +10,9 @@ export function livingCellVisualState(
   fillColor: number,
   lifeRatio = 1,
   growthRatio = 1,
+  coreColor: number | null = null,
 ): CellVisualState {
-  return { x, y, alive: true, fillColor, lifeRatio, growthRatio };
+  return { x, y, alive: true, fillColor, coreColor, lifeRatio, growthRatio };
 }
 
 export function deadCellVisualState(x: number, y: number): CellVisualState {
@@ -20,6 +21,7 @@ export function deadCellVisualState(x: number, y: number): CellVisualState {
     y,
     alive: false,
     fillColor: DEAD_CELL_COLOR,
+    coreColor: null,
     lifeRatio: 0,
     growthRatio: 1,
   };

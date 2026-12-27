@@ -46,7 +46,11 @@ export class GameClient {
   }
 
   destroy(): void {
-    this.runtime.destroy();
-    this.session.close();
+    try {
+      this.runtime.destroy();
+    } finally {
+      // Même si le jeu s'arrête mal : la session rend sa place dans la salle.
+      this.session.close();
+    }
   }
 }

@@ -40,7 +40,6 @@ describe("presentDevUI", () => {
     expect(presentDevUI(sources())).toMatchObject({
       cardStaminaCostsDisabled: false,
       reproductibilityMapEnabled: false,
-      seedRangeMapEnabled: false,
       teamColorsEnabled: false,
       weatherOverrideEnabled: false,
     });
@@ -50,7 +49,6 @@ describe("presentDevUI", () => {
         cardStaminaCostsDisabled: true,
         settings: createDevSettings({
           reproductibilityMapEnabled: true,
-          seedRangeMapEnabled: true,
           teamColorsEnabled: true,
         }),
         weatherOverride: { enabled: true, windStrength: 3, degrees: -8 },
@@ -59,7 +57,6 @@ describe("presentDevUI", () => {
     expect(view).toMatchObject({
       cardStaminaCostsDisabled: true,
       reproductibilityMapEnabled: true,
-      seedRangeMapEnabled: true,
       teamColorsEnabled: true,
       weatherOverrideEnabled: true,
     });

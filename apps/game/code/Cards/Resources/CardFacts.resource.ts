@@ -1,6 +1,7 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
-import type { PlayerId } from "@/server/src/content/players";
-import type { ErrorCode } from "@/server/src/contracts/errors";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { PlayerId } from "@/shared/content/players";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import type { CardSaveResult } from "@/shared/contracts/events";
 import { defineFrameEvents } from "../../Core/Events/FrameEvents";
 
 /**
@@ -16,7 +17,14 @@ export type CardFactMap = {
     reason: ErrorCode;
   };
   "card:created": { playerId: PlayerId; cardId: CardId };
-  "card:create-rejected": { playerId: PlayerId; reason: string };
+  "card:create-rejected": { playerId: PlayerId; reason: ErrorCode };
+  /** Ce qu'a donné la garde d'une carte créée dans « Your cards ». */
+  "card:saved": { playerId: PlayerId; cardId: CardId; result: CardSaveResult };
+  "card:discard-rejected": {
+    playerId: PlayerId;
+    cardId: CardId;
+    reason: ErrorCode;
+  };
 };
 
 export const CardFacts = defineFrameEvents<CardFactMap>("cards.facts");

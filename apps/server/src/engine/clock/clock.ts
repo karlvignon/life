@@ -4,7 +4,7 @@ import {
   DEFAULT_SPEED,
   SIMULATION_TICK_RATE,
   type SimulationSpeedConfig,
-} from "../../content/simulationSpeed";
+} from "@/shared/content/simulationSpeed";
 
 /** Horloge de la partie : le cycle courant et la vitesse en vigueur. */
 export interface ClockState {

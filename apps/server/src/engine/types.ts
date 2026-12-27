@@ -1,15 +1,17 @@
-import type { ErrorCode } from "../contracts/errors";
-import type { ServerEvents } from "../contracts/events";
-import type { ClearMapDto } from "../contracts/messages/clearMap.message";
-import type { CreateCardDto } from "../contracts/messages/createCard.message";
-import type { PlayCardDto } from "../contracts/messages/playCard.message";
-import type { SetCardRulesDto } from "../contracts/messages/setCardRules.message";
-import type { SetSpeedDto } from "../contracts/messages/setSpeed.message";
-import type { SetWeatherOverrideDto } from "../contracts/messages/setWeatherOverride.message";
-import type { CardId } from "../content/cards/Card.type";
-import type { CellIndex } from "../content/grid";
-import type { MatchLayout } from "../content/matchLayout";
-import type { PlayerId } from "../content/players";
+import type { ErrorCode } from "@/shared/contracts/errors";
+import type { ServerEvents } from "@/shared/contracts/events";
+import type { ClearMapDto } from "@/shared/contracts/messages/clearMap.message";
+import type { CreateCardDto } from "@/shared/contracts/messages/createCard.message";
+import type { DiscardCardDto } from "@/shared/contracts/messages/discardCard.message";
+import type { PlayCardDto } from "@/shared/contracts/messages/playCard.message";
+import type { SetCardRulesDto } from "@/shared/contracts/messages/setCardRules.message";
+import type { SetSpeedDto } from "@/shared/contracts/messages/setSpeed.message";
+import type { SetWaypointDto } from "@/shared/contracts/messages/setWaypoint.message";
+import type { SetWeatherOverrideDto } from "@/shared/contracts/messages/setWeatherOverride.message";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { CellIndex } from "@/shared/content/map/grid";
+import type { MatchLayout } from "@/shared/content/matchLayout";
+import type { PlayerId } from "@/shared/content/players";
 import type { AttributesState } from "./attributes/modifiers";
 import type { BoardState } from "./board/board";
 import type { CardsState } from "./cards/cards";
@@ -61,6 +63,8 @@ export type Command =
       /** Nom de la nouvelle carte, fourni par la room. */
       label: string;
     } & CreateCardDto)
+  | ({ type: "discardCard"; playerId: PlayerId } & DiscardCardDto)
+  | ({ type: "setWaypoint"; playerId: PlayerId } & SetWaypointDto)
   | ({ type: "clearMap"; playerId: PlayerId } & ClearMapDto)
   | ({ type: "setSpeed"; playerId: PlayerId } & SetSpeedDto)
   | ({ type: "setCardRules"; playerId: PlayerId } & SetCardRulesDto)

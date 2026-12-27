@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { CARD_COST } from "../content/cards/CardCost";
-import { GUARDIAN_POWER } from "../content/cards/CardPower";
-import { GUARDIAN_TREE_CARD } from "../content/cards/Tree/guardian-tree.card";
-import { DEFAULT_FAMILY_GROWTH_CYCLES } from "../content/growth";
-import { DEFAULT_MAXIMUM_STAMINA } from "../content/playerBalance";
-import { BLUE_TEAM_ID, RED_TEAM_ID } from "../content/roster";
-import { SIMULATION_TICK_MS } from "../content/simulationSpeed";
+import { describe, expect, it, vi } from "vitest";
+import { CARD_COST, cellCost } from "@/shared/content/cards/CardCost";
+import { GUARDIAN_POWER } from "@/shared/content/cards/CardPower";
+import { GUARDIAN_TREE_CARD } from "@/shared/content/cards/Tree/guardian-tree.card";
+import { DEFAULT_FAMILY_GROWTH_CYCLES } from "@/shared/content/growth";
+import { DEFAULT_MAXIMUM_STAMINA } from "@/shared/content/playerBalance";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
+import { SIMULATION_TICK_MS } from "@/shared/content/simulationSpeed";
 import { matchContent } from "./content";
 import { GameEngine } from "./engine";
 import {
@@ -17,6 +17,17 @@ import {
   stepWithoutCycle,
 } from "./Testing/fixtures";
 import type { Command } from "./types";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 function play(
   playerId: string,
@@ -267,7 +278,7 @@ describe("GameEngine.step", () => {
       GUARDIAN_POWER.behavior.id,
     );
     // Une cellule et un pouvoir : le coût se déduit du barème.
-    expect(before - player.stamina).toBe(CARD_COST.cell + CARD_COST.power);
+    expect(before - player.stamina).toBe(cellCost("tree") + CARD_COST.power);
 
     // Tant qu'il pousse, il ne garde rien.
     const growth = DEFAULT_FAMILY_GROWTH_CYCLES.tree!;

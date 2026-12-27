@@ -7,6 +7,11 @@ export interface CellVisualState {
   readonly y: number;
   readonly alive: boolean;
   readonly fillColor: number;
+  /**
+   * Couleur du carré central d'une cellule adverse, celle de son essence ;
+   * null pour une cellule d'une seule couleur.
+   */
+  readonly coreColor: number | null;
   /** Vie restante rapportée à la vie maximale, entre 0 et 1. */
   readonly lifeRatio: number;
   /** Part de la taille adulte atteinte, dans ]0, 1] ; 1 pour une adulte. */
@@ -36,8 +41,9 @@ export interface SeedRangeCellVisualState {
   readonly y: number;
 }
 
-export interface SeedRangeMapSnapshot {
-  readonly coveredCells: ReadonlyArray<SeedRangeCellVisualState>;
+export interface SeedRangeSnapshot {
+  /** Cases à portée, sans cellule. */
+  readonly freeCells: ReadonlyArray<SeedRangeCellVisualState>;
 }
 
 export interface MapRenderDelta {

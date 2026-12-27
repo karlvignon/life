@@ -1,24 +1,27 @@
-import { describe, expect, it } from "vitest";
-import { toBehaviorInstance } from "../../content/behaviorInstances";
-import { CARD_POWERS, SPORE_POWER } from "../../content/cards/CardPower";
+import { describe, expect, it, vi } from "vitest";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
+import { CARD_POWERS, SPORE_POWER } from "@/shared/content/cards/CardPower";
 import {
   SACRED_TREE_CAPTURE_BEHAVIOR,
   SACRED_TREE_CAPTURE_CYCLES,
   SACRED_TREE_ESSENCE_ID,
   SACRED_TREE_POINTS,
-} from "../../content/fixtures";
-import type { MatchLayout } from "../../content/matchLayout";
-import { NEUTRAL_OWNER_RANK, NEUTRAL_PLAYER_ID } from "../../content/players";
-import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
-import { NEUTRAL_TEAM_ID } from "../../content/teams";
-import { SIMULATION_TICK_MS } from "../../content/simulationSpeed";
-import { NO_GROWTH_CYCLES } from "../../content/growth";
+} from "@/shared/content/fixtures";
+import type { MatchLayout } from "@/shared/content/matchLayout";
 import {
-  SPORE_DROP_OFFSETS,
+  NEUTRAL_OWNER_RANK,
+  NEUTRAL_PLAYER_ID,
+} from "@/shared/content/players";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
+import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
+import { SIMULATION_TICK_MS } from "@/shared/content/simulationSpeed";
+import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
+import {
+  sporeDropOffsetsOf,
   SPORE_DROP_RANGE,
   SPORE_GERMINATING_ORIGINS,
-  SPORE_GERMINATION_NEIGHBORS,
-} from "../../content/spores";
+  sporeGerminationNeighborsOf,
+} from "@/shared/content/spores";
 import { dropSpore, indexOf } from "../../engine/board/board";
 import { GameEngine } from "../../engine/engine";
 import {
@@ -35,10 +38,22 @@ import type { Command, StepResult } from "../../engine/types";
 import {
   CELL_ATTRIBUTE_PRECISION,
   MatchSchema,
-} from "../../schema/MatchSchema";
+  NO_WAYPOINT,
+} from "@/shared/schema/MatchSchema";
 import { syncMatch } from "./match.sync";
 import { readEngine, readSchema } from "./Testing/readMatch";
 import { createSchemaLink } from "./Testing/schemaLink";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 const ADA = "account-ada";
 const BOB = "account-bob";
@@ -214,6 +229,60 @@ describe("syncMatch", () => {
     expect(bob.state.players.get(ADA)!.handCount).toBe(dealt + 1);
     // La carte créée, elle, est connue de tous : elle peut être jouée.
     expect(bob.state.createdCards.at(0)!.id).toBe("card:ada-1");
+    // Qu'elle soit la sienne, créée pendant la partie, ne regarde qu'Ada.
+    const ownCardsOf = (client: typeof ada) => [
+      ...(client.state.players.get(ADA)!.ownCards ?? []),
+    ];
+    expect(ownCardsOf(ada)).toEqual(["card:ada-1"]);
+    expect(ownCardsOf(bob)).toEqual([]);
+    expect(ownCardsOf(watcher)).toEqual([]);
+  });
+
+  it("shows a waypoint to its owner only", () => {
+    const { engine, schema, link, step } = setup();
+    const ada = link.join(schema.players.get(ADA));
+    const bob = link.join(schema.players.get(BOB));
+    const watcher = link.join();
+    const waypointOf = (client: typeof ada, playerId: string) =>
+      client.state.players.get(playerId)!.waypoint ?? NO_WAYPOINT;
+    const setWaypoint = (
+      playerId: string,
+      position: { x: number; y: number } | null,
+    ): Command => ({
+      type: "setWaypoint",
+      playerId,
+      commandId: `${playerId}:waypoint`,
+      position,
+    });
+    const at = (x: number, y: number) => indexOf(engine.state.board, x, y);
+
+    for (const client of [ada, bob, watcher]) {
+      expect(waypointOf(client, ADA)).toBe(NO_WAYPOINT);
+      expect(waypointOf(client, BOB)).toBe(NO_WAYPOINT);
+    }
+
+    step([setWaypoint(ADA, { x: 5, y: 3 })]);
+    expect(waypointOf(ada, ADA)).toBe(at(5, 3));
+    expect(waypointOf(bob, ADA)).toBe(NO_WAYPOINT);
+    expect(waypointOf(watcher, ADA)).toBe(NO_WAYPOINT);
+
+    // Chacun le sien : Bob pose, Ada déplace, personne n'apprend rien de l'autre.
+    step([setWaypoint(BOB, { x: 9, y: 9 }), setWaypoint(ADA, { x: 6, y: 3 })]);
+    expect(waypointOf(ada, ADA)).toBe(at(6, 3));
+    expect(waypointOf(ada, BOB)).toBe(NO_WAYPOINT);
+    expect(waypointOf(bob, BOB)).toBe(at(9, 9));
+    expect(waypointOf(bob, ADA)).toBe(NO_WAYPOINT);
+    expect(waypointOf(watcher, BOB)).toBe(NO_WAYPOINT);
+
+    step([setWaypoint(ADA, null)]);
+    expect(waypointOf(ada, ADA)).toBe(NO_WAYPOINT);
+    expect(waypointOf(bob, BOB)).toBe(at(9, 9));
+
+    // Celui qui arrive en cours de partie ne reçoit que le sien.
+    const late = link.join(schema.players.get(BOB));
+    expect(waypointOf(late, BOB)).toBe(at(9, 9));
+    step([setWaypoint(ADA, { x: 2, y: 2 })]);
+    expect(waypointOf(late, ADA)).toBe(NO_WAYPOINT);
   });
 
   it("sends nothing about the cells on a step that changes none", () => {
@@ -415,21 +484,21 @@ describe("syncMatch", () => {
     growUp();
     state.plants.condemned.add(indexOf(board, center.x, center.y));
     step();
-    expect(client.state.spores.size).toBe(SPORE_DROP_OFFSETS.length);
+    expect(client.state.spores.size).toBe(sporeDropOffsetsOf("square").length);
 
     // Une plante devient adulte au même endroit : les spores à côté germent.
-    const beside = SPORE_DROP_OFFSETS.filter((offset) =>
-      SPORE_GERMINATION_NEIGHBORS.some(
+    const beside = sporeDropOffsetsOf("square").filter((offset) =>
+      sporeGerminationNeighborsOf("square").some(
         ({ x, y }) => x === offset.x && y === offset.y,
       ),
     );
     expect(beside.length).toBeGreaterThan(0);
-    expect(beside.length).toBeLessThan(SPORE_DROP_OFFSETS.length);
+    expect(beside.length).toBeLessThan(sporeDropOffsetsOf("square").length);
     // Une plante dont l'origine fait germer, quel que soit le réglage.
     spawnCells(engine, [{ ...center, origin: SPORE_GERMINATING_ORIGINS[0]! }]);
     growUp();
     expect(client.state.spores.size).toBe(
-      SPORE_DROP_OFFSETS.length - beside.length,
+      sporeDropOffsetsOf("square").length - beside.length,
     );
     expect(client.state.cells.size).toBe(1 + beside.length);
 

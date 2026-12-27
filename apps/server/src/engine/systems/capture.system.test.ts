@@ -4,10 +4,10 @@ import {
   SACRED_TREE_CAPTURE_CYCLES,
   SACRED_TREE_GRANTED_BEHAVIORS,
   SACRED_TREE_SEED_RANGE,
-} from "../../content/fixtures";
-import { NEUTRAL_PLAYER_ID } from "../../content/players";
-import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
-import { NEUTRAL_TEAM_ID } from "../../content/teams";
+} from "@/shared/content/fixtures";
+import { NEUTRAL_PLAYER_ID } from "@/shared/content/players";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
+import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
 import { currentAttribute } from "../attributes/current";
 import { cellAt, indexOf, removeCell, type CellState } from "../board/board";
 import { seedCoverage } from "../cards/seeding";

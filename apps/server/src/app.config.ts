@@ -1,6 +1,6 @@
 import { defineRoom, defineServer, LobbyRoom } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { MATCH_LIST_ROOM, MATCH_ROOM } from "./contracts/rooms";
+import { MATCH_LIST_ROOM, MATCH_ROOM } from "@/shared/contracts/rooms";
 import { httpRoutes } from "./http/routes";
 import { authenticated } from "./rooms/authenticated";
 import { createLobbyPolicy } from "./rooms/lobby/LobbyPolicy";

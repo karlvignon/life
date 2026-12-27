@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { packIndex } from "../../../content/grid";
-import { BehaviorCatalog } from "../../../content/catalogs/BehaviorCatalog";
-import { EssenceCatalog } from "../../../content/catalogs/EssenceCatalog";
-import { BUILTIN_BEHAVIOR_DEFINITIONS } from "../../../content/catalogs/builtinBehaviors";
-import { BUILTIN_ESSENCE_DEFINITIONS } from "../../../content/catalogs/builtinEssences";
+import { squareGrid } from "@/shared/content/map/squareGrid";
+import { packIndex } from "@/shared/content/map/grid";
+import { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
+import { EssenceCatalog } from "@/shared/content/catalogs/EssenceCatalog";
+import { BUILTIN_BEHAVIOR_DEFINITIONS } from "@/shared/content/catalogs/builtinBehaviors";
+import { BUILTIN_ESSENCE_DEFINITIONS } from "@/shared/content/catalogs/builtinEssences";
 import {
   BIRTH_SHAPES,
   birthShapeBehaviorId,
   DEFAULT_FAMILY_BIRTH_SHAPE,
   type BirthFamilyId,
   type BirthShapeId,
-} from "../../../content/birthShapes";
+} from "@/shared/content/birthShapes";
 import { inheritBehaviorSet } from "./inheritance";
 import { resolveBirthCompetition } from "./competition";
 import type { EssenceGeneration, EvolutionCellSnapshot } from "./types";
@@ -21,7 +22,9 @@ import {
 
 const behaviors = new BehaviorCatalog(BUILTIN_BEHAVIOR_DEFINITIONS);
 const essences = new EssenceCatalog(BUILTIN_ESSENCE_DEFINITIONS, behaviors);
-const bounds = { width: 7, height: 7 };
+const grid = squareGrid({ width: 7, height: 7 });
+/** Aucun joueur n'a posé de waypoint. */
+const NO_WAYPOINTS = new Map<string, never>();
 
 /** Suite de naissances de test : ↓, ↓, →, avec un décalage répété. */
 const SEQUENCE = {
@@ -96,18 +99,18 @@ describe("immutable Plants definitions parity", () => {
   ])("preserves $family evolution", ({ essenceId, alive, expectedBirth }) => {
     const cells = alive.map(([x, y]) => cell(x, y, essenceId));
     const generations = computeEvolutionGenerations(
-      { bounds, cycle: 1, cells },
+      { grid, cycle: 1, cells, waypoints: NO_WAYPOINTS },
       essences,
       behaviors,
     );
     if (!expectedBirth) {
       expect(generations[0].births).toEqual([]);
       expect(generations[0].outputIndices).toEqual(
-        new Set([packIndex(3, 3, bounds.width)]),
+        new Set([packIndex(3, 3, grid.width)]),
       );
     } else {
       expect(generations[0].births.map(({ index }) => index)).toContain(
-        packIndex(expectedBirth[0], expectedBirth[1], bounds.width),
+        packIndex(expectedBirth[0], expectedBirth[1], grid.width),
       );
     }
   });
@@ -123,23 +126,25 @@ describe("immutable Plants definitions parity", () => {
     ];
     const highLife = computeEvolutionGenerations(
       {
-        bounds,
+        grid,
         cycle: 1,
         cells: alive.map(([x, y]) => cell(x, y, "high-life")),
+        waypoints: NO_WAYPOINTS,
       },
       essences,
       behaviors,
     );
     const conway = computeEvolutionGenerations(
       {
-        bounds,
+        grid,
         cycle: 1,
         cells: alive.map(([x, y]) => cell(x, y, "game-of-life")),
+        waypoints: NO_WAYPOINTS,
       },
       essences,
       behaviors,
     );
-    const center = packIndex(3, 3, bounds.width);
+    const center = packIndex(3, 3, grid.width);
     expect(highLife[0].births.some(({ index }) => index === center)).toBe(true);
     expect(conway[0].births.some(({ index }) => index === center)).toBe(false);
   });
@@ -152,7 +157,7 @@ describe("immutable Plants definitions parity", () => {
     ].map(([x, y]) => cell(x, y, "game-of-life"));
     const run = () =>
       computeEvolutionGenerations(
-        { bounds, cycle: 8, cells },
+        { grid, cycle: 8, cells, waypoints: NO_WAYPOINTS },
         essences,
         behaviors,
       ).map((generation) => ({
@@ -170,7 +175,7 @@ describe("immutable Plants definitions parity", () => {
       cell(1, 2, "game-of-life", "b", "p2"),
       cell(2, 2, "game-of-life", "b", "p2"),
     ];
-    const target = packIndex(2, 3, bounds.width);
+    const target = packIndex(2, 3, grid.width);
     const generations: EssenceGeneration[] = [
       generation(
         "a",
@@ -233,12 +238,14 @@ describe("immutable Plants definitions parity", () => {
     ) {
       const indices = new Set([source.index]);
       return evaluateEvolutionBehavior(rule, {
-        bounds,
+        grid,
         occupied: new Set([source.index, ...occupied]),
         familyIndices: indices,
         sourceIndices: indices,
         sources: [source],
         behaviors: catalog,
+        cycle: 1,
+        waypoints: NO_WAYPOINTS,
       }).births;
     }
     const source = (cursor: number, rotationDegrees = 0) => ({
@@ -252,8 +259,8 @@ describe("immutable Plants definitions parity", () => {
       ({ cursor, offset }) => {
         expect(birthsFrom(source(cursor))).toEqual([
           {
-            index: packIndex(3 + offset.x, 3 + offset.y, bounds.width),
-            parentIndices: [packIndex(3, 3, bounds.width)],
+            index: packIndex(3 + offset.x, 3 + offset.y, grid.width),
+            parentIndices: [packIndex(3, 3, grid.width)],
             rotationDegrees: 0,
           },
         ]);
@@ -264,14 +271,14 @@ describe("immutable Plants definitions parity", () => {
       const [birth] = birthsFrom(source(0, 180));
       const first = SEQUENCE.offsets[0];
       expect(birth).toMatchObject({
-        index: packIndex(3 - first.x, 3 - first.y, bounds.width),
+        index: packIndex(3 - first.x, 3 - first.y, grid.width),
         rotationDegrees: 180,
       });
     });
 
     it("births nothing on an occupied cell", () => {
       const first = SEQUENCE.offsets[0];
-      const target = packIndex(3 + first.x, 3 + first.y, bounds.width);
+      const target = packIndex(3 + first.x, 3 + first.y, grid.width);
       expect(birthsFrom(source(0), withSequence, [target])).toEqual([]);
     });
 
@@ -334,7 +341,7 @@ describe("birth shapes", () => {
       ],
     },
   ];
-  const center = packIndex(3, 3, bounds.width);
+  const center = packIndex(3, 3, grid.width);
 
   function birthsOf(
     shapeId: BirthShapeId,
@@ -345,12 +352,14 @@ describe("birth shapes", () => {
     return evaluateEvolutionBehavior(
       behaviors.get(birthShapeBehaviorId(shapeId)),
       {
-        bounds,
+        grid,
         occupied: indices,
         familyIndices: indices,
         sourceIndices: indices,
         sources,
         behaviors,
+        cycle: 1,
+        waypoints: NO_WAYPOINTS,
       },
     ).births;
   }
@@ -362,7 +371,7 @@ describe("birth shapes", () => {
       expect(births.map(({ index }) => index)).toEqual([center]);
       expect([...births[0].parentIndices].sort((a, b) => a - b)).toEqual(
         parents
-          .map(([x, y]) => packIndex(x, y, bounds.width))
+          .map(([x, y]) => packIndex(x, y, grid.width))
           .sort((a, b) => a - b),
       );
     },
@@ -374,7 +383,7 @@ describe("birth shapes", () => {
       const cells = parents.map(([x, y]) => cell(x, y, "tree"));
       const birthsWith = (chosen: BirthShapeId | undefined) =>
         computeEvolutionGenerations(
-          { bounds, cycle: 1, cells },
+          { grid, cycle: 1, cells, waypoints: NO_WAYPOINTS },
           essences,
           behaviors,
           { birthShapeOf: () => chosen },
@@ -400,7 +409,7 @@ function birthParentsAround(
   y: number,
   familyId: BirthFamilyId,
 ): number[][] {
-  return BIRTH_SHAPES[DEFAULT_FAMILY_BIRTH_SHAPE[familyId]].offsets.map(
+  return BIRTH_SHAPES[DEFAULT_FAMILY_BIRTH_SHAPE[familyId]].square.offsets.map(
     (offset) => [x + offset.x, y + offset.y],
   );
 }
@@ -413,13 +422,14 @@ function cell(
   playerId = "p1",
 ): EvolutionCellSnapshot {
   return {
-    index: packIndex(x, y, bounds.width),
+    index: packIndex(x, y, grid.width),
     essenceId,
     reproductionPoints: 10,
     playerId,
     teamId,
     rotationDegrees: 0,
     behaviors: [],
+    bornAtCycle: 0,
   };
 }
 

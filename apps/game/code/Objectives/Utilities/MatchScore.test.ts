@@ -4,7 +4,7 @@ import {
   createRoster,
   createTeamCatalog,
   RED_TEAM_ID,
-} from "@/server/src/content/roster";
+} from "@/shared/content/roster";
 import {
   DEFEAT_TITLE,
   presentMatchBanner,

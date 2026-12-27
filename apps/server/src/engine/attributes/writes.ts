@@ -1,8 +1,8 @@
 import {
   clampAttribute,
   type StoredCellAttributeId,
-} from "../../content/attributes";
-import { resolveDamage, splitDamage } from "../../content/effects";
+} from "@/shared/content/attributes";
+import { resolveDamage, splitDamage } from "@/shared/content/effects";
 import { indexOf, touchCell, type CellState } from "../board/board";
 import type { MatchState } from "../types";
 import { currentAttribute } from "./current";

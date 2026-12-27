@@ -5,7 +5,7 @@ import {
   PASSWORD_MIN_LENGTH,
   readDisplayName,
   type AuthErrorCode,
-} from "@/server/src/contracts/account";
+} from "@/shared/contracts/account";
 import type { SignUp } from "../Types/Accounts.type";
 
 /** Ce que l'écran dit d'un refus. */

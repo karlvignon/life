@@ -1,12 +1,17 @@
 import { Container, Graphics, Text, type TextStyleOptions } from "pixi.js";
-import type {
-  LobbyConfig,
-  LobbyConfigKey,
-} from "@/server/src/content/lobbyConfig";
+import type { LobbyConfig } from "@/shared/content/lobbyConfig";
 import type { LobbyScreenState } from "../Types/LobbyScreen.type";
 import { presentBrowser } from "../Utilities/LobbyBrowserPresentation";
-import { lobbyFormRows, stepLobbyConfig } from "../Utilities/LobbyForm";
 import {
+  lobbyFormRows,
+  lobbyFormTabs,
+  lobbyPresetSummary,
+  selectLobbyPreset,
+  stepLobbyConfig,
+  type LobbySettingKey,
+} from "../Utilities/LobbyForm";
+import {
+  fitSeatLabel,
   presentLobby,
   type SeatStatus,
   type TeamColumn,
@@ -23,13 +28,21 @@ const BUTTON = 0x1f2937;
 
 const PADDING = 24;
 const GAP = 16;
-const COLUMN_WIDTH = 190;
+const COLUMN_WIDTH = 240;
 /** Équipes côte à côte ; les suivantes passent à la ligne. */
 const COLUMNS = 3;
 const SEAT_HEIGHT = 26;
+const SEAT_FONT_SIZE = 13;
+/** Le libellé d'une place commence après sa pastille. */
+const SEAT_LABEL_X = 20;
+/** Largeur laissée au libellé dans le cadre d'une place, marge comprise. */
+const SEAT_LABEL_WIDTH = COLUMN_WIDTH - 12 - SEAT_LABEL_X - 8;
 const FORM_WIDTH = 300;
 const ROW_HEIGHT = 30;
 const STEPPER = 24;
+const TAB_HEIGHT = 28;
+const TAB_GAP = 6;
+const TAB_ACTIVE = 0x163a2e;
 const BUTTON_HEIGHT = 32;
 const LIST_ROW_HEIGHT = 32;
 const MARGIN = 8;
@@ -84,6 +97,8 @@ export class LobbyScreen extends Container {
   private page = 0;
   private screenWidth = 0;
   private screenHeight = 0;
+  /** Largeur d'un caractère d'un libellé de place ; 0 tant qu'elle n'est pas mesurée. */
+  private seatCharWidth = 0;
 
   constructor(private readonly options: LobbyScreenOptions) {
     super();
@@ -297,6 +312,22 @@ export class LobbyScreen extends Container {
     return y;
   }
 
+  /**
+   * Caractères qu'un libellé de place peut tenir sans sortir de sa colonne.
+   * La police est à chasse fixe : une seule mesure suffit.
+   */
+  private seatLabelLength(): number {
+    if (this.seatCharWidth === 0) {
+      const probe = new Text({
+        text: "0".repeat(10),
+        style: font(SEAT_FONT_SIZE, TEXT),
+      });
+      this.seatCharWidth = probe.width / 10;
+      probe.destroy();
+    }
+    return Math.floor(SEAT_LABEL_WIDTH / this.seatCharWidth);
+  }
+
   private teamColumn(
     team: TeamColumn,
     onPick: (seat: number) => void,
@@ -318,10 +349,13 @@ export class LobbyScreen extends Container {
       if (seat.status === "free") mark.stroke({ color: MUTED, width: 1 });
       else mark.fill(seat.status === "away" ? MUTED : team.color);
       const label = new Text({
-        text: seat.label,
-        style: font(13, seat.selectable ? MUTED : SEAT_COLOR[seat.status]),
+        text: fitSeatLabel(seat, this.seatLabelLength()),
+        style: font(
+          SEAT_FONT_SIZE,
+          seat.selectable ? MUTED : SEAT_COLOR[seat.status],
+        ),
       });
-      label.position.set(20, 4);
+      label.position.set(SEAT_LABEL_X, 4);
       line.addChild(mark, label);
       column.addChild(line);
     });
@@ -382,11 +416,31 @@ export class LobbyScreen extends Container {
     content.addChild(rule, heading);
     y += heading.height + 10;
 
+    // Un onglet par façon de créer : sur mesure, ou un preset tout fait.
+    const tabs = lobbyFormTabs(this.config);
+    const tabWidth = (FORM_WIDTH - TAB_GAP * (tabs.length - 1)) / tabs.length;
+    tabs.forEach(({ preset, label, active }, index) => {
+      const tab = this.tab(label, tabWidth, active, () =>
+        this.selectPreset(preset),
+      );
+      tab.position.set(index * (tabWidth + TAB_GAP), y);
+      content.addChild(tab);
+    });
+    y += TAB_HEIGHT + 10;
+
+    const summary = lobbyPresetSummary(this.config);
+    if (summary !== null) {
+      // Un preset n'a rien à régler : il dit seulement ce qu'il crée.
+      const line = new Text({ text: summary, style: font(12, MUTED) });
+      line.y = y + 6;
+      content.addChild(line);
+      y += ROW_HEIGHT;
+    }
     for (const row of lobbyFormRows(this.config)) {
       const label = new Text({ text: row.label, style: font(13, TEXT) });
       label.y = y + 6;
       const value = new Text({
-        text: String(row.value),
+        text: row.text,
         style: font(13, TEXT),
       });
       value.anchor.set(0.5, 0);
@@ -420,9 +474,38 @@ export class LobbyScreen extends Container {
     return create.y + BUTTON_HEIGHT;
   }
 
-  private step(key: LobbyConfigKey, direction: -1 | 1): void {
+  private step(key: LobbySettingKey, direction: -1 | 1): void {
     this.config = stepLobbyConfig(this.config, key, direction);
     this.render();
+  }
+
+  private selectPreset(preset: number): void {
+    this.config = selectLobbyPreset(this.config, preset);
+    this.render();
+  }
+
+  /** Un onglet : celui qui est ouvert se détache, les autres se cliquent. */
+  private tab(
+    text: string,
+    width: number,
+    active: boolean,
+    onPress: () => void,
+  ): Container {
+    const tab = new Container();
+    const background = new Graphics()
+      .roundRect(0, 0, width, TAB_HEIGHT, 4)
+      .fill(active ? TAB_ACTIVE : BUTTON)
+      .stroke({ color: active ? ACCENT : PANEL_BORDER, width: 1 });
+    const label = new Text({ text, style: font(13, active ? ACCENT : MUTED) });
+    label.anchor.set(0.5);
+    label.position.set(width / 2, TAB_HEIGHT / 2);
+    tab.addChild(background, label);
+    if (!active) {
+      tab.eventMode = "static";
+      tab.cursor = "pointer";
+      tab.on("pointertap", onPress);
+    }
+    return tab;
   }
 
   private stepper(

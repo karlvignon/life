@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { seatLabelOf } from "../../content/lobby";
+import { seatLabelOf } from "@/shared/content/lobby";
 import {
   DEFAULT_LOBBY_CONFIG,
   seatCount,
   type LobbyConfig,
-} from "../../content/lobbyConfig";
+} from "@/shared/content/lobbyConfig";
 import { Seats } from "./Seats";
 
 const CONFIG: LobbyConfig = {

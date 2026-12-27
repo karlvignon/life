@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_IN_CARDS, DECK_SIZE } from "@/server/src/content/deck";
+import { BUILT_IN_CARDS, DECK_SIZE } from "@/shared/content/deck";
 import { sameDeck, toggleDeckCard } from "./DeckEditing";
 
 const ids = BUILT_IN_CARDS.map(({ id }) => id);

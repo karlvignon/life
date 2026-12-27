@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   BLIND_SEEDING_BEHAVIOR_ID,
   type BehaviorInstance,
-} from "../../content/behaviors";
-import { seedRangeBehavior } from "../../content/cards/SeedRange";
-import { DEFAULT_FAMILY_GROWTH_CYCLES } from "../../content/growth";
-import { RED_TEAM_ID, BLUE_TEAM_ID } from "../../content/roster";
+} from "@/shared/content/behaviors";
+import { seedRangeBehavior } from "@/shared/content/cards/SeedRange";
+import { DEFAULT_FAMILY_GROWTH_CYCLES } from "@/shared/content/growth";
+import { RED_TEAM_ID, BLUE_TEAM_ID } from "@/shared/content/roster";
 import {
   createTestEngineWith,
   RED_PLAYER,
@@ -49,6 +49,39 @@ describe("seedCoverage", () => {
     spawnCells(engine, [{ x: 3, y: 3, behaviors: [range(1)] }]);
 
     expect(seedCoverage(engine.state, BLUE_TEAM_ID).size).toBe(9);
+  });
+
+  it("covers a hexagon around a seeding cell on a map of hexagonal cells", () => {
+    const engine = createTestEngineWith(RANGES, { map: { gridKind: "hex" } });
+    spawnCells(engine, [{ x: 3, y: 3, behaviors: [range(1)] }]);
+
+    expect(covered(seedCoverage(engine.state, BLUE_TEAM_ID))).toEqual([
+      "3,2",
+      "4,2",
+      "2,3",
+      "3,3",
+      "4,3",
+      "3,4",
+      "4,4",
+    ]);
+
+    spawnCells(engine, [{ x: 0, y: 0, behaviors: [range(2)] }]);
+    expect(covered(seedCoverage(engine.state, BLUE_TEAM_ID))).toEqual([
+      "0,0",
+      "1,0",
+      "2,0",
+      "0,1",
+      "1,1",
+      "0,2",
+      "1,2",
+      "3,2",
+      "4,2",
+      "2,3",
+      "3,3",
+      "4,3",
+      "3,4",
+      "4,4",
+    ]);
   });
 
   it("ignores other teams, cells without range and unknown behaviors", () => {

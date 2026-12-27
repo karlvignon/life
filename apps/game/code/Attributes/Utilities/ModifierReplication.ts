@@ -8,7 +8,7 @@ import type { EntityId } from "../../Core/ECS/EntityId";
 import type { World } from "../../Core/ECS/World";
 import { AttributeChangeLogResource } from "../Resources/AttributeChangeLog.resource";
 import { ModifierStoreResource } from "../Resources/ModifierStore.resource";
-import type { ActiveModifierEntry } from "@/server/src/content/activeModifiers";
+import type { ActiveModifierEntry } from "@/shared/content/activeModifiers";
 
 /**
  * Ce qui a changé dans le magasin de modificateurs. Une entrée ne change

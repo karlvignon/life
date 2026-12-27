@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type {
   SeasonWeatherSnapshot,
   WeatherTransition,
-} from "../../content/weather";
-import { SetWeatherOverrideDto } from "../../contracts/messages/setWeatherOverride.message";
+} from "@/shared/content/weather";
+import { SetWeatherOverrideDto } from "@/shared/contracts/messages/setWeatherOverride.message";
 import {
   computeSeasonalWeather,
   interpolateRange,

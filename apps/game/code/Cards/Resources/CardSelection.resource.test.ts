@@ -1,12 +1,24 @@
-import { describe, expect, it } from "vitest";
-import { CARD_DEFINITIONS } from "@/server/src/content/cards/Card.catalog";
+import { describe, expect, it, vi } from "vitest";
+import { squareGrid } from "@/shared/content/map/squareGrid";
+import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
 import {
   declaredSeedRange,
   seedRangeBehavior,
-} from "@/server/src/content/cards/SeedRange";
+} from "@/shared/content/cards/SeedRange";
 import { createEssenceCatalog } from "../../Plants/main";
 import { CardCatalog } from "./CardCatalog.resource";
 import { CardSelection } from "./CardSelection.resource";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 function positions(cells: ReadonlyArray<{ x: number; y: number }> = []) {
   return cells.map(({ x, y }) => ({ x, y }));
@@ -17,7 +29,10 @@ function setup() {
   const mushroom = catalog.getFamily("mushroom")!;
   const tree = catalog.getFamily("tree")!;
   return {
-    selection: new CardSelection(mushroom),
+    selection: new CardSelection(
+      mushroom,
+      squareGrid({ width: 20, height: 20 }),
+    ),
     mushroom,
     tree,
     line: catalog.getCard("mushroom:horizontal-line")!,

@@ -1,4 +1,4 @@
-import type { PlayerId } from "@/server/src/content/players";
+import type { PlayerId } from "@/shared/content/players";
 import type { GameRulesConfig } from "./GameRules";
 import type { CoreClientConfig } from "../Core/main";
 import type { DevOptions } from "../DevTools/main";
@@ -29,6 +29,7 @@ export function gameRulesOf(config: GameConfig): GameRulesConfig {
     map: config.map && {
       gridWidth: config.map.gridWidth,
       gridHeight: config.map.gridHeight,
+      gridKind: config.map.gridKind,
     },
     season: config.season,
     roster: config.roster,
@@ -58,6 +59,7 @@ export function withGameRules(
       tileInfoLayout: config.map?.tileInfoLayout,
       gridWidth: rules.map?.gridWidth,
       gridHeight: rules.map?.gridHeight,
+      gridKind: rules.map?.gridKind,
     },
     season: rules.season,
     roster: rules.roster,

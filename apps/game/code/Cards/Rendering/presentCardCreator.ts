@@ -1,20 +1,21 @@
-import type { EssenceId } from "@/server/src/content/cards/Card.type";
-import { CARD_COST } from "@/server/src/content/cards/CardCost";
+import type { GridKind } from "@/shared/content/map/grid";
+import type { EssenceId } from "@/shared/content/cards/Card.type";
+import { CARD_COST } from "@/shared/content/cards/CardCost";
 import {
   cardPowersOfFamily,
   getCardPower,
   type CardPowerId,
-} from "@/server/src/content/cards/CardPower";
+} from "@/shared/content/cards/CardPower";
 import {
   CUSTOM_CARD_GRID_SIZE,
   type CustomCardIssue,
-} from "@/server/src/content/cards/CustomCard";
+} from "@/shared/content/cards/CustomCard";
 import type { CardCatalog } from "../Resources/CardCatalog.resource";
 import type { CardCreator } from "../Resources/CardCreator.resource";
 import type {
   EssenceFamily,
   EssenceFamilyId,
-} from "@/server/src/content/cards/CardCatalog.type";
+} from "@/shared/content/cards/CardCatalog.type";
 
 /** Couleur d'une cellule dont la famille n'est plus au catalogue. */
 const UNKNOWN_CELL_COLOR = 0x64748b;
@@ -28,6 +29,18 @@ const ISSUE_HINTS: Readonly<Record<CustomCardIssue, string>> = {
   "family-not-allowed": "A cell uses a family that cannot be picked",
   "power-not-allowed": "A cell has a power its family cannot use",
   "over-budget": "Over the maximum cost",
+};
+
+const TITLES: Readonly<Record<CardCreatorMode, (label: string) => string>> = {
+  create: () => "Create a card",
+  copy: (label) => `Copy of ${label}`,
+  replace: (label) => `Edit ${label}`,
+};
+
+const NOTES: Readonly<Record<CardCreatorMode, string>> = {
+  create: "",
+  copy: "Locked card: it stays, Create adds a copy",
+  replace: "Replaces this card in your hand",
 };
 
 export interface CardCreatorFamilyOption {
@@ -67,8 +80,29 @@ export interface CardCreatorCellView {
   readonly powerGlyphs: string;
 }
 
+/**
+ * Où en est le budget face à la prochaine cellule :
+ * - `over` : la carte, ou cette cellule à elle seule, dépasse le maximum ;
+ * - `tight` : les deux prix additionnés le dépassent ;
+ * - `within` : il reste la place de la payer.
+ */
+export type BrushBudget = "within" | "tight" | "over";
+
+/**
+ * Ce que la validation fera : une carte nouvelle, la copie d'une carte
+ * verrouillée, ou le remplacement d'une carte créée pendant la partie.
+ */
+export type CardCreatorMode = "create" | "copy" | "replace";
+
 /** État du créateur de carte déjà assemblé pour la modale. */
 export interface CardCreatorViewData {
+  readonly mode: CardCreatorMode;
+  readonly title: string;
+  /** Rappel sous le titre ; vide pour une carte nouvelle. */
+  readonly note: string;
+  readonly validateLabel: string;
+  /** Vrai si la carte sera aussi gardée dans « Your cards ». */
+  readonly saved: boolean;
   readonly families: ReadonlyArray<CardCreatorFamilyOption>;
   /** Essences de la famille choisie ; vide tant qu'aucune ne l'est. */
   readonly essences: ReadonlyArray<CardCreatorEssenceOption>;
@@ -83,8 +117,16 @@ export interface CardCreatorViewData {
   readonly essenceSlots: number;
   readonly familySelected: boolean;
   readonly gridSize: number;
+  /**
+   * Forme des cases de la grille de création : celle de la carte de la
+   * partie. Un dessin vaut pour ce type de grille.
+   */
+  readonly gridKind: GridKind;
   readonly cells: ReadonlyArray<CardCreatorCellView>;
   readonly cost: number;
+  /** Prix de la cellule que le prochain clic pose, prise seule. */
+  readonly brushCost: number;
+  readonly brushBudget: BrushBudget;
   readonly maximumCost: number;
   /** Ce qui manque encore pour valider ; vide quand la carte est prête. */
   readonly hint: string;
@@ -102,8 +144,19 @@ export function presentCardCreator(
       : families.find(({ id }) => id === creator.selectedFamilyId);
   const selectedPowerIds = creator.selectedPowerIds;
   const issues = creator.issues;
+  const edited = creator.editedCard;
+  const mode: CardCreatorMode = !edited
+    ? "create"
+    : edited.replaceable
+      ? "replace"
+      : "copy";
 
   return {
+    mode,
+    title: TITLES[mode](edited?.label ?? ""),
+    note: NOTES[mode],
+    validateLabel: mode === "replace" ? "Replace" : "Create",
+    saved: creator.isSaved,
     families: families.map(({ id, label, essence }) => ({
       id,
       label,
@@ -129,7 +182,7 @@ export function presentCardCreator(
         ]
       : [],
     powers: family
-      ? cardPowersOfFamily(family.id).map(
+      ? cardPowersOfFamily(family.id, catalog.gridKind).map(
           ({ id, label, glyph, rulesText }) => ({
             id,
             label,
@@ -147,6 +200,7 @@ export function presentCardCreator(
     ),
     familySelected: family !== undefined,
     gridSize: CUSTOM_CARD_GRID_SIZE,
+    gridKind: catalog.gridKind,
     cells: creator.cells.map(({ x, y, familyId, essenceId, powerIds }) => {
       const cellFamily = catalog.getFamily(familyId);
       const assigned = assignedEssenceOf(cellFamily, essenceId);
@@ -162,6 +216,8 @@ export function presentCardCreator(
       };
     }),
     cost: creator.cost,
+    brushCost: creator.brushCost,
+    brushBudget: brushBudgetOf(creator),
     maximumCost: CARD_COST.maximum,
     hint:
       family === undefined && creator.cells.length === 0
@@ -171,6 +227,11 @@ export function presentCardCreator(
           : "",
     canCreate: issues.length === 0,
   };
+}
+
+function brushBudgetOf({ cost, brushCost }: CardCreator): BrushBudget {
+  if (Math.max(cost, brushCost) > CARD_COST.maximum) return "over";
+  return cost + brushCost > CARD_COST.maximum ? "tight" : "within";
 }
 
 function assignedEssenceOf(

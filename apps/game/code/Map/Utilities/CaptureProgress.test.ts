@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { toBehaviorInstance } from "@/server/src/content/behaviorInstances";
-import { createBehaviorCatalog } from "@/server/src/content/catalogs/BehaviorCatalog";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
+import { createBehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
 import {
   SACRED_TREE_CAPTURE_BEHAVIOR,
   SACRED_TREE_CAPTURE_CYCLES,
   SACRED_TREE_POINT_BEHAVIOR,
-} from "@/server/src/content/fixtures";
+} from "@/shared/content/fixtures";
 import { captureProgressOf } from "./CaptureProgress";
 
 const catalog = createBehaviorCatalog();

@@ -11,17 +11,13 @@ import {
   startTestServer,
   type TestServer,
 } from "@/server/src/rooms/Testing/testServer";
-import { COLLECTION_ERROR } from "@/server/src/contracts/collection";
-import {
-  BUILT_IN_CARDS,
-  DECK_SIZE,
-  DEFAULT_DECK,
-} from "@/server/src/content/deck";
-import { readyToStart } from "@/server/src/content/lobby";
+import { COLLECTION_ERROR } from "@/shared/contracts/collection";
+import { BUILT_IN_CARDS, DECK_SIZE, DEFAULT_DECK } from "@/shared/content/deck";
+import { readyToStart } from "@/shared/content/lobby";
 import {
   DEFAULT_LOBBY_CONFIG,
   type LobbyConfig,
-} from "@/server/src/content/lobbyConfig";
+} from "@/shared/content/lobbyConfig";
 import { worldStateOf } from "../Net/worldState";
 
 const SOLO: LobbyConfig = {
@@ -35,6 +31,8 @@ const CELLS = [
   { x: 1, y: 1, familyId: "mushroom" },
   { x: 2, y: 1, familyId: "mushroom" },
 ];
+/** Un autre dessin, d'une seule cellule : il passe sous tout barème. */
+const OTHER_CELLS = [{ x: 0, y: 0, familyId: "flora" }];
 const builtIn = BUILT_IN_CARDS.map(({ id }) => id);
 
 let server: TestServer | undefined;
@@ -141,19 +139,27 @@ describe("deck and collection, online", () => {
     expect((await collectionOf(connection)).deck).toEqual(DEFAULT_DECK);
   });
 
-  it("keeps a card created in a game, puts it in a deck, plays it in the next game, then removes it", async () => {
+  it("keeps a card saved in a game, puts it in a deck, plays it in the next game, then removes it", async () => {
     const { url } = await serve();
     const connection = await signedIn(url);
     const first = await soloGame(connection);
+    const playerId = first.session.welcome.controlledPlayers[0]!;
 
+    // Créée sans demander à la garder : elle ne vit que dans cette partie.
+    first.session.send({ kind: "create-card", playerId, cells: CELLS });
+    await until(() => first.hand().length > DEFAULT_DECK.length, "the card");
     first.session.send({
       kind: "create-card",
-      playerId: first.session.welcome.controlledPlayers[0]!,
-      cells: CELLS,
+      playerId,
+      cells: OTHER_CELLS,
+      save: true,
     });
-    await until(() => first.hand().length > DEFAULT_DECK.length, "the card");
-    const cardId = first.hand().at(-1)!;
-    expect(first.hand()).toEqual([...DEFAULT_DECK, cardId]);
+    await until(
+      () => first.hand().length > DEFAULT_DECK.length + 1,
+      "the saved card",
+    );
+    const [unsaved, cardId] = first.hand().slice(-2) as [string, string];
+    expect(first.hand()).toEqual([...DEFAULT_DECK, unsaved, cardId]);
 
     // Gardée pour le compte : elle est dans sa collection, pas dans son deck.
     let collection = await collectionOf(connection);
@@ -162,9 +168,43 @@ describe("deck and collection, online", () => {
       return collection.cards.length === 1;
     }, "the card to be kept");
     expect(collection).toEqual({
-      cards: [{ id: cardId, label: "Custom 1", cells: CELLS }],
+      cards: [
+        { id: cardId, label: "Custom 2", drawings: { square: OTHER_CELLS } },
+      ],
       deck: DEFAULT_DECK,
     });
+
+    // Modifiée puis gardée de nouveau : la version gardée est remplacée,
+    // sous son identifiant. Retirée de la main, elle reste gardée.
+    first.session.send({
+      kind: "create-card",
+      playerId,
+      cells: CELLS,
+      editedCardId: cardId,
+      save: true,
+    });
+    await until(() => !first.hand().includes(cardId), "the next version");
+    await until(() => {
+      void collectionOf(connection).then((value) => (collection = value));
+      return (
+        collection.cards[0]?.drawings.square?.[0]?.familyId ===
+        CELLS[0]!.familyId
+      );
+    }, "the next version to be kept");
+    expect(collection.cards).toEqual([
+      { id: cardId, label: "Custom 2", drawings: { square: CELLS } },
+    ]);
+    first.session.send({
+      kind: "discard-card",
+      playerId,
+      cardId: first.hand().at(-1)!,
+    });
+    await until(
+      () => first.hand().length === DEFAULT_DECK.length + 1,
+      "the card out of the hand",
+    );
+    expect(first.hand()).toEqual([...DEFAULT_DECK, unsaved]);
+    expect((await collectionOf(connection)).cards).toHaveLength(1);
     await first.lobby.leave();
 
     const deck = [cardId, DEFAULT_DECK[0]!];

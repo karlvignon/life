@@ -5,7 +5,7 @@ import type {
   WeatherSnapshot,
   WeatherTransition,
   WeatherValues,
-} from "../../content/weather";
+} from "@/shared/content/weather";
 
 export interface WeatherVariationConfig {
   readonly intervalInCycles: number;

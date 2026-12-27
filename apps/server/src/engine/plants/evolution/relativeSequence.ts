@@ -1,10 +1,10 @@
 import type {
   BehaviorDefinition,
   BehaviorState,
-} from "../../../content/behaviors";
-import type { CellOffset } from "../../../content/grid";
-import type { BehaviorInstance } from "../../../content/behaviors";
-import type { BehaviorCatalog } from "../../../content/catalogs/BehaviorCatalog";
+} from "@/shared/content/behaviors";
+import type { CellOffset } from "@/shared/content/map/grid";
+import type { BehaviorInstance } from "@/shared/content/behaviors";
+import type { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
 
 /**
  * Suite de naissances (`cell.relative-sequence`). La suite elle-même est une
@@ -27,11 +27,14 @@ export function nextSequenceOffset(
   return undefined;
 }
 
-/** État transmis au nouveau-né : la suite avance d'un pas et reboucle. */
+/**
+ * État transmis au nouveau-né, ou rien s'il ne se transmet pas : la suite
+ * avance d'un pas et reboucle.
+ */
 export function inheritBehaviorState(
   state: Readonly<BehaviorState>,
   definition: Readonly<BehaviorDefinition> | undefined,
-): Readonly<BehaviorState> {
+): Readonly<BehaviorState> | undefined {
   switch (state.kind) {
     case "sequence-cursor":
       return definition?.kind === "cell.relative-sequence"
@@ -43,5 +46,10 @@ export function inheritBehaviorState(
     case "capture-progress":
       // Une capture en cours est celle de la cellule, pas de sa descendance.
       return state;
+    case "runner":
+      // Une course n'a qu'une tête : seule la règle de course la désigne
+      // (`EvolutionBirth.behaviorState`). Née autrement, la cellule est une
+      // traînée.
+      return undefined;
   }
 }

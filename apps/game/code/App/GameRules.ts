@@ -1,11 +1,11 @@
-import type { CardId } from "@/server/src/content/cards/Card.type";
-import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
+import type { CardId } from "@/shared/content/cards/Card.type";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 import type { CardRules } from "../Cards/main";
-import type { SimulationSpeedConfig } from "@/server/src/content/simulationSpeed";
+import type { SimulationSpeedConfig } from "@/shared/content/simulationSpeed";
 import type { MapGridConfig } from "../Map/main";
 import type { VictoryConfig } from "../Objectives/main";
 import type { PlantsBalanceConfig } from "../Plants/main";
-import type { RosterPlayerConfig } from "@/server/src/content/roster";
+import type { RosterPlayerConfig } from "@/shared/content/roster";
 import type {
   PlayerBalanceConfig,
   PlayerConfig,
@@ -44,7 +44,7 @@ export interface GameRulesConfig {
   customCards?: ReadonlyArray<CustomCardDraft>;
   /**
    * Cartes en main de chaque joueur au lancement ; par défaut, celles que
-   * leur définition marque `inStartingHand` (Birth pattern, ToxicBloom). Le
+   * leur définition marque `inStartingHand`. Le
    * spawn n'en est pas : il est déjà posé quand la partie se lance.
    */
   initialHand?: ReadonlyArray<CardId>;

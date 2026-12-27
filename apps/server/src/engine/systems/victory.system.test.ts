@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { SACRED_TREE_CAPTURE_CYCLES } from "../../content/fixtures";
-import { BLUE_TEAM_ID, RED_TEAM_ID } from "../../content/roster";
+import { describe, expect, it, vi } from "vitest";
+import { SACRED_TREE_CAPTURE_CYCLES } from "@/shared/content/fixtures";
+import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
 import { cellAt } from "../board/board";
 import type { GameEngine } from "../engine";
 import {
@@ -12,6 +12,17 @@ import {
   surround,
 } from "../Testing/fixtures";
 import type { Command } from "../types";
+
+// Un test de règles : ses propres cartes et son propre barème.
+vi.mock(
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 const TREES = [
   { x: 1, y: 1 },

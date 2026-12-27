@@ -1,5 +1,8 @@
-import { createCustomCard } from "../content/cards/CustomCard";
-import { createMatchContent, type MatchContent } from "../content/matchContent";
+import { createCustomCard } from "@/shared/content/cards/CustomCard";
+import {
+  createMatchContent,
+  type MatchContent,
+} from "@/shared/content/matchContent";
 import type { CardsState } from "./cards/cards";
 import type { MatchRules } from "./rules";
 
@@ -19,7 +22,7 @@ const resolved = new WeakMap<ContentSource, Resolved>();
 
 /**
  * Contenu de la partie : catalogues de comportements, d'essences et de
- * cartes, équilibrage. Fonction pure de l'état (ses règles et ses cartes
+ * cartes, équilibrage, pour son type de grille. Fonction pure de l'état (ses règles et ses cartes
  * créées), mémorisée par état : l'état reste une donnée, sans classe ni
  * fonction, et un état recopié retrouve le même contenu.
  */
@@ -31,7 +34,10 @@ export function matchContent(state: ContentSource): MatchContent {
   }
   while (entry.created < state.cards.created.length) {
     entry.content.cards.addCard(
-      createCustomCard(state.cards.created[entry.created]!),
+      createCustomCard(
+        state.cards.created[entry.created]!,
+        state.rules.grid.kind,
+      ),
     );
     entry.created++;
   }
@@ -42,5 +48,6 @@ function build(rules: MatchRules): MatchContent {
   return createMatchContent(
     { birthShapes: rules.birthShapes, growthCycles: rules.growthCycles },
     rules.extraBehaviors,
+    rules.grid.kind,
   );
 }

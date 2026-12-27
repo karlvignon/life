@@ -5,7 +5,7 @@ import type {
 import type { World } from "../../../Core/ECS/World";
 import { BehaviorSetComponentType } from "../../Components/BehaviorSet.component";
 import { EssenceRefComponentType } from "../../Components/EssenceRef.component";
-import { innateModifiers } from "@/server/src/content/behaviors";
+import { innateModifiers } from "@/shared/content/behaviors";
 import { BehaviorCatalogResource } from "../../Resources/BehaviorCatalog.resource";
 import { EssenceCatalogResource } from "../../Resources/EssenceCatalog.resource";
 import {

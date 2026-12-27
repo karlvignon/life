@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import type { AccountDto } from "../../contracts/account";
+import type { AccountDto } from "@/shared/contracts/account";
 import type { Database } from "../db/client";
 import { accounts } from "../db/tables";
 

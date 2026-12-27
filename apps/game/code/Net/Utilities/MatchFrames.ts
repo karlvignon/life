@@ -1,30 +1,31 @@
-import type { ActiveModifierEntry } from "@/server/src/content/activeModifiers";
-import { decodeBehaviorInstances } from "@/server/src/content/behaviorInstances";
-import type { BehaviorInstance } from "@/server/src/content/behaviors";
-import type { CustomCardDraft } from "@/server/src/content/cards/CustomCard";
-import { unpackIndex } from "@/server/src/content/grid";
-import { lifeIdOf } from "@/server/src/content/lives";
+import type { ActiveModifierEntry } from "@/shared/content/activeModifiers";
+import { decodeBehaviorInstances } from "@/shared/content/behaviorInstances";
+import type { BehaviorInstance } from "@/shared/content/behaviors";
+import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import { unpackIndex } from "@/shared/content/map/grid";
+import { lifeIdOf } from "@/shared/content/lives";
 import {
   matchSettingsOf,
   resolveLobbyConfig,
   type LobbyConfig,
-} from "@/server/src/content/lobbyConfig";
+} from "@/shared/content/lobbyConfig";
 import {
   NEUTRAL_OWNER_RANK,
   NEUTRAL_PLAYER_ID,
   type PlayerId,
-} from "@/server/src/content/players";
-import type { RosterPlayerConfig } from "@/server/src/content/roster";
-import { SIMULATION_TICK_MS } from "@/server/src/content/simulationSpeed";
-import { NEUTRAL_TEAM_ID, type TeamId } from "@/server/src/content/teams";
-import type { SeasonName } from "@/server/src/content/weather";
-import type {
-  CellSchema,
-  CreatedCardSchema,
-  MatchSchema,
-  ModifierSchema,
-  SporeSchema,
-} from "@/server/src/schema/MatchSchema";
+} from "@/shared/content/players";
+import type { RosterPlayerConfig } from "@/shared/content/roster";
+import { SIMULATION_TICK_MS } from "@/shared/content/simulationSpeed";
+import { NEUTRAL_TEAM_ID, type TeamId } from "@/shared/content/teams";
+import type { SeasonName } from "@/shared/content/weather";
+import {
+  NO_WAYPOINT,
+  type CellSchema,
+  type CreatedCardSchema,
+  type MatchSchema,
+  type ModifierSchema,
+  type SporeSchema,
+} from "@/shared/schema/MatchSchema";
 import type { CellRecord } from "../../Core/Contracts/Cell.contract";
 import type { SporeRecord } from "../../Map/main";
 import type {
@@ -129,11 +130,33 @@ function sessionStateOf(state: MatchSchema): SessionState {
     },
     cards: {
       // Une main est privée : seule celle que ce client a reçue est là.
-      hands: players.flatMap(([playerId, { hand }]) =>
-        hand ? [{ playerId, cardIds: [...hand] }] : [],
+      hands: players.flatMap(([playerId, { hand, ownCards }]) =>
+        hand
+          ? [
+              {
+                playerId,
+                cardIds: [...hand],
+                ownCardIds: [...(ownCards ?? [])],
+              },
+            ]
+          : [],
       ),
       rules: { staminaCostsDisabled: state.cardRules.staminaCostsDisabled },
     },
+    // Un waypoint est privé : seul celui que ce client a reçu est là.
+    waypoints: players.flatMap(([playerId, { waypoint }]) =>
+      waypoint === undefined
+        ? []
+        : [
+            {
+              playerId,
+              position:
+                waypoint === NO_WAYPOINT
+                  ? null
+                  : unpackIndex(waypoint, widthOf(state)),
+            },
+          ],
+    ),
     weather: {
       snapshot: {
         cycle: weather.cycle,

@@ -1,37 +1,46 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   CARD_DEFINITIONS,
   ESSENCE_DEFINITIONS,
-} from "@/server/src/content/cards/Card.catalog";
-import type { CardDefinition } from "@/server/src/content/cards/Card.type";
-import {
-  CARD_COST,
-  countCardPowers,
-} from "@/server/src/content/cards/CardCost";
-import { cardPattern } from "@/server/src/content/cards/CardPattern";
+} from "@/shared/content/cards/Card.catalog";
+import type { CardDefinition } from "@/shared/content/cards/Card.type";
+import { CARD_COST, cellCost } from "@/shared/content/cards/CardCost";
+import { cardPattern } from "@/shared/content/cards/CardPattern";
 import {
   DUPLICATION_POWER,
   POISON_POWER,
-} from "@/server/src/content/cards/CardPower";
+} from "@/shared/content/cards/CardPower";
 import {
   createCustomCard,
   customCardCost,
   type CustomCardCellDraft,
   type CustomCardDraft,
-} from "@/server/src/content/cards/CustomCard";
+} from "@/shared/content/cards/CustomCard";
 import {
   declaredSeedRange,
   seedRangeBehavior,
-} from "@/server/src/content/cards/SeedRange";
+} from "@/shared/content/cards/SeedRange";
 import {
   BIRTH_SHAPES,
   DEFAULT_FAMILY_BIRTH_SHAPE,
   defaultBirthShapeOf,
   layoutBirthShape,
   type BirthShapeId,
-} from "@/server/src/content/birthShapes";
+} from "@/shared/content/birthShapes";
 import { createBehaviorCatalog, createEssenceCatalog } from "../../Plants/main";
 import { CardCatalog } from "./CardCatalog.resource";
+
+// Un test de règles : ses propres cartes et son propre barème. Ceux du jeu
+// sont vérifiés dans `Card.catalog.test.ts`.
+vi.mock(
+  "@/shared/content/cards/CardCostTable",
+  () => import("@/shared/content/Testing/ruleCardCosts"),
+);
+vi.mock("@/shared/content/cards/Card.catalog", async (original) =>
+  (await import("@/shared/content/Testing/ruleCards")).withRuleCards(
+    await original(),
+  ),
+);
 
 const CONTENT_BEHAVIORS = CARD_DEFINITIONS.flatMap(
   ({ behaviors }) => behaviors ?? [],
@@ -110,9 +119,11 @@ describe("CardCatalog", () => {
     for (const shapeId of ["ring", "cross"] as const) {
       const card = floraBirthCard(shapeId);
       expect(positions(card.pattern.getCells())).toEqual(
-        layoutBirthShape(shapeId).parents,
+        layoutBirthShape(shapeId, "square").parents,
       );
-      expect(card.rulesText).toContain(BIRTH_SHAPES[shapeId].parentsText);
+      expect(card.rulesText).toContain(
+        BIRTH_SHAPES[shapeId].square.parentsText,
+      );
       expect(card.id).toBe("flora:flora-birth");
     }
 
@@ -123,7 +134,9 @@ describe("CardCatalog", () => {
           .getCard("tree:tree-birth")!
           .pattern.getCells(),
       ),
-    ).toEqual(layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.tree).parents);
+    ).toEqual(
+      layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.tree, "square").parents,
+    );
   });
 
   it("rejects a birth card for a family that follows no birth shape", () => {
@@ -156,14 +169,11 @@ describe("CardCatalog", () => {
       seedRangeIdOf("tree:start"),
       "blind-seeding",
     ]);
-    expect(catalog.getCardsForFamily("tree").map(({ id }) => id)).toEqual([
-      "tree:start",
-      "tree:cell",
-      "tree:five-cell-cross",
-      "tree:tree-birth",
-      "tree:guardian-tree",
-      "tree:spore-tree",
-    ]);
+    expect(catalog.getCardsForFamily("tree").map(({ id }) => id)).toEqual(
+      CARD_DEFINITIONS.filter(({ familyId }) => familyId === "tree").map(
+        ({ id }) => id,
+      ),
+    );
     expect(catalog.getFamily("tree")?.essence.id).toBe("tree");
   });
 
@@ -197,14 +207,16 @@ describe("CardCatalog", () => {
           id: "mushroom:mixed",
           familyId: "mushroom",
           label: "Mixed",
-          pattern: {
-            width: 3,
-            height: 1,
-            cells: [
-              { x: 0, y: 0 },
-              { x: 1, y: 0, essenceId: "mushroom-sprout" },
-              { x: 2, y: 0, essenceId: "turning-mushroom" },
-            ],
+          patterns: {
+            square: {
+              width: 3,
+              height: 1,
+              cells: [
+                { x: 0, y: 0 },
+                { x: 1, y: 0, essenceId: "mushroom-sprout" },
+                { x: 2, y: 0, essenceId: "turning-mushroom" },
+              ],
+            },
           },
         },
       ],
@@ -216,39 +228,14 @@ describe("CardCatalog", () => {
     ]);
     expect(mixed.essence.id).toBe("mushroom");
     expect(mixed.staminaCost).toBe(
-      3 * CARD_COST.cell + 2 * CARD_COST.assignedEssence,
-    );
-  });
-
-  it("computes every card cost from its content, never above the maximum", () => {
-    const catalog = new CardCatalog(createCatalogs().essences, {
-      selectableFamilyIds: ESSENCE_DEFINITIONS.map(({ id }) => id),
-    });
-
-    for (const definition of CARD_DEFINITIONS) {
-      const card = catalog.getCard(definition.id)!;
-      expect(card.staminaCost, card.id).toBe(
-        card.pattern.getCells().length * CARD_COST.cell +
-          card.assignedEssences.length * CARD_COST.assignedEssence +
-          countCardPowers(definition.behaviors, definition.pattern?.cells) *
-            CARD_COST.power,
-      );
-      expect(card.staminaCost, card.id).toBeGreaterThan(0);
-      expect(card.staminaCost, card.id).toBeLessThanOrEqual(CARD_COST.maximum);
-    }
-    // Une essence assignée et un pouvoir se paient en plus des cellules.
-    expect(catalog.getCard("mushroom:mushroom-sprout")!.staminaCost).toBe(
-      2 * CARD_COST.cell + CARD_COST.assignedEssence,
-    );
-    expect(catalog.getCard("flora:poison-flora")!.staminaCost).toBe(
-      CARD_COST.cell + CARD_COST.power,
+      3 * cellCost("mushroom") + 2 * CARD_COST.assignedEssence,
     );
   });
 
   it("makes a birth card cost the cells of its shape", () => {
     for (const shapeId of ["ring", "cross", "diagonal"] as const) {
       expect(floraBirthCard(shapeId).staminaCost).toBe(
-        layoutBirthShape(shapeId).parents.length * CARD_COST.cell,
+        layoutBirthShape(shapeId, "square").parents.length * cellCost("flora"),
       );
     }
   });
@@ -259,7 +246,7 @@ describe("CardCatalog", () => {
       id: "tree:start",
       familyId: "tree",
       label: "START",
-      pattern: cardPattern("x=1;y=1;cells=1"),
+      patterns: { square: cardPattern("x=1;y=1;cells=1") },
     };
 
     expect(
@@ -275,7 +262,10 @@ describe("CardCatalog", () => {
       () =>
         new CardCatalog(essences, {
           definitions: [
-            { ...card, pattern: cardPattern("x=1;y=1;cells=1", "ghost") },
+            {
+              ...card,
+              patterns: { square: cardPattern("x=1;y=1;cells=1", "ghost") },
+            },
           ],
         }),
     ).toThrow("Unknown essence: ghost");
@@ -294,7 +284,7 @@ describe("CardCatalog", () => {
       consumable: true,
       // Le spawn de chaque joueur est posé au lancement de la partie.
       inStartingHand: false,
-      staminaCost: CARD_COST.cell,
+      staminaCost: cellCost("fixture"),
     });
     // Une cellule au centre d'une grille 3×3.
     expect(positions(spawn.pattern.getCells())).toEqual([{ x: 1, y: 1 }]);
@@ -304,65 +294,30 @@ describe("CardCatalog", () => {
       "blind-seeding",
     ]);
 
-    // Cartes données au départ ; seule la Spawn est à usage unique.
-    expect(
-      catalog.cards.filter((card) => card.inStartingHand).map(({ id }) => id),
-    ).toEqual([
-      "mushroom:mushroom-birth",
-      "flora:flora-birth",
-      "flora:toxic-bloom",
-      "flora:spore-trail",
-      "tree:tree-birth",
-    ]);
+    // Seule la Spawn est à usage unique.
     expect(
       catalog.cards.filter((card) => card.consumable).map(({ id }) => id),
     ).toEqual(["fixture:spawn"]);
   });
 
-  it("declares the toxic bloom card with its powers cell by cell", () => {
-    const catalog = new CardCatalog(createCatalogs().essences);
-    const card = catalog.getCard("flora:toxic-bloom")!;
-    const duplication = DUPLICATION_POWER.behavior.id;
-    const poison = POISON_POWER.behavior.id;
-
-    expect(card).toMatchObject({
-      familyId: "flora",
-      inStartingHand: true,
-      consumable: false,
-    });
-    // Grille 3×3 : ligne du haut vide, rangée pleine, une fleur dessous.
-    expect(card.pattern.getBounds()).toEqual({ width: 3, height: 3 });
-    expect(
-      card.pattern.getCells().map(({ x, y, essence, behaviors }) => ({
-        x,
-        y,
-        essenceId: essence.id,
-        behaviorIds: behaviors.map(({ behaviorId }) => behaviorId),
-      })),
-    ).toEqual([
-      { x: 0, y: 1, essenceId: "flora", behaviorIds: [duplication, poison] },
-      { x: 1, y: 1, essenceId: "flora", behaviorIds: [duplication, poison] },
-      { x: 2, y: 1, essenceId: "flora", behaviorIds: [duplication, poison] },
-      { x: 1, y: 2, essenceId: "flora", behaviorIds: [poison] },
-    ]);
-    // Le motif marque chaque case de la lettre de ses pouvoirs.
-    const row = DUPLICATION_POWER.glyph + POISON_POWER.glyph;
-    expect(card.patternAnnotations).toEqual([
-      { x: 0, y: 1, label: row },
-      { x: 1, y: 1, label: row },
-      { x: 2, y: 1, label: row },
-      { x: 1, y: 2, label: POISON_POWER.glyph },
-    ]);
-    // Quatre cellules et deux pouvoirs, chacun payé une fois.
-    expect(card.staminaCost).toBe(4 * CARD_COST.cell + 2 * CARD_COST.power);
-  });
-
   it("lists for each family the essences a created card may assign", () => {
-    const catalog = new CardCatalog(createCatalogs().essences);
+    const { essences } = createCatalogs();
+    const catalog = new CardCatalog(essences);
     const assignable = (familyId: string) =>
       catalog.getFamily(familyId)!.assignableEssences.map(({ id }) => id);
+    /** Ce que le contenu déclare assignable, dans l'ordre du catalogue. */
+    const declared = (familyId: string) =>
+      essences
+        .values()
+        .filter(
+          (essence) => essence.familyId === familyId && essence.assignable,
+        )
+        .map(({ id }) => id);
 
-    expect(assignable("mushroom")).toEqual(["mushroom-sprout"]);
+    expect(assignable("mushroom")).toEqual(declared("mushroom"));
+    expect(assignable("mushroom")).toEqual(
+      expect.arrayContaining(["mushroom-sprout", "turning-mushroom"]),
+    );
     expect(assignable("flora")).toEqual([]);
     expect(assignable("tree")).toEqual([]);
   });
@@ -374,7 +329,7 @@ describe("CardCatalog", () => {
       id: "custom:1",
       familyId: "mushroom",
       label: "Custom 1",
-      pattern: cardPattern("x=2;y=1;cells=11", "mushroom-sprout"),
+      patterns: { square: cardPattern("x=2;y=1;cells=11", "mushroom-sprout") },
     };
 
     const card = catalog.addCard(definition);
@@ -382,7 +337,7 @@ describe("CardCatalog", () => {
     expect(catalog.cards).toHaveLength(count + 1);
     expect(catalog.getCardsForFamily("mushroom")).toContain(card);
     expect(card.staminaCost).toBe(
-      2 * CARD_COST.cell + CARD_COST.assignedEssence,
+      2 * cellCost("mushroom") + CARD_COST.assignedEssence,
     );
 
     expect(() => catalog.addCard(definition)).toThrow(
@@ -396,12 +351,12 @@ describe("CardCatalog", () => {
     ).toThrow("Family fixture is not open to card creation");
     // Une case ne porte que l'essence type ou une essence assignable d'une
     // famille ouverte à la création.
-    for (const essenceId of ["turning-mushroom", "fixture", "static"]) {
+    for (const essenceId of ["sacred-tree", "fixture", "static"]) {
       expect(() =>
         catalog.addCard({
           ...definition,
           id: "custom:3",
-          pattern: cardPattern("x=1;y=1;cells=1", essenceId),
+          patterns: { square: cardPattern("x=1;y=1;cells=1", essenceId) },
         }),
       ).toThrow(`essence ${essenceId} is not open to card creation`);
     }
@@ -414,25 +369,27 @@ describe("CardCatalog", () => {
       id: "custom:mixed",
       familyId: "mushroom",
       label: "Mixed",
-      pattern: {
-        width: 4,
-        height: 1,
-        cells: [
-          { x: 0, y: 0 },
-          {
-            x: 1,
-            y: 0,
-            essenceId: "flora",
-            behaviors: [POISON_POWER.behavior],
-          },
-          {
-            x: 2,
-            y: 0,
-            essenceId: "flora",
-            behaviors: [POISON_POWER.behavior],
-          },
-          { x: 3, y: 0, essenceId: "mushroom-sprout" },
-        ],
+      patterns: {
+        square: {
+          width: 4,
+          height: 1,
+          cells: [
+            { x: 0, y: 0 },
+            {
+              x: 1,
+              y: 0,
+              essenceId: "flora",
+              behaviors: [POISON_POWER.behavior],
+            },
+            {
+              x: 2,
+              y: 0,
+              essenceId: "flora",
+              behaviors: [POISON_POWER.behavior],
+            },
+            { x: 3, y: 0, essenceId: "mushroom-sprout" },
+          ],
+        },
       },
     });
 
@@ -454,7 +411,10 @@ describe("CardCatalog", () => {
       "mushroom-sprout",
     ]);
     expect(card.staminaCost).toBe(
-      4 * CARD_COST.cell + CARD_COST.assignedEssence + CARD_COST.power,
+      2 * cellCost("mushroom") +
+        2 * cellCost("flora") +
+        CARD_COST.assignedEssence +
+        CARD_COST.power,
     );
     // Les pouvoirs des cases ne deviennent pas ceux de la carte entière.
     expect(card.behaviors).toEqual([]);
@@ -462,17 +422,19 @@ describe("CardCatalog", () => {
 
   it("rejects a card that costs more than the maximum", () => {
     const { essences } = createCatalogs();
-    const side = Math.ceil(Math.sqrt(CARD_COST.maximum / CARD_COST.cell)) + 1;
+    const side = Math.ceil(Math.sqrt(CARD_COST.maximum / cellCost("tree"))) + 1;
     const definition: CardDefinition = {
       id: "tree:forest",
       familyId: "tree",
       label: "Forest",
-      pattern: cardPattern(
-        `x=${side};y=${side};cells=${"1".repeat(side ** 2)}`,
-      ),
+      patterns: {
+        square: cardPattern(
+          `x=${side};y=${side};cells=${"1".repeat(side ** 2)}`,
+        ),
+      },
     };
 
-    expect(side ** 2 * CARD_COST.cell).toBeGreaterThan(CARD_COST.maximum);
+    expect(side ** 2 * cellCost("mushroom")).toBeGreaterThan(CARD_COST.maximum);
     expect(
       () => new CardCatalog(essences, { definitions: [definition] }),
     ).toThrow(`above the maximum of ${CARD_COST.maximum}`);

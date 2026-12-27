@@ -1,3 +1,4 @@
+import type { EssenceFamilyId } from "@/shared/content/cards/Card.type";
 import {
   MAXIMUM_PICKUPS,
   PICKUP_KINDS,
@@ -6,8 +7,9 @@ import {
 } from "@/shared/content/loots";
 import { unpackIndex, type CellIndex } from "@/shared/content/map/grid";
 import type { PlayerId } from "@/shared/content/players";
-import { gridOf, type BoardState } from "../board/board";
+import { gridOf, type BoardState, type CellState } from "../board/board";
 import { surroundingPlayerAt } from "../capture/capture";
+import { matchContent } from "../content";
 import { drawIndex, placePickup, removePickup } from "../loots/loots";
 import { drawLoot } from "../loots/pools";
 import { addToHand } from "../player/hand";
@@ -38,9 +40,11 @@ function collectPickups(state: MatchState): EngineEvent[] {
     if (outcome.pickedBy === null) continue;
 
     const player = state.players.get(outcome.pickedBy);
-    const loot = player && drawLoot(state, player.id);
-    // Une cellule à personne, ou un LootPool sans rien à donner : le pickup
-    // est perdu.
+    const loot =
+      player &&
+      drawLoot(state, player.id, leadingFamilies(state, outcome.cells));
+    // Une cellule à personne, ou un LootPool sans rien à donner pour la
+    // famille qui ramasse : le pickup est perdu.
     if (!loot) continue;
     addToHand(player, loot.cardId);
     events.push({
@@ -55,6 +59,26 @@ function collectPickups(state: MatchState): EngineEvent[] {
 /** Fin d'un pickup : ramassé par ce joueur, ou détruit (`null`). */
 interface PickupOutcome {
   readonly pickedBy: PlayerId | null;
+  /** Cellules qui le ramassent : leur famille impose celle du loot. */
+  readonly cells: ReadonlyArray<Readonly<CellState>>;
+}
+
+/**
+ * Famille la plus présente parmi ces cellules ; toutes celles en tête, à
+ * égalité.
+ */
+function leadingFamilies(
+  state: MatchState,
+  cells: ReadonlyArray<Readonly<CellState>>,
+): ReadonlyArray<EssenceFamilyId> {
+  const { essences } = matchContent(state);
+  const counts = new Map<EssenceFamilyId, number>();
+  for (const { essenceId } of cells) {
+    const { familyId } = essences.get(essenceId);
+    counts.set(familyId, (counts.get(familyId) ?? 0) + 1);
+  }
+  const most = Math.max(...counts.values());
+  return [...counts.keys()].filter((id) => counts.get(id) === most);
 }
 
 /** Ce qui arrive à ce pickup à ce pas ; `null` : il reste là. */
@@ -66,12 +90,17 @@ function pickupOutcome(
   const cell = board.cells.get(index);
   switch (kind) {
     case "stepOn":
-      return cell ? { pickedBy: cell.playerId } : null;
+      return cell ? { pickedBy: cell.playerId, cells: [cell] } : null;
     case "surround": {
       // Une cellule est arrivée dessus avant qu'il soit encerclé.
-      if (cell) return { pickedBy: null };
+      if (cell) return { pickedBy: null, cells: [] };
       const playerId = surroundingPlayerAt(board, index);
-      return playerId === null ? null : { pickedBy: playerId };
+      if (playerId === null) return null;
+      const cells: CellState[] = [];
+      gridOf(board).forEachNeighborIndex(index, (neighbor) => {
+        cells.push(board.cells.get(neighbor)!);
+      });
+      return { pickedBy: playerId, cells };
     }
   }
 }

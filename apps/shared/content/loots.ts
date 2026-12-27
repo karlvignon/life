@@ -4,7 +4,8 @@ import type { CellOffset } from "./map/grid";
 /**
  * Loots : ce qu'un joueur gagne sur la carte pendant la partie. Un pickup est
  * posé sur une case vide, à personne. Qui remplit sa condition le ramasse, et
- * reçoit un loot tiré de son propre LootPool.
+ * reçoit un loot tiré de son propre LootPool, de la famille la plus présente
+ * parmi les cellules qui l'ont ramassé.
  */
 
 /**

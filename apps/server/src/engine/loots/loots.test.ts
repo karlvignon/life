@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CARD_POWERS } from "@/shared/content/cards/CardPower";
 import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
 import { FLORA_CELL_CARD } from "@/shared/content/cards/Flora/cell.card";
 import { BLUE_TEAM_ID } from "@/shared/content/roster";
@@ -7,6 +8,12 @@ import { drawIndex, lootPoolOf } from "./loots";
 import { addLoot, drawLoot } from "./pools";
 
 const LOOT_IDS = LOOT_CARDS.map(({ id }) => id);
+const FAMILIES = [...new Set(CARD_POWERS.flatMap((power) => power.familyIds))];
+/** Cartes de loot dont le pouvoir accepte cette famille. */
+const lootsOf = (familyId: string) =>
+  CARD_POWERS.filter((power) => power.familyIds.includes(familyId)).map(
+    ({ id }) => `loot:${id}`,
+  );
 const idsOf = (pool: ReturnType<typeof lootPoolOf>) =>
   pool.map(({ cardId }) => cardId);
 
@@ -19,7 +26,7 @@ describe("loot pools", () => {
       const { hand } = state.players.get(playerId)!;
       expect(hand.filter((id) => LOOT_IDS.includes(id))).toEqual([]);
     }
-    drawLoot(state, BLUE_PLAYER);
+    drawLoot(state, BLUE_PLAYER, FAMILIES);
     expect(idsOf(lootPoolOf(state.loots, RED_PLAYER))).toEqual(LOOT_IDS);
   });
 
@@ -55,11 +62,13 @@ describe("drawLoot", () => {
   it("empties the pool, one loot at a time, each only once", () => {
     const { state } = createTestEngine();
 
-    const drawn = LOOT_IDS.map(() => drawLoot(state, BLUE_PLAYER)?.cardId);
+    const drawn = LOOT_IDS.map(
+      () => drawLoot(state, BLUE_PLAYER, FAMILIES)?.cardId,
+    );
 
     expect([...drawn].sort()).toEqual([...LOOT_IDS].sort());
     expect(lootPoolOf(state.loots, BLUE_PLAYER)).toEqual([]);
-    expect(drawLoot(state, BLUE_PLAYER)).toBeNull();
+    expect(drawLoot(state, BLUE_PLAYER, FAMILIES)).toBeNull();
   });
 
   it("removes one copy of a loot the pool holds twice", () => {
@@ -67,7 +76,7 @@ describe("drawLoot", () => {
     const cardId = LOOT_IDS[0]!;
     state.loots.pools.set(BLUE_PLAYER, [{ cardId }, { cardId }]);
 
-    drawLoot(state, BLUE_PLAYER);
+    drawLoot(state, BLUE_PLAYER, FAMILIES);
 
     expect(lootPoolOf(state.loots, BLUE_PLAYER)).toEqual([{ cardId }]);
   });
@@ -78,9 +87,25 @@ describe("drawLoot", () => {
     state.players.get(BLUE_PLAYER)!.hand = [held];
     state.loots.pools.set(BLUE_PLAYER, [{ cardId: held }, { cardId: free }]);
 
-    expect(drawLoot(state, BLUE_PLAYER)).toEqual({ cardId: free });
-    expect(drawLoot(state, BLUE_PLAYER)).toBeNull();
+    expect(drawLoot(state, BLUE_PLAYER, FAMILIES)).toEqual({ cardId: free });
+    expect(drawLoot(state, BLUE_PLAYER, FAMILIES)).toBeNull();
     expect(lootPoolOf(state.loots, BLUE_PLAYER)).toEqual([{ cardId: held }]);
+  });
+
+  it.each(FAMILIES)("only gives what comes from the family: %s", (familyId) => {
+    const { state } = createTestEngine();
+    const expected = lootsOf(familyId);
+
+    const drawn = expected.map(
+      () => drawLoot(state, BLUE_PLAYER, [familyId])?.cardId,
+    );
+
+    // Un pouvoir que plusieurs familles acceptent vient de chacune d'elles.
+    expect([...drawn].sort()).toEqual([...expected].sort());
+    const left = lootPoolOf(state.loots, BLUE_PLAYER);
+    expect(idsOf(left)).toEqual(LOOT_IDS.filter((id) => !drawn.includes(id)));
+    expect(drawLoot(state, BLUE_PLAYER, [familyId])).toBeNull();
+    expect(lootPoolOf(state.loots, BLUE_PLAYER)).toEqual(left);
   });
 });
 

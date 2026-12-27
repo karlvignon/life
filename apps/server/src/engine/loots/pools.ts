@@ -1,4 +1,4 @@
-import type { CardId } from "@/shared/content/cards/Card.type";
+import type { CardId, EssenceFamilyId } from "@/shared/content/cards/Card.type";
 import type { Loot } from "@/shared/content/loots";
 import type { PlayerId } from "@/shared/content/players";
 import { matchContent } from "../content";
@@ -36,16 +36,38 @@ export function defaultLootCards(state: MatchState): ReadonlyArray<CardId> {
 }
 
 /**
- * Tire un loot dans le LootPool du joueur et l'en retire. Une main n'a pas
- * deux fois la même carte : un loot dont la carte y est déjà attend un autre
- * tirage. `null` si rien ne peut être tiré ; le pool ne change alors pas.
+ * Familles dont vient un loot : celles qui acceptent le pouvoir de sa carte,
+ * ou celle de la carte si elle n'en donne pas.
  */
-export function drawLoot(state: MatchState, playerId: PlayerId): Loot | null {
+function lootFamiliesOf(
+  state: MatchState,
+  { cardId }: Loot,
+): ReadonlyArray<EssenceFamilyId> {
+  const card = matchContent(state).cards.getCard(cardId);
+  if (!card) return [];
+  return card.graft?.power.familyIds ?? [card.familyId];
+}
+
+/**
+ * Tire un loot de l'une de ces familles dans le LootPool du joueur, et l'en
+ * retire. Une main n'a pas deux fois la même carte : un loot dont la carte y
+ * est déjà attend un autre tirage. `null` si rien ne peut être tiré ; le pool
+ * ne change alors pas.
+ */
+export function drawLoot(
+  state: MatchState,
+  playerId: PlayerId,
+  familyIds: ReadonlyArray<EssenceFamilyId>,
+): Loot | null {
   const { loots } = state;
   const player = state.players.get(playerId);
   if (!player) return null;
   const pool = lootPoolOf(loots, playerId);
-  const drawable = pool.filter(({ cardId }) => !isInHand(player, cardId));
+  const drawable = pool.filter(
+    (loot) =>
+      !isInHand(player, loot.cardId) &&
+      lootFamiliesOf(state, loot).some((id) => familyIds.includes(id)),
+  );
   if (drawable.length === 0) return null;
   const drawn = drawable[drawIndex(loots, drawable.length)]!;
   loots.pools.set(

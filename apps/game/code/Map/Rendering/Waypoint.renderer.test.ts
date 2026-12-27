@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GRID_KINDS } from "@/shared/content/map/mapGrid";
-import { createMapDisplay } from "../../Core/Display/createMapDisplay";
-import { pathBounds } from "../../Core/Display/MapDisplay";
+import { createMapDisplay } from "@/client/code/Core/Display/createMapDisplay";
+import { pathBounds } from "@/client/code/Core/Display/MapDisplay";
 import { WaypointRenderer } from "./Waypoint.renderer";
 
 const CELL_SIZE = 16;

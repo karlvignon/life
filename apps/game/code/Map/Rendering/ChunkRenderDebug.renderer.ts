@@ -1,7 +1,7 @@
 import { Graphics } from "pixi.js";
-import type { MapDisplay } from "../../Core/Display/MapDisplay";
+import type { MapDisplay } from "@/client/code/Core/Display/MapDisplay";
 import type { ChunkRenderFlashes } from "./ChunkRenderFlashes";
-import { CHUNK_SIZE } from "../Utilities/ChunkIndex";
+import { CHUNK_SIZE } from "@/client/code/Map/Utilities/ChunkIndex";
 
 const BORDER_COLOR = 0x00ff88;
 const BORDER_WIDTH = 2;

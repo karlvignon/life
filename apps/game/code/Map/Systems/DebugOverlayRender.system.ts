@@ -1,9 +1,9 @@
-import { CellGridResource } from "../../Core/Contracts/Cell.contract";
-import type { System } from "../../Core/ECS/System";
-import { SystemPhase } from "../../Core/ECS/System";
-import { DeltaTimeResource } from "../../Core/Runtime/RuntimeResources";
-import { DevSettingsResource } from "../../Core/Contracts/DevSettings.contract";
-import { MapDebugOverlaysResource } from "../Resources/MapDebugOverlays.resource";
+import { CellGridResource } from "@/client/code/Core/Contracts/Cell.contract";
+import type { System } from "@/client/code/Core/ECS/System";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
+import { DeltaTimeResource } from "@/client/code/Core/Runtime/RuntimeResources";
+import { DevSettingsResource } from "@/client/code/Core/Contracts/DevSettings.contract";
+import { MapDebugOverlaysResource } from "@/client/code/Map/Resources/MapDebugOverlays.resource";
 import { MapViewResource } from "../Resources/MapView.resource";
 
 /** Dessine les overlays de diagnostic extraits et les flashs de chunks. */

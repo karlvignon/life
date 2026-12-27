@@ -7,10 +7,15 @@ import {
   Text,
 } from "pixi.js";
 import type { Card } from "@/shared/content/cards/Card";
-import { createMapDisplay } from "../../Core/Display/createMapDisplay";
-import { offsetsExtent } from "../../Core/Display/MapDisplay";
-import { transformToCardViewData, type CardViewData } from "./presentCard";
-import type { CardEvents } from "../Types/CardUi.type";
+import { createMapDisplay } from "@/client/code/Core/Display/createMapDisplay";
+import { offsetsExtent } from "@/client/code/Core/Display/MapDisplay";
+import {
+  transformToCardViewData,
+  type CardViewData,
+} from "@/client/code/Cards/Utilities/presentCard";
+import type { CardEvents } from "@/client/code/Cards/Types/CardUi.type";
+import { message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
 import type { CardId } from "@/shared/content/cards/CardCatalog.type";
 
 export const CARD_VIEW_WIDTH = 150;
@@ -219,7 +224,7 @@ export class CardRenderer extends Container {
 
   private createTitleText(): Text {
     const title = new Text({
-      text: this.data.label,
+      text: translate(this.data.label),
       style: {
         align: "center",
         fill: TEXT_PRIMARY,
@@ -256,7 +261,9 @@ export class CardRenderer extends Container {
     const essenceLabel = [
       this.data.familyLabel,
       ...this.data.assignedEssenceNames,
-    ].join(" · ");
+    ]
+      .map(translate)
+      .join(" · ");
     const family = new Text({
       text: essenceLabel,
       style: {
@@ -331,7 +338,7 @@ export class CardRenderer extends Container {
 
     const annotations = this.data.pattern.annotations.map((annotation) => {
       const marker = new Text({
-        text: annotation.label,
+        text: translate(annotation.label),
         style: {
           align: "center",
           fill: 0xf7c65c,
@@ -393,7 +400,7 @@ export class CardRenderer extends Container {
 
     const annotations = this.data.pattern.annotations.map((annotation) => {
       const marker = new Text({
-        text: annotation.label,
+        text: translate(annotation.label),
         style: {
           align: "center",
           fill: 0xf7c65c,
@@ -416,10 +423,11 @@ export class CardRenderer extends Container {
   }
 
   private createRulesText(): { rulesText: Text; flavorText: Text } {
-    const hasFlavor = this.data.flavorText.length > 0;
+    const { rulesText: rules, flavorText: flavor } = this.data;
+    const hasFlavor = flavor !== null;
     const rulesHeight = hasFlavor ? 29 : RULES_HEIGHT - 8;
     const rulesText = new Text({
-      text: this.data.rulesText || "—",
+      text: rules ? translate(rules) : "—",
       style: {
         align: "center",
         fill: RULES_TEXT,
@@ -436,7 +444,7 @@ export class CardRenderer extends Container {
     rulesText.position.set(CARD_VIEW_WIDTH / 2, RULES_Y + 4);
 
     const flavorText = new Text({
-      text: this.data.flavorText,
+      text: flavor ? translate(flavor) : "",
       style: {
         align: "center",
         fill: FLAVOR_TEXT,
@@ -458,8 +466,15 @@ export class CardRenderer extends Container {
   private createFooter(): Container {
     const footer = new Container();
     const { width, height } = this.data.pattern.bounds;
+    const { stats } = this.data;
     const patternText = new Text({
-      text: `${width}×${height}  ·  ${this.data.pattern.cellCount} CELL${this.data.pattern.cellCount === 1 ? "" : "S"}`,
+      text: translate(
+        message("cards:card.pattern", {
+          width,
+          height,
+          count: this.data.pattern.cellCount,
+        }),
+      ),
       style: {
         align: "center",
         fill: TEXT_MUTED,
@@ -472,7 +487,13 @@ export class CardRenderer extends Container {
     patternText.position.set(CARD_VIEW_WIDTH / 2, FOOTER_Y);
 
     const statsText = new Text({
-      text: `HP ${formatNumber(this.data.stats.life)}/${formatNumber(this.data.stats.maximumLife)}  ·  REP ${formatNumber(this.data.stats.reproducibility)}`,
+      text: translate(
+        message("cards:card.stats", {
+          life: formatNumber(stats.life),
+          maximumLife: formatNumber(stats.maximumLife),
+          reproducibility: formatNumber(stats.reproducibility),
+        }),
+      ),
       style: {
         align: "center",
         fill: TEXT_PRIMARY,

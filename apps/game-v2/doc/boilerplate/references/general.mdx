@@ -1,0 +1,144 @@
+---
+title: General Guidelines
+description: Common guidelines for development on the project
+---
+
+# General guidelines
+
+## General philosophy
+
+- Write clean, maintainable, and scalable code
+- Use English for all code and documentation
+- Add no abstraction without a real second use (see [Cognitive load](#cognitive-load))
+- Prefer functional and declarative programming patterns over imperative
+- Emphasize type safety and static analysis
+- Practice component-driven development
+- Use `pnpm` to manage dependencies and execute scripts.
+- Use `git` commands to manipulate the repository.
+- Push only when `pnpm lint`, `pnpm typecheck` and the tests of the packages you changed (`pnpm --filter <package> test`) pass locally. The CI then confirms.
+
+## Cognitive load
+
+Keep what a reader must hold in their head small. The reasons are in the [design philosophy](/lonestone-boilerplate/explanations/0_designphilosophy#keeping-the-cognitive-load-low).
+
+- Name complex conditions and return early instead of nesting.
+- Prefer a few deep modules to many small ones. Do not split a function only to shorten it.
+- Compose, do not inherit. Add no repository, adapter or interface without a real second use.
+- Accept a little duplication over a shared abstraction between unrelated features.
+- Use readable codes: text statuses in the database, and business error names that explain themselves.
+
+## Planning Phase
+
+- Always specify which docs you are following (just by names) at the start of the conversation, or when you use a new one
+- Always begin with step-by-step planning
+- Always explain your plan before proposing changes
+- Ask the user for clarifications
+- Write detailed pseudocode before implementation
+- Consider edge cases and error scenarios
+
+# Naming convention
+
+### General Rules
+
+Respect the current project structure and file names.
+
+In general, try to follow those Guidelines:
+
+- Use PascalCase for:
+  - Classes names
+- Interfaces and types: PascalCase, no prefix (`UserProfile`, `StoredFile`). Prefix with `I` only a contract that has several implementations, whether classes or objects (`IStorageProvider`).
+- Use kebab-case for:
+  - Components
+  - Directory names (e.g., components/auth-wizard)
+  - Component file names (e.g., user-profile.tsx)
+- Use camelCase for:
+  - Variables
+  - Functions
+  - Methods
+  - Hooks
+  - Properties
+  - Props
+  - Nestjs files Controller, services (eg. user.service.ts)
+- Use UPPERCASE for:
+  - Environment variables
+  - Constants
+  - Global configurations
+
+### Specific Naming Patterns
+
+- Prefix event handlers with 'handle': handleClick, handleSubmit
+- Prefix boolean variables with verbs: isLoading, hasError, canSubmit
+- Prefix custom hooks with 'use': useAuth, useForm
+- Start functions with a verb
+- Use complete words over abbreviations except for well known abbreviations:
+  - err (error)
+  - req (request)
+  - res (response)
+  - props (properties)
+  - ref (reference)
+
+# Error Boundaries
+
+- Use error boundaries to catch and handle errors in React component trees gracefully.
+- Log caught errors to an external service (e.g., Sentry) for tracking and debugging.
+- Design user-friendly fallback UIs to display when errors occur, keeping users informed without breaking the app.
+
+# TypeScript General Guidelines
+
+## Basic Principles
+
+- Use English for all code and documentation.
+- Always declare the type of each variable and function (parameters and return value).
+  - Never use any.
+  - Create necessary types if needed.
+- Use JSDoc to document public classes and methods.
+- One export per file for React components.
+- Use functional and declarative programming patterns; avoid classes.
+- Structure files: exported component, subcomponents, helpers, static content, types.
+- Use TypeScript for all code; prefer interfaces over types.
+
+## Functions
+
+In this context, what is understood as a function will also apply to a method.
+
+- Write functions that do one thing and read in one block, top to bottom. Do not split a function only to make it shorter.
+- Name functions with a verb and something else.
+  - If it returns a boolean, use isX or hasX, canX, etc.
+  - If it doesn't return anything, use executeX or saveX, etc.
+- Avoid nesting blocks by:
+  - Early checks and returns.
+  - Extraction to utility functions.
+- Use higher-order functions (map, filter, reduce, etc.) to avoid function nesting.
+  - Use arrow functions for simple functions (less than 3 instructions).
+  - Use named functions for non-simple functions.
+- try to avoid `reduce`
+- Reduce function parameters using RO-RO
+  - Use an object to pass multiple parameters.
+  - Use an object to return results.
+  - Declare necessary types for input arguments and output.
+- Use a single level of abstraction.
+
+## Exceptions
+
+- Use exceptions to handle errors you don't expect.
+- If you catch an exception, it should be to:
+  - Fix an expected problem.
+  - Add context.
+  - Otherwise, use a global handler.
+
+## Testing
+
+- Follow the Arrange-Act-Assert convention for tests.
+- Name test variables clearly.
+  - Follow the convention: inputX, mockX, actualX, expectedX, etc.
+- Test the API routes end to end, and complex business logic with unit tests. Do not unit test what the routes already cover, and do not test one-off scripts. See [API testing](/lonestone-boilerplate/guides/api-testing).
+- Follow the Given-When-Then convention for the route tests.
+
+# Documentation
+
+- Do NOT ADD COMMENT WHEN NOT NEEDED. Remember to keep things "DRY" and "KISS". Comments that cleary repeats a clear code are not necessary
+- When proposing an edit to a markdown file, first decide if there will be code snippets in the markdown file.
+- If there are no code snippets, wrap the beginning and end of your answer in backticks and markdown as the language.
+- If there are code snippets, do not wrap the beginning and end of your answers inside backticks. Instead, output the markdown content as free text. You may use backticks for code snippets within the markdown content.
+- Remember to focus the "Why" and not the "How"
+- When asked to update documentation, check all the markdown files from the repository to see if they NEED to be updated (update current content or add new one)

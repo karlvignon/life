@@ -1,0 +1,13 @@
+{
+  "name": "@life/client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@colyseus/sdk": "^0.18.10",
+    "i18next": "^27.2.17"
+  }
+}

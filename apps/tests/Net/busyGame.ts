@@ -1,7 +1,7 @@
 import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
 import { SELECTABLE_ESSENCE_FAMILY_IDS } from "@/shared/content/cards/CardCatalog";
 import { playerIdOf } from "@/shared/content/roster";
-import type { GameCommand } from "@/game/code/Net/main";
+import type { GameCommand } from "@/client/code/Net/main";
 import type { LocalSessionOptions } from "../LocalSession";
 
 /** Commandes d'un scénario, rangées par le pas où elles s'appliquent. */

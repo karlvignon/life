@@ -1,42 +1,19 @@
-import {
-  ControlledPlayersResource,
-  PlayerIdentityComponentType,
-  TeamCatalogResource,
-  TeamMembershipComponentType,
-} from "../Core/Contracts/Player.contract";
 import { createUiLayer } from "../Core/view";
-import type { GameRuntime } from "../Core/Runtime/GameRuntime";
+import type { GameRuntime } from "@/client/code/Core/Runtime/GameRuntime";
 import { PlayerSelectorRenderer } from "./Rendering/PlayerSelector.renderer";
 import { StaminaRenderer } from "./Rendering/Stamina.renderer";
 import { PlayerHudViewResource } from "./Resources/PlayerHudView.resource";
-import { PlayerUiEvents } from "./Resources/PlayerUiEvents.resource";
+import { PlayerUiEvents } from "@/client/code/Player/Resources/PlayerUiEvents.resource";
 import { PlayerHudRenderSystem } from "./Systems/PlayerHudRender.system";
-import type { PlayerSelectionOption } from "./Types/PlayerUi.type";
+import { playerSelectionOptions } from "@/client/code/Player/Utilities/PlayerSelectionOptions";
 
 /** Sélecteur de joueur et jauge de stamina PixiJS. */
 export function registerPlayerHud(runtime: GameRuntime): void {
   const world = runtime.world;
-  const teams = world.resources.get(TeamCatalogResource);
-  const controlled = world.resources.get(ControlledPlayersResource);
-  // Le sélecteur ne propose que les joueurs que ce client peut incarner.
-  const options: PlayerSelectionOption[] = [
-    ...world.query(PlayerIdentityComponentType, TeamMembershipComponentType),
-  ]
-    .filter(([, identity]) => controlled.has(identity.playerId))
-    .map(([, identity, membership]) => {
-      const team = teams.get(membership.teamId)!;
-      return {
-        id: identity.playerId,
-        label: identity.label,
-        teamId: team.id,
-        teamLabel: team.label,
-        teamColor: team.color,
-      };
-    });
-
   const layer = createUiLayer(runtime, "playerHudLayer");
+  // Le sélecteur ne propose que les joueurs que ce client peut incarner.
   const selector = new PlayerSelectorRenderer(
-    options,
+    playerSelectionOptions(world),
     PlayerUiEvents.of(world),
   );
   const stamina = new StaminaRenderer();

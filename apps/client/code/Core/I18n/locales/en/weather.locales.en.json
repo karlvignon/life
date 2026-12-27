@@ -1,0 +1,5 @@
+{
+  "title": "Weather",
+  "wind": "Wind: {{strength}}",
+  "temperature": "Temperature: {{degrees}} °C"
+}

@@ -1,8 +1,8 @@
 import type { Graphics } from "pixi.js";
 import { describe, expect, it } from "vitest";
-import type { PlacementPreview } from "../Utilities/CardPlacement";
-import { createMapDisplay } from "../../Core/Display/createMapDisplay";
-import { pathBounds } from "../../Core/Display/MapDisplay";
+import type { PlacementPreview } from "@/client/code/Cards/Utilities/CardPlacement";
+import { createMapDisplay } from "@/client/code/Core/Display/createMapDisplay";
+import { pathBounds } from "@/client/code/Core/Display/MapDisplay";
 import { PlacementPreviewRenderer } from "./PlacementPreview.renderer";
 
 const CELL_SIZE = 16;

@@ -1,8 +1,8 @@
-import type { System } from "../../Core/ECS/System";
-import { SystemPhase } from "../../Core/ECS/System";
-import { DeltaTimeResource } from "../../Core/Runtime/RuntimeResources";
+import type { System } from "@/client/code/Core/ECS/System";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
+import { DeltaTimeResource } from "@/client/code/Core/Runtime/RuntimeResources";
 import { DevUIViewResource } from "../Resources/DevUIView.resource";
-import { DevUIViewDataResource } from "../Resources/DevUIViewData.resource";
+import { DevUIViewDataResource } from "@/client/code/DevTools/Resources/DevUIViewData.resource";
 
 /**
  * Dessine la vue extraite ; ne lit ni n'écrit aucun état de jeu. Le temps de

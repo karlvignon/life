@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { GameClient } from "@/game/code/App/GameClient";
-import { FakePlatform } from "@/game/code/Core/Runtime/FakePlatform";
-import { appliedTick } from "@/game/code/Net/main";
+import { GameClient } from "@/client/code/App/GameClient";
+import { FakePlatform } from "@/client/code/Core/Runtime/FakePlatform";
+import { appliedTick } from "@/client/code/Net/main";
 import {
   SACRED_TREE_CAPTURE_BEHAVIOR,
   SACRED_TREE_CAPTURE_CYCLES,
@@ -22,9 +22,9 @@ import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
 import type { ErrorCode } from "@/shared/contracts/errors";
 import { indexOf } from "@/server/src/engine/board/board";
 import { spawnCells, surround } from "@/server/src/engine/Testing/fixtures";
-import { TeamCatalogResource } from "@/game/code/Core/Contracts/Player.contract";
-import { SporesExtractionResource } from "@/game/code/Map/main";
-import type { GameFact, ReplicationFrame } from "@/game/code/Net/main";
+import { TeamCatalogResource } from "@/client/code/Core/Contracts/Player.contract";
+import { SporesExtractionResource } from "@/client/code/Map/main";
+import type { GameFact, ReplicationFrame } from "@/client/code/Net/main";
 import { LocalSession } from "../LocalSession";
 import { BUSY_GAME, BUSY_SCRIPT, BUSY_SCRIPT_TICKS } from "./busyGame";
 import { matchStateOf, worldStateOf } from "./worldState";

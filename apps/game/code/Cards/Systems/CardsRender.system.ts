@@ -1,34 +1,25 @@
-import type { System } from "../../Core/ECS/System";
-import { SystemPhase } from "../../Core/ECS/System";
-import type { World } from "../../Core/ECS/World";
+import type { System } from "@/client/code/Core/ECS/System";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
 import { layoutUiLayer } from "../../Core/view";
 import {
   PlayerIdentityComponentType,
   SelectedPlayerResource,
-} from "../../Core/Contracts/Player.contract";
+} from "@/client/code/Core/Contracts/Player.contract";
 import {
   ControlsResource,
   ScreenSizeResource,
-} from "../../Core/Runtime/ClientResources";
-import { DeltaTimeResource } from "../../Core/Runtime/RuntimeResources";
-import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
-import { MapViewportResource } from "../../Map/main";
-import { CardHandComponentType } from "../Components/CardHand.component";
-import { CardCatalogResource } from "../Resources/CardCatalog.resource";
-import { CardFacts } from "../Resources/CardFacts.resource";
-import { CardSelectionResource } from "../Resources/CardSelection.resource";
-import {
-  type CardsView,
-  CardsViewResource,
-} from "../Rendering/CardsView.resource";
-import {
-  describePlayRejection,
-  PLAY_NOTICE_DURATION_MS,
-} from "../Rendering/presentPlayRejection";
-import { describeCardSave } from "../Rendering/presentCardSave";
-import { isOwnCard } from "../Utilities/CardHand";
-import { selectedPlayerHand } from "../Utilities/SelectedHand";
-import { cardDraftCells } from "@/shared/content/cards/CustomCard";
+} from "@/client/code/Core/Runtime/ClientResources";
+import { DeltaTimeResource } from "@/client/code/Core/Runtime/RuntimeResources";
+import { GAME_COMMANDS } from "@/client/code/Core/Types/Controls.type";
+import { MapViewportResource } from "@/client/code/Map/main";
+import { CardHandComponentType } from "@/client/code/Cards/Components/CardHand.component";
+import { CardCatalogResource } from "@/client/code/Cards/Resources/CardCatalog.resource";
+import { CardFacts } from "@/client/code/Cards/Resources/CardFacts.resource";
+import { CardSelectionResource } from "@/client/code/Cards/Resources/CardSelection.resource";
+import { CardsViewResource } from "../Rendering/CardsView.resource";
+import { handCards } from "@/client/code/Cards/Utilities/HandCards";
+import { advancePlayNotice } from "@/client/code/Cards/Utilities/PlayNotice";
+import { selectedPlayerHand } from "@/client/code/Cards/Utilities/SelectedHand";
 
 /** Synchronise la main affichée et l'aperçu de pose avec l'état du jeu. */
 export class CardsRenderSystem implements System {
@@ -69,18 +60,7 @@ export class CardsRenderSystem implements System {
     const handChanged =
       view.renderedHand !== hand || view.renderedHandRevision !== hand.revision;
     if (handChanged) {
-      const catalog = world.resources.get(CardCatalogResource);
-      view.cardSelector.setCards(
-        hand.cardIds.flatMap((cardId) => {
-          const card = catalog.getCard(cardId);
-          if (!card) return [];
-          return {
-            card,
-            editable: cardDraftCells(card) !== null,
-            own: isOwnCard(hand, cardId),
-          };
-        }),
-      );
+      view.cardSelector.setCards(handCards(world, hand));
       view.renderedHand = hand;
       view.renderedHandRevision = hand.revision;
     }
@@ -101,54 +81,18 @@ export class CardsRenderSystem implements System {
       view.renderedScreenRevision = screen.revision;
     }
 
-    this.syncPlayNotice(world, view);
+    // Le fait ne vit qu'une frame : la vue garde le message et son délai.
+    if (advancePlayNotice(world, view.playNotice)) {
+      const notice = view.playNotice.notice;
+      view.cardSelector.syncPlayNotice(
+        notice?.text ?? null,
+        notice?.success ?? false,
+      );
+    }
 
     view.preview.syncPreview(
       selection.getPlacementPreview(),
       world.resources.get(MapViewportResource).display,
     );
-  }
-
-  /**
-   * Un refus adressé au joueur local (pose, création, retrait) et le sort
-   * d'une carte qu'il a demandé de sauvegarder s'affichent quelques
-   * secondes ; une pose réussie les efface. Le fait ne vit qu'une frame : la
-   * vue garde le message.
-   */
-  private syncPlayNotice(world: World, view: CardsView): void {
-    const facts = CardFacts.of(world);
-    const { playerId } = world.requireComponent(
-      world.resources.get(SelectedPlayerResource).entity,
-      PlayerIdentityComponentType,
-    );
-    const isLocal = (fact: { playerId: string }) => fact.playerId === playerId;
-    const refusal = [
-      ...facts.read("card:play-rejected"),
-      ...facts.read("card:create-rejected"),
-      ...facts.read("card:discard-rejected"),
-    ]
-      .filter(isLocal)
-      .at(-1);
-    if (refusal) {
-      view.playNoticeRemainingMs = PLAY_NOTICE_DURATION_MS;
-      view.cardSelector.syncPlayNotice(describePlayRejection(refusal.reason));
-      return;
-    }
-    const saved = facts.read("card:saved").filter(isLocal).at(-1);
-    if (saved) {
-      const { text, success } = describeCardSave(saved.result);
-      view.playNoticeRemainingMs = PLAY_NOTICE_DURATION_MS;
-      view.cardSelector.syncPlayNotice(text, success);
-      return;
-    }
-    if (view.playNoticeRemainingMs <= 0) return;
-    view.playNoticeRemainingMs = facts.read("card:played").some(isLocal)
-      ? 0
-      : view.playNoticeRemainingMs -
-        world.resources.get(DeltaTimeResource).milliseconds;
-    if (view.playNoticeRemainingMs <= 0) {
-      view.playNoticeRemainingMs = 0;
-      view.cardSelector.syncPlayNotice(null);
-    }
   }
 }

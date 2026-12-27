@@ -1,0 +1,37 @@
+{
+  "tileInfo": {
+    "emptyCell": "Empty cell",
+    "coordinates": "X {{x}}   ·   Y {{y}}",
+    "life": "LIFE",
+    "owner": "OWNER  {{owner}}",
+    "neutral": "Neutral",
+    "capture": "CAPTURE  {{cycles}}/{{required}}",
+    "captureBy": "CAPTURE  {{cycles}}/{{required}} · {{player}}",
+    "runWaiting": "RUN  {{waited}}/{{required}}",
+    "runReady": "RUN  ready",
+    "modifiers": "MODIFIERS ({{total}})",
+    "modifier": {
+      "change": "{{attribute}} {{amount}} {{operation}}",
+      "source": "{{source}} ({{x}},{{y}})",
+      "remaining_one": "{{count}} cycle left",
+      "remaining_other": "{{count}} cycles left"
+    },
+    "attribute": {
+      "degrees": "Temperature",
+      "windStrength": "Wind",
+      "maximumLife": "Max life",
+      "damageResistance": "Damage resistance",
+      "seedRange": "Seed range",
+      "guard": "Guard"
+    },
+    "amount": {
+      "plain": "{{value}}",
+      "percent": "{{value}}%",
+      "degrees": "{{value}}°C"
+    },
+    "operation": {
+      "add": "ABS",
+      "percent": "PROP"
+    }
+  }
+}

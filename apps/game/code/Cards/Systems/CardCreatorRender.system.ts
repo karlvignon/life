@@ -1,10 +1,10 @@
-import type { System } from "../../Core/ECS/System";
-import { SystemPhase } from "../../Core/ECS/System";
+import type { System } from "@/client/code/Core/ECS/System";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
 import { layoutUiLayer } from "../../Core/view";
-import { ScreenSizeResource } from "../../Core/Runtime/ClientResources";
-import { presentCardCreator } from "../Rendering/presentCardCreator";
-import { CardCatalogResource } from "../Resources/CardCatalog.resource";
-import { CardCreatorResource } from "../Resources/CardCreator.resource";
+import { ScreenSizeResource } from "@/client/code/Core/Runtime/ClientResources";
+import { presentCardCreator } from "@/client/code/Cards/Utilities/presentCardCreator";
+import { CardCatalogResource } from "@/client/code/Cards/Resources/CardCatalog.resource";
+import { CardCreatorResource } from "@/client/code/Cards/Resources/CardCreator.resource";
 import { CardCreatorViewResource } from "../Rendering/CardCreatorView.resource";
 
 /** Affiche la modale du créateur de carte et la tient à jour. */

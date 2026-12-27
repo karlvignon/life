@@ -6,8 +6,10 @@ import {
   Text,
 } from "pixi.js";
 import type { GridRotation } from "@/shared/content/map/grid";
-import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
-import type { CardEvents } from "../Types/CardUi.type";
+import { message, type Message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
+import { GAME_COMMANDS } from "@/client/code/Core/Types/Controls.type";
+import type { CardEvents } from "@/client/code/Cards/Types/CardUi.type";
 
 const BUTTON_PADDING = 8;
 const BUTTON_BACKGROUND = 0x111827;
@@ -15,25 +17,28 @@ const BUTTON_BACKGROUND_HOVER = 0x1f2937;
 const BUTTON_BORDER = 0x60a5fa;
 const TEXT_COLOR = 0xbfdbfe;
 const DISABLED_OPACITY = 0.45;
+/** Orientation qui donne sa largeur au bouton : aucune ne s'écrit plus long. */
+const WIDEST_ROTATION = 270;
 
 export class RotationControlRenderer extends Container {
   private readonly background = new Graphics();
   private readonly labelText: Text;
   private buttonWidth = 0;
   private buttonHeight = 0;
-  private shortcutLabel: string;
+  private shortcutLabel: Message;
   private placementRotation: GridRotation = 0;
   private enabled = false;
   private hovered = false;
 
   constructor(
     private readonly events: CardEvents,
-    shortcutLabel: string,
+    shortcutLabel: Message,
   ) {
     super();
 
+    this.shortcutLabel = shortcutLabel;
     this.labelText = new Text({
-      text: `Rotate 270° [${shortcutLabel}]`,
+      text: this.rotationText(WIDEST_ROTATION),
       style: {
         fill: TEXT_COLOR,
         fontFamily: "monospace",
@@ -42,7 +47,6 @@ export class RotationControlRenderer extends Container {
       },
     });
 
-    this.shortcutLabel = shortcutLabel;
     this.labelText.position.set(BUTTON_PADDING, BUTTON_PADDING);
 
     this.addChild(this.background, this.labelText);
@@ -74,7 +78,7 @@ export class RotationControlRenderer extends Container {
     this.redraw();
   }
 
-  setShortcutLabel(shortcutLabel: string): void {
+  setShortcutLabel(shortcutLabel: Message): void {
     this.shortcutLabel = shortcutLabel;
     this.updateLabelAndBounds();
     this.redraw();
@@ -117,10 +121,16 @@ export class RotationControlRenderer extends Container {
   }
 
   private updateLabelAndBounds(): void {
-    this.labelText.text = `Rotate 270° [${this.shortcutLabel}]`;
+    this.labelText.text = this.rotationText(WIDEST_ROTATION);
     this.buttonWidth = this.labelText.width + BUTTON_PADDING * 2;
     this.buttonHeight = this.labelText.height + BUTTON_PADDING * 2;
-    this.labelText.text = `Rotate ${this.placementRotation}° [${this.shortcutLabel}]`;
+    this.labelText.text = this.rotationText(this.placementRotation);
     this.hitArea = new Rectangle(0, 0, this.buttonWidth, this.buttonHeight);
+  }
+
+  private rotationText(degrees: number): string {
+    return translate(
+      message("cards:hand.rotate", { degrees, shortcut: this.shortcutLabel }),
+    );
   }
 }

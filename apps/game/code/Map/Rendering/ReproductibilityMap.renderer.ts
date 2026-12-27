@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from "pixi.js";
-import type { MapDisplay } from "../../Core/Display/MapDisplay";
-import type { ReproductibilityMapSnapshot } from "../Types/Render.type";
+import type { MapDisplay } from "@/client/code/Core/Display/MapDisplay";
+import type { ReproductibilityMapSnapshot } from "@/client/code/Map/Types/Render.type";
+import { formatReproductibilityScore } from "@/client/code/Map/Utilities/ReproductibilityScore";
 
 const BACKGROUND_COLOR = 0x000000;
 const BACKGROUND_ALPHA = 0.55;
@@ -85,12 +86,6 @@ export class ReproductibilityMapRenderer extends Container {
     this.addChild(label);
     return label;
   }
-}
-
-export function formatReproductibilityScore(score: number): string {
-  return Number.isInteger(score)
-    ? score.toString()
-    : Number(score.toFixed(2)).toString();
 }
 
 function getScoreFontSize(text: string, cellSize: number): number {

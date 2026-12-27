@@ -1,9 +1,9 @@
-import type { System } from "../../Core/ECS/System";
-import { SystemPhase } from "../../Core/ECS/System";
+import type { System } from "@/client/code/Core/ECS/System";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
 import { layoutUiLayer } from "../../Core/view";
-import { ScreenSizeResource } from "../../Core/Runtime/ClientResources";
+import { ScreenSizeResource } from "@/client/code/Core/Runtime/ClientResources";
 import { MapViewResource } from "../Resources/MapView.resource";
-import { TileInfoExtractionResource } from "../Resources/TileInfoExtraction.resource";
+import { TileInfoExtractionResource } from "@/client/code/Map/Resources/TileInfoExtraction.resource";
 
 export class TileInfoRenderSystem implements System {
   readonly name = "map.tile-info-render";

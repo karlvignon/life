@@ -5,6 +5,8 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
+import type { Message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
 
 const BUTTON_PADDING = 8;
 /** Hauteur de tout bouton : une rangée de boutons mesure toujours autant. */
@@ -19,7 +21,7 @@ const DISABLED_OPACITY = 0.4;
 const MINIMUM_FONT_SIZE = 8;
 
 export interface ButtonOptions {
-  readonly label: string;
+  readonly label: Message;
   readonly onPress: () => void;
   /** Largeur imposée ; celle du contenu par défaut. */
   readonly width?: number;
@@ -41,7 +43,7 @@ export class ButtonRenderer extends Container {
     super();
 
     const label = new Text({
-      text: options.label,
+      text: translate(options.label),
       style: {
         fill: TEXT_COLOR,
         fontFamily: "monospace",

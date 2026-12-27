@@ -447,7 +447,7 @@ Ce n'est pas un événement de gameplay.
 
 Chez un client, aucune règle ne tourne : sa réplique recrée ou retire les
 cellules que le moteur a décidées (`applyCellChanges`, dans
-`apps/game/code/Map/Storage/CellReplication.ts`), sans `onBirth` ni `onDeath`.
+`apps/client/code/Map/Storage/CellReplication.ts`), sans `onBirth` ni `onDeath`.
 
 ## 6. Réplication et rendu
 

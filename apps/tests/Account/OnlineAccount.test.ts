@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { AppFlow, type AppScreen } from "@/game/code/App/AppFlow";
-import { connectColyseus } from "@/game/code/Lobby/main";
+import { AppFlow, type AppScreen } from "@/client/code/App/AppFlow";
+import { connectColyseus } from "@/client/code/Lobby/main";
 import {
   AUTH_ERROR,
   DISPLAY_NAME_MAX_LENGTH,

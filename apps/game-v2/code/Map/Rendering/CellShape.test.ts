@@ -1,0 +1,158 @@
+import { describe, expect, it } from "vitest";
+import {
+  fixtureShape,
+  LIFE_BAR_HEIGHT,
+  lifeBarAltitude,
+  plantSide,
+  SCORE_GLYPH_HEIGHT,
+  SCORE_GLYPH_WIDTH,
+  scoreLabelAltitude,
+  scoreLabelScale,
+  SLAB_GAP,
+  SLAB_THICKNESS,
+} from "./CellShape";
+
+const CELL_SIZE = 16;
+/** De la naissance à l'âge adulte. */
+const GROWTH = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1];
+
+describe("plantSide", () => {
+  it("grows with the plant, from a visible seed to its adult size", () => {
+    const sides = GROWTH.map((ratio) => plantSide(CELL_SIZE, ratio));
+
+    expect(sides[0]).toBeGreaterThan(0);
+    for (let index = 1; index < sides.length; index++) {
+      expect(sides[index]).toBeGreaterThan(sides[index - 1]!);
+    }
+  });
+
+  it("stays between the seed and the adult, whatever the growth it is given", () => {
+    expect(plantSide(CELL_SIZE, -0.5)).toBe(plantSide(CELL_SIZE, 0));
+    expect(plantSide(CELL_SIZE, 1.5)).toBe(plantSide(CELL_SIZE, 1));
+  });
+
+  it("leaves an adult plant inside its slab", () => {
+    const slabWidth = CELL_SIZE * (1 - 2 * SLAB_GAP);
+
+    expect(plantSide(CELL_SIZE, 1)).toBeLessThan(slabWidth);
+  });
+
+  it("is proportional to the size of a cell", () => {
+    for (const ratio of GROWTH) {
+      expect(plantSide(CELL_SIZE, ratio)).toBeCloseTo(
+        CELL_SIZE * plantSide(1, ratio),
+        9,
+      );
+    }
+  });
+});
+
+describe("fixtureShape", () => {
+  it("makes a sacred tree taller and wider than a starting point", () => {
+    const spawn = fixtureShape("spawn", CELL_SIZE);
+    const tree = fixtureShape("sacred-tree", CELL_SIZE);
+
+    expect(tree.height).toBeGreaterThan(spawn.height);
+    expect(tree.radius).toBeGreaterThan(spawn.radius);
+  });
+
+  it("keeps the foot of a fixture inside its cell", () => {
+    for (const kind of ["spawn", "sacred-tree"] as const) {
+      const { radius, height } = fixtureShape(kind, CELL_SIZE);
+
+      expect(radius).toBeGreaterThan(0);
+      expect(height).toBeGreaterThan(0);
+      expect(radius * 2).toBeLessThan(CELL_SIZE);
+    }
+  });
+
+  it("is proportional to the size of a cell", () => {
+    for (const kind of ["spawn", "sacred-tree"] as const) {
+      const unit = fixtureShape(kind, 1);
+
+      expect(fixtureShape(kind, CELL_SIZE)).toEqual({
+        radius: unit.radius * CELL_SIZE,
+        height: unit.height * CELL_SIZE,
+      });
+    }
+  });
+});
+
+describe("lifeBarAltitude", () => {
+  it("puts the whole life bar above the cube, at every age", () => {
+    for (const ratio of GROWTH) {
+      const barBottom =
+        lifeBarAltitude(CELL_SIZE, ratio) - (LIFE_BAR_HEIGHT * CELL_SIZE) / 2;
+
+      expect(barBottom).toBeGreaterThan(plantSide(CELL_SIZE, ratio));
+    }
+  });
+
+  it("rises as the plant grows", () => {
+    expect(lifeBarAltitude(CELL_SIZE, 1)).toBeGreaterThan(
+      lifeBarAltitude(CELL_SIZE, 0),
+    );
+  });
+
+  it("is proportional to the size of a cell", () => {
+    for (const ratio of GROWTH) {
+      expect(lifeBarAltitude(CELL_SIZE, ratio)).toBeCloseTo(
+        CELL_SIZE * lifeBarAltitude(1, ratio),
+        9,
+      );
+    }
+  });
+});
+
+describe("slab settings", () => {
+  it("leaves a slab between its joints, with some thickness", () => {
+    expect(SLAB_THICKNESS).toBeGreaterThan(0);
+    expect(SLAB_GAP).toBeGreaterThanOrEqual(0);
+    expect(SLAB_GAP * 2).toBeLessThan(1);
+  });
+});
+
+describe("score labels", () => {
+  it("sit at the heart of an adult plant, under its life bar", () => {
+    const altitude = scoreLabelAltitude(CELL_SIZE);
+
+    expect(altitude).toBeCloseTo(plantSide(CELL_SIZE, 1) / 2);
+    expect(altitude + (SCORE_GLYPH_HEIGHT * CELL_SIZE) / 2).toBeLessThan(
+      lifeBarAltitude(CELL_SIZE, 1) - (LIFE_BAR_HEIGHT * CELL_SIZE) / 2,
+    );
+  });
+
+  it("scale with the cell", () => {
+    expect(scoreLabelAltitude(CELL_SIZE * 2)).toBeCloseTo(
+      scoreLabelAltitude(CELL_SIZE) * 2,
+    );
+  });
+
+  it("keep their characters as tall and narrow as the font draws them", () => {
+    expect(SCORE_GLYPH_HEIGHT).toBeGreaterThan(0);
+    expect(SCORE_GLYPH_WIDTH).toBeGreaterThan(0);
+    expect(SCORE_GLYPH_WIDTH).toBeLessThan(SCORE_GLYPH_HEIGHT);
+  });
+
+  it("are written at full size as long as they fit on a cell", () => {
+    expect(scoreLabelScale(1)).toBe(1);
+    expect(scoreLabelScale(2)).toBe(1);
+    expect(2 * SCORE_GLYPH_WIDTH).toBeLessThanOrEqual(1);
+  });
+
+  it("shrink, never grow, as they get longer, and never wider than a cell", () => {
+    let previous = 1;
+    for (let characters = 1; characters <= 12; characters += 1) {
+      const scale = scoreLabelScale(characters);
+      expect(scale).toBeGreaterThan(0);
+      expect(scale).toBeLessThanOrEqual(previous);
+      expect(characters * SCORE_GLYPH_WIDTH * scale).toBeLessThanOrEqual(1);
+      previous = scale;
+    }
+    expect(previous).toBeLessThan(1);
+  });
+
+  it("treat an empty score as a single character", () => {
+    expect(scoreLabelScale(0)).toBe(scoreLabelScale(1));
+  });
+});

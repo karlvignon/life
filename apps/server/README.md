@@ -88,8 +88,8 @@ parce que le client les lit aussi (`@/shared/...`) :
 | `apps/shared/schema/`    | `MatchSchema` : l'état qu'un client reçoit (salle, puis partie)                                                                                                      |
 
 Le client n'importe rien de `apps/server`, et le serveur rien de
-`apps/game` : ce que les deux lisent est dans `apps/shared`, qui n'importe
-aucun des deux.
+`apps/client` ni de `apps/game` : ce que les deux lisent est dans
+`apps/shared`, qui n'importe aucun des deux.
 
 Deux documents décrivent les règles des plantes, à côté du code qui les
 applique : `engine/plants/LIFECYCLE.md` (naissance, croissance, mort) et

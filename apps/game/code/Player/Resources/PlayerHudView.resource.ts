@@ -1,6 +1,6 @@
 import type { Container } from "pixi.js";
-import { defineResource } from "../../Core/ECS/ComponentType";
-import type { EntityId } from "../../Core/ECS/EntityId";
+import { defineResource } from "@/client/code/Core/ECS/ComponentType";
+import type { EntityId } from "@/client/code/Core/ECS/EntityId";
 import type { PlayerSelectorRenderer } from "../Rendering/PlayerSelector.renderer";
 import type { StaminaRenderer } from "../Rendering/Stamina.renderer";
 

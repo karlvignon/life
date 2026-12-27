@@ -1,0 +1,157 @@
+import type { CellOffset, GridKind } from "@/shared/content/map/grid";
+import type { Card } from "@/shared/content/cards/Card";
+import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
+import type {
+  CardId,
+  EssenceFamilyId,
+} from "@/shared/content/cards/CardCatalog.type";
+import {
+  cardLabelMessage,
+  essenceNameMessage,
+  familyLabelMessage,
+} from "../../Core/I18n/content";
+import { contentMessage, literal, type Message } from "../../Core/I18n/Message";
+
+/** Cartes que le jeu déclare : leurs textes sont du contenu, à traduire. */
+const GAME_CARD_IDS: ReadonlySet<CardId> = new Set(
+  CARD_DEFINITIONS.map(({ id }) => id),
+);
+
+export interface CardPatternViewData {
+  /** Forme des cases du motif : celle de la carte où la carte se joue. */
+  readonly gridKind: GridKind;
+  readonly bounds: Readonly<{ width: number; height: number }>;
+  /** Chaque case porte la couleur de sa propre essence. */
+  readonly cells: ReadonlyArray<Readonly<CellOffset & { color: number }>>;
+  readonly cellCount: number;
+  readonly annotations: ReadonlyArray<
+    Readonly<{ x: number; y: number; label: Message }>
+  >;
+}
+
+export interface CardStatsViewData {
+  readonly life: number;
+  readonly maximumLife: number;
+  readonly reproducibility: number;
+}
+
+/** Donnees deja assemblees pour le rendu, sans interpretation des behaviors. */
+export interface CardViewData {
+  readonly id: CardId;
+  readonly familyId: EssenceFamilyId;
+  readonly familyLabel: Message;
+  readonly label: Message;
+  readonly staminaCost: number;
+  /** `null` : la carte n'a pas de texte de règle. */
+  readonly rulesText: Message | null;
+  /** `null` : la carte n'a pas de texte d'ambiance. */
+  readonly flavorText: Message | null;
+  /** Essence principale de la carte : couleur du cadre et statistiques. */
+  readonly essence: Readonly<{
+    id: string;
+    name: Message;
+    color: number;
+  }>;
+  /** Noms des essences assignées en plus de celle de la famille. */
+  readonly assignedEssenceNames: ReadonlyArray<Message>;
+  readonly pattern: CardPatternViewData;
+  readonly stats: CardStatsViewData;
+}
+
+/**
+ * Transforme une carte metier en snapshot de presentation immuable.
+ * Les textes de regle restent declaratifs : le presenter ne lit aucun behavior.
+ */
+export function transformToCardViewData(card: Card): CardViewData {
+  const bounds = card.pattern.getBounds();
+  const cells = card.pattern
+    .getCells()
+    .map(({ x, y, essence }) => Object.freeze({ x, y, color: essence.color }));
+  const essence = card.essence;
+  const properties = essence.initialState;
+  const annotations = card.patternAnnotations.map(({ x, y, label }, index) =>
+    Object.freeze({
+      x,
+      y,
+      label: contentMessage(
+        `cards.${card.id}.patternAnnotations.${index}`,
+        label,
+      ),
+    }),
+  );
+
+  return Object.freeze({
+    id: card.id,
+    familyId: card.familyId,
+    familyLabel: describeFamilyLabel(card.familyId),
+    label: describeCardLabel(card.id, card.label),
+    staminaCost: card.staminaCost,
+    rulesText: cardText(card.id, "rulesText", card.rulesText),
+    flavorText: cardText(card.id, "flavorText", card.flavorText),
+    essence: Object.freeze({
+      id: essence.id,
+      name: describeEssenceName(essence),
+      color: essence.color,
+    }),
+    assignedEssenceNames: Object.freeze(
+      card.assignedEssences.map(describeEssenceName),
+    ),
+    pattern: Object.freeze({
+      gridKind: card.gridKind,
+      bounds: Object.freeze({ ...bounds }),
+      cells: Object.freeze(cells),
+      cellCount: cells.length,
+      annotations: Object.freeze(annotations),
+    }),
+    stats: Object.freeze({
+      life: properties.life,
+      maximumLife: properties.maximumLife,
+      reproducibility: properties.reproductionPoints,
+    }),
+  });
+}
+
+/**
+ * Nom d'une carte. Celui d'une carte du jeu se traduit ; celui d'une carte
+ * créée par un joueur est une donnée, affichée telle quelle.
+ */
+export function describeCardLabel(cardId: CardId, label: string): Message {
+  return GAME_CARD_IDS.has(cardId)
+    ? cardLabelMessage(cardId, label)
+    : literal(label);
+}
+
+/**
+ * Nom d'une famille. Sans traduction, il se lit dans son identifiant :
+ * `high-life` donne « High Life ».
+ */
+export function describeFamilyLabel(familyId: EssenceFamilyId): Message {
+  return familyLabelMessage(familyId, formatFamilyLabel(familyId));
+}
+
+export function describeEssenceName({
+  id,
+  name,
+}: Readonly<{ id: string; name: string }>): Message {
+  return essenceNameMessage(id, name);
+}
+
+/** Un texte écrit sur la carte ; `null` quand le contenu n'en donne pas. */
+function cardText(
+  cardId: CardId,
+  field: "rulesText" | "flavorText",
+  text: string,
+): Message | null {
+  const trimmed = text.trim();
+  return trimmed === ""
+    ? null
+    : contentMessage(`cards.${cardId}.${field}`, trimmed);
+}
+
+function formatFamilyLabel(familyId: EssenceFamilyId): string {
+  return familyId
+    .split("-")
+    .filter(Boolean)
+    .map((part) => `${part[0]?.toUpperCase() ?? ""}${part.slice(1)}`)
+    .join(" ");
+}

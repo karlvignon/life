@@ -3,19 +3,19 @@ import {
   SelectedPlayerResource,
   TeamCatalogResource,
   TeamMembershipComponentType,
-} from "../../Core/Contracts/Player.contract";
-import type { System } from "../../Core/ECS/System";
-import { SystemPhase } from "../../Core/ECS/System";
-import { ScreenSizeResource } from "../../Core/Runtime/ClientResources";
+} from "@/client/code/Core/Contracts/Player.contract";
+import type { System } from "@/client/code/Core/ECS/System";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
+import { ScreenSizeResource } from "@/client/code/Core/Runtime/ClientResources";
 import { layoutUiLayer } from "../../Core/view";
-import { ObjectivesResource } from "../Resources/Objectives.resource";
+import { ObjectivesResource } from "@/client/code/Objectives/Resources/Objectives.resource";
 import { ObjectivesHudViewResource } from "../Resources/ObjectivesHudView.resource";
-import { OBJECTIVES_SYSTEMS } from "../SystemNames";
+import { OBJECTIVES_SYSTEMS } from "@/client/code/Objectives/SystemNames";
 import {
   presentMatchBanner,
   presentScoreboard,
   teamScores,
-} from "../Utilities/MatchScore";
+} from "@/client/code/Objectives/Utilities/MatchScore";
 
 /**
  * Tableau des scores et bandeau de fin de partie. Les vues ne redessinent

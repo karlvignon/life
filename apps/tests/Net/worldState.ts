@@ -2,12 +2,12 @@ import type { ActiveModifierEntry } from "@/shared/content/activeModifiers";
 import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 import { pointsOf } from "@/server/src/engine/objectives/objectives";
 import type { MatchState } from "@/server/src/engine/types";
-import { ModifierStoreResource } from "@/game/code/Attributes/main";
+import { ModifierStoreResource } from "@/client/code/Attributes/main";
 import {
   CardHandComponentType,
   CardRulesResource,
   CreatedCardsResource,
-} from "@/game/code/Cards/main";
+} from "@/client/code/Cards/main";
 import {
   type CellRecord,
   GridPositionComponentType,
@@ -17,24 +17,24 @@ import {
   ReproductionComponentType,
   RotationComponentType,
   VitalityComponentType,
-} from "@/game/code/Core/Contracts/Cell.contract";
+} from "@/client/code/Core/Contracts/Cell.contract";
 import {
   PlayerIdentityComponentType,
   StaminaComponentType,
-} from "@/game/code/Core/Contracts/Player.contract";
-import { SimulationStepResource } from "@/game/code/Core/Contracts/Simulation.contract";
-import { WeatherSnapshotResource } from "@/game/code/Core/Contracts/Weather.contract";
-import type { World } from "@/game/code/Core/ECS/World";
-import { SimulationSpeedResource } from "@/game/code/Core/Runtime/RuntimeResources";
-import { SporesResource, type SporeRecord } from "@/game/code/Map/main";
-import type { SessionState } from "@/game/code/Net/main";
-import { ObjectivesResource } from "@/game/code/Objectives/main";
+} from "@/client/code/Core/Contracts/Player.contract";
+import { SimulationStepResource } from "@/client/code/Core/Contracts/Simulation.contract";
+import { WeatherSnapshotResource } from "@/client/code/Core/Contracts/Weather.contract";
+import type { World } from "@/client/code/Core/ECS/World";
+import { SimulationSpeedResource } from "@/client/code/Core/Runtime/RuntimeResources";
+import { SporesResource, type SporeRecord } from "@/client/code/Map/main";
+import type { SessionState } from "@/client/code/Net/main";
+import { ObjectivesResource } from "@/client/code/Objectives/main";
 import {
   BehaviorSetComponentType,
   EssenceRefComponentType,
   LifecycleStateComponentType,
-} from "@/game/code/Plants/main";
-import { WeatherOverrideResource } from "@/game/code/Weather/main";
+} from "@/client/code/Plants/main";
+import { WeatherOverrideResource } from "@/client/code/Weather/main";
 
 /**
  * Une partie sous une forme qui se compare d'un bout à l'autre : ce que le

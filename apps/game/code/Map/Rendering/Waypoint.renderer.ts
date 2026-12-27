@@ -1,6 +1,6 @@
 import { Container, Graphics } from "pixi.js";
-import type { MapDisplay } from "../../Core/Display/MapDisplay";
-import type { WaypointVisualState } from "../Types/Waypoint.type";
+import type { MapDisplay } from "@/client/code/Core/Display/MapDisplay";
+import type { WaypointVisualState } from "@/client/code/Map/Types/Waypoint.type";
 
 /** Retrait du contour, en part de la taille d'une case (`MapDisplay.cellSize`). */
 const OUTLINE_INSET_RATIO = 0.08;

@@ -1,17 +1,22 @@
 import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import { Container, Graphics, Text } from "pixi.js";
-import type { ModifiableAttributeId } from "@/shared/content/attributes";
 import type {
   HorizontalAlign,
   TileInfoUiLayoutConfig,
   VerticalAlign,
-} from "../Types/Map.type";
+} from "@/client/code/Map/Types/Map.type";
 import type {
   TileInfoCellView,
   TileInfoModifierView,
   TileInfoView,
-} from "../Types/TileInfo.type";
-import { DEFAULT_TILE_INFO_UI_LAYOUT } from "../Types/Map.type";
+} from "@/client/code/Map/Types/TileInfo.type";
+import { DEFAULT_TILE_INFO_UI_LAYOUT } from "@/client/code/Map/Types/Map.type";
+import { message } from "@/client/code/Core/I18n/Message";
+import {
+  modifierParts,
+  ownershipLines,
+} from "@/client/code/Map/Utilities/TileInfoLines";
+import { translate } from "@/client/code/Core/I18n/translate";
 
 const PANEL_WIDTH = 236;
 const DEAD_PANEL_HEIGHT = 78;
@@ -64,7 +69,7 @@ export class TileInfoRenderer extends Container {
     },
   });
   private readonly lifeLabel = new Text({
-    text: "LIFE",
+    text: "",
     style: {
       fill: TEXT_SECONDARY,
       fontFamily: "Arial, sans-serif",
@@ -148,14 +153,19 @@ export class TileInfoRenderer extends Container {
 
     const cell = view.cell;
     const accentColor = cell?.essenceColor ?? EMPTY_ACCENT;
-    this.titleText.text = cell?.essenceName ?? "Empty cell";
-    this.coordinatesText.text = `X ${view.x}   ·   Y ${view.y}`;
+    this.titleText.text = translate(
+      cell?.essenceName ?? message("map:tileInfo.emptyCell"),
+    );
+    this.coordinatesText.text = translate(
+      message("map:tileInfo.coordinates", { x: view.x, y: view.y }),
+    );
 
     if (cell) {
       const { life, maximumLife } = cell;
       const lifeRatio =
         maximumLife > 0 ? Math.max(0, Math.min(1, life / maximumLife)) : 0;
 
+      this.lifeLabel.text = translate(message("map:tileInfo.life"));
       this.lifeValue.text = `${life} / ${maximumLife}`;
       this.ownerText.text = formatOwnership(cell);
       this.ownerText.visible = true;
@@ -293,7 +303,9 @@ export class TileInfoRenderer extends Container {
       .rect(PANEL_PADDING, baseHeight, contentWidth, 1)
       .fill({ color: PANEL_BORDER, alpha: 0.8 });
 
-    this.modifiersLabel.text = `MODIFIERS (${modifiers.length})`;
+    this.modifiersLabel.text = translate(
+      message("map:tileInfo.modifiers", { total: modifiers.length }),
+    );
     this.modifiersLabel.position.set(
       PANEL_PADDING,
       baseHeight + MODIFIERS_SECTION_GAP,
@@ -315,82 +327,16 @@ export class TileInfoRenderer extends Container {
   }
 }
 
-/**
- * Qui tient la cellule et, si elle se capture, où en est sa capture, ou si
- * elle est la tête d'une course, où en est son attente : une ligne chacun.
- */
-export function formatOwnership({
-  playerId,
-  capture,
-  runner,
-}: Pick<TileInfoCellView, "playerId" | "capture" | "runner">): string {
-  const lines = [`OWNER  ${playerId ?? "Neutral"}`];
-  if (capture) {
-    const progress = `CAPTURE  ${capture.cycles}/${capture.required}`;
-    lines.push(
-      capture.playerId === null
-        ? progress
-        : `${progress} · ${capture.playerId}`,
-    );
-  }
-  if (runner) {
-    lines.push(
-      runner.waited >= runner.required
-        ? "RUN  ready"
-        : `RUN  ${runner.waited}/${runner.required}`,
-    );
-  }
-  return lines.join("\n");
+/** Les lignes de possession (`ownershipLines`), en texte. */
+function formatOwnership(
+  cell: Pick<TileInfoCellView, "playerId" | "capture" | "runner">,
+): string {
+  return ownershipLines(cell).map(translate).join("\n");
 }
 
-/**
- * Libellé et unité de chaque attribut qu'un modificateur peut viser. Un
- * attribut `ratio` se lit en pourcentage : 0.5 s'affiche 50 %.
- */
-const ATTRIBUTE_DISPLAY: Readonly<
-  Record<
-    ModifiableAttributeId,
-    { readonly label: string; readonly unit: string; readonly ratio?: true }
-  >
-> = {
-  degrees: { label: "Temperature", unit: "°C" },
-  windStrength: { label: "Wind", unit: "" },
-  maximumLife: { label: "Max life", unit: "" },
-  damageResistance: { label: "Damage resistance", unit: "%", ratio: true },
-  seedRange: { label: "Seed range", unit: "" },
-  guard: { label: "Guard", unit: "%", ratio: true },
-};
-
-/**
- * Une ligne par modificateur : ce qu'il change, qui l'a posé, puis son nom et
- * le temps qu'il lui reste quand un effet l'a posé pour une durée.
- */
-export function formatModifier(modifier: TileInfoModifierView): string {
-  const { label, unit, ratio } = ATTRIBUTE_DISPLAY[modifier.attribute];
-  const value =
-    modifier.operation === "percent"
-      ? formatSignedValue(modifier.value * 100, "%")
-      : formatSignedValue(modifier.value * (ratio ? 100 : 1), unit);
-  const operation = modifier.operation === "percent" ? "PROP" : "ABS";
-  const parts = [
-    `${label} ${value} ${operation}`,
-    `${modifier.sourceName} (${modifier.sourceX},${modifier.sourceY})`,
-  ];
-  if (modifier.name !== null) parts.push(modifier.name);
-  if (modifier.remainingCycles !== null) {
-    parts.push(
-      `${modifier.remainingCycles} cycle${modifier.remainingCycles === 1 ? "" : "s"} left`,
-    );
-  }
-  return parts.join(" · ");
-}
-
-function formatSignedValue(value: number, unit: string): string {
-  const sign = value > 0 ? "+" : "";
-  const formattedValue = Number.isInteger(value)
-    ? value.toString()
-    : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
-  return `${sign}${formattedValue}${unit}`;
+/** Un modificateur (`modifierParts`) sur une ligne de texte. */
+function formatModifier(modifier: TileInfoModifierView): string {
+  return modifierParts(modifier).map(translate).join(" · ");
 }
 
 function resolveHorizontalPosition(

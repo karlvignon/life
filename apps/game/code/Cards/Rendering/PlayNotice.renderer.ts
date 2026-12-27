@@ -1,4 +1,6 @@
 import { Container, Graphics, Text } from "pixi.js";
+import type { Message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
 
 const PADDING_X = 10;
 const PADDING_Y = 5;
@@ -34,10 +36,12 @@ export class PlayNoticeRenderer extends Container {
    * Affiche le message, ou masque le bandeau avec `null`. `success` : une
    * bonne nouvelle, bordée de vert ; un refus sinon.
    */
-  show(text: string | null, success = false): void {
-    this.visible = text !== null;
+  show(notice: Message | null, success = false): void {
+    this.visible = notice !== null;
+    if (notice === null) return;
+    const text = translate(notice);
     const shown = `${success}:${text}`;
-    if (text === null || shown === this.shown) return;
+    if (shown === this.shown) return;
     this.shown = shown;
     this.message.text = text;
     this.background

@@ -8,16 +8,21 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
-import { createMapDisplay } from "../../Core/Display/createMapDisplay";
-import { offsetsExtent, type MapDisplay } from "../../Core/Display/MapDisplay";
-import type { CardEvents } from "../Types/CardUi.type";
+import { createMapDisplay } from "@/client/code/Core/Display/createMapDisplay";
+import {
+  offsetsExtent,
+  type MapDisplay,
+} from "@/client/code/Core/Display/MapDisplay";
+import type { CardEvents } from "@/client/code/Cards/Types/CardUi.type";
+import { message, type Message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
 import { BUTTON_HEIGHT, ButtonRenderer } from "./Button.renderer";
 import type {
   BrushBudget,
   CardCreatorCellView,
   CardCreatorPowerOption,
   CardCreatorViewData,
-} from "./presentCardCreator";
+} from "@/client/code/Cards/Utilities/presentCardCreator";
 
 const PANEL_PADDING = 20;
 const PANEL_MARGIN = 12;
@@ -116,12 +121,12 @@ export class CardCreatorRenderer extends Container {
     }
 
     let y = PANEL_PADDING;
-    const title = createText(data.title, 16, TEXT_COLOR);
+    const title = createText(translate(data.title), 16, TEXT_COLOR);
     title.position.set(PANEL_PADDING, y);
     this.content.addChild(title);
     if (data.note) {
       // Sur la ligne du titre, à droite : la modale garde sa hauteur.
-      const note = createText(data.note, 11, TEXT_MUTED, false);
+      const note = createText(translate(data.note), 11, TEXT_MUTED, false);
       const room = PANEL_WIDTH - PANEL_PADDING * 2 - note.width - COLUMN_GAP;
       shrinkToWidth(title, room, TITLE_MINIMUM_FONT_SIZE);
       note.position.set(
@@ -135,7 +140,7 @@ export class CardCreatorRenderer extends Container {
     const powersTop = y;
 
     y = this.addOptions(
-      "Family",
+      message("cards:creator.family.heading"),
       data.families.map(({ id, label, color, active }) => ({
         label,
         color,
@@ -143,21 +148,24 @@ export class CardCreatorRenderer extends Container {
         onPress: () =>
           this.events.emit("card-creator:family", { familyId: id }),
       })),
-      "",
+      null,
       FAMILIES_PER_ROW,
       data.families.length,
       y,
     );
     y = this.addOptions(
-      "Essence",
+      message("cards:creator.essence.heading"),
       data.essences.map(({ id, label, color, active, cost }) => ({
-        label: cost > 0 ? `${label} +${cost}` : label,
+        label:
+          cost > 0
+            ? message("cards:creator.essence.paid", { label, cost })
+            : label,
         color,
         active,
         onPress: () =>
           this.events.emit("card-creator:essence", { essenceId: id }),
       })),
-      "Pick a family first",
+      message("cards:creator.essence.none"),
       ESSENCES_PER_ROW,
       data.essenceSlots,
       y,
@@ -165,7 +173,12 @@ export class CardCreatorRenderer extends Container {
     y = this.addGrid(data, y);
 
     const cost = createText(
-      `Cost ${data.cost} / ${data.maximumCost}`,
+      translate(
+        message("cards:creator.cost", {
+          cost: data.cost,
+          maximum: data.maximumCost,
+        }),
+      ),
       15,
       data.cost > data.maximumCost ? COST_OVER_COLOR : TEXT_COLOR,
     );
@@ -174,7 +187,12 @@ export class CardCreatorRenderer extends Container {
     y += cost.height + 4;
 
     // La ligne d'aide garde sa hauteur : la modale ne saute pas à la fin.
-    const hint = createText(data.hint || " ", 11, TEXT_MUTED, false);
+    const hint = createText(
+      data.hint ? translate(data.hint) : " ",
+      11,
+      TEXT_MUTED,
+      false,
+    );
     hint.position.set(CONTENT_CENTER_X - hint.width / 2, y);
     this.content.addChild(hint);
     y += hint.height + SECTION_GAP;
@@ -182,7 +200,7 @@ export class CardCreatorRenderer extends Container {
 
     const actionWidth = (CONTENT_WIDTH - BUTTON_GAP) / 2;
     const cancel = new ButtonRenderer({
-      label: "Cancel",
+      label: message("cards:creator.cancel"),
       width: actionWidth,
       onPress: () => this.events.emit("card-creator:close", undefined),
     });
@@ -248,9 +266,9 @@ export class CardCreatorRenderer extends Container {
    * modale ne bouge pas quand le nombre d'options change.
    */
   private addOptions(
-    title: string,
+    title: Message,
     options: ReadonlyArray<{
-      label: string;
+      label: Message;
       /** Pastille du bouton, et son contour quand il est actif. */
       color?: number;
       /** Contour du bouton actif, sans pastille. */
@@ -258,13 +276,13 @@ export class CardCreatorRenderer extends Container {
       active: boolean;
       onPress: () => void;
     }>,
-    emptyText: string,
+    emptyText: Message | null,
     perRow: number,
     slots: number,
     startY: number,
   ): number {
     let y = startY;
-    const heading = createText(title, 11, TEXT_MUTED);
+    const heading = createText(translate(title), 11, TEXT_MUTED);
     heading.position.set(PANEL_PADDING, y);
     this.content.addChild(heading);
     y += heading.height + LABEL_GAP;
@@ -277,7 +295,12 @@ export class CardCreatorRenderer extends Container {
       y + rows * BUTTON_HEIGHT + (rows - 1) * BUTTON_GAP + SECTION_GAP;
 
     if (options.length === 0) {
-      const empty = createText(emptyText, 12, TEXT_MUTED, false);
+      const empty = createText(
+        emptyText ? translate(emptyText) : "",
+        12,
+        TEXT_MUTED,
+        false,
+      );
       empty.position.set(PANEL_PADDING, y + 8);
       this.content.addChild(empty);
       return nextY;
@@ -319,10 +342,18 @@ export class CardCreatorRenderer extends Container {
         width: saved ? 2 : 1,
         color: saved ? CREATE_ACCENT : PANEL_BORDER,
       });
-    const label = createText("Save", 12, saved ? TEXT_COLOR : TEXT_MUTED);
+    const label = createText(
+      translate(message("cards:creator.save.label")),
+      12,
+      saved ? TEXT_COLOR : TEXT_MUTED,
+    );
     label.position.set(SAVE_ROW_PADDING, (BUTTON_HEIGHT - label.height) / 2);
     const detail = createText(
-      saved ? "kept in Your cards" : "this game only",
+      translate(
+        message(
+          saved ? "cards:creator.save.kept" : "cards:creator.save.gameOnly",
+        ),
+      ),
       10,
       TEXT_MUTED,
       false,
@@ -392,7 +423,9 @@ export class CardCreatorRenderer extends Container {
     bottom: number,
   ): void {
     const heading = createText(
-      `Powers (+${data.powerCost} each)`,
+      translate(
+        message("cards:creator.power.heading", { cost: data.powerCost }),
+      ),
       11,
       TEXT_MUTED,
     );
@@ -405,9 +438,13 @@ export class CardCreatorRenderer extends Container {
 
     if (data.powers.length === 0) {
       const empty = createText(
-        data.familySelected
-          ? "No power for this family"
-          : "Pick a family first",
+        translate(
+          message(
+            data.familySelected
+              ? "cards:creator.power.none"
+              : "cards:creator.power.noFamily",
+          ),
+        ),
         12,
         TEXT_MUTED,
         false,
@@ -468,10 +505,10 @@ export class CardCreatorRenderer extends Container {
 
     const textX = POWER_ROW_PADDING + POWER_GLYPH_SIZE + POWER_ROW_PADDING;
     const textWidth = width - textX - POWER_ROW_PADDING;
-    const label = createText(power.label, 12, TEXT_COLOR);
+    const label = createText(translate(power.label), 12, TEXT_COLOR);
     label.position.set(textX, POWER_ROW_PADDING);
     const rules = new Text({
-      text: power.rulesText,
+      text: translate(power.rulesText),
       style: {
         fill: TEXT_MUTED,
         fontFamily: "monospace",

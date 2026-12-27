@@ -1,7 +1,7 @@
-import type { System } from "../../Core/ECS/System";
-import { SystemPhase } from "../../Core/ECS/System";
+import type { System } from "@/client/code/Core/ECS/System";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
 import { MapViewResource } from "../Resources/MapView.resource";
-import { SeedRangeExtractionResource } from "../Resources/SeedRangeExtraction.resource";
+import { SeedRangeExtractionResource } from "@/client/code/Map/Resources/SeedRangeExtraction.resource";
 
 /** Dessine la portée de semis extraite. */
 export class SeedRangeRenderSystem implements System {

@@ -2,12 +2,12 @@ import {
   PlayerIdentityComponentType,
   SelectedPlayerResource,
   StaminaComponentType,
-} from "../../Core/Contracts/Player.contract";
-import type { System } from "../../Core/ECS/System";
-import { SystemPhase } from "../../Core/ECS/System";
-import { DeltaTimeResource } from "../../Core/Runtime/RuntimeResources";
+} from "@/client/code/Core/Contracts/Player.contract";
+import type { System } from "@/client/code/Core/ECS/System";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
+import { DeltaTimeResource } from "@/client/code/Core/Runtime/RuntimeResources";
 import { layoutUiLayer } from "../../Core/view";
-import { ScreenSizeResource } from "../../Core/Runtime/ClientResources";
+import { ScreenSizeResource } from "@/client/code/Core/Runtime/ClientResources";
 import { PlayerHudViewResource } from "../Resources/PlayerHudView.resource";
 
 export class PlayerHudRenderSystem implements System {

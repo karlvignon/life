@@ -2,7 +2,7 @@ import {
   AttributeChangeLogResource,
   InnateModifierSourceResource,
   ModifierStoreResource,
-} from "@/game/code/Attributes/main";
+} from "@/client/code/Attributes/main";
 import {
   CellChangeLogResource,
   CellCommandGatewayResource,
@@ -16,9 +16,9 @@ import {
   ReproductionComponentType,
   RotationComponentType,
   VitalityComponentType,
-} from "@/game/code/Core/Contracts/Cell.contract";
-import { SimulationStepResource } from "@/game/code/Core/Contracts/Simulation.contract";
-import type { ServiceCoverage } from "@/game/code/Core/ECS/Testing/AccessRecorder";
+} from "@/client/code/Core/Contracts/Cell.contract";
+import { SimulationStepResource } from "@/client/code/Core/Contracts/Simulation.contract";
+import type { ServiceCoverage } from "@/client/code/Core/ECS/Testing/AccessRecorder";
 import {
   BehaviorCatalogResource,
   BehaviorSetComponentType,
@@ -26,7 +26,7 @@ import {
   EssenceRefComponentType,
   LifecycleStateComponentType,
   PlantsBalanceResource,
-} from "@/game/code/Plants/main";
+} from "@/client/code/Plants/main";
 
 /** Ce que lire un attribut de cellule atteint, source innée de Plants comprise. */
 const ATTRIBUTE_READS = [

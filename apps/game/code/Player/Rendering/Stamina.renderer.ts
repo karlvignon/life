@@ -1,6 +1,8 @@
 import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import { Container, Graphics, Text } from "pixi.js";
-import type { StaminaSnapshot } from "../Types/PlayerUi.type";
+import { message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
+import type { StaminaSnapshot } from "@/client/code/Player/Types/PlayerUi.type";
 import { easeStamina } from "./StaminaEasing";
 
 const PANEL_PADDING = 10;
@@ -22,7 +24,7 @@ export class StaminaRenderer extends Container {
   private readonly track = new Graphics();
   private readonly fill = new Graphics();
   private readonly title = new Text({
-    text: "Stamina",
+    text: translate(message("player:stamina.title")),
     style: {
       fill: FILL_COLOR,
       fontFamily: "monospace",

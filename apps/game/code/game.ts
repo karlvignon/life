@@ -1,11 +1,14 @@
 import { Application } from "pixi.js";
-import { AppFlow } from "./App/AppFlow";
+import { AppFlow } from "@/client/code/App/AppFlow";
 import { Game } from "./App/Game";
-import type { GameConfig } from "./App/GameConfig";
-import type { DevOptions } from "./DevTools/main";
+import type { GameConfig } from "@/client/code/App/GameConfig";
+import type { DevOptions } from "@/client/code/DevTools/main";
 import { AccountScreen } from "./Account/view";
 import { DeckScreen } from "./Deck/view";
-import { connectColyseus, tabReconnectionStore } from "./Lobby/main";
+import {
+  connectColyseus,
+  tabReconnectionStore,
+} from "@/client/code/Lobby/main";
 import { loadLobbyConfig, LobbyScreen, saveLobbyConfig } from "./Lobby/view";
 
 const devOptions = {

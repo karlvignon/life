@@ -1,5 +1,5 @@
 import type { Container } from "pixi.js";
-import { defineResource } from "../../Core/ECS/ComponentType";
+import { defineResource } from "@/client/code/Core/ECS/ComponentType";
 import type { ChunkRenderDebugRenderer } from "../Rendering/ChunkRenderDebug.renderer";
 import type { ChunkRenderFlashes } from "../Rendering/ChunkRenderFlashes";
 import type { MapRenderer } from "../Rendering/Map.renderer";

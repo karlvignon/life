@@ -1,5 +1,6 @@
-import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
-import type { MapIntentMap } from "../../Map/main";
+import type { EventEmitter } from "@/client/code/Core/Events/FrameEventQueue";
+import { message, type Message } from "@/client/code/Core/I18n/Message";
+import type { MapIntentMap } from "@/client/code/Map/main";
 import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import { Container, Graphics } from "pixi.js";
 import type { Card } from "@/shared/content/cards/Card";
@@ -9,7 +10,7 @@ import {
   CardRenderer,
   type CardMarks,
 } from "./Card.renderer";
-import type { CardEvents } from "../Types/CardUi.type";
+import type { CardEvents } from "@/client/code/Cards/Types/CardUi.type";
 import { ButtonRenderer } from "./Button.renderer";
 import { ClearButtonRenderer } from "./ClearButton.renderer";
 import { PlayNoticeRenderer } from "./PlayNotice.renderer";
@@ -18,7 +19,7 @@ import type { GridRotation } from "@/shared/content/map/grid";
 import {
   DEFAULT_CREATE_BUTTONS_UI_LAYOUT,
   type CreateButtonsUiLayoutConfig,
-} from "../Types/CardUi.type";
+} from "@/client/code/Cards/Types/CardUi.type";
 import { type CardId } from "@/shared/content/cards/CardCatalog.type";
 
 const HORIZONTAL_MARGIN = 12;
@@ -77,14 +78,14 @@ export class CardSelectorRenderer extends Container {
   constructor(
     events: CardEvents,
     mapEvents: EventEmitter<MapIntentMap>,
-    rotationShortcutLabel: string,
+    rotationShortcutLabel: Message,
     layoutConfig: CreateButtonsUiLayoutConfig = DEFAULT_CREATE_BUTTONS_UI_LAYOUT,
   ) {
     super();
 
     this.events = events;
     this.createCardButton = new ButtonRenderer({
-      label: "Create card",
+      label: message("cards:hand.createCard"),
       accentColor: CREATE_CARD_ACCENT,
       onPress: () => events.emit("card-creator:open", undefined),
     });
@@ -133,8 +134,8 @@ export class CardSelectorRenderer extends Container {
    * Montre ce qu'il est advenu de la dernière carte : pourquoi elle n'a pas
    * été jouée, ou (`success`) qu'elle est sauvegardée. `null` l'efface.
    */
-  syncPlayNotice(message: string | null, success = false): void {
-    this.playNotice.show(message, success);
+  syncPlayNotice(notice: Message | null, success = false): void {
+    this.playNotice.show(notice, success);
     this.layoutPlayNotice();
   }
 
@@ -149,7 +150,7 @@ export class CardSelectorRenderer extends Container {
     this.rotationControl.setState(rotation, enabled);
   }
 
-  syncRotationShortcut(shortcutLabel: string): void {
+  syncRotationShortcut(shortcutLabel: Message): void {
     this.rotationControl.setShortcutLabel(shortcutLabel);
   }
 

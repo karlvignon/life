@@ -1,7 +1,7 @@
 import { Container, Graphics } from "pixi.js";
-import type { MapDisplay } from "../../Core/Display/MapDisplay";
-import type { PlacementPreview } from "../Utilities/CardPlacement";
-import { PREVIEW_OPACITY } from "../Types/CardUi.type";
+import type { MapDisplay } from "@/client/code/Core/Display/MapDisplay";
+import type { PlacementPreview } from "@/client/code/Cards/Utilities/CardPlacement";
+import { PREVIEW_OPACITY } from "@/client/code/Cards/Types/CardUi.type";
 
 const DIRECTION_ARROW_COLOR = 0xffffff;
 const DIRECTION_ARROW_OPACITY = 0.72;

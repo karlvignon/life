@@ -1,6 +1,9 @@
 import { Container, Rectangle } from "pixi.js";
-import type { GameRuntime } from "../Runtime/GameRuntime";
-import { UiLayersResource, type ScreenSize } from "../Runtime/ClientResources";
+import type { GameRuntime } from "@/client/code/Core/Runtime/GameRuntime";
+import {
+  UiLayersResource,
+  type ScreenSize,
+} from "@/client/code/Core/Runtime/ClientResources";
 import { StageResource } from "./RenderResources";
 
 /**

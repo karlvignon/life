@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
-import { GameClient } from "@/game/code/App/GameClient";
-import { FakePlatform } from "@/game/code/Core/Runtime/FakePlatform";
-import { appliedTick } from "@/game/code/Net/main";
+import { GameClient } from "@/client/code/App/GameClient";
+import { FakePlatform } from "@/client/code/Core/Runtime/FakePlatform";
+import { appliedTick } from "@/client/code/Net/main";
 import { LocalSession } from "../LocalSession";
 
 // Charger PixiJS depuis le client sans écran, même par un import indirect,
@@ -10,8 +10,15 @@ import { LocalSession } from "../LocalSession";
 vi.mock("pixi.js", () => {
   throw new Error("the headless client must not load pixi.js");
 });
+// De même pour l'affichage de `apps/game-v2` : ni Three.js, ni React.
+vi.mock("three", () => {
+  throw new Error("the headless client must not load three");
+});
+vi.mock("react", () => {
+  throw new Error("the headless client must not load react");
+});
 
-it("runs a whole game on the client without loading pixi.js", () => {
+it("runs a whole game on the client without loading a renderer", () => {
   const session = new LocalSession();
   const client = new GameClient(new FakePlatform(320, 240), {}, session);
 

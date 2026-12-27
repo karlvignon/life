@@ -1,19 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AppFlow, type AppScreen } from "@/game/code/App/AppFlow";
-import { GameClient } from "@/game/code/App/GameClient";
-import { FakePlatform } from "@/game/code/Core/Runtime/FakePlatform";
+import { AppFlow, type AppScreen } from "@/client/code/App/AppFlow";
+import { GameClient } from "@/client/code/App/GameClient";
+import { FakePlatform } from "@/client/code/Core/Runtime/FakePlatform";
 import {
   connectColyseus,
   memoryReconnectionStore,
   type ColyseusConnection,
   type LobbySession,
   type ReconnectionStore,
-} from "@/game/code/Lobby/main";
+} from "@/client/code/Lobby/main";
 import {
   WaypointExtractionResource,
   WaypointsResource,
-} from "@/game/code/Map/main";
-import { appliedTick, type GameSession } from "@/game/code/Net/main";
+} from "@/client/code/Map/main";
+import { appliedTick, type GameSession } from "@/client/code/Net/main";
 import {
   startTestServer,
   type TestServer,
@@ -43,8 +43,8 @@ import {
 import { waypointOf } from "@/server/src/engine/board/waypoints";
 import type { MatchState } from "@/server/src/engine/types";
 import { CELL_ATTRIBUTE_PRECISION } from "@/shared/schema/MatchSchema";
-import type { CellRecord } from "@/game/code/Core/Contracts/Cell.contract";
-import type { GameCommand, GameFact } from "@/game/code/Net/main";
+import type { CellRecord } from "@/client/code/Core/Contracts/Cell.contract";
+import type { GameCommand, GameFact } from "@/client/code/Net/main";
 import {
   matchStateOf,
   worldStateOf,

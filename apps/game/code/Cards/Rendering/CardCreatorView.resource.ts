@@ -1,5 +1,5 @@
 import type { Container } from "pixi.js";
-import { defineResource } from "../../Core/ECS/ComponentType";
+import { defineResource } from "@/client/code/Core/ECS/ComponentType";
 import type { CardCreatorRenderer } from "./CardCreator.renderer";
 
 export interface CardCreatorView {

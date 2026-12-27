@@ -1,6 +1,8 @@
 import { Container, FederatedPointerEvent, Graphics, Text } from "pixi.js";
-import type { DevEvents } from "../Types/DevUI.type";
-import type { DevUIViewData } from "../Utilities/DevUIViewData";
+import type { DevEvents } from "@/client/code/DevTools/Types/DevUI.type";
+import type { DevUIViewData } from "@/client/code/DevTools/Utilities/DevUIViewData";
+import { message, type Message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
 import { advanceFold, foldAmount } from "./PanelFold";
 
 const PANEL_PADDING = 8;
@@ -65,7 +67,7 @@ export class DevUIRenderer extends Container {
 
     this.background = new Graphics();
     this.statsText = new Text({
-      text: "FPS: 0\nRender CPU: 0.00 ms",
+      text: formatStats(0, 0),
       style: {
         fill: TEXT_COLOR,
         fontFamily: "monospace",
@@ -73,7 +75,7 @@ export class DevUIRenderer extends Container {
       },
     });
     this.weatherTitle = new Text({
-      text: "Weather override",
+      text: translate(message("devTools:weather.title")),
       style: {
         fill: TEXT_COLOR,
         fontFamily: "monospace",
@@ -81,32 +83,41 @@ export class DevUIRenderer extends Container {
       },
     });
     this.overrideLabel = new Text({
-      text: "Enabled",
+      text: translate(message("devTools:weather.enabled")),
       style: {
         fill: SECONDARY_TEXT_COLOR,
         fontFamily: "monospace",
         fontSize: 13,
       },
     });
-    this.windSlider = new DevSlider("Wind", (windStrength) => {
-      this.events.emit("weather-override:wind-change", { windStrength });
-    });
-    this.degreesSlider = new DevSlider("Temperature", (degrees) => {
-      this.events.emit("weather-override:degrees-change", { degrees });
-    });
+    this.windSlider = new DevSlider(
+      message("devTools:weather.wind"),
+      (windStrength) => {
+        this.events.emit("weather-override:wind-change", { windStrength });
+      },
+    );
+    this.degreesSlider = new DevSlider(
+      message("devTools:weather.temperature"),
+      (degrees) => {
+        this.events.emit("weather-override:degrees-change", { degrees });
+      },
+    );
     this.gameplayTitle = new Text({
-      text: "Gameplay",
+      text: translate(message("devTools:gameplay.title")),
       style: {
         fill: TEXT_COLOR,
         fontFamily: "monospace",
         fontSize: 14,
       },
     });
-    this.speedSlider = new DevSlider("Speed", (normalized) => {
-      this.events.emit("speed:change", { normalized });
-    });
+    this.speedSlider = new DevSlider(
+      message("devTools:gameplay.speed"),
+      (normalized) => {
+        this.events.emit("speed:change", { normalized });
+      },
+    );
     this.cardCostLabel = new Text({
-      text: "Free cards (no stamina)",
+      text: translate(message("devTools:gameplay.freeCards")),
       style: {
         fill: SECONDARY_TEXT_COLOR,
         fontFamily: "monospace",
@@ -114,7 +125,7 @@ export class DevUIRenderer extends Container {
       },
     });
     this.reproductibilityMapLabel = new Text({
-      text: "Reproductibility scores",
+      text: translate(message("devTools:gameplay.reproductibilityScores")),
       style: {
         fill: SECONDARY_TEXT_COLOR,
         fontFamily: "monospace",
@@ -122,7 +133,7 @@ export class DevUIRenderer extends Container {
       },
     });
     this.teamColorsLabel = new Text({
-      text: "Team colors (blue / red)",
+      text: translate(message("devTools:gameplay.teamColors")),
       style: {
         fill: SECONDARY_TEXT_COLOR,
         fontFamily: "monospace",
@@ -131,7 +142,7 @@ export class DevUIRenderer extends Container {
     });
 
     this.leaveLabel = new Text({
-      text: "Leave game",
+      text: translate(message("devTools:leaveGame")),
       style: {
         fill: TEXT_COLOR,
         fontFamily: "monospace",
@@ -149,7 +160,7 @@ export class DevUIRenderer extends Container {
     );
 
     const title = new Text({
-      text: "Dev tools",
+      text: translate(message("devTools:title")),
       style: {
         fill: TEXT_COLOR,
         fontFamily: "monospace",
@@ -228,10 +239,7 @@ export class DevUIRenderer extends Container {
     this.fold = advanceFold(this.fold, view.open, dtMs);
     // Replié ou en train de l'être, plus rien du corps ne se clique.
     this.body.eventMode = view.open ? "passive" : "none";
-    const text = [
-      `FPS: ${view.fps}`,
-      `Render CPU: ${view.averageRenderTimeMs.toFixed(2)} ms`,
-    ].join("\n");
+    const text = formatStats(view.fps, view.averageRenderTimeMs);
 
     if (this.statsText.text !== text) {
       this.statsText.text = text;
@@ -255,7 +263,11 @@ export class DevUIRenderer extends Container {
     );
     this.degreesSlider.setState(
       view.degrees.normalized,
-      `${view.degrees.value.toFixed(1)} °C`,
+      translate(
+        message("devTools:weather.degrees", {
+          degrees: view.degrees.value.toFixed(1),
+        }),
+      ),
       enabled,
     );
     this.drawFold();
@@ -464,8 +476,25 @@ export class DevUIRenderer extends Container {
   }
 }
 
+function formatStats(fps: number, averageRenderTimeMs: number): string {
+  return [
+    message("devTools:stats.fps", { fps }),
+    message("devTools:stats.renderCpu", {
+      milliseconds: averageRenderTimeMs.toFixed(2),
+    }),
+  ]
+    .map(translate)
+    .join("\n");
+}
+
 function formatSpeed(speed: number): string {
-  return speed <= 0 ? "Paused" : `${speed.toFixed(1)} gen/s`;
+  return translate(
+    speed <= 0
+      ? message("devTools:gameplay.paused")
+      : message("devTools:gameplay.stepsPerSecond", {
+          speed: speed.toFixed(1),
+        }),
+  );
 }
 
 function drawCheckbox(
@@ -502,13 +531,13 @@ class DevSlider extends Container {
   private enabled = false;
 
   constructor(
-    label: string,
+    label: Message,
     private readonly onChange: (normalized: number) => void,
   ) {
     super();
 
     this.labelText = new Text({
-      text: label,
+      text: translate(label),
       style: {
         fill: SECONDARY_TEXT_COLOR,
         fontFamily: "monospace",

@@ -1,16 +1,9 @@
 import { Text } from "pixi.js";
 import { describe, expect, it } from "vitest";
-import { createMapDisplay } from "../../Core/Display/createMapDisplay";
-import { formatReproductibilityScore } from "./ReproductibilityMap.renderer";
+import { createMapDisplay } from "@/client/code/Core/Display/createMapDisplay";
 import { ReproductibilityMapRenderer } from "./ReproductibilityMap.renderer";
 
 describe("ReproductibilityMapRenderer", () => {
-  it("formats integer and decimal scores compactly", () => {
-    expect(formatReproductibilityScore(10)).toBe("10");
-    expect(formatReproductibilityScore(8.125)).toBe("8.13");
-    expect(formatReproductibilityScore(-1.5)).toBe("-1.5");
-  });
-
   it("synchronizes labels with the current living-cell scores", () => {
     const view = new ReproductibilityMapRenderer(
       createMapDisplay("square", 16),

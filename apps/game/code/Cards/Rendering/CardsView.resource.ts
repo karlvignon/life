@@ -1,6 +1,7 @@
 import type { Container } from "pixi.js";
-import { defineResource } from "../../Core/ECS/ComponentType";
-import type { CardHandComponent } from "../Components/CardHand.component";
+import { defineResource } from "@/client/code/Core/ECS/ComponentType";
+import type { CardHandComponent } from "@/client/code/Cards/Components/CardHand.component";
+import type { PlayNoticeTimer } from "@/client/code/Cards/Utilities/PlayNotice";
 import type { CardSelectorRenderer } from "./CardSelector.renderer";
 import type { PlacementPreviewRenderer } from "./PlacementPreview.renderer";
 
@@ -14,8 +15,8 @@ export interface CardsView {
   renderedSelectionRevision: number;
   renderedControlsRevision: number;
   renderedScreenRevision: number;
-  /** Temps d'affichage restant du dernier refus de pose ; 0 : masqué. */
-  playNoticeRemainingMs: number;
+  /** Dernier message sur une carte jouée, et le temps qu'il lui reste. */
+  readonly playNotice: PlayNoticeTimer;
 }
 
 export const CardsViewResource = defineResource<CardsView>("cards.view");

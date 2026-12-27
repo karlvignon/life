@@ -1,8 +1,8 @@
-import { WeatherSnapshotResource } from "../../Core/Contracts/Weather.contract";
-import type { System } from "../../Core/ECS/System";
-import { SystemPhase } from "../../Core/ECS/System";
+import { WeatherSnapshotResource } from "@/client/code/Core/Contracts/Weather.contract";
+import type { System } from "@/client/code/Core/ECS/System";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
 import { layoutUiLayer } from "../../Core/view";
-import { ScreenSizeResource } from "../../Core/Runtime/ClientResources";
+import { ScreenSizeResource } from "@/client/code/Core/Runtime/ClientResources";
 import { WeatherPanelViewResource } from "../Resources/WeatherPanelView.resource";
 
 export class WeatherPanelRenderSystem implements System {

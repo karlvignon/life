@@ -1,6 +1,6 @@
 import { Container, Graphics } from "pixi.js";
-import type { MapDisplay } from "../../Core/Display/MapDisplay";
-import type { SporesSnapshot } from "../Types/Spore.type";
+import type { MapDisplay } from "@/client/code/Core/Display/MapDisplay";
+import type { SporesSnapshot } from "@/client/code/Map/Types/Spore.type";
 
 /** Rayon du spore, en part de la taille d'une case (`MapDisplay.cellSize`). */
 const SPORE_RADIUS_RATIO = 0.18;

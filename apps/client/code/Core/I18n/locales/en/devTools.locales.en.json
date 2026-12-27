@@ -1,0 +1,24 @@
+{
+  "title": "Dev tools",
+  "stats": {
+    "fps": "FPS: {{fps}}",
+    "renderCpu": "Render CPU: {{milliseconds}} ms"
+  },
+  "weather": {
+    "title": "Weather override",
+    "enabled": "Enabled",
+    "wind": "Wind",
+    "temperature": "Temperature",
+    "degrees": "{{degrees}} °C"
+  },
+  "gameplay": {
+    "title": "Gameplay",
+    "speed": "Speed",
+    "stepsPerSecond": "{{speed}} gen/s",
+    "paused": "Paused",
+    "freeCards": "Free cards (no stamina)",
+    "reproductibilityScores": "Reproductibility scores",
+    "teamColors": "Team colors (blue / red)"
+  },
+  "leaveGame": "Leave game"
+}

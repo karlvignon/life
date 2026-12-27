@@ -1,0 +1,27 @@
+{
+  "title": "Deck",
+  "loading": "Loading your cards…",
+  "unavailable": "Your cards are not available",
+  "size": "{{current}} / {{maximum}} cards",
+  "gameCards": {
+    "title": "Game cards"
+  },
+  "ownCards": {
+    "title": "Your cards ({{current}} / {{maximum}})",
+    "empty": "Cards you create during a game are kept here"
+  },
+  "card": {
+    "unplayable": "Unplayable",
+    "cost": "Costs {{cost}} stamina",
+    "remove": "Delete {{card}}",
+    "inDeck": "In the deck"
+  },
+  "issue": {
+    "empty": "Pick at least one card",
+    "tooManyCards": "A deck holds {{maximum}} cards at most",
+    "duplicateCard": "A card can only be in the deck once",
+    "unknownCard": "A card of this deck no longer exists"
+  },
+  "save": "Save deck",
+  "back": "Back"
+}

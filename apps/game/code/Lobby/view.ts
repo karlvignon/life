@@ -1,7 +1,7 @@
 export {
   loadLobbyConfig,
   saveLobbyConfig,
-} from "./Infrastructure/LobbyConfigStore";
+} from "@/client/code/Lobby/Infrastructure/LobbyConfigStore";
 export {
   LobbyScreen,
   type LobbyScreenOptions,

@@ -1,4 +1,4 @@
-import type { GameRuntime } from "../Core/Runtime/GameRuntime";
+import type { GameRuntime } from "@/client/code/Core/Runtime/GameRuntime";
 import { createUiLayer } from "../Core/view";
 import { MatchBannerRenderer } from "./Rendering/MatchBanner.renderer";
 import { ScoreboardRenderer } from "./Rendering/Scoreboard.renderer";

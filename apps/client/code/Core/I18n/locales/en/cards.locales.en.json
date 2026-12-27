@@ -1,0 +1,93 @@
+{
+  "playRejection": {
+    "playerNotFound": "Unknown player",
+    "notAllowed": "Action not allowed",
+    "matchEnded": "The game is over",
+    "cardNotInHand": "This card is no longer in your hand",
+    "cardUnknown": "Unknown card",
+    "notEnoughStamina": "Not enough stamina",
+    "placementInvalid": "This card cannot be placed here",
+    "cellOutOfBounds": "Outside the map",
+    "cellOccupied": "Cell already occupied",
+    "outOfSeedRange": "Out of seed range",
+    "rotationInvalid": "This rotation is not possible",
+    "cardNoCell": "The card has no cell",
+    "cardCellOutsideGrid": "A cell is outside the grid",
+    "cardCellDuplicated": "Two cells are on the same square",
+    "cardFamilyNotAllowed": "Family not allowed",
+    "cardEssenceNotAllowed": "Essence not allowed",
+    "cardPowerNotAllowed": "Power not allowed",
+    "cardOverBudget": "The card costs too much",
+    "cardIdTaken": "This card already exists",
+    "cardInvalid": "This card cannot be made",
+    "cardLocked": "This card cannot be removed"
+  },
+  "save": {
+    "saved": "Card saved to Your cards",
+    "full": "Your cards is full: card not saved",
+    "unavailable": "The card cannot be saved right now"
+  },
+  "card": {
+    "pattern_one": "{{width}}×{{height}}  ·  {{count}} CELL",
+    "pattern_other": "{{width}}×{{height}}  ·  {{count}} CELLS",
+    "stats": "HP {{life}}/{{maximumLife}}  ·  REP {{reproducibility}}",
+    "cost": "Cost {{cost}}",
+    "select": "Play {{card}}",
+    "edit": "Edit {{card}}",
+    "discard": "Remove {{card}} from your hand",
+    "locked": "Locked card"
+  },
+  "hand": {
+    "createCard": "Create card",
+    "clear": "Clear",
+    "rotate": "Rotate {{degrees}}° [{{shortcut}}]",
+    "label": "Your hand"
+  },
+  "creator": {
+    "title": {
+      "create": "Create a card",
+      "copy": "Copy of {{label}}",
+      "replace": "Edit {{label}}"
+    },
+    "note": {
+      "copy": "Locked card: it stays, Create adds a copy",
+      "replace": "Replaces this card in your hand"
+    },
+    "validate": {
+      "create": "Create",
+      "replace": "Replace"
+    },
+    "hint": {
+      "pickFamily": "Pick a family to place cells",
+      "noCell": "Place at least one cell",
+      "cellOutsideGrid": "A cell is outside the grid",
+      "duplicateCell": "A cell is placed twice",
+      "familyNotAllowed": "A cell uses a family that cannot be picked",
+      "powerNotAllowed": "A cell has a power its family cannot use",
+      "overBudget": "Over the maximum cost"
+    },
+    "family": {
+      "heading": "Family"
+    },
+    "essence": {
+      "heading": "Essence",
+      "paid": "{{label}} +{{cost}}",
+      "none": "Pick a family first"
+    },
+    "power": {
+      "heading": "Powers (+{{cost}} each)",
+      "none": "No power for this family",
+      "noFamily": "Pick a family first"
+    },
+    "cost": "Cost {{cost}} / {{maximum}}",
+    "brushCost": "Next cell costs {{cost}}",
+    "grid": "Card pattern",
+    "cell": "Cell {{x}}, {{y}}",
+    "save": {
+      "label": "Save",
+      "kept": "kept in Your cards",
+      "gameOnly": "this game only"
+    },
+    "cancel": "Cancel"
+  }
+}

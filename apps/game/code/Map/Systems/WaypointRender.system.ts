@@ -1,7 +1,7 @@
-import type { System } from "../../Core/ECS/System";
-import { SystemPhase } from "../../Core/ECS/System";
+import type { System } from "@/client/code/Core/ECS/System";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
 import { MapViewResource } from "../Resources/MapView.resource";
-import { WaypointExtractionResource } from "../Resources/Waypoints.resource";
+import { WaypointExtractionResource } from "@/client/code/Map/Resources/Waypoints.resource";
 
 /** Dessine le waypoint extrait ; ne lit aucun waypoint du monde. */
 export class WaypointRenderSystem implements System {

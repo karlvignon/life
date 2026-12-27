@@ -1,8 +1,8 @@
 import {
   createMatchChanges,
   MatchSession,
-} from "@/game/code/Lobby/Sessions/MatchSession";
-import type { GameSession } from "@/game/code/Net/main";
+} from "@/client/code/Lobby/Sessions/MatchSession";
+import type { GameSession } from "@/client/code/Net/main";
 import { emptySeats } from "@/shared/content/lobby";
 import {
   matchSettingsOf,
@@ -28,7 +28,7 @@ import type {
   GameCommand,
   ReplicationFrame,
   SessionWelcome,
-} from "@/game/code/Net/main";
+} from "@/client/code/Net/main";
 
 export interface LocalSessionOptions {
   /** Réglages du lobby : la carte, l'effectif. Les défauts sinon. */

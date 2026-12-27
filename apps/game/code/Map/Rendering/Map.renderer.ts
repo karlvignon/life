@@ -3,21 +3,21 @@ import {
   pathBounds,
   splitAtHeight,
   type MapDisplay,
-} from "../../Core/Display/MapDisplay";
+} from "@/client/code/Core/Display/MapDisplay";
 import {
   cellToChunk,
   chunkKey,
   getChunkCount,
   CHUNK_SIZE,
   type ChunkCoord,
-} from "../Utilities/ChunkIndex";
+} from "@/client/code/Map/Utilities/ChunkIndex";
 import {
   DEAD_CELL_BORDER_COLOR,
   DEAD_CELL_COLOR,
   type CellVisualState,
   type MapRenderSnapshot,
   type MapRenderUpdate,
-} from "../Types/Render.type";
+} from "@/client/code/Map/Types/Render.type";
 import { coreInset } from "./CellCore";
 import { growthInset } from "./GrowthSize";
 import { lifeGaugeHeight, spentLifeColor } from "./LifeGauge";

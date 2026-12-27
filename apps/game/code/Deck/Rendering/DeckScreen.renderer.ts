@@ -1,7 +1,12 @@
 import { Container, Graphics, Text, type TextStyleOptions } from "pixi.js";
 import type { CardId } from "@/shared/content/cards/Card.type";
-import type { DeckScreenState } from "../Types/DeckScreen.type";
-import { presentDeck, type DeckCardLine } from "../Utilities/DeckPresentation";
+import { message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
+import type { DeckScreenState } from "@/client/code/Deck/Types/DeckScreen.type";
+import {
+  presentDeck,
+  type DeckCardLine,
+} from "@/client/code/Deck/Utilities/DeckPresentation";
 
 const BACKDROP = 0x0b1220;
 const PANEL_BACKGROUND = 0x111827;
@@ -100,37 +105,50 @@ export class DeckScreen extends Container {
     const view = presentDeck(state);
     const content = new Container();
 
-    const heading = new Text({ text: view.title, style: font(22, TEXT) });
-    const count = new Text({ text: view.subtitle, style: font(14, MUTED) });
+    const heading = new Text({
+      text: translate(view.title),
+      style: font(22, TEXT),
+    });
+    const count = new Text({
+      text: translate(view.subtitle),
+      style: font(14, MUTED),
+    });
     count.y = heading.height + 6;
     content.addChild(heading, count);
     let y = count.y + count.height;
 
-    if (state.notice) y = this.drawLine(content, state.notice, y + 6, WARNING);
-    if (view.gameCards.length > 0) {
-      y = this.drawCards(content, view.gameTitle, view.gameCards, y);
-      y = this.drawCards(content, view.ownTitle, view.ownCards, y);
+    if (state.notice) {
+      y = this.drawLine(content, translate(state.notice), y + 6, WARNING);
+    }
+    if (view.gameTitle !== null && view.ownTitle !== null) {
+      y = this.drawCards(content, translate(view.gameTitle), view.gameCards, y);
+      y = this.drawCards(content, translate(view.ownTitle), view.ownCards, y);
       if (view.ownCards.length === 0) {
         y = this.drawLine(
           content,
-          "Cards you create during a game are kept here",
+          translate(message("deck:ownCards.empty")),
           y + 6,
           MUTED,
         );
       }
     }
     for (const hint of view.hints) {
-      y = this.drawLine(content, hint, y + 6, WARNING);
+      y = this.drawLine(content, translate(hint), y + 6, WARNING);
     }
 
     y += GAP;
     const save = this.button(
-      view.save.label,
+      translate(view.save.label),
       BUTTON_WIDTH,
       view.save.enabled,
       this.options.onSave,
     );
-    const back = this.button("Back", BUTTON_WIDTH, true, this.options.onBack);
+    const back = this.button(
+      translate(message("deck:back")),
+      BUTTON_WIDTH,
+      true,
+      this.options.onBack,
+    );
     save.y = y;
     back.position.set(BUTTON_WIDTH + GAP, y);
     content.addChild(save, back);
@@ -188,10 +206,11 @@ export class DeckScreen extends Container {
       : TILE_WIDTH;
     const body = new Container();
     const color = card.inDeck ? TEXT : card.selectable ? MUTED : DISABLED;
+    const fullName = translate(card.label);
     const name =
-      card.label.length > LABEL_LENGTH
-        ? `${card.label.slice(0, LABEL_LENGTH - 1)}…`
-        : card.label;
+      fullName.length > LABEL_LENGTH
+        ? `${fullName.slice(0, LABEL_LENGTH - 1)}…`
+        : fullName;
     const label = new Text({ text: name, style: font(12, color) });
     label.position.set(24, 7);
     const cost = new Text({ text: String(card.cost), style: font(12, color) });

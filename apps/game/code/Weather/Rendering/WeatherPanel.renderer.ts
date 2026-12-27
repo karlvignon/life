@@ -1,12 +1,14 @@
 import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
 import { Container, Graphics, Text } from "pixi.js";
 import type { WeatherValues } from "@/shared/content/weather";
+import { message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
 import type {
   WeatherPanelLayoutConfig,
   HorizontalAlign,
   VerticalAlign,
-} from "../Types/WeatherPanel.type";
-import { DEFAULT_WEATHER_PANEL_LAYOUT } from "../Types/WeatherPanel.type";
+} from "@/client/code/Weather/Types/WeatherPanel.type";
+import { DEFAULT_WEATHER_PANEL_LAYOUT } from "@/client/code/Weather/Types/WeatherPanel.type";
 
 const PANEL_PADDING = 12;
 const PANEL_BACKGROUND = 0x111827;
@@ -19,7 +21,7 @@ export class WeatherPanelRenderer extends Container {
   private readonly layoutConfig: WeatherPanelLayoutConfig;
   private readonly background = new Graphics();
   private readonly weatherTitle = new Text({
-    text: "Weather",
+    text: translate(message("weather:title")),
     style: {
       fill: TITLE_COLOR,
       fontFamily: "monospace",
@@ -57,8 +59,14 @@ export class WeatherPanelRenderer extends Container {
 
   syncWeather(weather: Readonly<WeatherValues>): void {
     this.weatherValues.text = [
-      `Wind: ${weather.windStrength.toFixed(1)}`,
-      `Temperature: ${weather.degrees.toFixed(1)} °C`,
+      translate(
+        message("weather:wind", { strength: weather.windStrength.toFixed(1) }),
+      ),
+      translate(
+        message("weather:temperature", {
+          degrees: weather.degrees.toFixed(1),
+        }),
+      ),
     ].join("\n");
     this.layoutWithinParent(this.parentBounds);
   }

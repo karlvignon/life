@@ -6,11 +6,17 @@ const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const appsRoot = join(repositoryRoot, "apps");
 // Les sources des paquets : un cycle peut passer de l'un à l'autre.
 const sourceRoot = appsRoot;
-const sourceFiles = ["game/code", "server/src", "shared"]
+const sourceFiles = [
+  "client/code",
+  "game/code",
+  "game-v2/code",
+  "server/src",
+  "shared",
+]
   .map((root) => join(appsRoot, root))
   .filter((root) => existsSync(root))
   .flatMap(collectTypeScriptFiles)
-  .filter((file) => !file.endsWith(".test.ts"));
+  .filter((file) => !/\.test\.tsx?$/.test(file));
 const sourceSet = new Set(sourceFiles);
 const graph = new Map(
   sourceFiles.map((file) => [
@@ -83,6 +89,7 @@ function resolveImports(file) {
     const candidates = [
       ...(extname(base) ? [base] : []),
       `${base}.ts`,
+      `${base}.tsx`,
       join(base, "index.ts"),
     ];
     const target = candidates.find((candidate) => existsSync(candidate));
@@ -98,7 +105,7 @@ function collectTypeScriptFiles(directory) {
     const path = join(directory, entry);
     if (statSync(path).isDirectory())
       files.push(...collectTypeScriptFiles(path));
-    else if (path.endsWith(".ts")) files.push(path);
+    else if (/\.tsx?$/.test(path)) files.push(path);
   }
   return files;
 }

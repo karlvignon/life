@@ -1,4 +1,4 @@
-import { lifeRatioOf } from "../Utilities/RenderState";
+import { lifeRatioOf } from "@/client/code/Map/Utilities/RenderState";
 import { describe, expect, it } from "vitest";
 import { lifeGaugeHeight, spentLifeColor } from "./LifeGauge";
 

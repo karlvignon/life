@@ -1,6 +1,8 @@
 import { Container, Graphics, Text } from "pixi.js";
 import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
-import type { ScoreboardView } from "../Types/ObjectivesUi.type";
+import { message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
+import type { ScoreboardView } from "@/client/code/Objectives/Types/ObjectivesUi.type";
 
 const PANEL_PADDING = 10;
 const PANEL_MARGIN = 16;
@@ -21,7 +23,7 @@ export class ScoreboardRenderer extends Container {
   private readonly background = new Graphics();
   private readonly lines = new Container();
   private readonly title = new Text({
-    text: "Score",
+    text: translate(message("objectives:scoreboard.title")),
     style: {
       fill: TITLE_COLOR,
       fontFamily: "monospace",
@@ -70,7 +72,7 @@ export class ScoreboardRenderer extends Container {
         .roundRect(0, 0, SWATCH_SIZE, SWATCH_SIZE, 2)
         .fill(line.color);
       const label = new Text({
-        text: line.label,
+        text: translate(line.label),
         style: { fill: TEXT_COLOR, fontFamily: "monospace", fontSize: 12 },
       });
       const points = new Text({
@@ -84,7 +86,9 @@ export class ScoreboardRenderer extends Container {
       });
       return { swatch, label, points };
     });
-    this.goal.text = `Hold ${goal} sacred tree${goal > 1 ? "s" : ""} to win`;
+    this.goal.text = translate(
+      message("objectives:scoreboard.goal", { count: goal }),
+    );
 
     const labelX = SWATCH_SIZE + 8;
     const contentWidth = Math.max(

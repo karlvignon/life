@@ -1,0 +1,18 @@
+{
+  "notice": {
+    "joinRefused": "Could not join: this seat is no longer free",
+    "createRefused": "Could not create the lobby",
+    "deckLoadFailed": "Could not load your cards",
+    "deckSaveRefused": "Could not save this deck",
+    "cardRemoveRefused": "Could not remove this card",
+    "gameFailed": "The game stopped on an error"
+  },
+  "brand": {
+    "tagline": "Take root, spread, hold the sacred trees"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "description": "The interface stopped on an error.",
+    "reload": "Reload"
+  }
+}

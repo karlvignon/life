@@ -1,4 +1,7 @@
-import { chunkKey, type ChunkCoord } from "../Utilities/ChunkIndex";
+import {
+  chunkKey,
+  type ChunkCoord,
+} from "@/client/code/Map/Utilities/ChunkIndex";
 
 export const DEFAULT_CHUNK_RENDER_FLASH_DURATION_MS = 300;
 

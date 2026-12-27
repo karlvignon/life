@@ -1,15 +1,16 @@
 import { createUiLayer } from "../Core/view";
-import type { GameRuntime } from "../Core/Runtime/GameRuntime";
-import { ControlsResource } from "../Core/Runtime/ClientResources";
-import { GAME_COMMANDS } from "../Core/Types/Controls.type";
-import { MapUiEvents } from "../Map/main";
+import type { GameRuntime } from "@/client/code/Core/Runtime/GameRuntime";
+import { ControlsResource } from "@/client/code/Core/Runtime/ClientResources";
+import { GAME_COMMANDS } from "@/client/code/Core/Types/Controls.type";
+import { MapUiEvents } from "@/client/code/Map/main";
 import { MapOverlayLayerResource } from "../Map/view";
 import { CardCreatorRenderer } from "./Rendering/CardCreator.renderer";
 import { CardSelectorRenderer } from "./Rendering/CardSelector.renderer";
 import { PlacementPreviewRenderer } from "./Rendering/PlacementPreview.renderer";
 import { CardCreatorViewResource } from "./Rendering/CardCreatorView.resource";
 import { CardsViewResource } from "./Rendering/CardsView.resource";
-import { CardUiEvents } from "./Resources/CardUiEvents.resource";
+import { createPlayNoticeTimer } from "@/client/code/Cards/Utilities/PlayNotice";
+import { CardUiEvents } from "@/client/code/Cards/Resources/CardUiEvents.resource";
 import { CardCreatorRenderSystem } from "./Systems/CardCreatorRender.system";
 import { CardsRenderSystem } from "./Systems/CardsRender.system";
 
@@ -43,7 +44,7 @@ export function registerCardsView(runtime: GameRuntime): void {
       renderedSelectionRevision: -1,
       renderedControlsRevision: -1,
       renderedScreenRevision: -1,
-      playNoticeRemainingMs: 0,
+      playNotice: createPlayNoticeTimer(),
     })
     .addSystem(new CardsRenderSystem())
     .addDisposable(() => {

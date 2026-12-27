@@ -1,0 +1,26 @@
+{
+  "signIn": {
+    "title": "Sign in",
+    "submit": "Sign in",
+    "toggle": "No account yet? Create one"
+  },
+  "register": {
+    "title": "Create an account",
+    "submit": "Create account",
+    "toggle": "Already have an account? Sign in"
+  },
+  "field": {
+    "email": "E-mail",
+    "password": "Password",
+    "displayName": "Name shown to other players"
+  },
+  "busy": "…",
+  "issue": {
+    "emailMalformed": "This e-mail address is not valid",
+    "passwordTooShort": "The password needs at least {{minimum}} characters",
+    "emailTaken": "This e-mail address already has an account",
+    "invalidCredentials": "Wrong e-mail address or password",
+    "displayNameInvalid": "The name needs {{minimum}} to {{maximum}} characters",
+    "unavailable": "The server did not answer, try again"
+  }
+}

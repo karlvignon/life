@@ -10,7 +10,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["apps/**/*.test.ts"],
+    include: ["apps/**/*.test.{ts,tsx}"],
     exclude: ["**/node_modules/**", "**/dist/**"],
   },
 });

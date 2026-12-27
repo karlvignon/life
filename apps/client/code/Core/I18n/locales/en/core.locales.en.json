@@ -1,0 +1,8 @@
+{
+  "controls": {
+    "leftClick": "Left click",
+    "rightClick": "Right click",
+    "withShift": "Shift + {{key}}",
+    "middleClick": "Middle click"
+  }
+}

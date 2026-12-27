@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from "pixi.js";
 import type { ParentLayoutBounds } from "../../Core/Rendering/Layout";
-import type { MatchBannerView } from "../Types/ObjectivesUi.type";
+import { translate } from "@/client/code/Core/I18n/translate";
+import type { MatchBannerView } from "@/client/code/Objectives/Types/ObjectivesUi.type";
 
 const PADDING_X = 36;
 const PADDING_Y = 18;
@@ -50,8 +51,8 @@ export class MatchBannerRenderer extends Container {
     if (signature === this.drawn) return;
     this.drawn = signature;
 
-    this.title.text = view.title;
-    this.subtitle.text = view.subtitle;
+    this.title.text = translate(view.title);
+    this.subtitle.text = translate(view.subtitle);
     const width =
       Math.max(this.title.width, this.subtitle.width) + PADDING_X * 2;
     this.title.position.set((width - this.title.width) / 2, PADDING_Y);

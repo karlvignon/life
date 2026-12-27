@@ -1,8 +1,8 @@
 import type { Container, Graphics } from "pixi.js";
 import { describe, expect, it } from "vitest";
-import { createMapDisplay } from "../../Core/Display/createMapDisplay";
-import { pathBounds } from "../../Core/Display/MapDisplay";
-import type { CellVisualState } from "../Types/Render.type";
+import { createMapDisplay } from "@/client/code/Core/Display/createMapDisplay";
+import { pathBounds } from "@/client/code/Core/Display/MapDisplay";
+import type { CellVisualState } from "@/client/code/Map/Types/Render.type";
 import { growthInset } from "./GrowthSize";
 import { MapRenderer } from "./Map.renderer";
 
@@ -19,6 +19,9 @@ function cell(overrides: Partial<CellVisualState> = {}): CellVisualState {
     coreColor: null,
     lifeRatio: 1,
     growthRatio: 1,
+    kind: "plant",
+    essenceColor: 0x00ff88,
+    teamColor: null,
     ...overrides,
   };
 }

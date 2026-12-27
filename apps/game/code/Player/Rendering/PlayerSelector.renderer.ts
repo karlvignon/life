@@ -7,8 +7,10 @@ import {
   Text,
 } from "pixi.js";
 import type { PlayerId } from "@/shared/content/players";
-import type { PlayerEvents } from "../Types/PlayerUi.type";
-import type { PlayerSelectionOption } from "../Types/PlayerUi.type";
+import { message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
+import type { PlayerEvents } from "@/client/code/Player/Types/PlayerUi.type";
+import type { PlayerSelectionOption } from "@/client/code/Player/Types/PlayerUi.type";
 
 const PANEL_PADDING = 10;
 const PANEL_MARGIN = 12;
@@ -36,7 +38,7 @@ class PlayerButtonRenderer extends Container {
       .roundRect(0, 0, 5, BUTTON_HEIGHT, 2)
       .fill(option.teamColor);
     const label = new Text({
-      text: option.label,
+      text: translate(option.label),
       style: {
         fill: TEXT_COLOR,
         fontFamily: "monospace",
@@ -45,7 +47,7 @@ class PlayerButtonRenderer extends Container {
       },
     });
     const team = new Text({
-      text: option.teamLabel,
+      text: translate(option.teamLabel),
       style: {
         fill: SECONDARY_TEXT_COLOR,
         fontFamily: "monospace",
@@ -108,7 +110,7 @@ export class PlayerSelectorRenderer extends Container {
 
     const background = new Graphics();
     const title = new Text({
-      text: "Placement author",
+      text: translate(message("player:selector.title")),
       style: {
         fill: TEXT_COLOR,
         fontFamily: "monospace",

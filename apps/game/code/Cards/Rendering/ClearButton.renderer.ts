@@ -5,8 +5,10 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
-import type { EventEmitter } from "../../Core/Events/FrameEventQueue";
-import type { MapIntentMap } from "../../Map/main";
+import type { EventEmitter } from "@/client/code/Core/Events/FrameEventQueue";
+import { message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
+import type { MapIntentMap } from "@/client/code/Map/main";
 
 const BUTTON_PADDING = 8;
 const BUTTON_BACKGROUND = 0x1f1111;
@@ -27,7 +29,7 @@ export class ClearButtonRenderer extends Container {
     this.background = new Graphics();
 
     const labelText = new Text({
-      text: "Clear",
+      text: translate(message("cards:hand.clear")),
       style: {
         fill: TEXT_COLOR,
         fontFamily: "monospace",

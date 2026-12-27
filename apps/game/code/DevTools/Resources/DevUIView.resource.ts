@@ -1,5 +1,5 @@
 import type { Container } from "pixi.js";
-import { defineResource } from "../../Core/ECS/ComponentType";
+import { defineResource } from "@/client/code/Core/ECS/ComponentType";
 import type { DevUIRenderer } from "../Rendering/DevUI.renderer";
 
 export interface DevUIView {

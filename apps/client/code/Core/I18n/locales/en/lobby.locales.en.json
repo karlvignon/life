@@ -1,0 +1,74 @@
+{
+  "connecting": {
+    "title": "Connecting…",
+    "subtitle": "Reaching the server"
+  },
+  "unreachable": {
+    "title": "Server unreachable",
+    "subtitle": "Retrying… (attempt {{attempt}})"
+  },
+  "joining": {
+    "title": "Joining…",
+    "subtitle": "Entering a lobby"
+  },
+  "room": {
+    "title": {
+      "waiting": "Waiting for players",
+      "starting": "Game starting…",
+      "ready": "Ready to start",
+      "waitingForHost": "Waiting for the host"
+    },
+    "players": "{{taken}} / {{total}} players",
+    "launch": "Start game",
+    "leave": "Leave lobby"
+  },
+  "seat": {
+    "free": "Free seat",
+    "note": {
+      "you": "you",
+      "away": "away",
+      "host": "host"
+    }
+  },
+  "browser": {
+    "title": "Lobbies",
+    "empty": "No lobby yet: create one",
+    "summary": "{{open}} open, {{joinable}} you can join",
+    "lobbyName": "Lobby {{id}}",
+    "state": {
+      "left": "You left",
+      "waiting": "Waiting",
+      "playing": "In game"
+    },
+    "seats": "{{taken}}/{{total}}",
+    "seatsFull": "{{taken}}/{{total}} full",
+    "page": "{{page}} / {{pageCount}}",
+    "hint": {
+      "left": "You left this game: pick your seat to come back",
+      "own": "Pick your seat to come back",
+      "free": "Pick a free seat to join",
+      "full": "Full",
+      "playing": "In game"
+    },
+    "create": "Create lobby",
+    "deck": "Deck",
+    "signOut": "Sign out ({{name}})",
+    "detail": {
+      "none": "Select a lobby to see its seats"
+    },
+    "previousPage": "Previous page",
+    "nextPage": "Next page"
+  },
+  "form": {
+    "title": "Dev — new lobby",
+    "custom": "Custom",
+    "presetSummary": "{{width}} × {{height}} · {{players}} · {{sacredTrees}}",
+    "players_one": "{{count}} player",
+    "players_other": "{{count}} players",
+    "sacredTrees_one": "{{count}} sacred tree",
+    "sacredTrees_other": "{{count}} sacred trees",
+    "create": "Create lobby",
+    "decrease": "Decrease {{setting}}",
+    "increase": "Increase {{setting}}"
+  }
+}

@@ -1,0 +1,77 @@
+import type { CellVisualKind } from "@/client/code/Map/Types/Render.type";
+import { GLYPH_HEIGHT, GLYPH_WIDTH } from "./GlyphAtlas";
+
+/**
+ * Tailles des objets posés sur une case, en parts de la taille d'une case
+ * (`MapDisplay.cellSize`). De l'arithmétique seule : la scène les applique.
+ */
+
+/** Épaisseur d'une dalle. */
+export const SLAB_THICKNESS = 0.3;
+/** Retrait de chaque bord d'une dalle : le joint qui les sépare. */
+export const SLAB_GAP = 0.04;
+/** Côté du cube d'une plante adulte. */
+const PLANT_SIDE = 0.62;
+/** Côté du cube d'une plante qui vient de naître. */
+const PLANT_SEED_SIDE = 0.2;
+/** Écart entre le haut d'une plante et sa barre de vie. */
+const LIFE_BAR_GAP = 0.22;
+export const LIFE_BAR_WIDTH = 0.7;
+export const LIFE_BAR_HEIGHT = 0.1;
+/** Hauteur et largeur d'un caractère d'un score de diagnostic. */
+export const SCORE_GLYPH_HEIGHT = 0.3;
+export const SCORE_GLYPH_WIDTH =
+  (SCORE_GLYPH_HEIGHT * GLYPH_WIDTH) / GLYPH_HEIGHT;
+/** Largeur qu'un score ne dépasse pas : il rétrécit pour tenir sur sa case. */
+const SCORE_LABEL_MAX_WIDTH = 0.92;
+/** Rayon d'un spore, et distance des trois spores au centre de la case. */
+export const SPORE_RADIUS = 0.085;
+export const SPORE_SPREAD = 0.2;
+
+/** Rayon et hauteur du cône d'une fixture. */
+const FIXTURE_SHAPES = {
+  spawn: { radius: 0.3, height: 0.7 },
+  "sacred-tree": { radius: 0.42, height: 1.5 },
+} as const satisfies Record<
+  Exclude<CellVisualKind, "plant">,
+  { radius: number; height: number }
+>;
+
+/**
+ * Côté du cube d'une plante : il grandit avec elle pendant sa pousse, jusqu'à
+ * sa taille adulte.
+ */
+export function plantSide(cellSize: number, growthRatio: number): number {
+  const grown = Math.min(1, Math.max(0, growthRatio));
+  return cellSize * (PLANT_SEED_SIDE + (PLANT_SIDE - PLANT_SEED_SIDE) * grown);
+}
+
+export function fixtureShape(
+  kind: Exclude<CellVisualKind, "plant">,
+  cellSize: number,
+): { radius: number; height: number } {
+  const { radius, height } = FIXTURE_SHAPES[kind];
+  return { radius: radius * cellSize, height: height * cellSize };
+}
+
+/** Hauteur, au-dessus de la dalle, du centre de la barre de vie d'une plante. */
+export function lifeBarAltitude(cellSize: number, growthRatio: number): number {
+  return plantSide(cellSize, growthRatio) + LIFE_BAR_GAP * cellSize;
+}
+
+/**
+ * Hauteur, au-dessus de la dalle, du centre d'un score de diagnostic : le
+ * cœur d'une plante adulte, pour qu'il se lise sur elle et sous sa barre.
+ */
+export function scoreLabelAltitude(cellSize: number): number {
+  return plantSide(cellSize, 1) / 2;
+}
+
+/**
+ * Échelle d'un score de tant de caractères : 1 tant qu'il tient sur sa case,
+ * moins quand il est trop long.
+ */
+export function scoreLabelScale(characterCount: number): number {
+  const width = Math.max(1, characterCount) * SCORE_GLYPH_WIDTH;
+  return Math.min(1, SCORE_LABEL_MAX_WIDTH / width);
+}

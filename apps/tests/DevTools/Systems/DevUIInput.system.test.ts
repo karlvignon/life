@@ -1,33 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { GameClient } from "@/game/code/App/GameClient";
-import { CardRulesResource } from "@/game/code/Cards/main";
+import { GameClient } from "@/client/code/App/GameClient";
+import { CardRulesResource } from "@/client/code/Cards/main";
 import {
   DevSettingsResource,
   type DevSettings,
-} from "@/game/code/Core/Contracts/DevSettings.contract";
-import { WeatherSnapshotResource } from "@/game/code/Core/Contracts/Weather.contract";
-import { FakePlatform } from "@/game/code/Core/Runtime/FakePlatform";
-import { SimulationSpeedResource } from "@/game/code/Core/Runtime/RuntimeResources";
-import { DevUiEvents } from "@/game/code/DevTools/Resources/DevUiEvents.resource";
+} from "@/client/code/Core/Contracts/DevSettings.contract";
+import { WeatherSnapshotResource } from "@/client/code/Core/Contracts/Weather.contract";
+import { FakePlatform } from "@/client/code/Core/Runtime/FakePlatform";
+import { SimulationSpeedResource } from "@/client/code/Core/Runtime/RuntimeResources";
+import { DevUiEvents } from "@/client/code/DevTools/Resources/DevUiEvents.resource";
 import {
   DevUIMetrics,
   DevUIMetricsResource,
-} from "@/game/code/DevTools/Resources/DevUIMetrics.resource";
-import { DevUIPanelStateResource } from "@/game/code/DevTools/Resources/DevUIPanelState.resource";
-import { DevUIViewDataResource } from "@/game/code/DevTools/Resources/DevUIViewData.resource";
+} from "@/client/code/DevTools/Resources/DevUIMetrics.resource";
+import { DevUIPanelStateResource } from "@/client/code/DevTools/Resources/DevUIPanelState.resource";
+import { DevUIViewDataResource } from "@/client/code/DevTools/Resources/DevUIViewData.resource";
 import {
   DevUIExtractionSystem,
   extractDevUI,
-} from "@/game/code/DevTools/Systems/DevUIExtraction.system";
-import { DevUIInputSystem } from "@/game/code/DevTools/Systems/DevUIInput.system";
+} from "@/client/code/DevTools/Systems/DevUIExtraction.system";
+import { DevUIInputSystem } from "@/client/code/DevTools/Systems/DevUIInput.system";
 import {
   MAX_OVERRIDE_DEGREES,
   MAX_OVERRIDE_WIND_STRENGTH,
   MIN_OVERRIDE_DEGREES,
   MIN_OVERRIDE_WIND_STRENGTH,
-} from "@/game/code/DevTools/Types/DevUI.type";
-import type { GameCommand } from "@/game/code/Net/main";
-import { WeatherOverrideResource } from "@/game/code/Weather/main";
+} from "@/client/code/DevTools/Types/DevUI.type";
+import type { GameCommand } from "@/client/code/Net/main";
+import { WeatherOverrideResource } from "@/client/code/Weather/main";
 import { LocalSession } from "../../LocalSession";
 
 const SPEED = { minSpeed: 0, maxSpeed: 20, initialSpeed: 1 };

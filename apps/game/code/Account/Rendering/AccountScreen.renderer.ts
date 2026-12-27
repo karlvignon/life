@@ -1,10 +1,12 @@
-import type { AccountScreenState } from "../Types/AccountScreen.type";
-import type { SignUp } from "../Types/Accounts.type";
+import type { AccountScreenState } from "@/client/code/Account/Types/AccountScreen.type";
+import type { SignUp } from "@/client/code/Account/Types/Accounts.type";
+import { message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
 import {
-  ACCOUNT_ISSUE_TEXT,
+  describeAccountIssue,
   signInIssue,
   signUpIssue,
-} from "../Utilities/AccountPresentation";
+} from "@/client/code/Account/Utilities/AccountPresentation";
 
 export interface AccountScreenOptions {
   /** Où poser le formulaire : il couvre cet élément. */
@@ -14,21 +16,6 @@ export interface AccountScreenOptions {
 }
 
 type Mode = "signIn" | "register";
-
-const MODE_TEXT: Readonly<
-  Record<Mode, { title: string; submit: string; toggle: string }>
-> = {
-  signIn: {
-    title: "Sign in",
-    submit: "Sign in",
-    toggle: "No account yet? Create one",
-  },
-  register: {
-    title: "Create an account",
-    submit: "Create account",
-    toggle: "Already have an account? Sign in",
-  },
-};
 
 /** Mêmes teintes que l'écran des lobbies. */
 const STYLE = {
@@ -84,13 +71,13 @@ export class AccountScreen {
     this.toggle.type = "button";
     this.toggle.style.cssText = STYLE.toggle;
     this.displayNameRow = field(
-      "Name shown to other players",
+      translate(message("account:field.displayName")),
       this.displayName,
     );
     form.append(
       this.title,
-      field("E-mail", this.email),
-      field("Password", this.password),
+      field(translate(message("account:field.email")), this.email),
+      field(translate(message("account:field.password")), this.password),
       this.displayNameRow,
       this.issue,
       this.submit,
@@ -150,13 +137,15 @@ export class AccountScreen {
   }
 
   private render(): void {
-    const text = MODE_TEXT[this.mode];
     const { busy } = this.state;
     const issue = this.localIssue ?? this.state.issue;
-    this.title.textContent = text.title;
-    this.submit.textContent = busy ? "…" : text.submit;
-    this.toggle.textContent = text.toggle;
-    this.issue.textContent = issue === null ? "" : ACCOUNT_ISSUE_TEXT[issue];
+    this.title.textContent = translate(message(`account:${this.mode}.title`));
+    this.submit.textContent = translate(
+      message(busy ? "account:busy" : `account:${this.mode}.submit`),
+    );
+    this.toggle.textContent = translate(message(`account:${this.mode}.toggle`));
+    this.issue.textContent =
+      issue === null ? "" : translate(describeAccountIssue(issue));
     this.displayNameRow.style.display =
       this.mode === "register" ? "flex" : "none";
     this.password.autocomplete =

@@ -1,5 +1,6 @@
 import js from "@eslint/js";
 import prettier from "eslint-plugin-prettier/recommended";
+import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import life from "./scripts/eslint-life-plugin.mjs";
 
@@ -26,8 +27,16 @@ const NO_ATTRIBUTE_WRITER_IMPORT = {
     "The attribute writer is internal to Attributes: go through its replication port (Attributes/main.ts).",
 };
 
-/** Un motif de fichiers dans le dossier des features du jeu. */
-const inFeatures = (pattern) => [`apps/game/code/${pattern}`];
+/**
+ * Un motif de fichiers dans les features du client : le code sans affichage
+ * (`apps/client`) et ses affichages, Pixi (`apps/game`) et Three.js
+ * (`apps/game-v2`).
+ */
+const inFeatures = (pattern) => [
+  `apps/client/code/${pattern}`,
+  `apps/game/code/${pattern}`,
+  `apps/game-v2/code/${pattern}`,
+];
 
 export default tseslint.config(
   { ignores: ["dist"] },
@@ -46,10 +55,12 @@ export default tseslint.config(
   },
   {
     // Frontières d'architecture (voir scripts/eslint-life-plugin.mjs).
-    files: ["apps/**/*.ts"],
+    files: ["apps/**/*.{ts,tsx}"],
     plugins: { life },
     rules: {
       "life/pixi-only-in-views": "error",
+      "life/three-only-in-views": "error",
+      "life/react-only-in-components": "error",
       "life/feature-boundaries": [
         "error",
         {
@@ -63,6 +74,15 @@ export default tseslint.config(
         },
       ],
       "life/server-layers": "error",
+    },
+  },
+  {
+    // L'interface React de game-v2 : les règles des hooks.
+    files: ["apps/game-v2/**/*.{ts,tsx}"],
+    plugins: { "react-hooks": reactHooks },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "error",
     },
   },
   {
@@ -83,8 +103,8 @@ export default tseslint.config(
   },
   {
     // Le transport se change en un fichier : le reste parle à un Matchmaker.
-    files: ["apps/game/code/**/*.ts"],
-    ignores: ["apps/game/code/Lobby/Infrastructure/ColyseusMatchmaker.ts"],
+    files: inFeatures("**/*.{ts,tsx}"),
+    ignores: ["apps/client/code/Lobby/Infrastructure/ColyseusMatchmaker.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -170,7 +190,7 @@ export default tseslint.config(
     // Un seul point d'entrée pour changer un attribut de cellule : un effet.
     // C'est aussi le point d'accroche de leur réplication.
     files: [
-      ...inFeatures("**/*.ts"),
+      ...inFeatures("**/*.{ts,tsx}"),
       "apps/server/src/**/*.ts",
       "apps/shared/**/*.ts",
     ],

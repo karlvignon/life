@@ -1,6 +1,6 @@
 import { Container, Graphics } from "pixi.js";
-import type { MapDisplay } from "../../Core/Display/MapDisplay";
-import type { SeedRangeSnapshot } from "../Types/Render.type";
+import type { MapDisplay } from "@/client/code/Core/Display/MapDisplay";
+import type { SeedRangeSnapshot } from "@/client/code/Map/Types/Render.type";
 
 /** Voile blanc posé sur une case à portée : il l'éclaircit légèrement. */
 const SEED_RANGE_COLOR = 0xffffff;

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { GameClient } from "@/game/code/App/GameClient";
-import { PreSimulationStage } from "@/game/code/Core/Contracts/Simulation.contract";
-import { RecordingScheduler } from "@/game/code/Core/ECS/Testing/AccessRecorder";
-import { SystemPhase } from "@/game/code/Core/ECS/System";
-import { World } from "@/game/code/Core/ECS/World";
-import { FakePlatform } from "@/game/code/Core/Runtime/FakePlatform";
-import { GameRuntime } from "@/game/code/Core/Runtime/GameRuntime";
+import { GameClient } from "@/client/code/App/GameClient";
+import { PreSimulationStage } from "@/client/code/Core/Contracts/Simulation.contract";
+import { RecordingScheduler } from "@/client/code/Core/ECS/Testing/AccessRecorder";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
+import { World } from "@/client/code/Core/ECS/World";
+import { FakePlatform } from "@/client/code/Core/Runtime/FakePlatform";
+import { GameRuntime } from "@/client/code/Core/Runtime/GameRuntime";
 import { LocalSession } from "../LocalSession";
 import { BUSY_GAME, BUSY_SCRIPT, BUSY_SCRIPT_TICKS } from "../Net/busyGame";
 import { SERVICE_COVERAGE } from "./serviceCoverage";

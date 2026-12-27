@@ -1,13 +1,13 @@
 import type { Container } from "pixi.js";
 import { registerCardCreatorView, registerCardsView } from "../Cards/view";
-import type { GameRuntime } from "../Core/Runtime/GameRuntime";
+import type { GameRuntime } from "@/client/code/Core/Runtime/GameRuntime";
 import { registerCoreView } from "../Core/view";
 import { registerDevTools } from "../DevTools/view";
 import { registerMapView } from "../Map/view";
 import { registerObjectivesHud } from "../Objectives/view";
 import { registerPlayerHud } from "../Player/view";
 import { registerWeatherPanel } from "../Weather/view";
-import type { GameConfig } from "./GameConfig";
+import type { GameConfig } from "@/client/code/App/GameConfig";
 
 /**
  * Racine de composition de l'affichage, à appeler après

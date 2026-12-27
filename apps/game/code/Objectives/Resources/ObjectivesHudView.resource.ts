@@ -1,5 +1,5 @@
 import type { Container } from "pixi.js";
-import { defineResource } from "../../Core/ECS/ComponentType";
+import { defineResource } from "@/client/code/Core/ECS/ComponentType";
 import type { MatchBannerRenderer } from "../Rendering/MatchBanner.renderer";
 import type { ScoreboardRenderer } from "../Rendering/Scoreboard.renderer";
 

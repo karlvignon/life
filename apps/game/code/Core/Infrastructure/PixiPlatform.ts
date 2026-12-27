@@ -1,5 +1,8 @@
 import type { Application, Container, FederatedPointerEvent } from "pixi.js";
-import type { GamePlatform, PlatformPointerPress } from "../Runtime/Platform";
+import type {
+  GamePlatform,
+  PlatformPointerPress,
+} from "@/client/code/Core/Runtime/Platform";
 
 /** Adapte une Application Pixi et le DOM au contrat GamePlatform. */
 export class PixiPlatform implements GamePlatform {
@@ -28,6 +31,15 @@ export class PixiPlatform implements GamePlatform {
   /** Une fenêtre sans focus ne reçoit plus les keyup. */
   private readonly onWindowBlur = (): void => {
     this.heldKeys.clear();
+    this.heldButtons.clear();
+  };
+
+  private readonly heldButtons = new Set<number>();
+  private readonly onButtonDown = (event: PointerEvent): void => {
+    this.heldButtons.add(event.button);
+  };
+  private readonly onButtonUp = (event: PointerEvent): void => {
+    this.heldButtons.delete(event.button);
   };
 
   /** Le clic droit est une commande du jeu : pas de menu du navigateur. */
@@ -43,6 +55,8 @@ export class PixiPlatform implements GamePlatform {
     window.addEventListener("keydown", this.onHeldKeyDown);
     window.addEventListener("keyup", this.onHeldKeyUp);
     window.addEventListener("blur", this.onWindowBlur);
+    this.app.canvas.addEventListener("pointerdown", this.onButtonDown);
+    window.addEventListener("pointerup", this.onButtonUp);
   }
 
   getScreenSize(): { width: number; height: number } {
@@ -80,6 +94,18 @@ export class PixiPlatform implements GamePlatform {
     return () => dispatch.off("pointerdown", listener);
   }
 
+  getHeldButtons(): ReadonlySet<number> {
+    return this.heldButtons;
+  }
+
+  onWheel(handler: (notches: number) => void): () => void {
+    const listener = (event: WheelEvent): void => {
+      handler(wheelNotches(event));
+    };
+    this.app.canvas.addEventListener("wheel", listener, { passive: true });
+    return () => this.app.canvas.removeEventListener("wheel", listener);
+  }
+
   onKeyDown(handler: (code: string) => void): () => void {
     const listener = (event: KeyboardEvent): void => {
       if (
@@ -109,7 +135,21 @@ export class PixiPlatform implements GamePlatform {
     window.removeEventListener("keydown", this.onHeldKeyDown);
     window.removeEventListener("keyup", this.onHeldKeyUp);
     window.removeEventListener("blur", this.onWindowBlur);
+    this.app.canvas.removeEventListener("pointerdown", this.onButtonDown);
+    window.removeEventListener("pointerup", this.onButtonUp);
   }
+}
+
+/** Un cran de molette de souris, en pixels de défilement. */
+const WHEEL_NOTCH_PIXELS = 100;
+
+/** Crans d'un évènement de molette, quelle que soit l'unité du navigateur. */
+function wheelNotches(event: WheelEvent): number {
+  if (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL) {
+    return event.deltaY / WHEEL_NOTCH_PIXELS;
+  }
+  // En lignes ou en pages : un évènement est un cran.
+  return Math.sign(event.deltaY);
 }
 
 function isKeyboardInputTarget(target: EventTarget | null): boolean {

@@ -1,5 +1,5 @@
 import { createUiLayer, StageResource } from "../Core/view";
-import type { GameRuntime } from "../Core/Runtime/GameRuntime";
+import type { GameRuntime } from "@/client/code/Core/Runtime/GameRuntime";
 import { ChunkRenderDebugRenderer } from "./Rendering/ChunkRenderDebug.renderer";
 import { ChunkRenderFlashes } from "./Rendering/ChunkRenderFlashes";
 import { MapRenderer } from "./Rendering/Map.renderer";
@@ -12,14 +12,14 @@ import {
   MapOverlayLayerResource,
   MapViewResource,
 } from "./Resources/MapView.resource";
-import { MapViewportResource } from "./Resources/MapViewport.resource";
+import { MapViewportResource } from "@/client/code/Map/Resources/MapViewport.resource";
 import { DebugOverlayRenderSystem } from "./Systems/DebugOverlayRender.system";
 import { MapRenderSystem } from "./Systems/MapRender.system";
 import { SeedRangeRenderSystem } from "./Systems/SeedRangeRender.system";
 import { SporesRenderSystem } from "./Systems/SporesRender.system";
 import { TileInfoRenderSystem } from "./Systems/TileInfoRender.system";
 import { WaypointRenderSystem } from "./Systems/WaypointRender.system";
-import type { MapViewConfig } from "./Types/Map.type";
+import type { MapViewConfig } from "@/client/code/Map/Types/Map.type";
 
 /** Renderers PixiJS de la carte ; à enregistrer avant les autres vues. */
 export function registerMapView(

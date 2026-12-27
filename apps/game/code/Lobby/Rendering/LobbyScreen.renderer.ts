@@ -1,7 +1,9 @@
 import { Container, Graphics, Text, type TextStyleOptions } from "pixi.js";
 import type { LobbyConfig } from "@/shared/content/lobbyConfig";
-import type { LobbyScreenState } from "../Types/LobbyScreen.type";
-import { presentBrowser } from "../Utilities/LobbyBrowserPresentation";
+import { message, type Message } from "@/client/code/Core/I18n/Message";
+import { translate } from "@/client/code/Core/I18n/translate";
+import type { LobbyScreenState } from "@/client/code/Lobby/Types/LobbyScreen.type";
+import { presentBrowser } from "@/client/code/Lobby/Utilities/LobbyBrowserPresentation";
 import {
   lobbyFormRows,
   lobbyFormTabs,
@@ -9,13 +11,14 @@ import {
   selectLobbyPreset,
   stepLobbyConfig,
   type LobbySettingKey,
-} from "../Utilities/LobbyForm";
+} from "@/client/code/Lobby/Utilities/LobbyForm";
 import {
   fitSeatLabel,
+  joinSeatNotes,
   presentLobby,
   type SeatStatus,
   type TeamColumn,
-} from "../Utilities/LobbyPresentation";
+} from "@/client/code/Lobby/Utilities/LobbyPresentation";
 
 const BACKDROP = 0x0b1220;
 const PANEL_BACKGROUND = 0x111827;
@@ -179,7 +182,7 @@ export class LobbyScreen extends Container {
     if (state.kind === "waiting") {
       y = this.drawAction(
         content,
-        "Leave lobby",
+        message("lobby:room.leave"),
         y,
         true,
         this.options.onLeave,
@@ -200,10 +203,14 @@ export class LobbyScreen extends Container {
       state.playerId,
     );
     this.page = view.page;
-    let y = this.drawHeader(content, "Lobbies", view.subtitle);
+    let y = this.drawHeader(
+      content,
+      message("lobby:browser.title"),
+      view.subtitle,
+    );
     if (state.notice) {
       const notice = new Text({
-        text: state.notice,
+        text: translate(state.notice),
         style: font(13, WARNING),
       });
       notice.y = y + 6;
@@ -224,7 +231,10 @@ export class LobbyScreen extends Container {
       );
       const color = row.joinable ? TEXT : MUTED;
       [row.name, row.state, row.seats].forEach((text, column) => {
-        const cell = new Text({ text, style: font(13, color) });
+        const cell = new Text({
+          text: translate(text),
+          style: font(13, color),
+        });
         cell.position.set(10 + column * 105, 6);
         line.addChild(cell);
       });
@@ -238,7 +248,12 @@ export class LobbyScreen extends Container {
         this.render();
       };
       const label = new Text({
-        text: `${view.page + 1} / ${view.pageCount}`,
+        text: translate(
+          message("lobby:browser.page", {
+            page: view.page + 1,
+            pageCount: view.pageCount,
+          }),
+        ),
         style: font(13, MUTED),
       });
       label.anchor.set(0.5, 0);
@@ -258,13 +273,19 @@ export class LobbyScreen extends Container {
     }
     y = this.options.devPanel
       ? this.drawForm(content, y)
-      : this.drawAction(content, "Create lobby", y, true, () =>
+      : this.drawAction(content, message("lobby:browser.create"), y, true, () =>
           this.options.onCreateLobby(this.config),
         );
-    y = this.drawAction(content, "Deck", y, true, this.options.onOpenDeck);
     y = this.drawAction(
       content,
-      `Sign out (${state.signedInAs})`,
+      message("lobby:browser.deck"),
+      y,
+      true,
+      this.options.onOpenDeck,
+    );
+    y = this.drawAction(
+      content,
+      message("lobby:browser.signOut", { name: state.signedInAs }),
       y,
       true,
       this.options.onSignOut,
@@ -284,9 +305,12 @@ export class LobbyScreen extends Container {
     return Math.max(y, side.y + bottom);
   }
 
-  private drawHeader(content: Container, title: string, subtitle: string) {
-    const heading = new Text({ text: title, style: font(22, TEXT) });
-    const line = new Text({ text: subtitle, style: font(14, MUTED) });
+  private drawHeader(content: Container, title: Message, subtitle: Message) {
+    const heading = new Text({ text: translate(title), style: font(22, TEXT) });
+    const line = new Text({
+      text: translate(subtitle),
+      style: font(14, MUTED),
+    });
     line.y = heading.height + 6;
     content.addChild(heading, line);
     return line.y + line.height;
@@ -334,7 +358,10 @@ export class LobbyScreen extends Container {
   ): Container {
     const column = new Container();
     const swatch = new Graphics().roundRect(0, 3, 12, 12, 2).fill(team.color);
-    const name = new Text({ text: team.label, style: font(14, TEXT) });
+    const name = new Text({
+      text: translate(team.label),
+      style: font(14, TEXT),
+    });
     name.x = 20;
     column.addChild(swatch, name);
     team.seats.forEach((seat, row) => {
@@ -349,7 +376,11 @@ export class LobbyScreen extends Container {
       if (seat.status === "free") mark.stroke({ color: MUTED, width: 1 });
       else mark.fill(seat.status === "away" ? MUTED : team.color);
       const label = new Text({
-        text: fitSeatLabel(seat, this.seatLabelLength()),
+        text: fitSeatLabel(
+          translate(seat.name),
+          joinSeatNotes(seat.notes.map(translate)),
+          this.seatLabelLength(),
+        ),
         style: font(
           SEAT_FONT_SIZE,
           seat.selectable ? MUTED : SEAT_COLOR[seat.status],
@@ -364,13 +395,13 @@ export class LobbyScreen extends Container {
 
   private drawAction(
     content: Container,
-    label: string,
+    label: Message,
     top: number,
     enabled: boolean,
     onPress: () => void,
   ): number {
     const button = this.button(
-      label,
+      translate(label),
       FORM_WIDTH,
       BUTTON_HEIGHT,
       enabled,
@@ -409,7 +440,7 @@ export class LobbyScreen extends Container {
       .stroke({ color: PANEL_BORDER, width: 1 });
     y += GAP;
     const heading = new Text({
-      text: "Dev — new lobby",
+      text: translate(message("lobby:form.title")),
       style: font(14, ACCENT),
     });
     heading.y = y;
@@ -420,7 +451,7 @@ export class LobbyScreen extends Container {
     const tabs = lobbyFormTabs(this.config);
     const tabWidth = (FORM_WIDTH - TAB_GAP * (tabs.length - 1)) / tabs.length;
     tabs.forEach(({ preset, label, active }, index) => {
-      const tab = this.tab(label, tabWidth, active, () =>
+      const tab = this.tab(translate(label), tabWidth, active, () =>
         this.selectPreset(preset),
       );
       tab.position.set(index * (tabWidth + TAB_GAP), y);
@@ -431,16 +462,22 @@ export class LobbyScreen extends Container {
     const summary = lobbyPresetSummary(this.config);
     if (summary !== null) {
       // Un preset n'a rien à régler : il dit seulement ce qu'il crée.
-      const line = new Text({ text: summary, style: font(12, MUTED) });
+      const line = new Text({
+        text: translate(summary),
+        style: font(12, MUTED),
+      });
       line.y = y + 6;
       content.addChild(line);
       y += ROW_HEIGHT;
     }
     for (const row of lobbyFormRows(this.config)) {
-      const label = new Text({ text: row.label, style: font(13, TEXT) });
+      const label = new Text({
+        text: translate(row.label),
+        style: font(13, TEXT),
+      });
       label.y = y + 6;
       const value = new Text({
-        text: row.text,
+        text: translate(row.text),
         style: font(13, TEXT),
       });
       value.anchor.set(0.5, 0);
@@ -463,7 +500,7 @@ export class LobbyScreen extends Container {
     }
 
     const create = this.button(
-      "Create lobby",
+      translate(message("lobby:form.create")),
       FORM_WIDTH,
       BUTTON_HEIGHT,
       true,

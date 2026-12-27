@@ -1,7 +1,7 @@
-import type { System } from "../../Core/ECS/System";
-import { SystemPhase } from "../../Core/ECS/System";
+import type { System } from "@/client/code/Core/ECS/System";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
 import { MapViewResource } from "../Resources/MapView.resource";
-import { SporesExtractionResource } from "../Resources/Spores.resource";
+import { SporesExtractionResource } from "@/client/code/Map/Resources/Spores.resource";
 
 /** Dessine les spores extraits ; ne lit aucun spore du monde. */
 export class SporesRenderSystem implements System {

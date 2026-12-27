@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMapDisplay } from "../../Core/Display/createMapDisplay";
+import { createMapDisplay } from "@/client/code/Core/Display/createMapDisplay";
 import { SporesRenderer } from "./Spores.renderer";
 
 const CELL_SIZE = 16;

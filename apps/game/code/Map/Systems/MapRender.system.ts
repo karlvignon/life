@@ -1,9 +1,9 @@
-import type { System } from "../../Core/ECS/System";
-import { SystemPhase } from "../../Core/ECS/System";
-import { DevSettingsResource } from "../../Core/Contracts/DevSettings.contract";
-import { MapExtractionResource } from "../Resources/MapExtraction.resource";
+import type { System } from "@/client/code/Core/ECS/System";
+import { SystemPhase } from "@/client/code/Core/ECS/System";
+import { DevSettingsResource } from "@/client/code/Core/Contracts/DevSettings.contract";
+import { MapExtractionResource } from "@/client/code/Map/Resources/MapExtraction.resource";
 import { MapViewResource } from "../Resources/MapView.resource";
-import { MapViewportResource } from "../Resources/MapViewport.resource";
+import { MapViewportResource } from "@/client/code/Map/Resources/MapViewport.resource";
 
 /** Applique la mise à jour visuelle extraite ; ne lit aucune cellule. */
 export class MapRenderSystem implements System {

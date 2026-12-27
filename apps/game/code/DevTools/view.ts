@@ -1,19 +1,19 @@
 import { createUiLayer } from "../Core/view";
-import type { GameRuntime } from "../Core/Runtime/GameRuntime";
+import type { GameRuntime } from "@/client/code/Core/Runtime/GameRuntime";
 import { DevUIRenderer } from "./Rendering/DevUI.renderer";
-import { DevUiEvents } from "./Resources/DevUiEvents.resource";
+import { DevUiEvents } from "@/client/code/DevTools/Resources/DevUiEvents.resource";
 import {
   DevUIMetrics,
   DevUIMetricsResource,
-} from "./Resources/DevUIMetrics.resource";
-import { DevUIPanelStateResource } from "./Resources/DevUIPanelState.resource";
+} from "@/client/code/DevTools/Resources/DevUIMetrics.resource";
+import { DevUIPanelStateResource } from "@/client/code/DevTools/Resources/DevUIPanelState.resource";
 import { DevUIViewResource } from "./Resources/DevUIView.resource";
-import { DevUIViewDataResource } from "./Resources/DevUIViewData.resource";
+import { DevUIViewDataResource } from "@/client/code/DevTools/Resources/DevUIViewData.resource";
 import {
   DevUIExtractionSystem,
   extractDevUI,
-} from "./Systems/DevUIExtraction.system";
-import { DevUIInputSystem } from "./Systems/DevUIInput.system";
+} from "@/client/code/DevTools/Systems/DevUIExtraction.system";
+import { DevUIInputSystem } from "@/client/code/DevTools/Systems/DevUIInput.system";
 import { DevUIRenderSystem } from "./Systems/DevUIRender.system";
 
 /**

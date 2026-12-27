@@ -1,0 +1,12 @@
+{
+  "scoreboard": {
+    "title": "Score",
+    "goal_one": "Hold {{count}} sacred tree to win",
+    "goal_other": "Hold {{count}} sacred trees to win"
+  },
+  "banner": {
+    "victory": "Victory",
+    "defeat": "Defeat",
+    "winner": "{{team}} wins the match"
+  }
+}

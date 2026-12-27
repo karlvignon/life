@@ -1,12 +1,12 @@
 import type { Application, Ticker } from "pixi.js";
 import { PixiPlatform } from "../Core/Infrastructure/PixiPlatform";
-import type { GameRuntime } from "../Core/Runtime/GameRuntime";
-import { GameClient } from "./GameClient";
-import type { GameConfig } from "./GameConfig";
+import type { GameRuntime } from "@/client/code/Core/Runtime/GameRuntime";
+import { GameClient } from "@/client/code/App/GameClient";
+import type { GameConfig } from "@/client/code/App/GameConfig";
 import { registerGamePresentation } from "./registerGamePresentation";
-import type { GameSession } from "../Net/main";
+import type { GameSession } from "@/client/code/Net/main";
 
-export type { GameConfig } from "./GameConfig";
+export type { GameConfig } from "@/client/code/App/GameConfig";
 
 export interface GameOptions {
   /** Le joueur a demandé à quitter la partie. */

@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { GameClient } from "@/game/code/App/GameClient";
-import { FakePlatform } from "@/game/code/Core/Runtime/FakePlatform";
+import { GameClient } from "@/client/code/App/GameClient";
+import { FakePlatform } from "@/client/code/Core/Runtime/FakePlatform";
 import {
   connectColyseus,
   type ColyseusConnection,
   type LobbySession,
-} from "@/game/code/Lobby/main";
-import type { GameSession } from "@/game/code/Net/main";
+} from "@/client/code/Lobby/main";
+import type { GameSession } from "@/client/code/Net/main";
 import {
   startTestServer,
   type TestServer,

@@ -1,6 +1,7 @@
 import {
   isModifiableAttributeId,
   isTileAttributeId,
+  tileAttributeBase,
   type AttributeId,
   type TileAttributeId,
 } from "@/shared/content/attributes";
@@ -19,6 +20,9 @@ import type { EntityId } from "../../Core/ECS/EntityId";
 import type { World } from "../../Core/ECS/World";
 import { InnateModifierSourceResource } from "../Resources/InnateModifierSource.resource";
 import { ModifierStoreResource } from "../Resources/ModifierStore.resource";
+
+/** La météo d'un monde qui n'en a pas encore reçu. */
+const NO_WEATHER = Object.freeze({ windStrength: 0, degrees: 0 });
 
 /**
  * Seul chemin de lecture des attributs : toute règle qui a besoin d'une
@@ -98,15 +102,17 @@ export function createCellAttributeReader(world: World): CellAttributeReader {
       case "degrees":
       case "windStrength":
       case "guard":
+      case "silence":
         return tileBaseOf(attribute);
     }
   };
 
-  /** Seule la météo donne une base à une case. */
+  /** Seule la météo donne une base à une case ; sans météo reçue, 0. */
   const tileBaseOf = (attribute: TileAttributeId): number =>
-    attribute === "guard"
-      ? 0
-      : (world.resources.tryGet(WeatherSnapshotResource)?.[attribute] ?? 0);
+    tileAttributeBase(
+      attribute,
+      world.resources.tryGet(WeatherSnapshotResource) ?? NO_WEATHER,
+    );
 
   return {
     current: (entity, attribute) =>

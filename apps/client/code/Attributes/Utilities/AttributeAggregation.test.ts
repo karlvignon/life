@@ -7,6 +7,7 @@ import {
   isModifiableAttributeId,
   isStoredCellAttributeId,
   isTileAttributeId,
+  tileAttributeBase,
 } from "@/shared/content/attributes";
 import { resolveDamage } from "@/shared/content/effects";
 import {
@@ -50,6 +51,24 @@ describe("attribute table", () => {
         value: 1,
       }),
     ).toThrow(RangeError);
+  });
+
+  it("takes the base of a tile attribute from the weather, or from nothing", () => {
+    const weather = { degrees: 21, windStrength: 7 };
+    const calm = { degrees: 0, windStrength: 0 };
+
+    expect(tileAttributeBase("degrees", weather)).toBe(weather.degrees);
+    expect(tileAttributeBase("windStrength", weather)).toBe(
+      weather.windStrength,
+    );
+    // Ce que la météo ne mesure pas part de zéro, quel que soit le temps.
+    for (const id of ATTRIBUTE_IDS) {
+      if (!isTileAttributeId(id) || id in weather) continue;
+      expect(tileAttributeBase(id, weather)).toBe(0);
+      expect(tileAttributeBase(id, calm)).toBe(0);
+    }
+    expect(tileAttributeBase("guard", weather)).toBe(0);
+    expect(tileAttributeBase("silence", weather)).toBe(0);
   });
 
   it("recognises attribute ids, and nothing inherited from Object", () => {

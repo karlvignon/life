@@ -4,7 +4,15 @@ import type {
   LifecycleEffectsDefinition,
 } from "@/shared/content/behaviors";
 import { ATTRIBUTES } from "@/shared/content/attributes";
-import { GUARDIAN_POWER, SPORE_POWER } from "@/shared/content/cards/CardPower";
+import {
+  EXPLOSIVE_DAMAGE,
+  EXPLOSIVE_POWER,
+  GUARDIAN_POWER,
+  POISON_DAMAGE,
+  POISON_POWER,
+  SILENCER_POWER,
+  SPORE_POWER,
+} from "@/shared/content/cards/CardPower";
 import { BUILTIN_BEHAVIOR_DEFINITIONS } from "@/shared/content/catalogs/builtinBehaviors";
 import { splitDamage } from "@/shared/content/effects";
 import { createInitialCellState } from "@/shared/content/essenceDefinitions";
@@ -17,8 +25,8 @@ import {
 } from "@/shared/content/spores";
 import { SPORE_TRAIL_BEHAVIOR } from "@/shared/content/cards/Flora/spore-trail.card";
 import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
-import { modifiersAt } from "../attributes/modifiers";
-import { cellAt, dropSpore, indexOf } from "../board/board";
+import { addTileModifier, modifiersAt } from "../attributes/modifiers";
+import { cellAt, dropSpore, gridOf, indexOf } from "../board/board";
 import { matchContent } from "../content";
 import type { GameEngine } from "../engine";
 import {
@@ -636,5 +644,369 @@ describe("lifecycleSystem", () => {
       // Née de l'effet d'une autre cellule.
       expect(cellAt(engine.state.board, tile.x, tile.y)!.origin).toBe("effect");
     });
+  });
+});
+
+describe("lifecycleSystem, around a Silencer", () => {
+  /** Ce que porte une cellule dotée de chaque pouvoir. */
+  const SILENCER = [toBehaviorInstance(SILENCER_POWER.behavior)];
+  const POISONED = [toBehaviorInstance(POISON_POWER.behavior)];
+  const EXPLOSIVE = [toBehaviorInstance(EXPLOSIVE_POWER.behavior)];
+  const SPORED = [toBehaviorInstance(SPORE_POWER.behavior)];
+  /** Ce qu'un Silencer ajoute au silence de chaque case voisine. */
+  const SILENCE = (() => {
+    const [effect] = (SILENCER_POWER.behavior as LifecycleEffectsDefinition)
+      .onBirth!;
+    if (effect?.type !== "modifier:add") throw new Error("unexpected silence");
+    return effect.value;
+  })();
+  /** Le Silencer des scénarios, et une case à côté de lui. */
+  const CENTER = { x: 3, y: 3 };
+  const BESIDE = { x: 4, y: 3 };
+  /** À côté de `BESIDE`, hors de portée du Silencer. */
+  const BEYOND = { x: 5, y: 3 };
+
+  /** Parts de `silence` posées sur la case. */
+  function silenceAt(engine: GameEngine, x: number, y: number): number[] {
+    return modifiersAt(engine.state.attributes, x, y)
+      .filter(({ attribute }) => attribute === "silence")
+      .map(({ value }) => value);
+  }
+
+  /** Un Silencer adulte au centre, son silence déjà posé. */
+  function silenced(engine: GameEngine): void {
+    spawnCells(engine, [{ ...CENTER, behaviors: SILENCER }]);
+    stepWithoutCycle(engine);
+  }
+
+  it("silences the tiles around it, taken or not, and not its own", () => {
+    const engine = createTestEngine();
+
+    silenced(engine);
+
+    const { board } = engine.state;
+    for (let y = 0; y < board.height; y++) {
+      for (let x = 0; x < board.width; x++) {
+        const around =
+          Math.max(Math.abs(x - CENTER.x), Math.abs(y - CENTER.y)) === 1;
+        expect(silenceAt(engine, x, y)).toEqual(around ? [SILENCE] : []);
+      }
+    }
+  });
+
+  it("silences as many tiles as a cell has neighbours, on hexagonal cells too", () => {
+    const engine = createTestEngine({ map: { gridKind: "hex" } });
+
+    silenced(engine);
+
+    const { board } = engine.state;
+    const silencedTiles = [];
+    for (let y = 0; y < board.height; y++) {
+      for (let x = 0; x < board.width; x++) {
+        if (silenceAt(engine, x, y).length > 0) silencedTiles.push({ x, y });
+      }
+    }
+    const grid = gridOf(board);
+    expect(silencedTiles).toHaveLength(grid.neighborOffsets.length);
+    expect(silencedTiles).toEqual(
+      expect.arrayContaining(
+        grid.neighborOffsets.map((offset) => grid.translate(CENTER, offset)),
+      ),
+    );
+  });
+
+  it.each([
+    ["an enemy", RED],
+    ["an ally", {}],
+  ])(
+    "takes the cycle power of %s beside it away, and gives it back once dead",
+    (_, owner) => {
+      const engine = createTestEngine();
+      silenced(engine);
+      spawnCells(engine, [
+        { ...BESIDE, behaviors: POISONED, ...owner },
+        { ...BEYOND },
+      ]);
+
+      stepOnce(engine);
+      stepOnce(engine);
+
+      // Le poison ne touche plus personne : ni sa voisine, ni le Silencer.
+      expect(lifeAt(engine, BEYOND.x, BEYOND.y)).toBe(FULL_LIFE);
+      expect(lifeAt(engine, CENTER.x, CENTER.y)).toBe(FULL_LIFE);
+
+      // Le cycle où le Silencer meurt est encore silencieux.
+      killAt(engine, CENTER.x, CENTER.y);
+      expect(lifeAt(engine, CENTER.x, CENTER.y)).toBeNull();
+      expect(silenceAt(engine, BESIDE.x, BESIDE.y)).toEqual([]);
+      expect(lifeAt(engine, BEYOND.x, BEYOND.y)).toBe(FULL_LIFE);
+
+      stepOnce(engine);
+      expect(lifeAt(engine, BEYOND.x, BEYOND.y)).toBe(
+        FULL_LIFE - POISON_DAMAGE,
+      );
+    },
+  );
+
+  it("leaves its power to a cell out of its reach", () => {
+    const engine = createTestEngine();
+    silenced(engine);
+    spawnCells(engine, [{ ...BEYOND, behaviors: POISONED }, { ...BESIDE }]);
+
+    stepOnce(engine);
+
+    expect(lifeAt(engine, BESIDE.x, BESIDE.y)).toBe(FULL_LIFE - POISON_DAMAGE);
+  });
+
+  it("takes the death rattle of a cell beside it away", () => {
+    const engine = createTestEngine();
+    // Deux explosives, chacune avec un témoin : une seule à côté du Silencer.
+    const FREE = { x: 0, y: 6 };
+    const FREE_WITNESS = { x: 1, y: 6 };
+    silenced(engine);
+    spawnCells(engine, [
+      { ...BESIDE, behaviors: EXPLOSIVE },
+      { ...BEYOND },
+      { ...FREE, behaviors: EXPLOSIVE },
+      { ...FREE_WITNESS },
+    ]);
+    stepWithoutCycle(engine);
+
+    const { board, plants } = engine.state;
+    plants.condemned.add(indexOf(board, BESIDE.x, BESIDE.y));
+    plants.condemned.add(indexOf(board, FREE.x, FREE.y));
+    stepOnce(engine);
+
+    expect(lifeAt(engine, BESIDE.x, BESIDE.y)).toBeNull();
+    expect(lifeAt(engine, FREE.x, FREE.y)).toBeNull();
+    expect(lifeAt(engine, BEYOND.x, BEYOND.y)).toBe(FULL_LIFE);
+    expect(lifeAt(engine, CENTER.x, CENTER.y)).toBe(FULL_LIFE);
+    expect(lifeAt(engine, FREE_WITNESS.x, FREE_WITNESS.y)).toBe(
+      FULL_LIFE - EXPLOSIVE_DAMAGE,
+    );
+  });
+
+  it("lets a silenced plant die without leaving a spore", () => {
+    const size = 2 * SPORE_DROP_RANGE + 3;
+    const center = { x: SPORE_DROP_RANGE + 1, y: SPORE_DROP_RANGE + 1 };
+    const engine = createTestEngine({ size });
+    spawnCells(engine, [
+      { x: center.x - 1, y: center.y - 1, behaviors: SILENCER },
+    ]);
+    stepWithoutCycle(engine);
+    spawnCells(engine, [{ ...center, behaviors: SPORED }]);
+    stepWithoutCycle(engine);
+
+    killAt(engine, center.x, center.y);
+
+    expect(lifeAt(engine, center.x, center.y)).toBeNull();
+    expect(engine.state.board.spores.size).toBe(0);
+  });
+
+  it("takes a formation heal away from the cell that gives it", () => {
+    const HEAL = {
+      id: "test-formation-heal",
+      kind: "lifecycle.formation-heal",
+      inheritableScore: 0,
+      every: 1,
+      amount: 5,
+      target: { x: 0, y: -1 },
+      requiredNeighbors: [{ x: 1, y: 0 }],
+    } as const satisfies CellBehaviorDefinition;
+    const HEALS = [{ behaviorId: HEAL.id, inheritanceRemaining: 0 }];
+    const hurt = FULL_LIFE - 3 * HEAL.amount;
+    const engine = createTestEngineWith([HEAL]);
+    silenced(engine);
+    // Deux formations pareilles : le soigneur, sa voisine de droite, et la
+    // blessée au-dessus de lui. Seul le premier soigneur est silencé.
+    spawnCells(engine, [
+      { ...BESIDE, behaviors: HEALS },
+      { x: BESIDE.x + 1, y: BESIDE.y },
+      { x: BESIDE.x, y: BESIDE.y - 1, life: hurt },
+      { x: 0, y: 6, behaviors: HEALS },
+      { x: 1, y: 6 },
+      { x: 0, y: 5, life: hurt },
+    ]);
+
+    stepOnce(engine);
+
+    // La blessée est elle aussi à côté du Silencer : c'est le soigneur
+    // silencé qui ne soigne pas, pas elle qui ne peut pas l'être.
+    expect(lifeAt(engine, BESIDE.x, BESIDE.y - 1)).toBe(hurt);
+    expect(lifeAt(engine, 0, 5)).toBe(hurt + HEAL.amount);
+  });
+
+  it("loses for good the battle cry of a cell that comes of age beside it", () => {
+    const engine = createTestEngine();
+    silenced(engine);
+    spawnCells(engine, [{ ...BESIDE, behaviors: GUARDIAN }]);
+
+    stepWithoutCycle(engine);
+    expect(guardAt(engine, BEYOND.x, BEYOND.y)).toEqual([]);
+
+    // Le Silencer mort, le Guardian a retrouvé sa voix, pas son cri de
+    // guerre : il ne garde toujours personne.
+    killAt(engine, CENTER.x, CENTER.y);
+    stepOnce(engine);
+    stepOnce(engine);
+    expect(silenceAt(engine, BESIDE.x, BESIDE.y)).toEqual([]);
+    expect(guardAt(engine, BEYOND.x, BEYOND.y)).toEqual([]);
+  });
+
+  it("takes away the birth effect an essence gives its cells, not only a card power", () => {
+    if (TREE_AURA.type !== "modifier:add") throw new Error("unexpected aura");
+    const engine = createTestEngine();
+    silenced(engine);
+    spawnCells(engine, [
+      { ...BESIDE, essenceId: "tree" },
+      { x: 0, y: 6, essenceId: "tree" },
+    ]);
+
+    stepWithoutCycle(engine);
+
+    const auraAt = (x: number, y: number) =>
+      modifiersAt(engine.state.attributes, x, y).filter(
+        ({ key }) => key === TREE_AURA.key,
+      );
+    expect(auraAt(BEYOND.x, BEYOND.y)).toEqual([]);
+    expect(auraAt(1, 6)).toHaveLength(1);
+  });
+
+  it("leaves in place what a cell had placed before being silenced", () => {
+    // Le gardien garde son alliée de gauche ; le Silencer vient ensuite se
+    // poser à sa droite, hors de portée de l'alliée et du frappeur.
+    const GUARDIAN_AT = { x: 3, y: 3 };
+    const ALLY = { x: 2, y: 3 };
+    const engine = createTestEngineWith([STRIKER]);
+    const { kept, redirected } = splitDamage(STRIKE, GUARDED, [GUARDED]);
+    spawnCells(engine, [{ ...GUARDIAN_AT, behaviors: GUARDIAN }]);
+    stepWithoutCycle(engine);
+    spawnCells(engine, [{ x: 4, y: 3, behaviors: SILENCER }]);
+    stepWithoutCycle(engine);
+    expect(silenceAt(engine, GUARDIAN_AT.x, GUARDIAN_AT.y)).toEqual([SILENCE]);
+    spawnCells(engine, [
+      { ...ALLY },
+      { x: 1, y: 3, behaviors: STRIKES, ...RED },
+    ]);
+
+    stepOnce(engine);
+
+    expect(redirected[0]).toBeGreaterThan(0);
+    expect(lifeAt(engine, ALLY.x, ALLY.y)).toBe(FULL_LIFE - kept);
+    expect(lifeAt(engine, GUARDIAN_AT.x, GUARDIAN_AT.y)).toBe(
+      FULL_LIFE - redirected[0]!,
+    );
+  });
+
+  it("silences nothing while it grows, and everything around from its adult size on", () => {
+    const growth = 3;
+    const engine = createTestEngine({
+      gameData: { growthCycles: { ...NO_GROWTH_CYCLES, static: growth } },
+    });
+    spawnCells(engine, [{ ...CENTER, behaviors: SILENCER }]);
+    stepWithoutCycle(engine);
+
+    for (let cycle = 1; cycle < growth; cycle++) {
+      stepOnce(engine);
+      expect(silenceAt(engine, BESIDE.x, BESIDE.y)).toEqual([]);
+    }
+
+    stepOnce(engine);
+    expect(silenceAt(engine, BESIDE.x, BESIDE.y)).toEqual([SILENCE]);
+  });
+
+  it("lets two Silencers born together silence each other, both silences holding", () => {
+    const engine = createTestEngine();
+    spawnCells(engine, [
+      { ...CENTER, behaviors: SILENCER },
+      { ...BESIDE, behaviors: SILENCER },
+    ]);
+
+    stepWithoutCycle(engine);
+    stepOnce(engine);
+
+    expect(silenceAt(engine, CENTER.x, CENTER.y)).toEqual([SILENCE]);
+    expect(silenceAt(engine, BESIDE.x, BESIDE.y)).toEqual([SILENCE]);
+    // À côté des deux : chacun y a posé sa part.
+    expect(silenceAt(engine, CENTER.x, CENTER.y - 1)).toEqual([
+      SILENCE,
+      SILENCE,
+    ]);
+    // À côté d'un seul.
+    expect(silenceAt(engine, BEYOND.x, BEYOND.y)).toEqual([SILENCE]);
+  });
+
+  it("never lets a Silencer born beside another one silence anything", () => {
+    const engine = createTestEngine();
+    silenced(engine);
+    spawnCells(engine, [{ ...BESIDE, behaviors: SILENCER }]);
+
+    stepWithoutCycle(engine);
+    stepOnce(engine);
+
+    expect(silenceAt(engine, BEYOND.x, BEYOND.y)).toEqual([]);
+    expect(silenceAt(engine, CENTER.x, CENTER.y)).toEqual([]);
+    expect(silenceAt(engine, BESIDE.x, BESIDE.y)).toEqual([SILENCE]);
+  });
+
+  it("keeps a silenced tile silent while one of its two Silencers lives", () => {
+    const engine = createTestEngine();
+    // Deux Silencers hors de portée l'un de l'autre, une case entre eux.
+    spawnCells(engine, [
+      { x: 2, y: 3, behaviors: SILENCER },
+      { x: 4, y: 3, behaviors: SILENCER },
+    ]);
+    stepWithoutCycle(engine);
+    spawnCells(engine, [
+      { x: 3, y: 3, behaviors: POISONED },
+      { x: 3, y: 5 },
+    ]);
+    spawnCells(engine, [{ x: 3, y: 4 }]);
+
+    killAt(engine, 2, 3);
+    stepOnce(engine);
+    expect(silenceAt(engine, 3, 3)).toEqual([SILENCE]);
+    expect(lifeAt(engine, 3, 4)).toBe(FULL_LIFE);
+
+    killAt(engine, 4, 3);
+    stepOnce(engine);
+    expect(silenceAt(engine, 3, 3)).toEqual([]);
+    expect(lifeAt(engine, 3, 4)).toBe(FULL_LIFE - POISON_DAMAGE);
+  });
+
+  it("lets silenced cells live, be born and die as their essence says", () => {
+    const engine = createTestEngine();
+    const { attributes } = engine.state;
+    // Un blinker dont chaque case, d'aujourd'hui et de demain, est silencée.
+    const blinker = spawnCells(
+      engine,
+      [1, 2, 3].map((x) => ({ x, y: 2, essenceId: "game-of-life" })),
+    );
+    for (const { x, y } of [
+      { x: 1, y: 2 },
+      { x: 2, y: 2 },
+      { x: 3, y: 2 },
+      { x: 2, y: 1 },
+      { x: 2, y: 3 },
+    ]) {
+      addTileModifier(attributes, x, y, {
+        key: "silencer",
+        attribute: "silence",
+        operation: "add",
+        value: SILENCE,
+        sourceLifeId: blinker[0]!.lifeId,
+        sourceEssenceId: blinker[0]!.essenceId,
+        sourceX: blinker[0]!.x,
+        sourceY: blinker[0]!.y,
+      });
+    }
+
+    stepOnce(engine);
+    for (let i = 0; i < 2; i++) stepWithoutCycle(engine);
+    expect(livingPositions(engine)).toEqual(["2,1", "2,2", "2,3"]);
+
+    stepOnce(engine);
+    for (let i = 0; i < 2; i++) stepWithoutCycle(engine);
+    expect(livingPositions(engine)).toEqual(["1,2", "2,2", "3,2"]);
   });
 });

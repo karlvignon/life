@@ -124,6 +124,18 @@ describe("modifierParts", () => {
     ).toBe("Guard +25% ABS · essence-7 (2,3)");
   });
 
+  it("counts a silence as it is, with no unit", () => {
+    expect(
+      formatModifier({
+        ...source,
+        name: contentMessage("modifiers.silencer.name", "silencer"),
+        attribute: "silence",
+        operation: "add",
+        value: 1,
+      }),
+    ).toBe("Silence +1 ABS · Static (2,3) · silencer");
+  });
+
   it("names a modifier placed by an effect and tells how long it lasts", () => {
     const placed = {
       ...source,

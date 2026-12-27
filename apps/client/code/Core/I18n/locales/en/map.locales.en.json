@@ -22,7 +22,8 @@
       "maximumLife": "Max life",
       "damageResistance": "Damage resistance",
       "seedRange": "Seed range",
-      "guard": "Guard"
+      "guard": "Guard",
+      "silence": "Silence"
     },
     "amount": {
       "plain": "{{value}}",

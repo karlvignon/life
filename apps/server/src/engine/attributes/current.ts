@@ -1,4 +1,8 @@
-import type { AttributeId, TileAttributeId } from "@/shared/content/attributes";
+import {
+  tileAttributeBase,
+  type AttributeId,
+  type TileAttributeId,
+} from "@/shared/content/attributes";
 import { innateModifiers } from "@/shared/content/behaviors";
 import {
   aggregateAttribute,
@@ -23,7 +27,7 @@ import { modifiersAt, modifiersOfCell } from "./modifiers";
  *
  * Une ressource (`life`, `reproductionPoints`) ne reçoit aucun modificateur :
  * sa valeur courante est sa base. La base d'un attribut de case est la météo
- * en vigueur, ou 0 pour celui qu'elle ne porte pas (`guard`).
+ * en vigueur, ou 0 pour ceux qu'elle ne porte pas (`guard`, `silence`).
  */
 export function currentAttribute(
   state: MatchState,
@@ -48,6 +52,7 @@ export function currentAttribute(
     case "degrees":
     case "windStrength":
     case "guard":
+    case "silence":
       return currentTileAttribute(state, cell.x, cell.y, attribute);
   }
 }
@@ -61,8 +66,7 @@ export function currentTileAttribute(
 ): number {
   return aggregateAttribute(
     attribute,
-    // Seule la météo donne une base à une case.
-    attribute === "guard" ? 0 : state.weather.snapshot[attribute],
+    tileAttributeBase(attribute, state.weather.snapshot),
     modifiersAt(state.attributes, x, y),
   );
 }

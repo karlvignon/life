@@ -295,6 +295,9 @@ Ses valeurs sont dans `apps/shared/content/spores.ts`.
 Les effets produits sont placés dans une file et résolus dans leur ordre de
 création.
 
+Une cellule réduite au silence n'exécute aucun de ces hooks (voir
+« Silence »).
+
 Hors d'un pas de cycle, `lifecycleSystem` agit quand même s'il reste des
 nouveau-nés ou des cellules vidées de leur vie : une cellule posée par un
 joueur exécute ses `onBirth` au pas où elle apparaît, sans attendre le cycle
@@ -352,7 +355,7 @@ jeu n'écrit un attribut elle-même : `life`, `maximumLife` et
 | `damage`          | instantané | porte un coup (`applyHit`) : la part gardée passe aux gardiens de la cible, puis chaque part est réduite par la `damageResistance` courante de celle qui la reçoit (`resolveDamage` : 1 annule, 0.5 divise par deux) et retirée à sa `life`                  |
 | `heal`            | instantané | rend de la vie sans dépasser `maximumLife` courant                                                                                                                                                                                                           |
 | `attribute:add`   | instantané | ajoute une valeur à la base de `life`, `maximumLife` ou `reproductionPoints`, dans les bornes de l'attribut                                                                                                                                                  |
-| `modifier:add`    | à durée    | pose un modificateur : sur la case visée pour un attribut de case (`degrees`, `windStrength`, `guard`), même vide ; sur la cellule qui l'occupe pour un attribut de cellule (`maximumLife`, `damageResistance`, `seedRange`), sans suite si la case est vide |
+| `modifier:add`    | à durée    | pose un modificateur : sur la case visée pour un attribut de case (`degrees`, `windStrength`, `guard`, `silence`), même vide, et sur sa cellule pour un attribut de cellule (`maximumLife`, `damageResistance`, `seedRange`), sans suite si la case est vide |
 | `modifier:remove` | à durée    | retire les modificateurs de ce nom sur la case visée et sur sa cellule                                                                                                                                                                                       |
 
 Un effet instantané écrit une base, une fois. Un modificateur ne touche
@@ -394,6 +397,39 @@ autres modificateurs `guard` de la case ne comptent pas.
   ne se renvoient pas un coup.
 - Un gardien que sa part laisse sans vie meurt dans la même cascade, hooks
   de mort compris ; sa garde tombe avec lui à la fin de la résolution.
+
+### Silence
+
+`silence` est un attribut de case, de base 0, sans plafond. Une cellule est
+réduite au silence quand le `silence` de sa case est positif (`isSilenced`,
+`../attributes/silence.ts`, seul lecteur de l'attribut). Réduire une case au
+silence, c'est y poser un modificateur `silence` par un effet `modifier:add`
+ordinaire ; aucun comportement n'est propre au silence. Le pouvoir de carte
+`Silencer`, réservé aux champignons, le fait sur les cases voisines, à la
+taille adulte, tant qu'il vit.
+
+Une cellule silencée n'a plus de pouvoir : `createLifecycleResolution`
+(`./lifecycle.ts`) n'empile aucun de ses hooks, au même endroit que pour une
+cellule qui pousse. Sont coupés ses `onBirth`, `onCycle` et `onDeath` et son
+soin de formation, qu'ils viennent de son essence ou d'un pouvoir de carte.
+Elle vit, pousse, se reproduit et meurt comme avant, et ses modificateurs
+innés agissent toujours.
+
+- Le silence est celui du lieu, pas d'une cellule : alliée ou ennemie, déjà
+  là ou née plus tard, toute cellule de la case est silencée. Le Silencer
+  vise ses voisines, pas sa propre case.
+- Un `onBirth` manqué est perdu : la cellule cesse d'être `newborn` comme
+  une autre, et son effet de naissance ne revient pas quand le silence
+  tombe. Un Guardian devenu adulte à côté d'un Silencer ne gardera jamais.
+- Le silence bloque un déclenchement, pas ce qui est déjà posé : un
+  modificateur tient tant que sa source vit, silencée ou non. Deux
+  Silencers voisins devenus adultes au même pas se silencent donc l'un
+  l'autre ; devenu adulte après, le second ne silence personne.
+- Comme tout modificateur, le silence agit à partir du pas qui suit sa
+  pose, et tombe à la fin du pas où sa source meurt : le cycle de cette
+  mort est encore silencieux.
+- Plusieurs silences se cumulent : la case reste silencée tant qu'il en
+  reste un.
 
 ### Durée, empilement, retrait
 

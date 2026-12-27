@@ -235,6 +235,38 @@ describe("attribute reads", () => {
     expect(currentTileAttribute(state, 2, 2, "guard")).toBe(0);
   });
 
+  it("reads the silence of a tile from its modifiers alone, one share on top of the other", () => {
+    const engine = createEngine();
+    const { state } = engine;
+    setWeather(engine, { degrees: 20, windStrength: 8 });
+    const here = spawn(engine, { x: 1, y: 1 });
+
+    // La météo ne fait taire personne.
+    expect(currentTileAttribute(state, 1, 1, "silence")).toBe(0);
+    expect(currentAttribute(state, here, "silence")).toBe(0);
+
+    addTileModifier(
+      state.attributes,
+      1,
+      1,
+      tileModifier({ attribute: "silence", operation: "add", value: 1 }),
+    );
+    expect(currentAttribute(state, here, "silence")).toBe(1);
+
+    // Sans plafond : deux sources se comptent toutes les deux.
+    addTileModifier(
+      state.attributes,
+      1,
+      1,
+      tileModifier({ attribute: "silence", operation: "add", value: 2 }),
+    );
+    expect(currentTileAttribute(state, 1, 1, "silence")).toBe(3);
+    expect(currentTileAttribute(state, 2, 2, "silence")).toBe(0);
+    // Les autres attributs de la case n'en savent rien.
+    expect(currentTileAttribute(state, 1, 1, "guard")).toBe(0);
+    expect(currentTileAttribute(state, 1, 1, "degrees")).toBe(20);
+  });
+
   it("gives the same tile value whatever the order the modifiers were added in", () => {
     const modifiers = [
       tileModifier({ attribute: "degrees", operation: "add", value: 4 }),

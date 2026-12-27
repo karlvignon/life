@@ -4,6 +4,7 @@ import {
   cardPowersOfFamily,
   EXPLOSIVE_POWER,
   POISON_POWER,
+  SILENCER_POWER,
 } from "@/shared/content/cards/CardPower";
 import { CUSTOM_CARD_GRID_SIZE } from "@/shared/content/cards/CustomCard";
 import { GRID_KINDS } from "@/shared/content/map/mapGrid";
@@ -483,6 +484,43 @@ describe("presentCardCreator", () => {
         active,
       ]),
     ).toEqual(cardPowersOfFamily("tree").map(({ id }) => [id, false]));
+  });
+
+  it("offers the Silencer to mushrooms, and to no other family", () => {
+    const creator = openCreator();
+    const offered = () =>
+      presentCardCreator(creator, catalog).powers.map(({ id }) => id);
+
+    for (const { id: familyId } of presentCardCreator(creator, catalog)
+      .families) {
+      creator.selectFamily(familyId);
+      expect(offered().includes(SILENCER_POWER.id)).toBe(
+        familyId === "mushroom",
+      );
+    }
+
+    creator.selectFamily("mushroom");
+    creator.togglePower(SILENCER_POWER.id);
+    creator.toggleCell(0, 0);
+    const view = presentCardCreator(creator, catalog);
+    expect(
+      view.powers.find(({ id }) => id === SILENCER_POWER.id),
+    ).toMatchObject({
+      active: true,
+      glyph: SILENCER_POWER.glyph,
+      rulesText: contentMessage(
+        `powers.${SILENCER_POWER.id}.rulesText`,
+        SILENCER_POWER.rulesText,
+      ),
+    });
+    expect(view.cells).toEqual([
+      expect.objectContaining({
+        x: 0,
+        y: 0,
+        powerGlyphs: SILENCER_POWER.glyph,
+      }),
+    ]);
+    expect(creator.cost).toBe(cellCost("mushroom") + CARD_COST.power);
   });
 
   it("reserves the essence room of the largest family, whatever the one selected", () => {

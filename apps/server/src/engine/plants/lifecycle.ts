@@ -20,6 +20,7 @@ import {
   removeCell,
   type CellState,
 } from "../board/board";
+import { isSilenced } from "../attributes/silence";
 import { matchContent } from "../content";
 import type { MatchState } from "../types";
 import { inheritBehaviorInstances } from "./evolution/inheritance";
@@ -111,6 +112,9 @@ export function createLifecycleResolution(
 
   const enqueueHooks = (phase: LifecycleHookPhase, cell: CellState): void => {
     if (!isAdult(state, cell)) return;
+    // Réduite au silence, la cellule n'a plus de pouvoir : aucun de ses
+    // effets ne se déclenche, et celui qu'elle manque ne revient pas.
+    if (isSilenced(state, cell)) return;
     for (const effect of collectHookEffects(
       gridOf(board),
       phase,

@@ -64,6 +64,7 @@ const ATTRIBUTE_DISPLAY: Readonly<
   damageResistance: { unit: "percent", ratio: true },
   seedRange: { unit: "plain" },
   guard: { unit: "percent", ratio: true },
+  silence: { unit: "plain" },
 };
 
 /**

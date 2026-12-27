@@ -9,6 +9,7 @@ import {
   GUARDIAN_POWER,
   HEAL_POWER,
   POISON_POWER,
+  SILENCER_POWER,
   SPORE_POWER,
   SPORE_TRAIL_POWER,
   VITALITY_POWER,
@@ -126,6 +127,29 @@ describe("card rules text", () => {
     );
   });
 
+  it("states the reach of the silence, and silences where it says", () => {
+    const behavior = lifecycleBehavior(SILENCER_POWER);
+    const effects = behavior.onBirth ?? [];
+
+    expect(effects.length).toBeGreaterThan(0);
+    for (const effect of effects) {
+      if (effect.type !== "modifier:add") throw new Error(effect.type);
+      // Un silence qui tient tant que le Silencer vit, et qui se compte.
+      expect(effect.attribute).toBe("silence");
+      expect(effect.operation).toBe("add");
+      expect(effect.value).toBeGreaterThan(ATTRIBUTES.silence.minimum);
+      expect(effect.lifetime).toEqual({ type: "while-source-alive" });
+    }
+    expect(SILENCER_POWER.rulesText).toContain("tant qu’il vit");
+    expect(SILENCER_POWER.rulesText).toContain(
+      `des ${effects.length} cases voisines`,
+    );
+    // Le silence est tout ce que le pouvoir fait, et à la naissance seule.
+    expect(behavior.onCycle).toBeUndefined();
+    expect(behavior.onDeath).toBeUndefined();
+    expect(SILENCER_POWER.familyIds).toEqual(["mushroom"]);
+  });
+
   it("states the reach of the spores, and drops them where it says", () => {
     const effects = lifecycleBehavior(SPORE_POWER).onDeath ?? [];
 
@@ -212,6 +236,7 @@ describe("card rules text", () => {
         GUARDIAN_POWER,
         HEAL_POWER,
         POISON_POWER,
+        SILENCER_POWER,
         SPORE_POWER,
         SPORE_TRAIL_POWER,
         VITALITY_POWER,

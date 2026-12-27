@@ -128,7 +128,13 @@ describe.each(GRID_KINDS)("content written for a %s grid", (gridKind) => {
 
   it("hits all the neighbours with the powers that say so, and says how many", () => {
     const count = shape.neighborOffsets.length;
-    for (const powerId of ["poison", "explosive", "vitality", "guardian"]) {
+    for (const powerId of [
+      "poison",
+      "explosive",
+      "vitality",
+      "guardian",
+      "silencer",
+    ]) {
       const { behavior, rulesText } = getCardPower(powerId, gridKind)!;
       expect(keys(offsetsIn(behavior))).toEqual(keys(shape.neighborOffsets));
       expect(rulesText).toContain(`${count} `);

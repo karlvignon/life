@@ -71,7 +71,10 @@ moteur du serveur : le client affiche la valeur que l'autorité applique.
 - la base : le composant de la cellule pour `life`, `maximumLife` et
   `reproductionPoints` ; la météo publiée (`WeatherSnapshotResource`) pour
   `degrees` et `windStrength`, 0 sans météo ; 0 pour les autres (`guard`
-  compris : une case n'est gardée que par ses modificateurs) ;
+  et `silence` compris : une case n'est gardée ou réduite au silence que
+  par ses modificateurs). La base d'un attribut de case est
+  `tileAttributeBase` (`apps/shared/content/attributes.ts`), la règle dont
+  se sert aussi le moteur ;
 - les modificateurs actifs du magasin : ceux de la cellule (par `lifeId`)
   pour un attribut de cellule, ceux de sa case pour un attribut de case ;
 - les modificateurs innés, lus par le port `InnateModifierSource`. Ils ne

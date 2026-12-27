@@ -75,6 +75,7 @@ import {
   EXPLOSIVE_DAMAGE,
   POISON_DAMAGE,
   POISON_POWER,
+  SILENCER_POWER,
 } from "@/shared/content/cards/CardPower";
 import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 import { COLD_DAMAGE } from "@/shared/content/catalogs/builtinBehaviors";
@@ -1340,6 +1341,94 @@ describe("a whole game without a renderer", () => {
     const before = life(7, 6);
     game.advanceCycles(1);
     expect(life(7, 6)).toBe(before - POISON_DAMAGE);
+  });
+
+  it("silences the cells around a mushroom drawn with the Silencer, for as long as it lives", () => {
+    const game = createGame({ initialHand: ["mushroom:start"] });
+    const creator = game.world.resources.get(CardCreatorResource);
+    const tileInfo = game.world.resources.get(TileInfoExtractionResource);
+    const step = <K extends keyof UiEventMap>(
+      event: K,
+      payload: UiEventMap[K],
+    ) => {
+      game.events.emit(event, payload);
+      game.frame();
+    };
+
+    // Un champignon Silencer, une fleur empoisonnée à sa droite, puis une
+    // fleur sans pouvoir, hors de portée du Silencer.
+    step("card-creator:open", undefined);
+    step("card-creator:family", { familyId: "mushroom" });
+    step("card-creator:power", { powerId: SILENCER_POWER.id });
+    step("card-creator:cell", { x: 0, y: 0 });
+    step("card-creator:family", { familyId: "flora" });
+    step("card-creator:power", { powerId: POISON_POWER.id });
+    step("card-creator:cell", { x: 1, y: 0 });
+    step("card-creator:power", { powerId: POISON_POWER.id });
+    step("card-creator:cell", { x: 2, y: 0 });
+    expect(creator.cells).toEqual([
+      { x: 0, y: 0, familyId: "mushroom", powerIds: [SILENCER_POWER.id] },
+      { x: 1, y: 0, familyId: "flora", powerIds: [POISON_POWER.id] },
+      { x: 2, y: 0, familyId: "flora" },
+    ]);
+    // Le Silencer se paie comme un autre pouvoir.
+    const cost =
+      cellCost("mushroom") + 2 * cellCost("flora") + 2 * CARD_COST.power;
+    expect(creator.cost).toBe(cost);
+
+    step("card-creator:validate", undefined);
+    game.act();
+    expect(game.cardInHand("custom:1")).toMatchObject({ staminaCost: cost });
+    expect(game.cardInHand("custom:1")?.rulesText).toContain(
+      SILENCER_POWER.label,
+    );
+
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    game.selectCard("custom:1");
+    game.clickCell(6, 6);
+    expect(game.behaviorIdsAt(6, 6)).toContain(SILENCER_POWER.behavior.id);
+    expect(game.behaviorIdsAt(7, 6)).toContain(POISON_POWER.behavior.id);
+
+    const life = (x: number, y: number) =>
+      componentAt(game, x, y, VitalityComponentType).life;
+    const silenceAt = (x: number, y: number) => {
+      game.hoverCell(x, y);
+      return (tileInfo.view?.modifiers ?? []).filter(
+        ({ attribute }) => attribute === "silence",
+      );
+    };
+    const witness = life(8, 6);
+    const silencer = life(6, 6);
+
+    // Le poison est à côté du Silencer : il ne blesse plus ses voisines.
+    game.advanceCycles(2);
+    expect(life(8, 6)).toBe(witness);
+    expect(life(6, 6)).toBe(silencer);
+    // Le joueur le lit sur la case, avec le champignon pour auteur.
+    expect(silenceAt(7, 6)).toEqual([
+      expect.objectContaining({
+        operation: "add",
+        sourceX: 6,
+        sourceY: 6,
+        remainingCycles: null,
+      }),
+    ]);
+    expect(silenceAt(7, 6)[0]!.value).toBeGreaterThan(0);
+    // La fleur témoin et le Silencer lui-même ne sont pas silencés.
+    expect(silenceAt(8, 6)).toEqual([]);
+    expect(silenceAt(6, 6)).toEqual([]);
+
+    // Le Silencer mort, son silence tombe avec lui et le poison reprend.
+    const { board, plants } = game.session.engine.state;
+    plants.condemned.add(6 * board.width + 6);
+    game.advanceCycles(1);
+    expect(game.cellAt(6, 6)).toBeNull();
+    expect(silenceAt(7, 6)).toEqual([]);
+    expect(life(8, 6)).toBe(witness);
+
+    game.advanceCycles(1);
+    expect(life(8, 6)).toBe(witness - POISON_DAMAGE);
   });
 
   it("edits a card of the hand: a copy of one the player came with, in place of one created in this game", () => {

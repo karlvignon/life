@@ -1,3 +1,5 @@
+import type { WeatherValues } from "./weather";
+
 /** Ce qui porte l'attribut : une cellule vivante ou une case de la grille. */
 export type AttributeScope = "cell" | "tile";
 
@@ -31,9 +33,14 @@ export interface AttributeDefinition {
  *   vers celles qui la gardent : 0 sans modificateur. Son maximum laisse
  *   toujours une part du coup à la cible. Le partage d'un coup
  *   (`splitDamage`) est le seul à la lire.
+ * - `silence` réduit au silence la cellule qui occupe la case : 0 sans
+ *   modificateur, et une cellule dont la case a un `silence` positif n'a
+ *   plus de pouvoir. La règle du silence (`isSilenced`) est la seule à le
+ *   lire.
  *
- * `damageResistance`, `seedRange` et `guard` n'ont pas de base stockée :
- * elle vaut 0. La base de `degrees` et de `windStrength` est la météo.
+ * `damageResistance`, `seedRange`, `guard` et `silence` n'ont pas de base
+ * stockée : elle vaut 0. La base de `degrees` et de `windStrength` est la
+ * météo (`tileAttributeBase`).
  */
 export const ATTRIBUTES = Object.freeze({
   life: { scope: "cell", resource: true, minimum: 0 },
@@ -44,6 +51,7 @@ export const ATTRIBUTES = Object.freeze({
   degrees: { scope: "tile" },
   windStrength: { scope: "tile" },
   guard: { scope: "tile", minimum: 0, maximum: 0.8 },
+  silence: { scope: "tile", minimum: 0 },
 } as const satisfies Record<string, AttributeDefinition>);
 
 export type AttributeId = keyof typeof ATTRIBUTES;
@@ -103,6 +111,24 @@ export function isCellAttributeId(id: AttributeId): id is CellAttributeId {
 
 export function isTileAttributeId(id: AttributeId): id is TileAttributeId {
   return attributeDefinition(id).scope === "tile";
+}
+
+/**
+ * Base d'un attribut de case, avant ses modificateurs : la météo en vigueur
+ * pour ceux qu'elle porte, 0 pour les autres. Une case n'a pas d'autre base.
+ */
+export function tileAttributeBase(
+  attribute: TileAttributeId,
+  weather: Readonly<WeatherValues>,
+): number {
+  switch (attribute) {
+    case "degrees":
+    case "windStrength":
+      return weather[attribute];
+    case "guard":
+    case "silence":
+      return 0;
+  }
 }
 
 /** Faux pour une ressource : elle ne reçoit aucun modificateur. */

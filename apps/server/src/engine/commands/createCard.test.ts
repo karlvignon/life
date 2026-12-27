@@ -1,7 +1,8 @@
 import { describe, expect, it, test } from "vitest";
 import type { ErrorCode } from "@/shared/contracts/errors";
 import { CARD_COST, cellCost } from "@/shared/content/cards/CardCost";
-import { CARD_POWERS } from "@/shared/content/cards/CardPower";
+import { CARD_POWERS, SILENCER_POWER } from "@/shared/content/cards/CardPower";
+import { ESSENCE_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
 import {
   CUSTOM_CARD_GRID_SIZE,
   customCardCost,
@@ -79,6 +80,20 @@ describe("createCard", () => {
     const card = matchContent(engine.state).cards.getCard("card:abc")!;
     expect(card.label).toBe("Ma carte");
     expect(card.staminaCost).toBe(cellCost("mushroom") + cellCost("flora"));
+  });
+
+  it("accepte un champignon Silencer, au coût d'une cellule et d'un pouvoir", () => {
+    const engine = createTestEngine();
+    const cells: Cells = [
+      { x: 0, y: 0, familyId: "mushroom", powerIds: [SILENCER_POWER.id] },
+    ];
+
+    const result = stepWithoutCycle(engine, [create({ cells })]);
+
+    expect(result.rejections).toEqual([]);
+    const card = matchContent(engine.state).cards.getCard("card:abc")!;
+    expect(card.staminaCost).toBe(cellCost("mushroom") + CARD_COST.power);
+    expect(card.rulesText).toContain(SILENCER_POWER.label);
   });
 
   it("garde sa propre copie du dessin", () => {
@@ -259,6 +274,29 @@ describe("createCard", () => {
       expect(matchContent(engine.state).cards.getCard("card:abc")).toBe(
         undefined,
       );
+    });
+
+    test("CARD_POWER_NOT_ALLOWED : Silencer sur une autre famille que le champignon", () => {
+      // Les familles ouvertes à la création, hors celle du Silencer.
+      const others = ESSENCE_DEFINITIONS.filter(
+        ({ id, creatable }) =>
+          creatable !== false && !SILENCER_POWER.familyIds.includes(id),
+      ).map(({ id }) => id);
+      expect(others.length).toBeGreaterThan(0);
+      for (const familyId of others) {
+        const engine = createTestEngine();
+        expect(
+          rejectionOf(
+            engine,
+            create({
+              cells: [{ x: 0, y: 0, familyId, powerIds: [SILENCER_POWER.id] }],
+            }),
+          ),
+        ).toBe("CARD_POWER_NOT_ALLOWED");
+        expect(matchContent(engine.state).cards.getCard("card:abc")).toBe(
+          undefined,
+        );
+      }
     });
 
     test("CARD_ID_TAKEN : identifiant d'une carte déjà créée", () => {

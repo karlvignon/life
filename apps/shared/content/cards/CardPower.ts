@@ -51,6 +51,12 @@ const HEAL_AMOUNT = 5;
 const VITALITY_REPRODUCTION_BONUS = 5;
 /** Part d'un coup que le gardien prend à la place de chaque voisine. */
 const GUARDIAN_SHARE = 0.5;
+/**
+ * Ce que chaque Silencer ajoute au `silence` d'une case voisine. Toute valeur
+ * positive réduit au silence : seul compte qu'il en reste tant qu'un
+ * Silencer vit.
+ */
+const SILENCE_VALUE = 1;
 
 /** Comment le texte d'une règle nomme les cases à côté d'une cellule. */
 const ADJACENT_WORDS: Readonly<Record<GridKind, string>> = {
@@ -119,6 +125,7 @@ interface CardPowerSet {
   readonly heal: CardPowerDefinition;
   readonly vitality: CardPowerDefinition;
   readonly guardian: CardPowerDefinition;
+  readonly silencer: CardPowerDefinition;
   readonly spore: CardPowerDefinition;
   readonly sporeTrail: CardPowerDefinition;
 }
@@ -282,6 +289,34 @@ function buildCardPowers(shape: GridShape): CardPowerSet {
       }),
     }),
 
+    // Le silence est un attribut des cases voisines : la cellule qui s'y
+    // trouve, alliée ou non, n'a plus de pouvoir tant que le champignon vit.
+    silencer: Object.freeze({
+      id: "silencer",
+      label: "Silencer",
+      glyph: "M",
+      rulesText: `Silence — tant qu’il vit, les cellules des ${neighbors.length} cases voisines, alliées comme ennemies, n’ont plus de pouvoir : ni cri de guerre, ni effet de cycle, ni râle d’agonie.`,
+      familyIds: Object.freeze(["mushroom"]),
+      behavior: Object.freeze({
+        kind: "lifecycle.effects" as const,
+        id: "silencer-mushroom-birth",
+        inheritableScore: BehaviorInheritanceScore.NONE,
+        onBirth: Object.freeze(
+          neighbors.map((target) =>
+            Object.freeze({
+              type: "modifier:add" as const,
+              target,
+              key: "silencer",
+              attribute: "silence" as const,
+              operation: "add" as const,
+              value: SILENCE_VALUE,
+              lifetime: Object.freeze({ type: "while-source-alive" as const }),
+            }),
+          ),
+        ),
+      }),
+    }),
+
     spore: Object.freeze({
       id: "spore",
       label: "Spore",
@@ -327,6 +362,7 @@ export const DUPLICATION_POWER = SQUARE_POWERS.duplication;
 export const HEAL_POWER = SQUARE_POWERS.heal;
 export const VITALITY_POWER = SQUARE_POWERS.vitality;
 export const GUARDIAN_POWER = SQUARE_POWERS.guardian;
+export const SILENCER_POWER = SQUARE_POWERS.silencer;
 export const SPORE_POWER = SQUARE_POWERS.spore;
 export const SPORE_TRAIL_POWER = SQUARE_POWERS.sporeTrail;
 export const CARD_POWERS: ReadonlyArray<CardPowerDefinition> =

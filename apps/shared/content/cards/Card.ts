@@ -1,6 +1,7 @@
 import type { CardPatternAnnotation } from "./Card.type";
 import { assignedEssenceIds, computeCardCost } from "./CardCost";
 import type { BehaviorInstance } from "../behaviors";
+import type { BirthShapeId } from "../birthShapes";
 import type { EssenceDefinition } from "../essenceDefinitions";
 import type { CardPowerDefinition } from "./CardPower";
 import type { GridPattern } from "./GridPattern";
@@ -46,6 +47,8 @@ export interface CardConfig {
   readonly inStartingHand?: boolean;
   /** Pouvoir donné à une cellule vivante, au lieu de poser des cellules. */
   readonly graft?: CardGraft;
+  /** Forme dans laquelle ses plantes naissent dans la partie. */
+  readonly birthShape?: BirthShapeId;
 }
 
 /**
@@ -114,6 +117,15 @@ export class Card {
   /** Pouvoir que la carte donne à une cellule vivante ; null si elle en pose. */
   get graft(): CardGraft | null {
     return this.config.graft ?? null;
+  }
+
+  /**
+   * Forme de naissance de ses plantes, celle que la partie donne à leur
+   * famille ; null pour une carte qui n'en pose pas, ou dont l'essence se
+   * reproduit autrement.
+   */
+  get birthShape(): BirthShapeId | null {
+    return this.config.birthShape ?? null;
   }
 
   /** Essence principale, pour la présentation : celle de la première case. */

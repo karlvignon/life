@@ -37,7 +37,7 @@ function setup() {
     tree,
     line: catalog.getCard("mushroom:horizontal-line")!,
     start: catalog.getCard("mushroom:start")!,
-    sprout: catalog.getCard("mushroom:mushroom-sprout")!,
+    sprout: catalog.getCard("mushroom:mushroom-sprout-2")!,
     treeStart: catalog.getCard("tree:start")!,
   };
 }
@@ -109,46 +109,6 @@ describe("CardSelection", () => {
     expect(selection.getPlacementPreview()).toBeNull();
   });
 
-  it("rotates the selected pattern clockwise by quarter turns", () => {
-    const { line, selection } = setup();
-    selection.toggleSelectedCard(line);
-    selection.setPreviewOrigin({ x: 4, y: 2 });
-
-    selection.rotatePlacementClockwise();
-    expect(selection.getPlacementRotation()).toBe(90);
-    expect(selection.getPlacementPreview()?.rotation).toBe(90);
-    expect(selection.getPlacementPreview()?.bounds).toEqual({
-      width: 1,
-      height: 3,
-    });
-    expect(positions(selection.getPlacementPreview()?.cells)).toEqual([
-      { x: 4, y: 2 },
-      { x: 4, y: 3 },
-      { x: 4, y: 4 },
-    ]);
-
-    selection.rotatePlacementClockwise();
-    selection.rotatePlacementClockwise();
-    selection.rotatePlacementClockwise();
-    expect(selection.getPlacementRotation()).toBe(0);
-    expect(selection.revision).toBe(5);
-  });
-
-  it("does not rotate without a card and resets rotation with a new card", () => {
-    const { line, selection, start } = setup();
-
-    selection.rotatePlacementClockwise();
-    expect(selection.getPlacementRotation()).toBe(0);
-    expect(selection.revision).toBe(0);
-
-    selection.toggleSelectedCard(line);
-    selection.rotatePlacementClockwise();
-    selection.toggleSelectedCard(start);
-    expect(selection.getPlacementRotation()).toBe(0);
-    selection.setPreviewOrigin({ x: 0, y: 0 });
-    expect(selection.getPlacementPreview()?.rotation).toBe(0);
-  });
-
   it("carries the card behaviors onto the placement preview", () => {
     const { selection, start } = setup();
     selection.toggleSelectedCard(start);
@@ -176,7 +136,6 @@ describe("CardSelection", () => {
 
     selection.toggleSelectedCard(sprout);
     selection.setPreviewOrigin({ x: 0, y: 0 });
-    selection.rotatePlacementClockwise();
-    expect(essenceIds()).toEqual(["mushroom-sprout", "mushroom-sprout"]);
+    expect(essenceIds()).toEqual(["mushroom-sprout-2"]);
   });
 });

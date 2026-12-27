@@ -55,7 +55,6 @@ const CELL: CellRecord = {
   reproductionPoints: 7,
   playerId: "player:1",
   teamId: "team:blue",
-  rotationDegrees: 90,
   behaviors: [{ behaviorId: "blind-seeding", inheritanceRemaining: 0 }],
   bornAtCycle: 0,
 };

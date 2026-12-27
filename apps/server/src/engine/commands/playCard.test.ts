@@ -1,11 +1,5 @@
 import { describe, expect, it, test, vi } from "vitest";
-import {
-  SPORE_TRAIL_BEHAVIOR,
-  SPORE_TRAIL_CARD,
-} from "@/shared/content/cards/Flora/spore-trail.card";
-import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
 import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
-import { SPORE_TRAIL_RANGE } from "@/shared/content/spores";
 import { projectCard } from "@/shared/content/cards/CardPlacement";
 import {
   cellAt,
@@ -24,7 +18,6 @@ import {
   RED_PLAYER,
   rejectionOf,
   spawnCells,
-  stepOnce,
   stepWithoutCycle,
 } from "../Testing/fixtures";
 import type { Command } from "../types";
@@ -64,7 +57,6 @@ function play(overrides: Partial<PlayCard> = {}): PlayCard {
     cardId: MUSHROOM,
     x: FIXTURE.x + 1,
     y: FIXTURE.y,
-    rotation: 0,
     ...overrides,
   };
 }
@@ -134,7 +126,7 @@ describe("playCard", () => {
     });
   });
 
-  it("tourne le motif autour de la case visée", () => {
+  it("pose le motif tel qu'il est dessiné, depuis la case visée", () => {
     const engine = createTestEngine({
       size: 20,
       initialHand: [SPAWN, "mushroom:horizontal-line"],
@@ -143,21 +135,16 @@ describe("playCard", () => {
     const card = matchContent(engine.state).cards.getCard(
       "mushroom:horizontal-line",
     )!;
-    const { width, height } = card.pattern.getBounds();
-    expect(width).toBeGreaterThan(height);
 
-    stepWithoutCycle(engine, [
-      play({ cardId: card.id, x: 3, y: 3, rotation: 90 }),
-    ]);
+    stepWithoutCycle(engine, [play({ cardId: card.id, x: 3, y: 3 })]);
 
-    // Couchée, la ligne devient une colonne : même case de départ.
     const mushrooms = [...engine.state.board.cells.values()].filter(
       ({ essenceId }) => essenceId === "mushroom",
     );
     expect(mushrooms).toHaveLength(card.pattern.getCells().length);
-    expect(new Set(mushrooms.map(({ x }) => x)).size).toBe(height);
-    expect(new Set(mushrooms.map(({ y }) => y)).size).toBe(width);
-    expect(mushrooms.every((cell) => cell.rotationDegrees === 90)).toBe(true);
+    expect(mushrooms.map(({ x, y }) => ({ x, y }))).toEqual(
+      card.pattern.getCells().map(({ x, y }) => ({ x: x + 3, y: y + 3 })),
+    );
   });
 
   it("ne pose que les cases vides d'un motif qui recouvre des cellules vivantes", () => {
@@ -170,7 +157,6 @@ describe("playCard", () => {
       gridOf(board),
       matchContent(engine.state).cards.getCard(LINE)!,
       command,
-      command.rotation,
     ).cells.map(({ x, y }) => ({ x, y }));
     expect(pattern.length).toBeGreaterThan(2);
     // Deux cases du motif sont déjà vivantes : une alliée de la même essence,
@@ -183,7 +169,6 @@ describe("playCard", () => {
         essenceId: "flora",
         playerId: RED_PLAYER,
         teamId: RED_TEAM_ID,
-        rotationDegrees: 90,
       },
     ]);
     stepWithoutCycle(engine);
@@ -228,7 +213,7 @@ describe("playCard", () => {
     const straddling = (() => {
       for (let y = 0; y < board.height; y++) {
         for (let x = 0; x < board.width; x++) {
-          const cells = projectCard(gridOf(board), card, { x, y }, 0).cells;
+          const cells = projectCard(gridOf(board), card, { x, y }).cells;
           if (!cells.every((cell) => isInside(board, cell.x, cell.y))) continue;
           if (
             cells.some((cell) =>
@@ -299,49 +284,6 @@ describe("playCard", () => {
     expect(result.touchedSpores).toEqual(
       new Set([indexOf(board, target.x, target.y)]),
     );
-  });
-
-  it("pose une SporeTrail tournée, qui sème sa traînée devant elle à sa mort", () => {
-    const engine = createTestEngine({
-      size: 2 * SPORE_TRAIL_RANGE + 10,
-      initialHand: [SPAWN, SPORE_TRAIL_CARD.id],
-      // Adulte dès la pose : la mort d'une pousse ne laisserait rien.
-      gameData: { growthCycles: NO_GROWTH_CYCLES },
-      cardRules: { staminaCostsDisabled: true },
-    });
-    openSeedRange(engine);
-    const { board, plants } = engine.state;
-
-    // Tournée d'un quart de tour : son « devant » est l'est.
-    const played = stepWithoutCycle(engine, [
-      play({ cardId: SPORE_TRAIL_CARD.id, rotation: 90 }),
-    ]);
-
-    expect(played.rejections).toEqual([]);
-    const flower = [...board.cells.values()].find(
-      ({ essenceId }) => essenceId === "flora",
-    )!;
-    expect(flower).toMatchObject({
-      playerId: BLUE_PLAYER,
-      rotationDegrees: 90,
-      origin: "card",
-    });
-    expect(flower.behaviors.map(({ behaviorId }) => behaviorId)).toContain(
-      SPORE_TRAIL_BEHAVIOR.id,
-    );
-
-    plants.condemned.add(indexOf(board, flower.x, flower.y));
-    stepOnce(engine);
-
-    expect(cellAt(board, flower.x, flower.y)).toBeUndefined();
-    expect([...board.spores.keys()].sort((a, b) => a - b)).toEqual(
-      Array.from({ length: SPORE_TRAIL_RANGE }, (_, step) =>
-        indexOf(board, flower.x + step + 1, flower.y),
-      ),
-    );
-    expect(
-      new Set([...board.spores.values()].map(({ teamId }) => teamId)),
-    ).toEqual(new Set([BLUE_TEAM_ID]));
   });
 
   it("joue gratuitement une fois les coûts coupés, quoi que le joueur possède", () => {

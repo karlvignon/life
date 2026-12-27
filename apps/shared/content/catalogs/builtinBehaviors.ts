@@ -5,12 +5,7 @@ import {
 } from "../birthShapes";
 import { BLIND_SEEDING_BEHAVIOR, type BehaviorDefinition } from "../behaviors";
 import { FIXTURE_BEHAVIORS } from "../fixtures";
-import {
-  oppositeOffset,
-  scaleOffset,
-  type GridKind,
-  type GridShape,
-} from "../map/grid";
+import type { GridKind, GridShape } from "../map/grid";
 import { byGridKind, DEFAULT_GRID_KIND } from "../map/mapGrid";
 
 /** Naissance selon la forme de la famille pour la partie en cours. */
@@ -52,12 +47,10 @@ interface LifeLikeCounts {
 
 /**
  * Les comportements intégrés, écrits avec la forme des cases : les voisines,
- * les cases à côté et la case de derrière ne sont pas les mêmes d'une grille
- * à l'autre.
+ * et les cases à côté ne sont pas les mêmes d'une grille à l'autre.
  */
 function builtinBehaviors(shape: GridShape): ReadonlyArray<BehaviorDefinition> {
   const counts = LIFE_LIKE_COUNTS[shape.kind];
-  const behind = oppositeOffset(shape.forward);
   return [
     {
       id: "conway-b3-s23",
@@ -87,14 +80,6 @@ function builtinBehaviors(shape: GridShape): ReadonlyArray<BehaviorDefinition> {
       parentScope: "family",
       offsets: birthShapeForm(shapeId, shape.kind).offsets,
     })),
-    {
-      id: "mushroom-sprout-birth",
-      kind: "evolution.pattern-birth",
-      inheritableScore: 0,
-      parentScope: "essence",
-      // Les deux parents sont derrière la case à naître, l'un après l'autre.
-      offsets: [scaleOffset(behind, 1), scaleOffset(behind, 2)],
-    },
     {
       id: "turning-mushroom-sequence-birth",
       kind: "evolution.relative-sequence",

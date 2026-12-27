@@ -5,12 +5,8 @@ import {
   PlayerIdentityComponentType,
   SelectedPlayerResource,
 } from "@/client/code/Core/Contracts/Player.contract";
-import {
-  ControlsResource,
-  ScreenSizeResource,
-} from "@/client/code/Core/Runtime/ClientResources";
+import { ScreenSizeResource } from "@/client/code/Core/Runtime/ClientResources";
 import { DeltaTimeResource } from "@/client/code/Core/Runtime/RuntimeResources";
-import { GAME_COMMANDS } from "@/client/code/Core/Types/Controls.type";
 import { MapViewportResource } from "@/client/code/Map/main";
 import { CardHandComponentType } from "@/client/code/Cards/Components/CardHand.component";
 import { CardCatalogResource } from "@/client/code/Cards/Resources/CardCatalog.resource";
@@ -29,7 +25,6 @@ export class CardsRenderSystem implements System {
     CardHandComponentType,
     CardCatalogResource,
     CardSelectionResource,
-    ControlsResource,
     ScreenSizeResource,
     MapViewportResource,
     CardFacts.resource,
@@ -42,17 +37,8 @@ export class CardsRenderSystem implements System {
   execute({ world }: Parameters<System["execute"]>[0]): void {
     const view = world.resources.get(CardsViewResource);
     const selection = world.resources.get(CardSelectionResource);
-    const controls = world.resources.get(ControlsResource);
     const screen = world.resources.get(ScreenSizeResource);
     let layoutNeeded = view.renderedScreenRevision !== screen.revision;
-
-    if (view.renderedControlsRevision !== controls.revision) {
-      view.cardSelector.syncRotationShortcut(
-        controls.getBinding(GAME_COMMANDS.rotatePlacementClockwise).label,
-      );
-      view.renderedControlsRevision = controls.revision;
-      layoutNeeded = true;
-    }
 
     // La main affichée est celle du joueur actif : elle change avec lui, et
     // à chaque carte qu'il reçoit ou perd.
@@ -67,10 +53,6 @@ export class CardsRenderSystem implements System {
 
     if (handChanged || view.renderedSelectionRevision !== selection.revision) {
       view.cardSelector.syncSelectedCard(selection.getSelectedCardId());
-      view.cardSelector.syncRotation(
-        selection.getPlacementRotation(),
-        selection.getSelectedCardId() !== null,
-      );
       view.renderedSelectionRevision = selection.revision;
       layoutNeeded = true;
     }

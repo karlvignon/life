@@ -8,10 +8,10 @@ import {
   EXPLOSIVE_POWER,
   GUARDIAN_POWER,
   HEAL_POWER,
+  HEAL_RANGE,
   POISON_POWER,
   SILENCER_POWER,
   SPORE_POWER,
-  SPORE_TRAIL_POWER,
   VITALITY_POWER,
   type CardPowerDefinition,
 } from "./CardPower";
@@ -20,19 +20,16 @@ import {
   SPORE_DROP_RANGE,
   SPORE_GERMINATING_ORIGINS,
   sporeGerminationNeighborsOf,
-  sporeTrailOffsetsOf,
-  SPORE_TRAIL_RANGE,
 } from "../spores";
 import { CELL_ORIGINS } from "../cellOrigins";
-import { EFFECT_LIMITS } from "../effects";
-import {
-  SPORE_TRAIL_BEHAVIOR,
-  SPORE_TRAIL_CARD,
-} from "./Flora/spore-trail.card";
 import { declaredSeedRange, STARTING_SEED_RANGE_VALUE } from "./SeedRange";
-import { MUSHROOM_SPROUT_CARD } from "./Mushroom/mushroom-sprout.card";
+import { BIRTH_SHAPE_IDS, birthShapeForm } from "../birthShapes";
+import { GRID_KINDS } from "../map/mapGrid";
+import { createMatchContent } from "../matchContent";
+import { BIRTH_RULES_TOKEN } from "./BirthCard";
+import { FLORA_CELL_CARD } from "./Flora/cell.card";
+import { MUSHROOM_CELL_CARD } from "./Mushroom/cell.card";
 import { describe, expect, it } from "vitest";
-import { BUILTIN_ESSENCE_DEFINITIONS } from "../catalogs/builtinEssences";
 
 /**
  * Un texte de règle annonce ce que la carte fait vraiment : chaque nombre
@@ -84,17 +81,14 @@ describe("card rules text", () => {
     );
   });
 
-  it("states the period, amount and formation of the heal", () => {
-    const behavior = HEAL_POWER.behavior;
-    if (behavior.kind !== "lifecycle.formation-heal") {
-      throw new Error("not a heal");
-    }
+  it("states the period, amount and range of the heal", () => {
+    const { onCycle } = lifecycleBehavior(HEAL_POWER);
+    const [heal, ...others] = amounts(onCycle?.effects);
 
-    expect(HEAL_POWER.rulesText).toContain(`tous les ${behavior.every} cycles`);
-    expect(HEAL_POWER.rulesText).toContain(`soigne de ${behavior.amount}`);
-    expect(HEAL_POWER.rulesText).toContain(
-      `les ${behavior.requiredNeighbors.length + 1} champignons`,
-    );
+    expect(others.every((amount) => amount === heal)).toBe(true);
+    expect(HEAL_POWER.rulesText).toContain(`Tous les ${onCycle?.every} cycles`);
+    expect(HEAL_POWER.rulesText).toContain(`soigne de ${heal} `);
+    expect(HEAL_POWER.rulesText).toContain(`à ${HEAL_RANGE} cases ou moins`);
   });
 
   it("states the bonus and reach of the vitality", () => {
@@ -173,45 +167,14 @@ describe("card rules text", () => {
     );
   });
 
-  it("states the length of the spore trail, and drops it in front of the flower", () => {
-    if (SPORE_TRAIL_BEHAVIOR.kind !== "lifecycle.effects") {
-      throw new Error("the spore trail is not a lifecycle behavior");
-    }
-    const effects = SPORE_TRAIL_BEHAVIOR.onDeath ?? [];
-
-    expect(effects.map(({ type }) => type)).toEqual(
-      sporeTrailOffsetsOf("square").map(() => "drop-spore"),
-    );
-    expect(effects.map(({ target }) => target)).toEqual(
-      sporeTrailOffsetsOf("square"),
-    );
-    // Une ligne droite devant la fleur, case après case, sans trou.
-    expect(sporeTrailOffsetsOf("square")).toEqual(
-      Array.from({ length: SPORE_TRAIL_RANGE }, (_, step) => ({
-        x: 0,
-        y: -(step + 1),
-      })),
-    );
-    // Aucune cible au-delà de ce qu'un effet a le droit d'atteindre.
-    expect(SPORE_TRAIL_RANGE).toBeLessThanOrEqual(EFFECT_LIMITS.reach);
-    expect(SPORE_TRAIL_CARD.rulesText.square).toContain(
-      `devant elle, jusqu’à ${SPORE_TRAIL_RANGE} cases`,
-    );
-    expect(SPORE_TRAIL_CARD.behaviors).toContain(SPORE_TRAIL_BEHAVIOR);
-    // Les deux formes de dépôt cohabitent dans le catalogue de comportements.
-    expect(SPORE_TRAIL_BEHAVIOR.id).not.toBe(SPORE_POWER.behavior.id);
-  });
-
   it("names the plants that make a spore grow, the way the rule picks them", () => {
-    const texts = [SPORE_POWER.rulesText, SPORE_TRAIL_CARD.rulesText.square];
+    const text = SPORE_POWER.rulesText;
 
     for (const origin of CELL_ORIGINS) {
       const named = CELL_ORIGIN_RULES_TEXT[origin];
-      for (const text of texts) {
-        expect(text.includes(named), `${origin} in "${text}"`).toBe(
-          SPORE_GERMINATING_ORIGINS.includes(origin),
-        );
-      }
+      expect(text.includes(named), `${origin} in "${text}"`).toBe(
+        SPORE_GERMINATING_ORIGINS.includes(origin),
+      );
     }
   });
 
@@ -220,11 +183,26 @@ describe("card rules text", () => {
       ({ x, y }) => x !== 0 && y !== 0,
     );
 
-    for (const text of [
-      SPORE_POWER.rulesText,
-      SPORE_TRAIL_CARD.rulesText.square,
-    ]) {
-      expect(text.includes("pas en diagonale")).toBe(!diagonal);
+    expect(SPORE_POWER.rulesText.includes("pas en diagonale")).toBe(!diagonal);
+  });
+
+  it("states how a family is born in this game, on this grid", () => {
+    for (const gridKind of GRID_KINDS) {
+      for (const shape of BIRTH_SHAPE_IDS) {
+        const { cards } = createMatchContent(
+          { birthShapes: { mushroom: shape, flora: shape } },
+          [],
+          gridKind,
+        );
+        // « les 4 parents… », en tête de phrase : la majuscule mise à part.
+        const parents = birthShapeForm(shape, gridKind).parentsText.slice(1);
+        for (const { id } of [MUSHROOM_CELL_CARD, FLORA_CELL_CARD]) {
+          expect(cards.getCard(id)!.rulesText).toContain(parents);
+        }
+        for (const card of cards.cards) {
+          expect(card.rulesText, card.id).not.toContain(BIRTH_RULES_TOKEN);
+        }
+      }
     }
   });
 
@@ -238,7 +216,6 @@ describe("card rules text", () => {
         POISON_POWER,
         SILENCER_POWER,
         SPORE_POWER,
-        SPORE_TRAIL_POWER,
         VITALITY_POWER,
       ]
         .map(({ id }) => id)
@@ -257,15 +234,5 @@ describe("card rules text", () => {
       expect(range).toBe(STARTING_SEED_RANGE_VALUE);
       expect(card.rulesText).toContain(`portée de semis de ${range} cases`);
     }
-  });
-
-  it("states the reproduction points a sprout really starts with", () => {
-    const sprout = BUILTIN_ESSENCE_DEFINITIONS.find(
-      ({ id }) => id === "mushroom-sprout",
-    )!;
-
-    expect(MUSHROOM_SPROUT_CARD.rulesText).toContain(
-      `avec ${sprout.initialState.reproductionPoints} de reproductibilité`,
-    );
   });
 });

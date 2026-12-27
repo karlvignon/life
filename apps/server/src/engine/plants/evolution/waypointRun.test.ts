@@ -105,7 +105,6 @@ describe.each(GRID_KINDS)("a run on a map of %s cells", (gridKind) => {
     reproductionPoints: 5,
     playerId: PLAYER,
     teamId: "team",
-    rotationDegrees: 0,
     bornAtCycle,
     behaviors: [
       OTHER_BEHAVIOR,
@@ -273,7 +272,6 @@ describe.each(GRID_KINDS)("a run on a map of %s cells", (gridKind) => {
       expect(birth).toEqual({
         index: at(courseCell(grid, course, 1)),
         parentIndices: [source.index],
-        rotationDegrees: source.rotationDegrees,
         behaviorState: {
           behaviorId: SPROUT_2_RUNNER.id,
           state: { kind: "runner", course: { ...course, step: 1 } },

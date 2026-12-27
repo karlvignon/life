@@ -2,6 +2,7 @@ import { birthShapeBehaviorId } from "@/shared/content/birthShapes";
 import {
   oppositeOffset,
   type CellIndex,
+  type CellOffset,
   type MapGrid,
 } from "@/shared/content/map/grid";
 import type { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
@@ -178,72 +179,73 @@ function evaluateLifeLike(
       )
         deaths.push(index);
     } else if (definition.birthNeighborCounts.includes(parents.length)) {
-      births.push({ index, parentIndices: parents, rotationDegrees: 0 });
+      births.push({ index, parentIndices: parents });
     }
   }
   return { births, deaths };
 }
 
+function parentPoolOf(
+  { parentScope }: PatternBirthBehaviorDefinition,
+  { sourceIndices, familyIndices }: EvaluationInput,
+): ReadonlySet<CellIndex> {
+  return parentScope === "essence" ? sourceIndices : familyIndices;
+}
+
+/**
+ * Motif qui vaut dans tous les sens de la grille. Chaque sens complet autour
+ * d'une case est une proposition : si les parents de l'un ne peuvent pas
+ * payer, ceux d'un autre le peuvent peut-être.
+ */
 function evaluatePatternBirth(
   definition: PatternBirthBehaviorDefinition,
   input: EvaluationInput,
 ): EvolutionProposal {
-  const parentPool =
-    definition.parentScope === "essence"
-      ? input.sourceIndices
-      : input.familyIndices;
-  const rotations = new Map(
-    input.sources.map((cell) => [cell.index, cell.rotationDegrees]),
-  );
-  const { grid } = input;
-  const candidates = new Map<CellIndex, Set<number>>();
-  for (const parentIndex of [...parentPool].sort((a, b) => a - b)) {
+  const { grid, occupied } = input;
+  const parentPool = parentPoolOf(definition, input);
+  const turned = distinctTurns(grid, definition.offsets);
+
+  const candidates = new Set<CellIndex>();
+  for (const parentIndex of parentPool) {
     const parent = grid.positionOf(parentIndex);
-    const rotation = rotations.get(parentIndex) ?? 0;
-    for (const offset of definition.offsets) {
-      // La case à naître est celle d'où ce décalage mène au parent.
-      const { x, y } = grid.translate(
-        parent,
-        oppositeOffset(grid.rotateOffset(offset, rotation)),
-      );
-      if (!grid.contains(x, y)) continue;
-      const index = grid.indexOf(x, y);
-      const values = candidates.get(index) ?? new Set<number>();
-      values.add(rotation);
-      candidates.set(index, values);
+    for (const offsets of turned) {
+      // Un motif complet a un parent sur chaque décalage : le premier suffit
+      // à trouver la case à naître.
+      const { x, y } = grid.translate(parent, oppositeOffset(offsets[0]!));
+      if (grid.contains(x, y)) candidates.add(grid.indexOf(x, y));
     }
   }
+
   const births: EvolutionBirth[] = [];
-  for (const [index, candidateRotations] of [...candidates].sort(
-    ([a], [b]) => a - b,
-  )) {
-    if (input.occupied.has(index)) continue;
+  for (const index of [...candidates].sort((a, b) => a - b)) {
+    if (occupied.has(index)) continue;
     const center = grid.positionOf(index);
-    for (const rotation of candidateRotations) {
-      const parents: CellIndex[] = [];
-      const complete = definition.offsets.every((offset) => {
-        const parent = grid.translate(
-          center,
-          grid.rotateOffset(offset, rotation),
-        );
-        const parentIndex = grid.indexOf(parent.x, parent.y);
-        parents.push(parentIndex);
-        return (
-          parentPool.has(parentIndex) &&
-          (rotations.get(parentIndex) ?? 0) === rotation
-        );
-      });
-      if (complete) {
-        births.push({
-          index,
-          parentIndices: parents,
-          rotationDegrees: rotation,
-        });
-        break;
-      }
+    for (const offsets of turned) {
+      const parents = offsets.map((offset) => grid.translate(center, offset));
+      if (!parents.every(({ x, y }) => grid.contains(x, y))) continue;
+      const parentIndices = parents.map(({ x, y }) => grid.indexOf(x, y));
+      if (!parentIndices.every((parent) => parentPool.has(parent))) continue;
+      births.push({ index, parentIndices });
     }
   }
   return { births, deaths: [] };
+}
+
+/** Le motif dans chaque sens de la grille, sans ceux qui reviennent au même. */
+function distinctTurns(
+  grid: MapGrid,
+  offsets: ReadonlyArray<Readonly<CellOffset>>,
+): ReadonlyArray<ReadonlyArray<CellOffset>> {
+  const turns = new Map<string, ReadonlyArray<CellOffset>>();
+  for (const rotation of grid.rotations) {
+    const turned = offsets.map((offset) => grid.rotateOffset(offset, rotation));
+    const key = turned
+      .map(({ x, y }) => `${x},${y}`)
+      .sort()
+      .join(" ");
+    if (!turns.has(key)) turns.set(key, turned);
+  }
+  return [...turns.values()];
 }
 
 function evaluateRelativeSequence(input: EvaluationInput): EvolutionProposal {
@@ -252,18 +254,11 @@ function evaluateRelativeSequence(input: EvaluationInput): EvolutionProposal {
     const offset = nextSequenceOffset(source.behaviors, input.behaviors);
     if (!offset) continue;
     const { grid } = input;
-    const { x, y } = grid.translate(
-      grid.positionOf(source.index),
-      grid.rotateOffset(offset, source.rotationDegrees),
-    );
+    const { x, y } = grid.translate(grid.positionOf(source.index), offset);
     if (!grid.contains(x, y)) continue;
     const index = grid.indexOf(x, y);
     if (!input.occupied.has(index)) {
-      births.push({
-        index,
-        parentIndices: [source.index],
-        rotationDegrees: source.rotationDegrees,
-      });
+      births.push({ index, parentIndices: [source.index] });
     }
   }
   return { births, deaths: [] };

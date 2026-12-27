@@ -115,7 +115,6 @@ describe("a pickup to step on", () => {
       commandId: "c1",
       cardId: MUSHROOM_CELL_CARD.id,
       ...SPOT,
-      rotation: 0,
     };
 
     const { events, rejections, touchedPickups } = stepWithoutCycle(engine, [

@@ -31,7 +31,6 @@ export interface CellState {
   reproductionPoints: number;
   playerId: PlayerId;
   teamId: TeamId;
-  rotationDegrees: number;
   /** Comportements propres à la cellule ; la liste se remplace, jamais ne se modifie. */
   behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
   readonly bornAtCycle: number;
@@ -131,7 +130,7 @@ const grids = new WeakMap<BoardState, MapGrid>();
 
 /**
  * La grille du plateau : ce par quoi passe tout calcul qui dépend de la forme
- * des cases (voisines, distance, portée, rotation, case atteinte par un
+ * des cases (voisines, distance, portée, case atteinte par un
  * décalage). Fonction pure de l'état, mémorisée par plateau : l'état reste
  * une donnée, et un plateau recopié retrouve la même grille.
  */
@@ -176,9 +175,6 @@ export function touchCell(board: BoardState, cell: Readonly<CellState>): void {
 export function cellSeedIssue(seed: Readonly<CellSeed>): string | null {
   if (!Number.isSafeInteger(seed.x) || !Number.isSafeInteger(seed.y)) {
     return "cell coordinates must be safe integers";
-  }
-  if (!Number.isFinite(seed.rotationDegrees)) {
-    return "rotationDegrees must be finite";
   }
   for (const attribute of [
     "life",

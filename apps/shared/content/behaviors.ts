@@ -7,9 +7,7 @@ import {
   validateEffectDefinitions,
   validateEffectTarget,
   type EffectDefinition,
-  type EffectTarget,
 } from "./effects";
-import type { EssenceId } from "./essences";
 import type { CellIndex, CellOffset, GridShape } from "./map/grid";
 import type { PlayerId } from "./players";
 import {
@@ -70,6 +68,10 @@ export interface LifeLikeBehaviorDefinition extends BehaviorDefinitionBase {
   readonly survivalNeighborCounts: ReadonlyArray<number>;
 }
 
+/**
+ * Naissance d'une case dont tous les `offsets` tiennent un parent. Le motif
+ * vaut dans tous les sens de la grille.
+ */
 export interface PatternBirthBehaviorDefinition extends BehaviorDefinitionBase {
   readonly kind: "evolution.pattern-birth";
   readonly offsets: ReadonlyArray<Readonly<CellOffset>>;
@@ -137,18 +139,7 @@ export interface LifecycleEffectsDefinition extends BehaviorDefinitionBase {
   readonly onDeath?: ReadonlyArray<EffectDefinition>;
 }
 
-/** Soin périodique de `target` tant que `requiredNeighbors` sont en place. */
-export interface FormationHealDefinition extends BehaviorDefinitionBase {
-  readonly kind: "lifecycle.formation-heal";
-  readonly every: number;
-  readonly amount: number;
-  readonly target: EffectTarget;
-  readonly requiredNeighbors: ReadonlyArray<EffectTarget>;
-  readonly requiredEssenceId?: EssenceId;
-}
-
-export type LifecycleBehaviorDefinition =
-  LifecycleEffectsDefinition | FormationHealDefinition;
+export type LifecycleBehaviorDefinition = LifecycleEffectsDefinition;
 
 // --------------------------------------------------------------------- cell
 
@@ -261,7 +252,6 @@ const CELL_BEHAVIOR_KINDS: ReadonlySet<BehaviorDefinition["kind"]> = new Set<
   CellBehaviorDefinition["kind"]
 >([
   "lifecycle.effects",
-  "lifecycle.formation-heal",
   "cell.modifiers",
   "cell.relative-sequence",
   "cell.waypoint-runner",
@@ -432,15 +422,6 @@ export function validateBehaviorDefinition(
         validateInterval(definition.onCycle.every);
         validateEffectDefinitions(definition.onCycle.effects);
       }
-      return;
-    case "lifecycle.formation-heal":
-      validateInterval(definition.every);
-      if (!Number.isFinite(definition.amount) || definition.amount < 0) {
-        throw new RangeError("formation heal amount must be non-negative");
-      }
-      validateEffectTarget(definition.target);
-      validateOffsets(definition.requiredNeighbors);
-      definition.requiredNeighbors.forEach(validateEffectTarget);
       return;
     case "cell.modifiers":
       validateCellModifiers(definition.modifiers);

@@ -6,6 +6,7 @@ import { toCssColor } from "@/game-v2/code/Core/utils/css-color";
 import { BehaviorIcon } from "@/game-v2/code/Plants/view";
 import { cn } from "@/game-v2/code/ui/lib/utils";
 import { formatStat } from "../utils/format-stat";
+import { BirthPattern } from "./birth-pattern";
 import { CardPattern } from "./card-pattern";
 
 /** Largeur du cadre du motif divisée par sa hauteur. */
@@ -25,7 +26,7 @@ interface GameCardProps {
  */
 export function GameCard({ card, selected = false, className }: GameCardProps) {
   const t = useTranslate();
-  const { pattern, stats, graft } = card;
+  const { pattern, stats, graft, birthPattern } = card;
   return (
     <article
       style={{ "--essence": toCssColor(card.essence.color) } as CSSProperties}
@@ -82,6 +83,14 @@ export function GameCard({ card, selected = false, className }: GameCardProps) {
             .map((label) => t(label))
             .join(" · ")}
         </span>
+        {birthPattern && (
+          // Plus haut que le texte, sans grandir la ligne.
+          <BirthPattern
+            pattern={birthPattern}
+            gridKind={pattern.gridKind}
+            className="-my-1 ml-auto size-5"
+          />
+        )}
         {card.consumable && (
           <span className="ml-auto shrink-0 rounded bg-warning/15 px-1 py-0.5 text-[0.5rem] leading-none tracking-normal text-warning">
             {t("cards:card.consumable")}

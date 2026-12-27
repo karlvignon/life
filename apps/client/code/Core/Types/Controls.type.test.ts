@@ -13,14 +13,14 @@ describe("resolveGameControls", () => {
 
   it("allows a command binding to be redefined", () => {
     const controls = resolveGameControls({
-      [GAME_COMMANDS.rotatePlacementClockwise]: {
+      [GAME_COMMANDS.rotateCameraRight]: {
         kind: "keyboard",
         code: "KeyT",
         label: literal("T"),
       },
     });
 
-    expect(controls[GAME_COMMANDS.rotatePlacementClockwise]).toEqual({
+    expect(controls[GAME_COMMANDS.rotateCameraRight]).toEqual({
       kind: "keyboard",
       code: "KeyT",
       label: literal("T"),
@@ -30,10 +30,10 @@ describe("resolveGameControls", () => {
   it("rejects empty bindings", () => {
     expect(() =>
       resolveGameControls({
-        [GAME_COMMANDS.rotatePlacementClockwise]: {
+        [GAME_COMMANDS.rotateCameraRight]: {
           kind: "keyboard",
           code: "",
-          label: literal("R"),
+          label: literal("E"),
         },
       }),
     ).toThrow(RangeError);
@@ -42,9 +42,9 @@ describe("resolveGameControls", () => {
   it("rejects a binding without a label", () => {
     expect(() =>
       resolveGameControls({
-        [GAME_COMMANDS.rotatePlacementClockwise]: {
+        [GAME_COMMANDS.rotateCameraRight]: {
           kind: "keyboard",
-          code: "KeyR",
+          code: "KeyE",
           label: literal(" "),
         },
       }),

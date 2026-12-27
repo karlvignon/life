@@ -9,20 +9,21 @@ import { CARD_DEFINITIONS } from "./cards/Card.catalog";
 import type { CardDefinition } from "./cards/Card.type";
 import { cardPattern } from "./cards/CardPattern";
 import { cardPatternOf, isCardPlayableOn } from "./cards/CardPatterns";
-import { cardPowersOf, getCardPower } from "./cards/CardPower";
+import { cardPowersOf, getCardPower, HEAL_RANGE } from "./cards/CardPower";
 import { cellCost } from "./cards/CardCost";
 import { createCustomCard, customCardIssues } from "./cards/CustomCard";
-import { MUSHROOM_SPROUT_CARD } from "./cards/Mushroom/mushroom-sprout.card";
+import {
+  essenceCellBehaviors,
+  TURNING_MUSHROOM_SEQUENCE_TEXT,
+} from "./cards/EssenceBehaviors";
 import { builtinBehaviorsOf } from "./catalogs/builtinBehaviors";
-import type { CellOffset, GridKind } from "./map/grid";
+import { rangeOffsets, type CellOffset, type GridKind } from "./map/grid";
 import { GRID_KINDS, gridShapeOf } from "./map/mapGrid";
 import { createMatchContent } from "./matchContent";
 import {
   SPORE_DROP_RANGE,
-  SPORE_TRAIL_RANGE,
   sporeDropOffsetsOf,
   sporeGerminationNeighborsOf,
-  sporeTrailOffsetsOf,
 } from "./spores";
 
 /**
@@ -90,11 +91,21 @@ describe.each(GRID_KINDS)("content written for a %s grid", (gridKind) => {
     }
   });
 
-  it("splits the ring of neighbours between the cross and the diagonal", () => {
+  it("splits the ring of neighbours between the cross and the diagonal, once turned", () => {
     const of = (shapeId: "cross" | "diagonal" | "ring") =>
       keys(birthShapeForm(shapeId, gridKind).offsets);
     expect(of("ring")).toEqual(keys(shape.neighborOffsets));
-    expect([...of("cross"), ...of("diagonal")].sort()).toEqual(of("ring"));
+    // En cases hexagonales, les deux sont le même triangle : c'est tourné
+    // d'un cran qu'il prend les voisines qui restent.
+    const diagonal =
+      gridKind === "hex"
+        ? keys(
+            birthShapeForm("diagonal", gridKind).offsets.map((offset) =>
+              shape.rotateOffset(offset, shape.rotations[1]!),
+            ),
+          )
+        : of("diagonal");
+    expect([...of("cross"), ...diagonal].sort()).toEqual(of("ring"));
   });
 
   it("aims every power at cells around its own, under the same ids on every grid", () => {
@@ -150,7 +161,7 @@ describe.each(GRID_KINDS)("content written for a %s grid", (gridKind) => {
     );
   });
 
-  it("drops spores along an arm per adjacent cell, and a trail straight ahead", () => {
+  it("drops spores along an arm per adjacent cell", () => {
     const drop = sporeDropOffsetsOf(gridKind);
     expect(drop).toHaveLength(shape.adjacentOffsets.length * SPORE_DROP_RANGE);
     expect(new Set(keys(drop)).size).toBe(drop.length);
@@ -161,77 +172,33 @@ describe.each(GRID_KINDS)("content written for a %s grid", (gridKind) => {
       keys(drop.filter((offset) => shape.offsetLength(offset) === 1)),
     ).toEqual(keys(shape.adjacentOffsets));
 
-    const trail = sporeTrailOffsetsOf(gridKind);
-    expect(trail[0]).toEqual(shape.forward);
-    expect(trail.map((offset) => shape.offsetLength(offset))).toEqual(
-      Array.from({ length: SPORE_TRAIL_RANGE }, (_, step) => step + 1),
-    );
     expect(sporeGerminationNeighborsOf(gridKind)).toBe(shape.adjacentOffsets);
   });
 
-  it("heals the cell in front, framed by the carrier and two mushrooms next to it", () => {
-    const { behavior } = getCardPower("heal", gridKind)!;
-    if (behavior.kind !== "lifecycle.formation-heal") throw new Error("kind");
-    expect(behavior.target).toEqual(shape.forward);
-    expect(behavior.requiredNeighbors).toHaveLength(2);
-    for (const required of behavior.requiredNeighbors) {
-      // Chacun touche la cellule soignée, sans être elle ni le porteur.
-      expect(
-        shape.offsetLength({
-          x: required.x - behavior.target.x,
-          y: required.y - behavior.target.y,
-        }),
-      ).toBe(1);
-      expect(shape.offsetLength(required)).toBeGreaterThan(0);
-    }
+  it("heals every cell within the range it states, but its carrier", () => {
+    const { behavior, rulesText } = getCardPower("heal", gridKind)!;
+    const targets = offsetsIn(behavior);
+    const lengths = targets.map((offset) => shape.offsetLength(offset));
+    expect(keys(targets)).toEqual(keys(rangeOffsets(shape, HEAL_RANGE)));
+    expect(Math.min(...lengths)).toBe(1);
+    expect(Math.max(...lengths)).toBe(HEAL_RANGE);
+    expect(rulesText).toContain(`à ${HEAL_RANGE} cases ou moins`);
   });
 
-  it("names the healed cell after the direction in front of its carrier", () => {
-    const { x, y } = shape.forward;
-    // Sur une grille hexagonale, une rangée vers le haut décale d'une demi-case.
-    const across = gridKind === "hex" ? x + y / 2 : x;
-    const direction = `${y < 0 ? "N" : "S"}${across > 0 ? "E" : across < 0 ? "O" : ""}`;
-
-    expect(getCardPower("heal", gridKind)!.rulesText).toContain(
-      `la cellule ${direction} encadrée`,
-    );
-  });
-
-  it("grows a sprout from two parents lined up behind the cell to be born", () => {
-    const sprout = builtinBehaviorsOf(gridKind).find(
-      ({ id }) => id === "mushroom-sprout-birth",
-    )!;
-    if (sprout.kind !== "evolution.pattern-birth") throw new Error("kind");
-    expect(sprout.offsets).toEqual([
-      { x: -shape.forward.x + 0, y: -shape.forward.y + 0 },
-      { x: -2 * shape.forward.x + 0, y: -2 * shape.forward.y + 0 },
-    ]);
-  });
-
-  it("draws the Sprout card as two sprouts in a row, facing the free cell in front of them", () => {
-    const pattern = cardPatternOf(MUSHROOM_SPROUT_CARD, gridKind)!;
-    expect(pattern.cells.map(({ essenceId }) => essenceId)).toEqual([
-      "mushroom-sprout",
-      "mushroom-sprout",
-    ]);
-    const [first, second] = pattern.cells as [CellOffset, CellOffset];
-    const ahead = (cell: CellOffset) => ({
-      x: cell.x + shape.forward.x,
-      y: cell.y + shape.forward.y,
+  it("turns a mushroom in the directions its rules text draws", () => {
+    const [sequence] = essenceCellBehaviors("turning-mushroom", gridKind);
+    if (sequence?.kind !== "cell.relative-sequence") throw new Error("kind");
+    const drawn: Record<string, string> = {
+      "0,1": "↓",
+      "1,0": "→",
+      "-1,1": "↙",
+    };
+    const arrows = sequence.offsets.map(({ x, y }) => {
+      // Sur une grille hexagonale, une rangée décale d'une demi-case.
+      const across = Math.sign(gridKind === "hex" ? x + y / 2 : x);
+      return drawn[`${across},${y}`];
     });
-    // La paire est alignée sur le devant de la grille : sans cela la règle
-    // de la pousse (deux parents derrière la case à naître) ne la prolonge pas.
-    const head = [first, second].find((cell) =>
-      [first, second].some(
-        (other) => keys([ahead(other)])[0] === keys([cell])[0],
-      ),
-    );
-    expect(head, "one sprout right in front of the other").toBeDefined();
-    const born = ahead(head!);
-    expect(born.x).toBeGreaterThanOrEqual(0);
-    expect(born.x).toBeLessThan(pattern.width);
-    expect(born.y).toBeGreaterThanOrEqual(0);
-    expect(born.y).toBeLessThan(pattern.height);
+    expect(arrows.join(", ")).toBe(TURNING_MUSHROOM_SEQUENCE_TEXT[gridKind]);
   });
 
   it("only moves a turning mushroom to cells next to it", () => {
@@ -278,10 +245,6 @@ describe("content written for a hex grid", () => {
     expect(getCardPower("poison", "square")!.rulesText).toContain(
       "aux 8 cellules voisines",
     );
-    expect(hex.cards.getCard("flora:cell")!.rulesText).toContain("6 alliées");
-    expect(square.cards.getCard("flora:cell")!.rulesText).toContain(
-      "8 alliées",
-    );
   });
 
   it("has its own rule of life: born with 2 neighbours, alive with 3 or 4", () => {
@@ -317,9 +280,11 @@ describe("content written for a hex grid", () => {
     ).toBe(false);
   });
 
-  it("draws the birth shapes as the two triangles of the six neighbours", () => {
+  it("draws the cross and the diagonal as one triangle of the six neighbours", () => {
     expect(birthShapeForm("cross", "hex").offsets).toHaveLength(3);
-    expect(birthShapeForm("diagonal", "hex").offsets).toHaveLength(3);
+    expect(birthShapeForm("diagonal", "hex")).toEqual(
+      birthShapeForm("cross", "hex"),
+    );
     expect(birthShapeForm("ring", "hex").offsets).toHaveLength(6);
   });
 

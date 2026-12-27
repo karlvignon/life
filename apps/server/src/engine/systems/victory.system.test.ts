@@ -58,7 +58,6 @@ const play: Command = {
   cardId: "mushroom:mushroom-birth",
   x: 5,
   y: 6,
-  rotation: 0,
 };
 
 describe("victorySystem", () => {

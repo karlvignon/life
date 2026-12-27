@@ -1,3 +1,7 @@
+import {
+  layoutBirthShape,
+  type BirthShapeLayout,
+} from "@/shared/content/birthShapes";
 import type { CellOffset, GridKind } from "@/shared/content/map/grid";
 import type { Card } from "@/shared/content/cards/Card";
 import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
@@ -78,6 +82,12 @@ export interface CardViewData {
    * statistiques ne disent rien. `null` pour une carte qui pose des cellules.
    */
   readonly graft: CardGraftViewData | null;
+  /**
+   * Comment ses plantes naissent dans cette partie : les parents et la case à
+   * naître, sur les cases de `pattern.gridKind`. `null` si elles ne suivent
+   * pas la forme de leur famille.
+   */
+  readonly birthPattern: BirthShapeLayout | null;
 }
 
 export interface CardGraftViewData {
@@ -144,6 +154,8 @@ export function transformToCardViewData(card: Card): CardViewData {
       reproducibility: properties.reproductionPoints,
     }),
     graft: presentGraft(card),
+    birthPattern:
+      card.birthShape && layoutBirthShape(card.birthShape, card.gridKind),
   });
 }
 

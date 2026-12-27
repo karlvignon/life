@@ -12,20 +12,18 @@ import {
 } from "./Card.type";
 
 /**
- * Suite de naissances d'un Turning mushroom : deux fois derrière lui, deux
- * fois sur son côté (un cran de rotation depuis « devant »), puis recommence.
- * Sur une grille carrée : ↓, ↓, →, →.
+ * Suite de naissances d'un Turning mushroom : deux fois sous lui, deux
+ * fois sur son côté, puis recommence. Les directions sont celles de la carte :
+ * ↓, ↓, →, → en cases carrées, ↙, ↙, →, → en cases hexagonales.
  */
 function turningMushroomSequence(shape: GridShape): CardBehaviorDefinition {
-  const behind = Object.freeze(oppositeOffset(shape.forward));
-  const side = Object.freeze(
-    shape.rotateOffset(shape.forward, shape.rotations[1] ?? 0),
-  );
+  const [above, side] = shape.adjacentOffsets;
+  const below = Object.freeze(oppositeOffset(above!));
   return Object.freeze({
     kind: "cell.relative-sequence" as const,
     id: "turning-mushroom-sequence",
     inheritableScore: BehaviorInheritanceScore.INFINITE,
-    offsets: Object.freeze([behind, behind, side, side]),
+    offsets: Object.freeze([below, below, side!, side!]),
   });
 }
 

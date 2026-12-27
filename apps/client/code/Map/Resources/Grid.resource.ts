@@ -8,8 +8,8 @@ export class GridState implements CellGridAccess {
   readonly width: number;
   readonly height: number;
   /**
-   * La grille de la partie : c'est elle qui sait ce que sont une voisine, une
-   * distance et une rotation. L'affichage (`MapDisplay`) suit sa forme
+   * La grille de la partie : c'est elle qui sait ce que sont une voisine et
+   * une distance. L'affichage (`MapDisplay`) suit sa forme
    * (`geometry.kind`).
    */
   readonly geometry: CellGridAccess["geometry"];

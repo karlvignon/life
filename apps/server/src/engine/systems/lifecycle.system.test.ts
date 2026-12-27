@@ -8,6 +8,7 @@ import {
   EXPLOSIVE_DAMAGE,
   EXPLOSIVE_POWER,
   GUARDIAN_POWER,
+  HEAL_POWER,
   POISON_DAMAGE,
   POISON_POWER,
   SILENCER_POWER,
@@ -18,12 +19,7 @@ import { splitDamage } from "@/shared/content/effects";
 import { createInitialCellState } from "@/shared/content/essenceDefinitions";
 import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
 import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
-import {
-  sporeDropOffsetsOf,
-  SPORE_DROP_RANGE,
-  SPORE_TRAIL_RANGE,
-} from "@/shared/content/spores";
-import { SPORE_TRAIL_BEHAVIOR } from "@/shared/content/cards/Flora/spore-trail.card";
+import { sporeDropOffsetsOf, SPORE_DROP_RANGE } from "@/shared/content/spores";
 import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
 import { addTileModifier, modifiersAt } from "../attributes/modifiers";
 import { cellAt, dropSpore, gridOf, indexOf } from "../board/board";
@@ -64,6 +60,13 @@ const GUARD_SHARE = (() => {
 })();
 /** Part d'un coup qu'il détourne à lui seul : sa garde, sous le plafond. */
 const GUARDED = Math.min(GUARD_SHARE, ATTRIBUTES.guard.maximum);
+/** Rythme et montant du soin, lus dans le pouvoir. */
+const HEAL = (() => {
+  const { onCycle } = HEAL_POWER.behavior as LifecycleEffectsDefinition;
+  const [effect] = onCycle!.effects;
+  if (effect?.type !== "heal") throw new Error("unexpected heal");
+  return { every: onCycle!.every, amount: effect.amount };
+})();
 /** Coup du frappeur des tests de garde : une cellule pleine y survit deux fois. */
 const STRIKE = 40;
 /** Frappe à chaque cycle la case à sa droite. */
@@ -514,9 +517,7 @@ describe("lifecycleSystem", () => {
 
     it("drops a spore of its team on every tile of the cross when a plant dies", () => {
       const engine = createTestEngine({ size: SIZE });
-      spawnCells(engine, [
-        { ...CENTER, behaviors: SPORED, ...RED, rotationDegrees: 90 },
-      ]);
+      spawnCells(engine, [{ ...CENTER, behaviors: SPORED, ...RED }]);
       stepWithoutCycle(engine);
 
       const result = killAt(engine, CENTER.x, CENTER.y);
@@ -530,40 +531,6 @@ describe("lifecycleSystem", () => {
         new Set(engine.state.board.spores.keys()),
       );
     });
-
-    it.each([
-      { rotationDegrees: 0, ahead: { x: 0, y: -1 } },
-      { rotationDegrees: 90, ahead: { x: 1, y: 0 } },
-      { rotationDegrees: 180, ahead: { x: 0, y: 1 } },
-      { rotationDegrees: 270, ahead: { x: -1, y: 0 } },
-    ])(
-      "drops the spore trail in front of a plant turned $rotationDegrees°",
-      ({ rotationDegrees, ahead }) => {
-        // Toute la traînée tient, quel que soit le sens.
-        const size = 2 * SPORE_TRAIL_RANGE + 1;
-        const center = { x: SPORE_TRAIL_RANGE, y: SPORE_TRAIL_RANGE };
-        const engine = createTestEngine({ size });
-        spawnCells(engine, [
-          {
-            ...center,
-            behaviors: [toBehaviorInstance(SPORE_TRAIL_BEHAVIOR)],
-            rotationDegrees,
-          },
-        ]);
-        stepWithoutCycle(engine);
-
-        killAt(engine, center.x, center.y);
-
-        expect(spores(engine)).toEqual(
-          Object.fromEntries(
-            Array.from({ length: SPORE_TRAIL_RANGE }, (_, step) => [
-              `${center.x + ahead.x * (step + 1)},${center.y + ahead.y * (step + 1)}`,
-              BLUE_TEAM_ID,
-            ]),
-          ),
-        );
-      },
-    );
 
     it("drops nothing outside the grid nor on a tile a cell holds", () => {
       const engine = createTestEngine({ size: SIZE });
@@ -803,37 +770,24 @@ describe("lifecycleSystem, around a Silencer", () => {
     expect(engine.state.board.spores.size).toBe(0);
   });
 
-  it("takes a formation heal away from the cell that gives it", () => {
-    const HEAL = {
-      id: "test-formation-heal",
-      kind: "lifecycle.formation-heal",
-      inheritableScore: 0,
-      every: 1,
-      amount: 5,
-      target: { x: 0, y: -1 },
-      requiredNeighbors: [{ x: 1, y: 0 }],
-    } as const satisfies CellBehaviorDefinition;
-    const HEALS = [{ behaviorId: HEAL.id, inheritanceRemaining: 0 }];
-    const hurt = FULL_LIFE - 3 * HEAL.amount;
-    const engine = createTestEngineWith([HEAL]);
-    silenced(engine);
-    // Deux formations pareilles : le soigneur, sa voisine de droite, et la
-    // blessée au-dessus de lui. Seul le premier soigneur est silencé.
-    spawnCells(engine, [
-      { ...BESIDE, behaviors: HEALS },
-      { x: BESIDE.x + 1, y: BESIDE.y },
-      { x: BESIDE.x, y: BESIDE.y - 1, life: hurt },
-      { x: 0, y: 6, behaviors: HEALS },
-      { x: 1, y: 6 },
-      { x: 0, y: 5, life: hurt },
-    ]);
+  it("takes the heal away from the cell that gives it", () => {
+    const HEALS = [toBehaviorInstance(HEAL_POWER.behavior)];
+    const { every, amount } = HEAL;
+    const hurt = FULL_LIFE - 3 * amount;
+    const heal = (withSilencer: boolean) => {
+      const engine = createTestEngine();
+      if (withSilencer) silenced(engine);
+      // La blessée est loin du Silencer : c'est le soigneur qui se tait.
+      spawnCells(engine, [
+        { ...BESIDE, behaviors: HEALS },
+        { ...BEYOND, life: hurt },
+      ]);
+      for (let cycle = 0; cycle < every; cycle++) stepOnce(engine);
+      return lifeAt(engine, BEYOND.x, BEYOND.y);
+    };
 
-    stepOnce(engine);
-
-    // La blessée est elle aussi à côté du Silencer : c'est le soigneur
-    // silencé qui ne soigne pas, pas elle qui ne peut pas l'être.
-    expect(lifeAt(engine, BESIDE.x, BESIDE.y - 1)).toBe(hurt);
-    expect(lifeAt(engine, 0, 5)).toBe(hurt + HEAL.amount);
+    expect(heal(false)).toBe(hurt + amount);
+    expect(heal(true)).toBe(hurt);
   });
 
   it("loses for good the battle cry of a cell that comes of age beside it", () => {

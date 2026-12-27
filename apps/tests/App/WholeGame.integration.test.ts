@@ -491,22 +491,6 @@ describe("a whole game without a renderer", () => {
     expect(game.stamina()).toBe(maximum);
   });
 
-  it("rotates the pattern with the rotate key before placing it", () => {
-    const game = createGame();
-    game.selectCard("mushroom:start");
-    game.clickCell(5, 5);
-
-    game.selectCard("mushroom:horizontal-line");
-    game.platform.pressKey("KeyR");
-    game.clickCell(7, 4);
-
-    expect(game.cellAt(7, 4)).not.toBeNull();
-    expect(game.cellAt(7, 5)).not.toBeNull();
-    expect(game.cellAt(7, 6)).not.toBeNull();
-    expect(game.cellAt(8, 4)).toBeNull();
-    expect(game.cellCount()).toBe(4);
-  });
-
   it("neither places nor hovers when the pointer is over a UI panel", () => {
     const game = createGame();
     const panel = { parent: null };
@@ -897,8 +881,8 @@ describe("a whole game without a renderer", () => {
   });
 
   it("plays a card created by a player, with one essence per cell", () => {
-    // Trois poses dans ce test : aucune carte ne coûte plus que le maximum.
-    const budget = 3 * CARD_COST.maximum;
+    // Deux poses dans ce test : aucune carte ne coûte plus que le maximum.
+    const budget = 2 * CARD_COST.maximum;
     const game = createGame({
       player: { maximumStamina: budget },
       initialHand: ["mushroom:start", "custom:sprout-line"],
@@ -913,13 +897,13 @@ describe("a whole game without a renderer", () => {
               x: 2,
               y: 2,
               familyId: "mushroom",
-              essenceId: "mushroom-sprout",
+              essenceId: "mushroom-sprout-2",
             },
             {
               x: 3,
               y: 2,
               familyId: "mushroom",
-              essenceId: "mushroom-sprout",
+              essenceId: "mushroom-sprout-2",
             },
           ],
         },
@@ -934,18 +918,10 @@ describe("a whole game without a renderer", () => {
     game.clickCell(6, 6);
 
     expect(game.cellAt(6, 6)).toMatchObject({ essenceId: "mushroom" });
-    expect(game.cellAt(7, 6)).toMatchObject({ essenceId: "mushroom-sprout" });
-    expect(game.cellAt(8, 6)).toMatchObject({ essenceId: "mushroom-sprout" });
+    expect(game.cellAt(7, 6)).toMatchObject({ essenceId: "mushroom-sprout-2" });
+    expect(game.cellAt(8, 6)).toMatchObject({ essenceId: "mushroom-sprout-2" });
     expect(game.cellCount()).toBe(4);
     expect(game.stamina()).toBe(budget - game.costOf("mushroom:start") - cost);
-
-    // Tournée d'un quart de tour, chaque case garde son essence.
-    game.platform.pressKey("KeyR");
-    game.clickCell(3, 2);
-    expect(game.cellAt(3, 2)).toMatchObject({ essenceId: "mushroom" });
-    expect(game.cellAt(3, 3)).toMatchObject({ essenceId: "mushroom-sprout" });
-    expect(game.cellAt(3, 4)).toMatchObject({ essenceId: "mushroom-sprout" });
-    expect(game.cellCount()).toBe(7);
   });
 
   it("grows a turning mushroom along the sequence its card declares", () => {
@@ -988,7 +964,7 @@ describe("a whole game without a renderer", () => {
           { x: 0, y: 0, familyId: "mushroom" },
           { x: 1, y: 0, familyId: "flora", powerIds: [POISON_POWER.id] },
           { x: 2, y: 0, familyId: "tree" },
-          { x: 3, y: 0, familyId: "mushroom", essenceId: "mushroom-sprout" },
+          { x: 3, y: 0, familyId: "mushroom", essenceId: "mushroom-sprout-2" },
         ],
       },
     ],
@@ -1022,39 +998,23 @@ describe("a whole game without a renderer", () => {
     expect(game.cellAt(6, 6)).toMatchObject({ essenceId: "mushroom" });
     expect(game.cellAt(7, 6)).toMatchObject({ essenceId: "flora" });
     expect(game.cellAt(8, 6)).toMatchObject({ essenceId: "tree" });
-    expect(game.cellAt(9, 6)).toMatchObject({ essenceId: "mushroom-sprout" });
+    expect(game.cellAt(9, 6)).toMatchObject({ essenceId: "mushroom-sprout-2" });
     expect(game.stamina()).toBe(100 - game.costOf("mushroom:start") - cost);
 
-    // Seule la fleur porte le poison ; toutes gardent la portée de la carte.
+    // Seule la fleur porte le poison, seul le Sprout 2 sa course ; toutes
+    // gardent la portée de la carte.
     const poisonId = POISON_POWER.behavior.id;
     expect(game.behaviorIdsAt(7, 6)).toEqual([
       CUSTOM_CARD_SEED_RANGE_ID,
       poisonId,
     ]);
-    for (const x of [6, 8, 9]) {
+    for (const x of [6, 8]) {
       expect(game.behaviorIdsAt(x, 6)).toEqual([CUSTOM_CARD_SEED_RANGE_ID]);
     }
-  });
-
-  it("keeps the powers on their own cells when the card is rotated", () => {
-    const game = createGame(MIXED_CARD_GAME);
-    const poisonId = POISON_POWER.behavior.id;
-
-    game.selectCard("mushroom:start");
-    game.clickCell(5, 5);
-    game.selectCard("custom:mixed");
-    game.platform.pressKey("KeyR");
-    game.clickCell(3, 2);
-
-    // Un quart de tour : la ligne devient une colonne, dans le même ordre.
-    expect(game.cellAt(3, 2)).toMatchObject({ essenceId: "mushroom" });
-    expect(game.cellAt(3, 3)).toMatchObject({ essenceId: "flora" });
-    expect(game.cellAt(3, 4)).toMatchObject({ essenceId: "tree" });
-    expect(game.cellAt(3, 5)).toMatchObject({ essenceId: "mushroom-sprout" });
-    expect(game.behaviorIdsAt(3, 3)).toContain(poisonId);
-    for (const y of [2, 4, 5]) {
-      expect(game.behaviorIdsAt(3, y)).not.toContain(poisonId);
-    }
+    expect(game.behaviorIdsAt(9, 6)).toEqual([
+      CUSTOM_CARD_SEED_RANGE_ID,
+      SPROUT_2_RUNNER.id,
+    ]);
   });
 
   it("plays the toxic bloom of the starting hand, each flower with its own powers", () => {
@@ -1242,7 +1202,7 @@ describe("a whole game without a renderer", () => {
     emit("card-creator:family", { familyId: "mushroom" });
     emit("card-creator:cell", { x: 1, y: 1 });
     game.frame();
-    emit("card-creator:essence", { essenceId: "mushroom-sprout" });
+    emit("card-creator:essence", { essenceId: "mushroom-sprout-2" });
     emit("card-creator:cell", { x: 2, y: 1 });
     emit("card-creator:cell", { x: 2, y: 2 });
     // Posée puis retirée : la case ne compte pas.
@@ -1272,8 +1232,8 @@ describe("a whole game without a renderer", () => {
     game.selectCard("custom:1");
     game.clickCell(6, 6);
     expect(game.cellAt(6, 6)).toMatchObject({ essenceId: "mushroom" });
-    expect(game.cellAt(7, 6)).toMatchObject({ essenceId: "mushroom-sprout" });
-    expect(game.cellAt(7, 7)).toMatchObject({ essenceId: "mushroom-sprout" });
+    expect(game.cellAt(7, 6)).toMatchObject({ essenceId: "mushroom-sprout-2" });
+    expect(game.cellAt(7, 7)).toMatchObject({ essenceId: "mushroom-sprout-2" });
     expect(game.stamina()).toBe(100 - game.costOf("mushroom:start") - cost);
 
     // Une seconde carte reçoit l'id suivant.

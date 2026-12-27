@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMapDisplay } from "./createMapDisplay";
-import { normalize, pathBounds, splitAtHeight } from "./MapDisplay";
+import { pathBounds, splitAtHeight } from "./MapDisplay";
 
 describe("splitAtHeight", () => {
   const square = [0, 0, 10, 0, 10, 10, 0, 10];
@@ -66,13 +66,6 @@ describe("pathBounds", () => {
   it("is empty for no point", () => {
     expect(pathBounds()).toEqual({ x: 0, y: 0, width: 0, height: 0 });
     expect(pathBounds([])).toEqual({ x: 0, y: 0, width: 0, height: 0 });
-  });
-});
-
-describe("normalize", () => {
-  it("keeps the direction and gives it a length of one", () => {
-    expect(normalize({ x: 3, y: -4 })).toEqual({ x: 0.6, y: -0.8 });
-    expect(normalize({ x: 0, y: 0 })).toEqual({ x: 0, y: 0 });
   });
 });
 

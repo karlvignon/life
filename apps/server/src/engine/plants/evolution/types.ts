@@ -22,7 +22,6 @@ export interface EvolutionCellSnapshot {
   readonly reproductionPoints: number;
   readonly playerId: PlayerId;
   readonly teamId: TeamId;
-  readonly rotationDegrees: number;
   readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
   /** Cycle où la cellule est née, ou a été posée. */
   readonly bornAtCycle: number;
@@ -37,7 +36,6 @@ export interface BirthBehaviorState {
 export interface EvolutionBirth {
   readonly index: CellIndex;
   readonly parentIndices: ReadonlyArray<CellIndex>;
-  readonly rotationDegrees: number;
   /**
    * État d'un comportement du nouveau-né quand la règle de sa naissance le
    * décide elle-même, au lieu de le déduire de celui du parent : une course
@@ -79,7 +77,7 @@ export interface BirthCompetitionResult {
 }
 
 export interface EvolutionSnapshot {
-  /** La grille du plateau : voisines, rotation, case atteinte par un décalage. */
+  /** La grille du plateau : voisines, case atteinte par un décalage. */
   readonly grid: MapGrid;
   readonly cycle: number;
   readonly cells: ReadonlyArray<EvolutionCellSnapshot>;

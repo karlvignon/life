@@ -81,7 +81,6 @@ export function placeStartingFixtures(
       ...createInitialCellState(essences.get(fixture.essenceId)),
       playerId: owner.playerId,
       teamId: owner.teamId,
-      rotationDegrees: 0,
       behaviors: fixture.behaviors.map(toBehaviorInstance),
       origin: "fixture",
     });

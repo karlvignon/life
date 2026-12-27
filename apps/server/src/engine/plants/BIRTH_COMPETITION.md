@@ -33,9 +33,9 @@ Une essence (`EssenceDefinition`) expose également :
   prioritaire au moins prioritaire.
 
 Par défaut, `familyId` est égal à l'identifiant de l'essence et `priority`
-vaut `0`. Les essences `mushroom` et `mushroom-sprout` utilisent toutes deux
-la famille `mushroom`, avec Mushroom (priorité `0`) avant Sprout (priorité
-`1`).
+vaut `0`. Les essences `mushroom` et `turning-mushroom` utilisent toutes
+deux la famille `mushroom`, avec Mushroom (priorité `0`) avant Turning
+mushroom (priorité `1`).
 
 Les comportements ne connaissent ni les joueurs, ni les équipes, ni leur
 priorité. Ils reçoivent un instantané de cellules compatibles et retournent
@@ -86,6 +86,12 @@ Pour une équipe donnée, les propositions sont essayées dans cet ordre :
 1. `priority` de l'essence ;
 2. ordre du comportement dans `evolutionBehaviorIds` ;
 3. ordre stable des naissances retournées par le comportement.
+
+Une cellule n'a pas de sens : la forme de naissance d'une famille vaut dans
+tous ceux de la grille (`distinctTurns`, `evolution/generations.ts`). En cases
+hexagonales, Mushroom et Tree naissent donc dans le même triangle, à l'endroit
+comme à l'envers ; une case dont les six voisines sont de la famille en porte
+deux, soit deux propositions, dont la première payable est retenue.
 
 La première proposition dont tous les parents peuvent payer le coût de
 reproduction de l'essence (`reproductionCost`) est retenue. Une proposition
@@ -144,29 +150,26 @@ Cette règle est dans `evolution/inheritance.ts`.
 compétition ne fait que calculer et exposer ces paiements
 (`AcceptedBirth.parentContributions`).
 
-## Exemple Mushroom / Sprout
+## Exemple Mushroom / Turning mushroom
 
 Dans la configuration suivante, en cases carrées, `e` est la case disputée,
-`m` une cellule Mushroom et `s` une cellule Sprout, toutes tournées vers le
-haut :
+`m` une cellule Mushroom et `t` un Turning mushroom, au premier pas de sa
+suite (la case en dessous de lui) :
 
 ```text
-0 m 0
+0 t 0
 m e m
-0 s 0
-0 s 0
+0 m 0
 ```
 
-Si les cinq cellules appartiennent à la même équipe, et que la famille
+Si les quatre cellules appartiennent à la même équipe, et que la famille
 `mushroom` naît en croix (sa forme par défaut) :
 
 - l'évolution de la famille en croix propose `e` avec quatre parents ;
-- l'évolution du Sprout (`mushroom-sprout-birth` : deux pousses l'une
-  derrière l'autre font naître la case devant elles) propose aussi `e` avec
-  deux parents ;
-- la croix est prioritaire : Mushroom passe avant Sprout ;
-- seuls ses quatre parents paient ;
-- la cellule Sprout du bas, inutile à la croix, ne paie pas ;
+- la suite du Turning mushroom (`turning-mushroom-sequence-birth`) propose
+  aussi `e`, avec lui pour seul parent ;
+- la croix est prioritaire : Mushroom passe avant Turning mushroom ;
+- ses quatre parents paient, une fois chacun ;
 - le joueur ayant fourni le plus de parents de la croix reçoit la cellule.
 
 Les évolutions utilisent toujours l'instantané du début du pas. Une cellule

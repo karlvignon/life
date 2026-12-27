@@ -10,7 +10,7 @@ describe("keptCard", () => {
       label: "Old",
       cells: [
         { x: 0, y: 0, familyId: "flora" },
-        { x: 1, y: 0, familyId: "flora", powerIds: ["p"] },
+        { x: 1, y: 0, familyId: "flora", powerIds: ["poison"] },
       ],
     };
 
@@ -28,6 +28,6 @@ describe("keptCard", () => {
       drawings: { hex: [{ x: 0, y: 0, familyId: "tree" }] },
     };
 
-    expect(keptCard(row)).toBe(row);
+    expect(keptCard(row)).toEqual(row);
   });
 });

@@ -273,18 +273,16 @@ describe.each(["square", "hex"] as const)(
       expect(published.cards.every(({ own }) => !own)).toBe(true);
     });
 
-    it("tells the interface which card is selected, and how it is turned", () => {
+    it("tells the interface which card is selected", () => {
       const game = createGame(gridKind);
       const cardId = STARTING_HAND[0]!;
       const cardsBefore = game.ui.cards.hand.get().cards;
 
       game.selectCard(cardId);
-      game.ui.cards.events.emit("placement:rotate-clockwise", undefined);
       game.frame();
 
       const published = game.ui.cards.hand.get();
       expect(published.selectedCardId).toBe(cardId);
-      expect(published.rotation).not.toBe(0);
       // La main n'a pas changé : ses cartes ne sont pas recalculées.
       expect(published.cards).toBe(cardsBefore);
     });

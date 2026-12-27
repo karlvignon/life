@@ -1,10 +1,4 @@
-import type {
-  GridBounds,
-  GridKind,
-  GridRotation,
-  GridShape,
-  MapGrid,
-} from "./grid";
+import type { GridBounds, GridKind, GridShape, MapGrid } from "./grid";
 import { HEX_SHAPE, hexGrid } from "./hexGrid";
 import { SQUARE_SHAPE, squareGrid } from "./squareGrid";
 
@@ -25,9 +19,8 @@ export const DEFAULT_GRID_KIND: GridKind = "square";
  * Les grilles qu'une partie peut prendre. En ajouter une : son fichier, qui
  * répond à `MapGrid`, et sa ligne ici.
  */
-const MAP_GRIDS: Readonly<
-  Record<GridKind, (bounds: GridBounds) => MapGrid<GridRotation>>
-> = Object.freeze({ square: squareGrid, hex: hexGrid });
+const MAP_GRIDS: Readonly<Record<GridKind, (bounds: GridBounds) => MapGrid>> =
+  Object.freeze({ square: squareGrid, hex: hexGrid });
 
 export const GRID_KINDS: ReadonlyArray<GridKind> = Object.freeze(
   Object.keys(MAP_GRIDS) as GridKind[],
@@ -67,10 +60,7 @@ export function byGridKind<T>(
 }
 
 /** La grille de cette forme et de ces dimensions. */
-export function createMapGrid(
-  kind: GridKind,
-  bounds: GridBounds,
-): MapGrid<GridRotation> {
+export function createMapGrid(kind: GridKind, bounds: GridBounds): MapGrid {
   return MAP_GRIDS[kind](bounds);
 }
 

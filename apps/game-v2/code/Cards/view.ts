@@ -2,9 +2,7 @@ import { CardUiEvents } from "@/client/code/Cards/Resources/CardUiEvents.resourc
 import type { PlayNotice } from "@/client/code/Cards/Utilities/PlayNotice";
 import { createPlayNoticeTimer } from "@/client/code/Cards/Utilities/PlayNotice";
 import type { CardCreatorViewData } from "@/client/code/Cards/Utilities/presentCardCreator";
-import { ControlsResource } from "@/client/code/Core/Runtime/ClientResources";
 import type { GameRuntime } from "@/client/code/Core/Runtime/GameRuntime";
-import { GAME_COMMANDS } from "@/client/code/Core/Types/Controls.type";
 import { MapUiEvents, MapViewportResource } from "@/client/code/Map/main";
 import { ViewStore } from "../Core/Utilities/ViewStore";
 import { StageResource } from "../Core/view";
@@ -31,10 +29,6 @@ export function registerCardsView(runtime: GameRuntime): CardsUi {
     hand: new ViewStore<CardHandViewModel>({
       cards: [],
       selectedCardId: null,
-      rotation: 0,
-      rotationShortcut: world.resources
-        .get(ControlsResource)
-        .getBinding(GAME_COMMANDS.rotatePlacementClockwise).label,
     }),
     notice: new ViewStore<PlayNotice | null>(null),
     creator: new ViewStore<CardCreatorViewData | null>(null),
@@ -49,7 +43,6 @@ export function registerCardsView(runtime: GameRuntime): CardsUi {
       renderedHand: null,
       renderedHandRevision: -1,
       renderedSelectionRevision: -1,
-      renderedControlsRevision: -1,
       renderedCreatorRevision: -1,
       playNotice: createPlayNoticeTimer(),
     })

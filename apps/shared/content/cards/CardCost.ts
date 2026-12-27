@@ -12,11 +12,7 @@ export { CARD_COST };
  */
 export const CARD_POWER_BEHAVIOR_KINDS: ReadonlyArray<
   CardBehaviorDefinition["kind"]
-> = Object.freeze([
-  "lifecycle.effects",
-  "lifecycle.formation-heal",
-  "cell.modifiers",
-]);
+> = Object.freeze(["lifecycle.effects", "cell.modifiers"]);
 
 /** Attributs qu'une carte modifie sans rien payer : la portée de semis. */
 export const FREE_CARD_ATTRIBUTES: ReadonlyArray<AttributeId> = Object.freeze([

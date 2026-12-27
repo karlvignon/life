@@ -67,7 +67,6 @@ const graft = (
   commandId: "c1",
   cardId: cardOf(power),
   ...at,
-  rotation: 0,
 });
 
 const powersOn = (engine: GameEngine, { x, y } = TARGET) =>

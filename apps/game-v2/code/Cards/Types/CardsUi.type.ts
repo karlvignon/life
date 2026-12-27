@@ -1,11 +1,9 @@
 import type { CardId } from "@/shared/content/cards/CardCatalog.type";
-import type { GridRotation } from "@/shared/content/map/grid";
 import type { CardEvents } from "@/client/code/Cards/Types/CardUi.type";
 import type { PlayNotice } from "@/client/code/Cards/Utilities/PlayNotice";
 import type { CardViewData } from "@/client/code/Cards/Utilities/presentCard";
 import type { CardCreatorViewData } from "@/client/code/Cards/Utilities/presentCardCreator";
 import type { EventEmitter } from "@/client/code/Core/Events/FrameEventQueue";
-import type { Message } from "@/client/code/Core/I18n/Message";
 import type { MapIntentMap } from "@/client/code/Map/main";
 import type { ViewStore } from "../../Core/Utilities/ViewStore";
 
@@ -21,14 +19,10 @@ export interface HandCardViewModel {
   readonly own: boolean;
 }
 
-/** La main du joueur actif et l'état de sa pose. */
+/** La main du joueur actif et sa carte sélectionnée. */
 export interface CardHandViewModel {
   readonly cards: ReadonlyArray<HandCardViewModel>;
   readonly selectedCardId: CardId | null;
-  /** Orientation dans laquelle la carte sélectionnée se poserait. */
-  readonly rotation: GridRotation;
-  /** Nom de la touche qui tourne la pose. */
-  readonly rotationShortcut: Message;
 }
 
 /**

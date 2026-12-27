@@ -15,7 +15,7 @@ describe("GridPattern", () => {
         height: 3,
         cells: [
           { x: 1, y: 1 },
-          { x: 1, y: 2, essenceId: "mushroom-sprout" },
+          { x: 1, y: 2, essenceId: "mushroom-sprout-2" },
         ],
       },
       essenceOf,
@@ -25,7 +25,7 @@ describe("GridPattern", () => {
       pattern.getCells().map(({ x, y, essence }) => [x, y, essence.id]),
     ).toEqual([
       [1, 1, "mushroom"],
-      [1, 2, "mushroom-sprout"],
+      [1, 2, "mushroom-sprout-2"],
     ]);
     // Les bords vides déclarés sont conservés.
     expect(pattern.getBounds()).toEqual({ width: 3, height: 3 });
@@ -113,9 +113,9 @@ describe("cardPattern", () => {
   });
 
   it("assigns the given essence to every cell", () => {
-    expect(cardPattern("x=2;y=1;cells=11", "mushroom-sprout").cells).toEqual([
-      { x: 0, y: 0, essenceId: "mushroom-sprout" },
-      { x: 1, y: 0, essenceId: "mushroom-sprout" },
+    expect(cardPattern("x=2;y=1;cells=11", "mushroom-sprout-2").cells).toEqual([
+      { x: 0, y: 0, essenceId: "mushroom-sprout-2" },
+      { x: 1, y: 0, essenceId: "mushroom-sprout-2" },
     ]);
   });
 

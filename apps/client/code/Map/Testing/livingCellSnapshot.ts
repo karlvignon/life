@@ -4,7 +4,6 @@ import {
   LifeIdentityComponentType,
   OwnershipComponentType,
   ReproductionComponentType,
-  RotationComponentType,
   VitalityComponentType,
 } from "../../Core/Contracts/Cell.contract";
 import type { EntityId } from "../../Core/ECS/EntityId";
@@ -32,7 +31,6 @@ export function extractLivingCellSnapshot(
     ReproductionComponentType,
   );
   const ownership = world.requireComponent(entity, OwnershipComponentType);
-  const rotation = world.requireComponent(entity, RotationComponentType);
   const behaviors = world.requireComponent(entity, BehaviorSetComponentType);
   const identity = world.requireComponent(entity, LifeIdentityComponentType);
   return Object.freeze({
@@ -45,7 +43,6 @@ export function extractLivingCellSnapshot(
     reproductionPoints: reproduction.points,
     playerId: ownership.playerId,
     teamId: ownership.teamId,
-    rotationDegrees: rotation.degrees,
     behaviorIds: Object.freeze(
       behaviors.behaviors.map(({ behaviorId }) => behaviorId),
     ),

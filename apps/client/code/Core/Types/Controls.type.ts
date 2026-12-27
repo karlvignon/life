@@ -2,7 +2,6 @@ import { literal, message, type Message } from "../I18n/Message";
 
 export const GAME_COMMANDS = {
   placeSelectedCard: "placement:place-selected-card",
-  rotatePlacementClockwise: "placement:rotate-clockwise",
   placeWaypoint: "waypoint:place",
   panCameraUp: "camera:pan-up",
   panCameraDown: "camera:pan-down",
@@ -65,7 +64,6 @@ export const DEFAULT_GAME_CONTROLS = Object.freeze({
     0,
     message("core:controls.leftClick"),
   ),
-  [GAME_COMMANDS.rotatePlacementClockwise]: keyboard("KeyR", literal("R")),
   [GAME_COMMANDS.placeWaypoint]: pointer(
     2,
     message("core:controls.rightClick"),

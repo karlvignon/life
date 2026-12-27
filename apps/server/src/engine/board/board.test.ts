@@ -24,7 +24,6 @@ function seed(overrides: Partial<CellSeed> = {}): CellSeed {
     reproductionPoints: 3,
     playerId: "p1",
     teamId: "blue",
-    rotationDegrees: 0,
     behaviors: [],
     origin: "card",
     ...overrides,

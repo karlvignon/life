@@ -19,7 +19,6 @@ Une cellule vivante possède :
   règles d'évolution, de météo et de cycle de vie ;
 - ses bases d'attributs : `life`, `maximumLife` et `reproductionPoints` ;
 - un joueur propriétaire et son équipe (`playerId`, `teamId`) ;
-- une rotation (`rotationDegrees`) ;
 - des comportements propres, éventuellement hérités de ses parents
   (`behaviors`) ;
 - son cycle de naissance (`bornAtCycle`), d'où se déduit sa pousse ;
@@ -66,8 +65,8 @@ Une nouvelle incarnation est créée dans les cas suivants :
 - germination d'un spore (`sporeSystem`, voir « Spores »).
 
 Toutes passent par `createCell` puis `insertCell` (`../board/board.ts`). La
-naissance pose l'essence, les bases, le propriétaire, la rotation et les
-comportements, attribue un nouveau `lifeId` et marque la cellule `newborn`.
+naissance pose l'essence, les bases, le propriétaire et les comportements,
+attribue un nouveau `lifeId` et marque la cellule `newborn`.
 `lifecycleSystem` exécute alors ses comportements `onBirth` et retire la
 marque. Une cellule posée par un joueur ou née de l'évolution est sur la
 carte aussitôt ; celle que fait naître un effet prend sa case tout de suite
@@ -110,9 +109,8 @@ des fonctions pures de `./evolution/` :
    effet `attribute:add` sur `reproductionPoints` ;
 4. initialiser la reproductibilité du nouveau-né au minimum de ce qui reste
    à ses parents ;
-5. attribuer le propriétaire et la rotation déterminés par l'arbitrage, et
-   faire naître la cellule avec ses comportements hérités, avant tout
-   `onBirth`.
+5. attribuer le propriétaire déterminé par l'arbitrage, et faire naître la
+   cellule avec ses comportements hérités, avant tout `onBirth`.
 
 Une règle peut donner elle-même un état à un comportement du nouveau-né
 (`EvolutionBirth.behaviorState`) : il est posé après l'héritage, et retiré
@@ -147,7 +145,7 @@ plafond (voir « Invariants »).
 à ce cycle.
 
 `evolutionSystem` fige ensuite l'état des cellules (essence, reproductibilité
-effective, propriétaire, rotation, comportements) et regroupe les cellules
+effective, propriétaire, comportements) et regroupe les cellules
 compatibles par famille et par équipe. Chaque essence propose ses
 survivants, ses morts et ses naissances (`./evolution/generations.ts`).
 
@@ -238,11 +236,7 @@ Ses valeurs sont dans `apps/shared/content/spores.ts`.
   (`CardPower.ts`) en fait un comportement depuis une liste de décalages. Le
   pouvoir Spore dépose le long des cases à côté de la plante
   (`sporeDropOffsetsOf` : une croix en cases carrées, une étoile à six
-  branches en cases hexagonales) ; la carte SporeTrail, en ligne devant la
-  plante (`sporeTrailOffsetsOf`). Comme toute cible d'effet, la forme tourne
-  avec la cellule : « devant » est celui de la grille pour une cellule non
-  tournée (`GridShape.forward` : le nord en cases carrées, le nord-est en
-  cases hexagonales), et suit la rotation choisie à la pose.
+  branches en cases hexagonales).
 - **Germination.** `sporeSystem` passe avant `lifecycleSystem`. Une cellule
   qui devient adulte (`comesOfAge`, `./growth.ts`) fait pousser sa pareille
   sur chaque spore de son équipe posé sur l'une des cases à côté d'elle
@@ -257,7 +251,7 @@ Ses valeurs sont dans `apps/shared/content/spores.ts`.
   (`spawn-essence`), `spore` ou `fixture`. Une carte ne se joue jamais sur
   une cellule vivante : aucune ne change d'origine en cours de vie. L'origine
   reste dans le moteur : elle n'est pas répliquée.
-- **La pareille.** Même essence, même joueur, même orientation. Ses
+- **La pareille.** Même essence, même joueur. Ses
   comportements se transmettent comme à une naissance
   (`inheritBehaviorInstances`) ; sa vie et sa reproductibilité sont celles de
   départ de son essence. C'est une naissance comme une autre : `newborn`,
@@ -330,8 +324,8 @@ invariant) et `lifecycleSystem` fait mourir la cellule, hooks de mort compris. A
 règle de jeu ne compare elle-même `life` à zéro.
 
 La cellule donnée à `onDeath` reste lisible une fois sa case libérée. Chaque
-effet garde sa source : identité (`lifeId`), position, essence, propriétaire,
-rotation et comportements.
+effet garde sa source : identité (`lifeId`), position, essence, propriétaire
+et comportements.
 
 ## 4. Effets
 
@@ -410,8 +404,8 @@ taille adulte, tant qu'il vit.
 
 Une cellule silencée n'a plus de pouvoir : `createLifecycleResolution`
 (`./lifecycle.ts`) n'empile aucun de ses hooks, au même endroit que pour une
-cellule qui pousse. Sont coupés ses `onBirth`, `onCycle` et `onDeath` et son
-soin de formation, qu'ils viennent de son essence ou d'un pouvoir de carte.
+cellule qui pousse. Sont coupés ses `onBirth`, `onCycle` et `onDeath`,
+qu'ils viennent de son essence ou d'un pouvoir de carte.
 Elle vit, pousse, se reproduit et meurt comme avant, et ses modificateurs
 innés agissent toujours.
 

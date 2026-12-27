@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { PlacementPreview } from "@/client/code/Cards/Utilities/CardPlacement";
 import { createMapDisplay } from "@/client/code/Core/Display/createMapDisplay";
 import { POISON_POWER, SILENCER_POWER } from "@/shared/content/cards/CardPower";
-import { createMapGrid } from "@/shared/content/map/mapGrid";
 import { PlacementPreviewRenderer } from "./PlacementPreview.renderer";
 
 const ESSENCE = {
@@ -12,13 +11,11 @@ const ESSENCE = {
 
 function preview(
   cells: ReadonlyArray<{ x: number; y: number }>,
-  rotation = 0,
 ): PlacementPreview {
   const xs = cells.map(({ x }) => x);
   const ys = cells.map(({ y }) => y);
   return {
     origin: { x: Math.min(...xs), y: Math.min(...ys) },
-    rotation,
     bounds: {
       width: Math.max(...xs) - Math.min(...xs) + 1,
       height: Math.max(...ys) - Math.min(...ys) + 1,
@@ -47,7 +44,6 @@ describe.each(["square", "hex"] as const)(
   "PlacementPreviewRenderer (%s)",
   (kind) => {
     const display = createMapDisplay(kind, 1);
-    const grid = createMapGrid(kind, { width: 12, height: 12 });
 
     it("shows nothing until a card aims at a cell", () => {
       const renderer = new PlacementPreviewRenderer(display);
@@ -122,7 +118,7 @@ describe.each(["square", "hex"] as const)(
     it("rings the target of a behavior card in the color of its power", () => {
       const renderer = new PlacementPreviewRenderer(display);
       const aimed = preview([{ x: 4, y: 5 }]);
-      const ring = renderer.object.children[2]!;
+      const ring = renderer.object.children[1]!;
       renderer.sync(aimed);
       expect(renderer.ringColor).toBeNull();
 
@@ -139,7 +135,7 @@ describe.each(["square", "hex"] as const)(
         });
 
         expect(renderer.ringColor).toBe(power.behavior.display.color);
-        // Rien ne sera posé : ni cube ni sens de pose.
+        // Rien ne sera posé : aucun cube.
         expect(renderer.cubeCount).toBe(0);
         const center = display.cellCenter(4, 5);
         expect(ring.position.x).toBeCloseTo(center.x);
@@ -149,18 +145,6 @@ describe.each(["square", "hex"] as const)(
       renderer.sync(aimed);
       expect(renderer.ringColor).toBeNull();
       expect(renderer.cubeCount).toBe(1);
-    });
-
-    it("points its arrow where the placed cells will face", () => {
-      const renderer = new PlacementPreviewRenderer(display);
-
-      for (const rotation of grid.rotations) {
-        renderer.sync(preview([{ x: 4, y: 4 }], rotation));
-
-        const forward = display.forwardVector(rotation);
-        expect(renderer.arrowDirection.x).toBeCloseTo(forward.x);
-        expect(renderer.arrowDirection.z).toBeCloseTo(forward.y);
-      }
     });
   },
 );

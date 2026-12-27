@@ -25,6 +25,7 @@ import {
   HEAL_POWER,
   POISON_POWER,
 } from "./CardPower";
+import { essenceCellBehaviors } from "./EssenceBehaviors";
 import { declaredSeedRange, seedRangeBehavior } from "./SeedRange";
 
 const SEED_RANGE = seedRangeBehavior(3);
@@ -88,13 +89,13 @@ describe("computeCardCost", () => {
           {},
           { essenceId: "mushroom" },
           { essenceId: "flora" },
-          { essenceId: "mushroom-sprout" },
-          { essenceId: "mushroom-sprout" },
+          { essenceId: "mushroom-sprout-2" },
+          { essenceId: "mushroom-sprout-2" },
           { essenceId: "turning-mushroom" },
         ],
         ["mushroom", "flora"],
       ),
-    ).toEqual(["mushroom-sprout", "turning-mushroom"]);
+    ).toEqual(["mushroom-sprout-2", "turning-mushroom"]);
     // Sans essence gratuite déclarée, toute essence nommée est payée.
     expect(assignedEssenceIds([{}, { essenceId: "mushroom" }])).toEqual([
       "mushroom",
@@ -185,8 +186,8 @@ describe("custom card", () => {
   it("costs its cells plus each assigned essence once", () => {
     const cells = [
       cell(0, 0),
-      cell(1, 0, { essenceId: "mushroom-sprout" }),
-      cell(2, 0, { essenceId: "mushroom-sprout" }),
+      cell(1, 0, { essenceId: "mushroom-sprout-2" }),
+      cell(2, 0, { essenceId: "mushroom-sprout-2" }),
       // L'essence de la famille n'est pas une essence assignée.
       cell(3, 0, { essenceId: "mushroom" }),
     ];
@@ -301,7 +302,7 @@ describe("custom card", () => {
       draft({
         cells: [
           cell(last, last),
-          cell(last - 1, last - 1, { essenceId: "mushroom-sprout" }),
+          cell(last - 1, last - 1, { essenceId: "mushroom-sprout-2" }),
         ],
       }),
     );
@@ -315,7 +316,7 @@ describe("custom card", () => {
           width: 2,
           height: 2,
           cells: [
-            { x: 0, y: 0, essenceId: "mushroom-sprout" },
+            { x: 0, y: 0, essenceId: "mushroom-sprout-2" },
             { x: 1, y: 1 },
           ],
         },
@@ -325,11 +326,12 @@ describe("custom card", () => {
     expect(declaredSeedRange(card.behaviors)).toBe(
       DEFAULT_CARD_SEED_RANGE_VALUE,
     );
-    // Sans pouvoir : ni comportement de case, ni texte de règle propre.
+    // Sans pouvoir : ni texte de règle propre, ni comportement de case autre
+    // que celui qui vient avec l'essence.
     expect(card.rulesText).toBeUndefined();
     expect(card.patterns?.square?.annotations).toBeUndefined();
     expect(
-      card.patterns?.square?.cells.every((cell) => !("behaviors" in cell)),
-    ).toBe(true);
+      card.patterns?.square?.cells.map(({ behaviors }) => behaviors ?? []),
+    ).toEqual([essenceCellBehaviors("mushroom-sprout-2"), []]);
   });
 });

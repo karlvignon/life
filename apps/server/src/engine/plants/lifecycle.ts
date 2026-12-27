@@ -112,9 +112,6 @@ export function createLifecycleResolution(
     }),
   ];
 
-  /** Essence de la cellule posée sur la case : ni réservée, ni déjà morte. */
-  const essenceAt = (x: number, y: number) => cellAt(board, x, y)?.essenceId;
-
   const enqueueHooks = (
     phase: LifecycleHookPhase,
     cell: CellState,
@@ -130,7 +127,6 @@ export function createLifecycleResolution(
       definitions,
       cell,
       cycle,
-      essenceAt,
     )) {
       queue.push(effect);
     }
@@ -197,7 +193,6 @@ export function createLifecycleResolution(
         reproductionPoints: initial.reproductionPoints,
         playerId: effect.source.playerId,
         teamId: effect.source.teamId,
-        rotationDegrees: effect.source.rotationDegrees,
         behaviors: effect.inheritSourceBehaviors
           ? inheritBehaviorInstances(effect.source.behaviors, behaviors)
           : [],

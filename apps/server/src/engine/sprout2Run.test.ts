@@ -229,7 +229,7 @@ describe.each(GRID_KINDS)("a Sprout 2 on a map of %s cells", (gridKind) => {
     expect(positions()).toEqual(before.map(key).sort());
     const corner = before[2]!;
 
-    // Sur le côté de sa course : un cran de rotation depuis son cap.
+    // Sur le côté de sa course : un cran de tour depuis son cap.
     const moved = grid.translate(
       corner,
       scaleOffset(grid.rotateOffset(TOWARD, grid.rotations[1]!), 2),
@@ -304,7 +304,8 @@ describe.each(GRID_KINDS)("a Sprout 2 on a map of %s cells", (gridKind) => {
     head(START);
     // Droit devant, le long d'un axe de la grille : un mur en travers ne se
     // passe pas par un coin.
-    const { forward, rotations } = grid;
+    const { rotations } = grid;
+    const forward = grid.adjacentOffsets[0]!;
     waypoint(grid.translate(START, scaleOffset(forward, 2)));
     const line = lineFrom(START, forward, 8);
     // Le mur : la case de rang 3 de la droite, et une case de chaque côté.
@@ -455,7 +456,6 @@ describe.each(GRID_KINDS)("a Sprout 2 on a map of %s cells", (gridKind) => {
             commandId: cardId,
             cardId,
             ...at,
-            rotation: 0,
           },
         ]).rejections,
       ).toEqual([]);

@@ -34,9 +34,8 @@ function play(
   cardId: string,
   x: number,
   y: number,
-  rotation: 0 | 90 | 180 | 270 = 0,
 ): GameCommand {
-  return { kind: "play-card", playerId, cardId, origin: { x, y }, rotation };
+  return { kind: "play-card", playerId, cardId, origin: { x, y } };
 }
 
 /**
@@ -74,9 +73,9 @@ export const BUSY_SCRIPT: Script = {
   ],
   6: [
     // La carte que le pas 4 a créée : la première de la partie.
-    play(P1, "custom:1", 8, 8, 180),
+    play(P1, "custom:1", 8, 8),
     play(P3, "tree:tree-birth", 13, 4),
-    play(P1, "mushroom:turning-mushroom", 5, 9, 90),
+    play(P1, "mushroom:turning-mushroom", 5, 9),
   ],
   9: [{ kind: "set-speed", stepsPerSecond: 10 }],
   12: [
@@ -89,7 +88,7 @@ export const BUSY_SCRIPT: Script = {
   20: [
     { kind: "weather-override", override: null },
     { kind: "set-speed", stepsPerSecond: 20 },
-    play(P1, "mushroom:horizontal-line", 3, 7, 90),
+    play(P1, "mushroom:horizontal-line", 3, 7),
   ],
   45: [{ kind: "clear-map" }],
   46: [play(P1, "flora:start", 8, 8)],

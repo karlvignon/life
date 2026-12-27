@@ -789,7 +789,6 @@ describe("MatchRoom — commands", () => {
       commandId,
       cardId,
       ...roomFor(b, cardId),
-      rotation: 0,
     });
 
     await until(() => b.events.length > 0, "the answer");
@@ -866,7 +865,6 @@ describe("MatchRoom — commands", () => {
       cardId: handOf(a)[0]!,
       x: spawn.x < 20 ? 34 : 2,
       y: spawn.y < 20 ? 34 : 2,
-      rotation: 0,
     });
 
     await until(() => a.rejections().length > 0, "the refusal");
@@ -885,7 +883,6 @@ describe("MatchRoom — commands", () => {
       cardId: "no-such-card",
       x: 0,
       y: 0,
-      rotation: 0,
     });
 
     await until(() => a.rejections().length > 0, "the refusal");

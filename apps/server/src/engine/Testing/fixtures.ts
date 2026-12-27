@@ -78,7 +78,6 @@ export function spawnCells(
         reproductionPoints: 10,
         playerId: BLUE_PLAYER,
         teamId: BLUE_TEAM_ID,
-        rotationDegrees: 0,
         behaviors: [],
         origin: "card",
         ...cell,

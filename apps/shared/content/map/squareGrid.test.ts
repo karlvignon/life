@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  lineOffsets,
-  rotatePattern,
-  starOffsets,
-  type CellOffset,
-} from "./grid";
+import { starOffsets, type CellOffset } from "./grid";
 import { describeMapGridContract } from "./Testing/mapGridContract";
 import {
-  CELL_ROTATIONS,
   CROSS_NEIGHBOR_OFFSETS,
   FULL_NEIGHBORHOOD_SIZE,
   MOORE_NEIGHBOR_OFFSETS,
@@ -22,10 +16,9 @@ const keys = (offsets: ReadonlyArray<CellOffset>) =>
   offsets.map(({ x, y }) => `${x},${y}`);
 
 describe("grille carrée", () => {
-  it("has four orientations, a quarter turn apart", () => {
+  it("has four turns, a quarter turn apart", () => {
     expect(grid.kind).toBe("square");
     expect(grid.rotations).toEqual([0, 90, 180, 270]);
-    expect(grid.rotations).toBe(CELL_ROTATIONS);
   });
 
   it("counts the diagonals among the neighbours of a cell", () => {
@@ -66,7 +59,7 @@ describe("grille carrée", () => {
     }
   });
 
-  it("draws a cross arm by arm, and a line northwards", () => {
+  it("draws a cross arm by arm", () => {
     expect(keys(starOffsets(SQUARE_SHAPE, 2))).toEqual([
       "0,-1",
       "0,-2",
@@ -77,37 +70,6 @@ describe("grille carrée", () => {
       "-1,0",
       "-2,0",
     ]);
-    expect(keys(lineOffsets(SQUARE_SHAPE, 3))).toEqual([
-      "0,-1",
-      "0,-2",
-      "0,-3",
-    ]);
-  });
-
-  it("turns a pattern around the top-left corner of its bounds", () => {
-    // Un motif de 3 × 2 : ses coins, puis une case du milieu.
-    const bounds = { width: 3, height: 2 };
-    const cells = [
-      { x: 0, y: 0 },
-      { x: 2, y: 0 },
-      { x: 1, y: 1 },
-    ];
-    const turned = (rotation: number) => {
-      const pattern = rotatePattern(grid, bounds, rotation);
-      return { bounds: pattern.bounds, cells: keys(cells.map(pattern.rotate)) };
-    };
-    expect(turned(90)).toEqual({
-      bounds: { width: 2, height: 3 },
-      cells: ["1,0", "1,2", "0,1"],
-    });
-    expect(turned(180)).toEqual({
-      bounds: { width: 3, height: 2 },
-      cells: ["2,1", "0,1", "1,0"],
-    });
-    expect(turned(270)).toEqual({
-      bounds: { width: 2, height: 3 },
-      cells: ["0,2", "0,0", "1,1"],
-    });
   });
 
   it("counts a diagonal as two path steps, though it is one neighbour away", () => {

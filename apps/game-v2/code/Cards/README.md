@@ -1,23 +1,24 @@
 # Cards (affichage 3D)
 
 La main de cartes du joueur actif, l'aperçu de pose et le créateur de carte.
-L'état (main, sélection, rotation, créateur, faits de cartes) est celui de
+L'état (main, sélection, créateur, faits de cartes) est celui de
 `apps/client/code/Cards` ; ce dossier ne fait que le montrer et renvoyer ce
 que le joueur demande.
 
 ## Ce qui est montré
 
-| Quoi                                     | Où                                                  | D'après                                          |
-| ---------------------------------------- | --------------------------------------------------- | ------------------------------------------------ |
-| main, carte sélectionnée, touche         | `components/card-hand.tsx`, `hand-card.tsx`         | `CardsUi.hand` (`CardHandViewModel`)             |
-| recto d'une carte                        | `components/game-card.tsx`                          | `CardViewData` (`presentCard`, commun)           |
-| motif d'une carte                        | `components/card-pattern.tsx` (SVG)                 | `utils/card-pattern-layout.ts`                   |
-| tourner, créer une carte, vider          | `components/hand-controls.tsx`                      | intentions `CardUiEvents`, `MapUiEvents`         |
-| refus d'une pose, carte gardée ou gagnée | `components/play-notice.tsx`                        | `CardsUi.notice` (`advancePlayNotice`)           |
-| aperçu de pose dans la scène             | `Rendering/PlacementPreview.renderer.ts` (Three.js) | `CardSelection.getPlacementPreview()`            |
-| modale du créateur de carte              | `components/card-creator-dialog.tsx`                | `CardsUi.creator` (`presentCardCreator`, commun) |
-| pinceau : famille, essence, pouvoirs     | `components/creator-brush.tsx`                      | idem                                             |
-| grille de création, cliquable            | `components/creator-grid.tsx` (SVG)                 | `utils/creator-grid-layout.ts`                   |
+| Quoi                                         | Où                                                  | D'après                                                      |
+| -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------ |
+| main, carte sélectionnée, touche             | `components/card-hand.tsx`, `hand-card.tsx`         | `CardsUi.hand` (`CardHandViewModel`)                         |
+| recto d'une carte                            | `components/game-card.tsx`                          | `CardViewData` (`presentCard`, commun)                       |
+| motif d'une carte                            | `components/card-pattern.tsx` (SVG)                 | `utils/card-pattern-layout.ts`                               |
+| pattern de naissance, à droite de la famille | `components/birth-pattern.tsx` (SVG)                | `CardViewData.birthPattern` : la forme de la partie en cours |
+| créer une carte, vider                       | `components/hand-controls.tsx`                      | intentions `CardUiEvents`, `MapUiEvents`                     |
+| refus d'une pose, carte gardée ou gagnée     | `components/play-notice.tsx`                        | `CardsUi.notice` (`advancePlayNotice`)                       |
+| aperçu de pose dans la scène                 | `Rendering/PlacementPreview.renderer.ts` (Three.js) | `CardSelection.getPlacementPreview()`                        |
+| modale du créateur de carte                  | `components/card-creator-dialog.tsx`                | `CardsUi.creator` (`presentCardCreator`, commun)             |
+| pinceau : famille, essence, pouvoirs         | `components/creator-brush.tsx`                      | idem                                                         |
+| grille de création, cliquable                | `components/creator-grid.tsx` (SVG)                 | `utils/creator-grid-layout.ts`                               |
 
 ## Règles
 
@@ -41,8 +42,7 @@ que le joueur demande.
   la couleur du pouvoir ceint la case visée.
 - **L'aperçu montre ce qui sera posé** : un cube translucide par cellule de
   la projection (`projectCard`), à la taille d'une plante adulte
-  (`plantSide`, de la vue de Map), et une flèche vers la case « devant » les
-  cellules.
+  (`plantSide`, de la vue de Map).
 - **Un clic sur la main n'atteint pas la carte** : chaque carte et le panneau
   de commandes sont marqués `data-ui`. La place d'une carte dans la main ne
   bouge pas ; c'est la carte qui se soulève au survol, pour que le pointeur
@@ -53,7 +53,7 @@ que le joueur demande.
   l'interface : `DomPlatform` compte comme interface tout ce qui n'est pas la
   scène, donc un clic dans la modale n'atteint pas la carte.
 - **Les composants n'émettent que des intentions** (`card:select`,
-  `card:discard`, `card-creator:*`, rotation, `map:clear`) ; les systèmes d'entrée de Cards décident.
+  `card:discard`, `card-creator:*`, `map:clear`) ; les systèmes d'entrée de Cards décident.
 
 ## Tests
 

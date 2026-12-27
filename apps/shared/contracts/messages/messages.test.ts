@@ -29,29 +29,13 @@ const CASES: ReadonlyArray<{
   {
     name: "playCard",
     dto: PlayCardDto,
-    valid: { commandId, cardId: "fixture:spawn", x: 3, y: -2, rotation: 90 },
+    valid: { commandId, cardId: "fixture:spawn", x: 3, y: -2 },
     invalid: [
-      ["no command id", { cardId: "a", x: 0, y: 0, rotation: 0 }],
-      [
-        "empty command id",
-        { commandId: "", cardId: "a", x: 0, y: 0, rotation: 0 },
-      ],
-      [
-        "fractional cell",
-        { commandId, cardId: "a", x: 0.5, y: 0, rotation: 0 },
-      ],
-      [
-        "unsafe cell",
-        { commandId, cardId: "a", x: 2 ** 60, y: 0, rotation: 0 },
-      ],
-      [
-        "unknown rotation",
-        { commandId, cardId: "a", x: 0, y: 0, rotation: 45 },
-      ],
-      [
-        "card id too long",
-        { commandId, cardId: "a".repeat(129), x: 0, y: 0, rotation: 0 },
-      ],
+      ["no command id", { cardId: "a", x: 0, y: 0 }],
+      ["empty command id", { commandId: "", cardId: "a", x: 0, y: 0 }],
+      ["fractional cell", { commandId, cardId: "a", x: 0.5, y: 0 }],
+      ["unsafe cell", { commandId, cardId: "a", x: 2 ** 60, y: 0 }],
+      ["card id too long", { commandId, cardId: "a".repeat(129), x: 0, y: 0 }],
       ["not an object", "play"],
     ],
   },

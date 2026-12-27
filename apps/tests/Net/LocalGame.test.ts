@@ -328,7 +328,6 @@ describe("local game — sacred trees", () => {
       playerId: RED,
       cardId: "flora:flora-birth",
       origin: { x: 9, y: 9 },
-      rotation: 0,
     });
     const frozen = after(game, 3);
     expect(frozen.clock.cycle).toBe(won.clock.cycle);

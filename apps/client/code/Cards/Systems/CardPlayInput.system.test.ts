@@ -119,7 +119,6 @@ describe("cards.play-input", () => {
         playerId: PLAYER_ID,
         cardId: game.card.id,
         origin: { x: 4, y: 6 },
-        rotation: game.selection.getPlacementRotation(),
       },
     ]);
   });

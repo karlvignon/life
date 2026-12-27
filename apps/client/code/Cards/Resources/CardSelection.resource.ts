@@ -1,9 +1,4 @@
-import {
-  nextRotation,
-  type CellOffset,
-  type GridRotation,
-  type MapGrid,
-} from "@/shared/content/map/grid";
+import type { CellOffset, MapGrid } from "@/shared/content/map/grid";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import type { Card } from "@/shared/content/cards/Card";
 import type {
@@ -13,20 +8,19 @@ import type {
 import { projectCard, type PlacementPreview } from "../Utilities/CardPlacement";
 
 /**
- * Sélection courante du créateur : famille, carte, rotation et case visée.
+ * Sélection courante du créateur : famille, carte et case visée.
  * `revision` change à chaque modification visible par les sélecteurs.
  */
 export class CardSelection {
   private selectedFamily: EssenceFamily;
   private selectedCard: Card | null = null;
   private previewOrigin: CellOffset | null = null;
-  private placementRotation: GridRotation = 0;
   private currentRevision = 0;
 
-  /** `grid` : la carte sur laquelle le motif se tourne et se pose. */
+  /** `grid` : la carte sur laquelle le motif se pose. */
   constructor(
     initialFamily: EssenceFamily,
-    private readonly grid: MapGrid<GridRotation>,
+    private readonly grid: MapGrid,
   ) {
     this.selectedFamily = initialFamily;
   }
@@ -61,7 +55,6 @@ export class CardSelection {
 
     this.selectedCard = card;
     this.previewOrigin = null;
-    this.placementRotation = 0;
     this.currentRevision++;
   }
 
@@ -69,7 +62,6 @@ export class CardSelection {
     if (!this.selectedCard) return;
     this.selectedCard = null;
     this.previewOrigin = null;
-    this.placementRotation = 0;
     this.currentRevision++;
   }
 
@@ -77,31 +69,19 @@ export class CardSelection {
     return this.selectedCard?.id ?? null;
   }
 
-  getPlacementRotation(): GridRotation {
-    return this.placementRotation;
-  }
-
-  /** Sans effet tant qu'aucune carte n'est sélectionnée. */
-  rotatePlacementClockwise(): void {
-    if (!this.selectedCard) return;
-    this.placementRotation = nextRotation(this.grid, this.placementRotation);
-    this.currentRevision++;
-  }
-
   setPreviewOrigin(origin: CellOffset | null): void {
     this.previewOrigin = this.selectedCard ? origin : null;
   }
 
   /**
-   * Motif de la carte sélectionnée, orienté et posé sur la case visée, ou
-   * null sans carte ni case.
+   * Motif de la carte sélectionnée, posé sur la case visée, ou null sans carte ni case.
    */
   getPlacementPreview(): PlacementPreview | null {
     const card = this.selectedCard;
     const origin = this.previewOrigin;
     if (!card || !origin) return null;
 
-    return projectCard(this.grid, card, origin, this.placementRotation);
+    return projectCard(this.grid, card, origin);
   }
 }
 

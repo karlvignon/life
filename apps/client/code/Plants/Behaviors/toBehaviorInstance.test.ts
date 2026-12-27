@@ -48,16 +48,13 @@ const AURA: CellBehaviorDefinition = {
 };
 
 const HEAL: CellBehaviorDefinition = {
-  kind: "lifecycle.formation-heal",
+  kind: "lifecycle.effects",
   id: "test-heal",
   inheritableScore: 0,
-  every: 2,
-  amount: 5,
-  target: { x: 0, y: -1 },
-  requiredNeighbors: [
-    { x: -1, y: 0 },
-    { x: 1, y: 0 },
-  ],
+  onCycle: {
+    every: 2,
+    effects: [{ type: "heal", target: { x: 0, y: -1 }, amount: 5 }],
+  },
 };
 
 describe("toBehaviorInstance", () => {

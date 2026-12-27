@@ -1,7 +1,5 @@
 import type { CellOffset, GridBounds } from "@/shared/content/map/grid";
-import { SQUARE_SHAPE } from "@/shared/content/map/squareGrid";
 import {
-  normalize,
   type DisplayPath,
   type DisplayRect,
   type MapDisplay,
@@ -95,11 +93,6 @@ export function squareDisplay(cellSize: number): MapDisplay {
       }
       return lines;
     },
-
-    forwardVector: (rotation: number) =>
-      normalize(
-        offsetVector(SQUARE_SHAPE.rotateOffset(SQUARE_SHAPE.forward, rotation)),
-      ),
   });
 }
 

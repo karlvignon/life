@@ -12,7 +12,6 @@ export interface CardsView {
   renderedHand: CardHandComponent | null;
   renderedHandRevision: number;
   renderedSelectionRevision: number;
-  renderedControlsRevision: number;
   /** Révision du créateur de carte déjà publiée. */
   renderedCreatorRevision: number;
   /** Dernier message sur une carte jouée, et le temps qu'il lui reste. */

@@ -122,7 +122,6 @@ describe("createCard", () => {
       cardId,
       x,
       y: 4,
-      rotation: 0,
     });
 
     const result = stepWithoutCycle(engine, [

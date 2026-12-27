@@ -1,11 +1,6 @@
 import { SelectedPlayerResource } from "../../Core/Contracts/Player.contract";
 import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
-import {
-  ControlsResource,
-  InputStateResource,
-} from "../../Core/Runtime/ClientResources";
-import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
 import { HoveredGridCellResource } from "../../Map/main";
 import { MAP_SYSTEMS } from "../../Map/main";
 import { CardHandComponentType } from "../Components/CardHand.component";
@@ -17,7 +12,7 @@ import { isCardInHand } from "../Utilities/CardHand";
 import { selectedPlayerHand } from "../Utilities/SelectedHand";
 
 /**
- * État d'interface du joueur local : carte choisie, orientation, case visée.
+ * État d'interface du joueur local : carte choisie, case visée.
  * Ne décide de rien : ce qui est jouable se vérifie à la commande.
  */
 export class CardSelectionInputSystem implements System {
@@ -26,8 +21,6 @@ export class CardSelectionInputSystem implements System {
   readonly after = [MAP_SYSTEMS.hoverInput] as const;
   readonly reads = [
     CardUiEvents.resource,
-    InputStateResource,
-    ControlsResource,
     CardCatalogResource,
     CardHandComponentType,
     HoveredGridCellResource,
@@ -39,8 +32,6 @@ export class CardSelectionInputSystem implements System {
     const events = CardUiEvents.of(world);
     const catalog = world.resources.get(CardCatalogResource);
     const selection = world.resources.get(CardSelectionResource);
-    const controls = world.resources.get(ControlsResource);
-    const input = world.resources.get(InputStateResource);
 
     // Seules les cartes en main du joueur actif se choisissent. La famille
     // sélectionnée suit la carte choisie.
@@ -59,13 +50,6 @@ export class CardSelectionInputSystem implements System {
     const selectedCardId = selection.getSelectedCardId();
     if (selectedCardId !== null && !isCardInHand(hand, selectedCardId)) {
       selection.clearSelectedCard();
-    }
-
-    const rotations =
-      events.read(GAME_COMMANDS.rotatePlacementClockwise).length +
-      controls.countPresses(GAME_COMMANDS.rotatePlacementClockwise, input);
-    for (let turn = 0; turn < rotations; turn++) {
-      selection.rotatePlacementClockwise();
     }
 
     selection.setPreviewOrigin(

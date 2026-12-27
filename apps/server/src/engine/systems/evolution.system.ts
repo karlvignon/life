@@ -60,7 +60,6 @@ export function evolutionSystem(state: MatchState): void {
       ),
       playerId: cell.playerId,
       teamId: cell.teamId,
-      rotationDegrees: cell.rotationDegrees,
       behaviors: cell.behaviors,
       bornAtCycle: cell.bornAtCycle,
     });
@@ -145,7 +144,6 @@ export function evolutionSystem(state: MatchState): void {
           ),
           playerId: birth.playerId,
           teamId: birth.teamId,
-          rotationDegrees: birth.rotationDegrees,
           behaviors: behaviorState
             ? withBirthState(inherited, behaviorState)
             : inherited,

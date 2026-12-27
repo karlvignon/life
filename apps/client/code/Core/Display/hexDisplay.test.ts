@@ -86,13 +86,4 @@ describe("affichage hexagonal", () => {
       9,
     );
   });
-
-  it("points to the upper right when a cell is not turned, then turns by sixths", () => {
-    const degrees = [0, 60, 120, 180, 240, 300].map((rotation) => {
-      const { x, y } = display.forwardVector(rotation);
-      return Math.round((Math.atan2(y, x) * 180) / Math.PI);
-    });
-    // Angles à l'écran, `y` vers le bas : -60° est en haut à droite.
-    expect(degrees).toEqual([-60, 0, 60, 120, 180, -120]);
-  });
 });

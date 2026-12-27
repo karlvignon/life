@@ -214,7 +214,6 @@ export class MatchSession implements GameSession {
           cardId: command.cardId,
           x: command.origin.x,
           y: command.origin.y,
-          rotation: command.rotation,
         });
         return;
       case "create-card":

@@ -9,7 +9,7 @@ import type { CommandResult, MatchState } from "../types";
 /**
  * Joue une carte behavior : donne son pouvoir à la cellule vivante de la case
  * visée, ou rien du tout. C'est la branche de `playCard` pour ces cartes : la
- * main et l'orientation y sont déjà vérifiées.
+ * main y est déjà vérifiée.
  *
  * Toute cellule d'une famille du pouvoir convient, à n'importe qui et où que
  * ce soit : ni propriétaire, ni portée de semis. Le pouvoir est ensuite celui

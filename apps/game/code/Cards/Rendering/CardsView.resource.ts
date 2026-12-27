@@ -13,7 +13,6 @@ export interface CardsView {
   renderedHand: CardHandComponent | null;
   renderedHandRevision: number;
   renderedSelectionRevision: number;
-  renderedControlsRevision: number;
   renderedScreenRevision: number;
   /** Dernier message sur une carte jouée, et le temps qu'il lui reste. */
   readonly playNotice: PlayNoticeTimer;

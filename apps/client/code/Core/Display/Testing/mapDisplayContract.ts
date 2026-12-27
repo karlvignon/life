@@ -316,38 +316,6 @@ export function describeMapDisplayContract(
       expect(new Set(drawn)).toEqual(sides);
     });
 
-    it("points forward to the cell in front, for each orientation of the grid", () => {
-      const cell = { x: 3, y: 2 };
-      const from = display.cellCenter(cell.x, cell.y);
-      for (const rotation of grid.rotations) {
-        const front = grid.translate(
-          cell,
-          grid.rotateOffset(grid.forward, rotation),
-        );
-        const to = display.cellCenter(front.x, front.y);
-        const forward = display.forwardVector(rotation);
-        expect(Math.hypot(forward.x, forward.y)).toBeCloseTo(1, 9);
-        expectPoint(
-          {
-            x: from.x + forward.x * CELL_SIZE,
-            y: from.y + forward.y * CELL_SIZE,
-          },
-          to,
-        );
-      }
-    });
-
-    it("turns forward clockwise on screen, by even steps", () => {
-      const angles = grid.rotations.map((rotation) => {
-        const { x, y } = display.forwardVector(rotation);
-        return (Math.atan2(y, x) * 180) / Math.PI;
-      });
-      grid.rotations.forEach((rotation, index) => {
-        const turned = (((angles[index]! - angles[0]!) % 360) + 360) % 360;
-        expect(turned).toBeCloseTo(rotation, 6);
-      });
-    });
-
     it("frames the cells of a pattern around its origin", () => {
       const offsets = [
         { x: 0, y: 0 },

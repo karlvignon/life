@@ -190,15 +190,14 @@ describe("CardCatalog", () => {
       "mushroom",
       "mushroom",
     ]);
-    expect(essencesOf("mushroom:mushroom-sprout")).toEqual([
-      "mushroom-sprout",
-      "mushroom-sprout",
+    expect(essencesOf("mushroom:mushroom-sprout-2")).toEqual([
+      "mushroom-sprout-2",
     ]);
     expect(
       catalog
-        .getCard("mushroom:mushroom-sprout")!
+        .getCard("mushroom:mushroom-sprout-2")!
         .assignedEssences.map(({ id }) => id),
-    ).toEqual(["mushroom-sprout"]);
+    ).toEqual(["mushroom-sprout-2"]);
     expect(catalog.getCard("mushroom:start")!.assignedEssences).toEqual([]);
 
     const mixed = new CardCatalog(createCatalogs().essences, {
@@ -213,7 +212,7 @@ describe("CardCatalog", () => {
               height: 1,
               cells: [
                 { x: 0, y: 0 },
-                { x: 1, y: 0, essenceId: "mushroom-sprout" },
+                { x: 1, y: 0, essenceId: "mushroom-sprout-2" },
                 { x: 2, y: 0, essenceId: "turning-mushroom" },
               ],
             },
@@ -223,7 +222,7 @@ describe("CardCatalog", () => {
     }).getCard("mushroom:mixed")!;
     expect(mixed.pattern.getCells().map(({ essence }) => essence.id)).toEqual([
       "mushroom",
-      "mushroom-sprout",
+      "mushroom-sprout-2",
       "turning-mushroom",
     ]);
     expect(mixed.essence.id).toBe("mushroom");
@@ -318,7 +317,7 @@ describe("CardCatalog", () => {
 
     expect(assignable("mushroom")).toEqual(declared("mushroom"));
     expect(assignable("mushroom")).toEqual(
-      expect.arrayContaining(["mushroom-sprout", "turning-mushroom"]),
+      expect.arrayContaining(["mushroom-sprout-2", "turning-mushroom"]),
     );
     expect(assignable("flora")).toEqual([]);
     expect(assignable("tree")).toEqual([]);
@@ -331,7 +330,9 @@ describe("CardCatalog", () => {
       id: "custom:1",
       familyId: "mushroom",
       label: "Custom 1",
-      patterns: { square: cardPattern("x=2;y=1;cells=11", "mushroom-sprout") },
+      patterns: {
+        square: cardPattern("x=2;y=1;cells=11", "mushroom-sprout-2"),
+      },
     };
 
     const card = catalog.addCard(definition);
@@ -389,7 +390,7 @@ describe("CardCatalog", () => {
               essenceId: "flora",
               behaviors: [POISON_POWER.behavior],
             },
-            { x: 3, y: 0, essenceId: "mushroom-sprout" },
+            { x: 3, y: 0, essenceId: "mushroom-sprout-2" },
           ],
         },
       },
@@ -400,7 +401,7 @@ describe("CardCatalog", () => {
       "mushroom",
       "flora",
       "flora",
-      "mushroom-sprout",
+      "mushroom-sprout-2",
     ]);
     expect(
       cells.map(({ behaviors }) =>
@@ -410,7 +411,7 @@ describe("CardCatalog", () => {
     // L'essence type d'une autre famille est gratuite ; le pouvoir de deux
     // cases est payé une fois.
     expect(card.assignedEssences.map(({ id }) => id)).toEqual([
-      "mushroom-sprout",
+      "mushroom-sprout-2",
     ]);
     expect(card.staminaCost).toBe(
       2 * cellCost("mushroom") +
@@ -450,7 +451,7 @@ describe("CardCatalog", () => {
         label: "Mixed",
         cells: [
           mushroomCell(0, 0),
-          mushroomCell(1, 0, { essenceId: "mushroom-sprout" }),
+          mushroomCell(1, 0, { essenceId: "mushroom-sprout-2" }),
           mushroomCell(2, 0, { familyId: "flora" }),
           mushroomCell(3, 0, {
             familyId: "flora",

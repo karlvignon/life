@@ -4,7 +4,6 @@ import {
   unpackIndex,
   type CellIndex,
   type CellOffset,
-  type CellRotation,
   type GridBounds,
   type GridShape,
   type MapGrid,
@@ -15,14 +14,14 @@ import { findAStarPath } from "./pathfinding";
  * Grille de cases carrées : une position et un décalage ont le même repère
  * (colonne, ligne), et un décalage s'ajoute coordonnée par coordonnée.
  *
- * « Devant » est le nord, et les cases « à côté » sont le nord, l'est, le sud
- * et l'ouest : une diagonale est une voisine, mais n'est pas à côté.
+ * Les cases « à côté » sont le nord, l'est, le sud et l'ouest : une diagonale
+ * est une voisine, mais n'est pas à côté.
  */
 
-/** Orientations d'une cellule ou d'un motif, dans le sens horaire. */
-export const CELL_ROTATIONS: ReadonlyArray<CellRotation> = Object.freeze<
-  CellRotation[]
->([0, 90, 180, 270]);
+/** Tours qui ramènent la grille sur elle-même, dans le sens horaire. */
+const SQUARE_ROTATIONS: ReadonlyArray<number> = Object.freeze([
+  0, 90, 180, 270,
+]);
 
 /**
  * Les voisines d'une case, côtés et diagonales, ligne par ligne. L'ordre
@@ -105,27 +104,26 @@ export function squareStraightLine(offset: Readonly<CellOffset>): CellOffset[] {
   return line;
 }
 
-/** Le nord : la case au-dessus, « devant » une cellule non tournée. */
-const NORTH: Readonly<CellOffset> = Object.freeze({ x: 0, y: -1 });
-
 /**
  * Les voisines directes d'une case : nord, est, sud, ouest. Une case en
  * diagonale n'en fait pas partie.
  */
 export const CROSS_NEIGHBOR_OFFSETS: ReadonlyArray<Readonly<CellOffset>> =
   Object.freeze(
-    [NORTH, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }].map((offset) =>
-      Object.freeze(offset),
-    ),
+    [
+      { x: 0, y: -1 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+      { x: -1, y: 0 },
+    ].map((offset) => Object.freeze(offset)),
   );
 
 /** La forme des cases carrées. */
-export const SQUARE_SHAPE: GridShape<CellRotation> = Object.freeze({
+export const SQUARE_SHAPE: GridShape = Object.freeze({
   kind: "square" as const,
-  rotations: CELL_ROTATIONS,
+  rotations: SQUARE_ROTATIONS,
   neighborOffsets: MOORE_NEIGHBOR_OFFSETS,
   adjacentOffsets: CROSS_NEIGHBOR_OFFSETS,
-  forward: NORTH,
   offsetLength: (offset: Readonly<CellOffset>) =>
     Math.max(Math.abs(offset.x), Math.abs(offset.y)),
   stepLength: squareStepLength,
@@ -134,10 +132,10 @@ export const SQUARE_SHAPE: GridShape<CellRotation> = Object.freeze({
 });
 
 /** Grille de cases carrées de `bounds`. */
-export function squareGrid(bounds: GridBounds): MapGrid<CellRotation> {
+export function squareGrid(bounds: GridBounds): MapGrid {
   const { width, height } = bounds;
   const grid: GridBounds = { width, height };
-  const self: MapGrid<CellRotation> = Object.freeze({
+  const self: MapGrid = Object.freeze({
     ...SQUARE_SHAPE,
     width,
     height,

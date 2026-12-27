@@ -6,31 +6,33 @@ import { GAME_COMMANDS } from "../Types/Controls.type";
 describe("Controls", () => {
   it("resolves initial bindings from configuration", () => {
     const controls = new Controls({
-      [GAME_COMMANDS.rotatePlacementClockwise]: {
+      [GAME_COMMANDS.rotateCameraRight]: {
         kind: "keyboard",
         code: "KeyT",
         label: literal("T"),
       },
     });
 
-    expect(
-      controls.getBinding(GAME_COMMANDS.rotatePlacementClockwise).code,
-    ).toBe("KeyT");
+    expect(controls.getBinding(GAME_COMMANDS.rotateCameraRight).code).toBe(
+      "KeyT",
+    );
     expect(controls.revision).toBe(0);
   });
 
   it("updates a binding and bumps the revision", () => {
     const controls = new Controls();
 
-    controls.setBinding(GAME_COMMANDS.rotatePlacementClockwise, {
+    controls.setBinding(GAME_COMMANDS.rotateCameraRight, {
       kind: "keyboard",
       code: "KeyT",
       label: literal("T"),
     });
 
-    expect(controls.getBinding(GAME_COMMANDS.rotatePlacementClockwise)).toEqual(
-      { kind: "keyboard", code: "KeyT", label: literal("T") },
-    );
+    expect(controls.getBinding(GAME_COMMANDS.rotateCameraRight)).toEqual({
+      kind: "keyboard",
+      code: "KeyT",
+      label: literal("T"),
+    });
     expect(controls.revision).toBe(1);
   });
 
@@ -77,7 +79,7 @@ describe("Controls", () => {
     const controls = new Controls();
 
     expect(() =>
-      controls.setBinding(GAME_COMMANDS.rotatePlacementClockwise, {
+      controls.setBinding(GAME_COMMANDS.rotateCameraRight, {
         kind: "keyboard",
         code: " ",
         label: literal("T"),
@@ -107,9 +109,9 @@ describe("Controls", () => {
     const controls = new Controls();
     const input = {
       keysHeld: new Set<string>(),
-      keysPressed: ["KeyR", "KeyT"],
+      keysPressed: ["KeyE", "KeyT"],
     };
-    const rotate = GAME_COMMANDS.rotatePlacementClockwise;
+    const rotate = GAME_COMMANDS.rotateCameraRight;
     expect(controls.countPresses(rotate, input)).toBe(1);
 
     controls.setBinding(rotate, {
@@ -119,19 +121,19 @@ describe("Controls", () => {
     });
     expect(controls.countPresses(rotate, input)).toBe(1);
     expect(
-      controls.countPresses(rotate, { ...input, keysPressed: ["KeyR"] }),
+      controls.countPresses(rotate, { ...input, keysPressed: ["KeyE"] }),
     ).toBe(0);
   });
 
   it("treats a changed shift requirement as a new binding", () => {
     const controls = new Controls();
-    const rotate = GAME_COMMANDS.rotatePlacementClockwise;
+    const rotate = GAME_COMMANDS.rotateCameraRight;
 
     controls.setBinding(rotate, {
       kind: "keyboard",
-      code: "KeyR",
+      code: "KeyE",
       shift: true,
-      label: literal("R"),
+      label: literal("E"),
     });
 
     expect(controls.revision).toBe(1);

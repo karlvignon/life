@@ -89,7 +89,6 @@ const birth = (
   playerId,
   cardId,
   origin: { x, y },
-  rotation: 0,
 });
 
 /** Le spawn que la partie a posé pour ce joueur. */
@@ -590,7 +589,6 @@ describe("online game", () => {
       playerId: player!,
       cardId: "no-such-card",
       origin: { x: 2, y: 2 },
-      rotation: 0,
     });
     session.send(place(player!, played));
 
@@ -704,7 +702,6 @@ describe("online game", () => {
               reproductionPoints: 10,
               playerId,
               teamId,
-              rotationDegrees: 0,
               behaviors: [],
               origin: "card",
             },

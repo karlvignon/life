@@ -14,8 +14,6 @@ import type { CardEvents } from "@/client/code/Cards/Types/CardUi.type";
 import { ButtonRenderer } from "./Button.renderer";
 import { ClearButtonRenderer } from "./ClearButton.renderer";
 import { PlayNoticeRenderer } from "./PlayNotice.renderer";
-import { RotationControlRenderer } from "./RotationControl.renderer";
-import type { GridRotation } from "@/shared/content/map/grid";
 import {
   DEFAULT_CREATE_BUTTONS_UI_LAYOUT,
   type CreateButtonsUiLayoutConfig,
@@ -64,7 +62,6 @@ export class CardSelectorRenderer extends Container {
   private readonly controlsGroup = new Container();
   private cardViews: CardRenderer[] = [];
   private readonly createCardButton: ButtonRenderer;
-  private readonly rotationControl: RotationControlRenderer;
   private readonly clearButton: ClearButtonRenderer;
   private readonly playNotice = new PlayNoticeRenderer();
   private readonly layoutConfig: CreateButtonsUiLayoutConfig;
@@ -78,7 +75,6 @@ export class CardSelectorRenderer extends Container {
   constructor(
     events: CardEvents,
     mapEvents: EventEmitter<MapIntentMap>,
-    rotationShortcutLabel: Message,
     layoutConfig: CreateButtonsUiLayoutConfig = DEFAULT_CREATE_BUTTONS_UI_LAYOUT,
   ) {
     super();
@@ -89,10 +85,6 @@ export class CardSelectorRenderer extends Container {
       accentColor: CREATE_CARD_ACCENT,
       onPress: () => events.emit("card-creator:open", undefined),
     });
-    this.rotationControl = new RotationControlRenderer(
-      events,
-      rotationShortcutLabel,
-    );
     this.clearButton = new ClearButtonRenderer(mapEvents);
     this.layoutConfig = {
       ...DEFAULT_CREATE_BUTTONS_UI_LAYOUT,
@@ -102,11 +94,7 @@ export class CardSelectorRenderer extends Container {
     this.handLayer.label = "cardHand";
     this.handLayer.sortableChildren = true;
     this.controlsGroup.label = "cardControls";
-    this.controlsGroup.addChild(
-      this.createCardButton,
-      this.rotationControl,
-      this.clearButton,
-    );
+    this.controlsGroup.addChild(this.createCardButton, this.clearButton);
     this.addChild(
       this.handShelf,
       this.handLayer,
@@ -144,14 +132,6 @@ export class CardSelectorRenderer extends Container {
       cardView.setActive(cardView.getCardId() === selectedCardId);
     }
     this.layoutCards();
-  }
-
-  syncRotation(rotation: GridRotation, enabled: boolean): void {
-    this.rotationControl.setState(rotation, enabled);
-  }
-
-  syncRotationShortcut(shortcutLabel: Message): void {
-    this.rotationControl.setShortcutLabel(shortcutLabel);
   }
 
   layoutWithinParent(bounds: ParentLayoutBounds): void {
@@ -201,28 +181,16 @@ export class CardSelectorRenderer extends Container {
 
   private layoutControls(): void {
     const gap = this.layoutConfig.buttonGap ?? CONTROLS_GAP;
-    // Alignées à droite au-dessus de la main : la rotation, puis une ligne
-    // « créer une carte » + « vider ». Deux lignes seulement, pour rester
-    // sous la jauge de stamina.
-    const bottomRowWidth =
+    // Une ligne alignée à droite au-dessus de la main, sous la jauge de
+    // stamina : « créer une carte », puis « vider ».
+    const controlsWidth =
       this.createCardButton.width + gap + this.clearButton.width;
-    const controlsWidth = Math.max(this.rotationControl.width, bottomRowWidth);
-    const bottomRowY = this.rotationControl.height + gap;
-    this.rotationControl.position.set(
-      controlsWidth - this.rotationControl.width,
-      0,
+    this.createCardButton.position.set(0, 0);
+    this.clearButton.position.set(this.createCardButton.width + gap, 0);
+    const controlsHeight = Math.max(
+      this.createCardButton.height,
+      this.clearButton.height,
     );
-    this.createCardButton.position.set(
-      controlsWidth - bottomRowWidth,
-      bottomRowY,
-    );
-    this.clearButton.position.set(
-      controlsWidth - this.clearButton.width,
-      bottomRowY,
-    );
-    const controlsHeight =
-      bottomRowY +
-      Math.max(this.createCardButton.height, this.clearButton.height);
     const handLayout = computeCardHandLayout(
       this.parentBounds,
       this.cardViews.length,

@@ -190,7 +190,6 @@ export function proposeRunnerBirth(
   return {
     index: birth,
     parentIndices: [source.index],
-    rotationDegrees: source.rotationDegrees,
     behaviorState: { behaviorId: runner.instance.behaviorId, state },
   };
 }

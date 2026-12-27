@@ -19,7 +19,7 @@ import { CARDS_SYSTEMS } from "../SystemNames";
 
 /**
  * Traduit un clic sur la carte en commande `play-card` : qui joue, quelle
- * carte, où, dans quel sens. Ne vérifie ni la main ni le coût : c'est le
+ * carte, où. Ne vérifie ni la main ni le coût : c'est le
  * travail du serveur (`engine/commands/playCard.ts`).
  */
 export class CardPlayInputSystem implements System {
@@ -61,7 +61,6 @@ export class CardPlayInputSystem implements System {
         playerId: selectedPlayer(world).playerId,
         cardId,
         origin,
-        rotation: selection.getPlacementRotation(),
       });
     }
   }

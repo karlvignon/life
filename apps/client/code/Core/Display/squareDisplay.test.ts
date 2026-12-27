@@ -48,13 +48,4 @@ describe("affichage carré", () => {
       [0, 48, 64, 48],
     ]);
   });
-
-  it("points up when a cell is not turned, then right, down and left", () => {
-    expect([0, 90, 180, 270].map((r) => display.forwardVector(r))).toEqual([
-      { x: 0, y: -1 },
-      { x: 1, y: 0 },
-      { x: 0, y: 1 },
-      { x: -1, y: 0 },
-    ]);
-  });
 });

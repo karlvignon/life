@@ -316,35 +316,6 @@ describe("what a card may give its cells", () => {
       ),
     ).toThrow(RangeError);
   });
-
-  it("wants a formation made of distinct neighbors", () => {
-    const formation = (
-      requiredNeighbors: ReadonlyArray<{ x: number; y: number }>,
-    ): CellBehaviorDefinition => ({
-      kind: "lifecycle.formation-heal",
-      id: "test-formation",
-      inheritableScore: 0,
-      every: 1,
-      amount: 1,
-      target: SELF,
-      requiredNeighbors,
-    });
-
-    expect(() =>
-      validateCellBehaviorDefinition(formation([{ x: 1, y: 0 }])),
-    ).not.toThrow();
-    expect(() => validateCellBehaviorDefinition(formation([]))).toThrow(
-      RangeError,
-    );
-    expect(() =>
-      validateCellBehaviorDefinition(
-        formation([
-          { x: 1, y: 0 },
-          { x: 1, y: 0 },
-        ]),
-      ),
-    ).toThrow(RangeError);
-  });
 });
 
 describe("modifiers behavior at the catalog boundary", () => {

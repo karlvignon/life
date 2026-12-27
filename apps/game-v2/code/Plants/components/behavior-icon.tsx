@@ -1,7 +1,6 @@
 import {
   Bomb,
   Copy,
-  Footprints,
   HeartPlus,
   Shield,
   Skull,
@@ -33,7 +32,6 @@ export const BEHAVIOR_ICONS = {
   shield: Shield,
   mute: VolumeX,
   spore: Sparkle,
-  trail: Footprints,
 } as const satisfies Record<BehaviorIconId, LucideIcon>;
 
 /** Trait des icônes : plus épais que celui de l'interface, elles sont petites. */

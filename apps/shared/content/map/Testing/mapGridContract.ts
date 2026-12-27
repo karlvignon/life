@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  nextRotation,
   oppositeOffset,
-  rotatePattern,
+  rangeOffsets,
   scaleOffset,
   type CellIndex,
   type CellOffset,
@@ -210,16 +209,10 @@ export function describeMapGridContract(
       }
     });
 
-    it("has evenly spaced orientations that come back to the start", () => {
+    it("has evenly spaced turns, from none to a full one", () => {
       const { rotations } = grid;
       const step = 360 / rotations.length;
       expect(rotations).toEqual(rotations.map((_, rank) => rank * step));
-      let rotation = rotations[0]!;
-      for (const expected of rotations) {
-        expect(rotation).toBe(expected);
-        rotation = nextRotation(grid, rotation);
-      }
-      expect(rotation).toBe(rotations[0]);
     });
 
     it("rotates an offset without changing its length", () => {
@@ -254,51 +247,36 @@ export function describeMapGridContract(
       }
     });
 
-    it("does not rotate by an angle that is not one of its orientations", () => {
+    it("does not rotate by an angle that is not one of its turns", () => {
       const between = grid.rotations[1]! / 2;
       for (const offset of OFFSETS) {
         expect(grid.rotateOffset(offset, between)).toEqual(offset);
       }
     });
 
-    it("rotates a pattern inside its rotated bounds, as it rotates an offset", () => {
-      const bounds: GridBounds = { width: 4, height: 2 };
-      const pattern: CellOffset[] = [];
-      for (let y = 0; y < bounds.height; y++) {
-        for (let x = 0; x < bounds.width; x++) pattern.push({ x, y });
-      }
-      const still = rotatePattern(grid, bounds, 0);
-      expect(still.bounds).toEqual(bounds);
-      expect(pattern.map((cell) => still.rotate(cell))).toEqual(pattern);
-
-      for (const rotation of grid.rotations) {
-        const turned = rotatePattern(grid, bounds, rotation);
-        const placed = pattern.map((cell) => turned.rotate(cell));
-        for (const cell of placed) {
-          expect(cell.x).toBeGreaterThanOrEqual(0);
-          expect(cell.y).toBeGreaterThanOrEqual(0);
-          expect(cell.x).toBeLessThan(turned.bounds.width);
-          expect(cell.y).toBeLessThan(turned.bounds.height);
-        }
-        // Chaque case du motif garde une case à elle.
-        expect(new Set(placed.map(({ x, y }) => `${x},${y}`)).size).toBe(
-          pattern.length,
-        );
-        const [first, last] = [pattern[0]!, pattern[pattern.length - 1]!];
-        const [turnedFirst, turnedLast] = [
-          placed[0]!,
-          placed[placed.length - 1]!,
-        ];
-        expect({
-          x: turnedLast.x - turnedFirst.x,
-          y: turnedLast.y - turnedFirst.y,
-        }).toEqual(
-          grid.rotateOffset(
-            { x: last.x - first.x, y: last.y - first.y },
-            rotation,
+    it("lists every offset within a range, without the origin", () => {
+      const keys = (positions: ReadonlyArray<CellOffset>) =>
+        positions.map(({ x, y }) => `${x},${y}`).sort();
+      expect(rangeOffsets(grid, 0)).toEqual([]);
+      expect(keys(rangeOffsets(grid, 1))).toEqual(keys(grid.neighborOffsets));
+      for (const range of [1, 2, 3]) {
+        // Une carte assez grande pour que rien ne soit coupé par son bord.
+        const wide = create({ width: 20, height: 20 });
+        const center = { x: 10, y: 10 };
+        const reached: CellOffset[] = [];
+        wide.forEachIndexWithinRange(center.x, center.y, range, (index) => {
+          const { x, y } = wide.positionOf(index);
+          if (x !== center.x || y !== center.y) reached.push({ x, y });
+        });
+        expect(
+          keys(
+            rangeOffsets(wide, range).map((offset) =>
+              wide.translate(center, offset),
+            ),
           ),
-        );
+        ).toEqual(keys(reached));
       }
+      expect(() => rangeOffsets(grid, -1)).toThrow(RangeError);
     });
   });
 

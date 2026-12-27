@@ -3,7 +3,7 @@ import { DEFAULT_CARD_SEED_RANGE_VALUE } from "./Card.catalog";
 import { countCardPowers } from "./CardCost";
 import { HEAL_POWER, POISON_POWER } from "./CardPower";
 import { createCustomCard, type CustomCardCellDraft } from "./CustomCard";
-import { TURNING_MUSHROOM_SEQUENCE } from "./EssenceBehaviors";
+import { SPROUT_2_RUNNER, TURNING_MUSHROOM_SEQUENCE } from "./EssenceBehaviors";
 import { seedRangeBehavior } from "./SeedRange";
 
 // Une règle, pas un prix : le barème des tests laisse passer cette carte.
@@ -63,7 +63,7 @@ describe("createCustomCard", () => {
         cell(1, 0, { familyId: "flora" }),
         cell(0, 1),
         cell(1, 1, {
-          essenceId: "mushroom-sprout",
+          essenceId: "mushroom-sprout-2",
           powerIds: [HEAL_POWER.id],
         }),
       ],
@@ -77,8 +77,8 @@ describe("createCustomCard", () => {
       {
         x: 1,
         y: 1,
-        essenceId: "mushroom-sprout",
-        behaviors: [HEAL_POWER.behavior],
+        essenceId: "mushroom-sprout-2",
+        behaviors: [SPROUT_2_RUNNER, HEAL_POWER.behavior],
       },
     ]);
     // Les pouvoirs restent sur leurs cases : la carte ne porte que sa portée.

@@ -1,4 +1,4 @@
-import { birthCardRulesText } from "./BirthCard";
+import { birthCardRulesText, withBirthRules } from "./BirthCard";
 import type { CardDefinition } from "./Card.type";
 import { countCardPowers } from "./CardCost";
 import { getCardPower } from "./CardPower";
@@ -7,6 +7,7 @@ import { declaredSeedRange } from "./SeedRange";
 import { BLIND_SEEDING_BEHAVIOR_ID } from "../behaviors";
 import { defaultBirthShapeOf, type BirthShapeId } from "../birthShapes";
 import { toBehaviorInstance } from "../behaviorInstances";
+import { FAMILY_BIRTH_BEHAVIOR_ID } from "../catalogs/builtinBehaviors";
 import type { EssenceCatalog } from "../catalogs/EssenceCatalog";
 import { Card, type CardGraft } from "./Card";
 import type { EssenceFamily, EssenceFamilyId } from "./CardCatalog.type";
@@ -57,6 +58,10 @@ export class CardFactory {
       : null;
     const pattern = cardPatternOf(definition, this.gridKind);
     const graft = this.graftOf(definition);
+    const gridPattern = birthShape
+      ? createBirthShapePattern(birthShape, family.essence, this.gridKind)
+      : this.createGridPattern(definition, family);
+    const essence = gridPattern.getCells()[0]?.essence ?? family.essence;
 
     return new Card({
       id: definition.id,
@@ -64,13 +69,15 @@ export class CardFactory {
       label: definition.label,
       rulesText: birthShape
         ? birthCardRulesText(birthShape, family.label, this.gridKind)
-        : (rulesTextOf(definition.rulesText, this.gridKind) ??
-          createDefaultRulesText(definition)),
+        : withBirthRules(
+            rulesTextOf(definition.rulesText, this.gridKind) ??
+              createDefaultRulesText(definition),
+            this.birthShapeOf(definition.familyId),
+            this.gridKind,
+          ),
       flavorText: definition.flavorText,
       patternAnnotations: birthShape ? undefined : pattern?.annotations,
-      pattern: birthShape
-        ? createBirthShapePattern(birthShape, family.essence, this.gridKind)
-        : this.createGridPattern(definition, family),
+      pattern: gridPattern,
       gridKind: this.gridKind,
       familyEssence: family.essence,
       freeEssenceIds: this.familyEssenceIds,
@@ -81,6 +88,11 @@ export class CardFactory {
       loot: definition.loot,
       inStartingHand: definition.inStartingHand,
       graft,
+      birthShape:
+        !graft &&
+        essence.evolutionBehaviorIds.includes(FAMILY_BIRTH_BEHAVIOR_ID)
+          ? this.birthShapeOf(definition.familyId)
+          : undefined,
     });
   }
 

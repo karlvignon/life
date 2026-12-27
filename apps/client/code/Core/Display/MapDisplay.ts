@@ -87,20 +87,6 @@ export interface MapDisplay {
 
   /** Lignes brisées du quadrillage : les bords de toutes les cases. */
   gridLines(bounds: GridBounds): DisplayPath[];
-
-  /**
-   * Direction à l'écran, de longueur 1, de la case « devant » une cellule
-   * tournée de `rotation` degrés (`GridShape.forward`).
-   */
-  forwardVector(rotation: number): DisplayPoint;
-}
-
-/** Vecteur de longueur 1 dans la direction de `vector` ; nul s'il est nul. */
-export function normalize(vector: DisplayPoint): DisplayPoint {
-  const length = Math.hypot(vector.x, vector.y);
-  return length === 0
-    ? { x: 0, y: 0 }
-    : { x: vector.x / length, y: vector.y / length };
 }
 
 /** Plus petit rectangle qui contient tous les sommets de ces tracés. */

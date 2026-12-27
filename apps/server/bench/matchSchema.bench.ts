@@ -39,7 +39,6 @@ interface CellState {
   maximumLife: number;
   reproductionPoints: number;
   owner: number;
-  rotation: number;
   bornAtCycle: number;
   behaviors: BehaviorState[];
 }
@@ -76,7 +75,6 @@ function createCell(
     maximumLife: 100,
     reproductionPoints: 10,
     owner: Math.floor(random() * CLIENTS),
-    rotation: 0,
     bornAtCycle: cycle,
     behaviors: BEHAVIORS.slice(0, 2 + Math.floor(random() * 2)).map(
       (behaviorId) => ({ behaviorId, inheritanceRemaining: -1 }),
@@ -210,7 +208,6 @@ const DetailedCell = schema(
     maximumLife: t.float32(),
     reproductionPoints: t.float32(),
     owner: t.uint8(),
-    rotation: t.uint16(),
     bornAtCycle: t.uint32(),
     behaviors: t.array(BehaviorSchema),
   },
@@ -226,7 +223,6 @@ const CompactCell = schema(
     sequence: t.uint32(),
     essenceId: t.string(),
     owner: t.uint8(),
-    rotation: t.uint16(),
     bornAtCycle: t.uint32(),
     /** `id:budget:curseur` séparés par des virgules. */
     behaviors: t.string(),
@@ -243,7 +239,6 @@ function detailedCarrier(): Carrier {
         view.lifeId = `life:${cell.sequence}`;
         view.essenceId = cell.essenceId;
         view.owner = cell.owner;
-        view.rotation = cell.rotation;
         view.bornAtCycle = cell.bornAtCycle;
         for (const behavior of cell.behaviors) {
           const item = new BehaviorSchema();
@@ -270,7 +265,6 @@ function compactCarrier(): Carrier {
         view.sequence = cell.sequence;
         view.essenceId = cell.essenceId;
         view.owner = cell.owner;
-        view.rotation = cell.rotation;
         view.bornAtCycle = cell.bornAtCycle;
         view.behaviors = cell.behaviors
           .map(
@@ -301,7 +295,6 @@ function frameCarrier(width: number): Carrier {
     reproductionPoints: cell.reproductionPoints,
     playerId: `player-${cell.owner + 1}`,
     teamId: `team-${(cell.owner % 2) + 1}`,
-    rotationDegrees: cell.rotation,
     behaviors: cell.behaviors,
     bornAtCycle: cell.bornAtCycle,
   });

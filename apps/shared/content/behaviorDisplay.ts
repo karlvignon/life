@@ -17,7 +17,6 @@ export const BEHAVIOR_ICON_IDS = [
   "shield",
   "mute",
   "spore",
-  "trail",
 ] as const;
 
 export type BehaviorIconId = (typeof BEHAVIOR_ICON_IDS)[number];

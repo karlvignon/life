@@ -40,7 +40,7 @@ réplication de Map : `restoreCells` pour une trame complète,
 | État                                                                      | Rôle                                                                                      | Écrivain                                                                                                      |
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `LivingCellTag`, `GridPositionComponentType`, `LifeIdentityComponentType` | une cellule existe, ici, sous cette identité                                              | port de réplication, à l'apparition de la cellule                                                             |
-| `OwnershipComponentType`, `RotationComponentType`                         | à qui elle est, dans quel sens                                                            | port de réplication ; remplacés en bloc quand la cellule change                                               |
+| `OwnershipComponentType`                                                  | à qui elle est                                                                            | port de réplication ; remplacé en bloc quand la cellule change                                                |
 | `CellGridResource`                                                        | dimensions de la carte et grille de la partie (`geometry` : cases carrées ou hexagonales) | fixé au lancement (`installMapState`)                                                                         |
 | `CellSpatialResource`                                                     | case → entité                                                                             | port de réplication                                                                                           |
 | `CellRevisionResource`, `CellChangeLogResource`                           | signalement de ce qui a changé, pour le rendu                                             | port de réplication ; `map.render-extraction` y signale croissance et attributs changés, puis vide le journal |
@@ -70,8 +70,8 @@ réplication de Map : `restoreCells` pour une trame complète,
 | `MapDebugOverlaysResource`                   | overlays de diagnostic activés                                         | `map.debug-overlay-extraction`                                 |
 | `MapViewResource`, `MapOverlayLayerResource` | renderers Pixi et calque d'overlay (`view.ts`)                         | `registerMapView` ; systèmes de rendu de Map                   |
 
-Une cellule est composée à son apparition : Map pose position, propriétaire,
-orientation et identité ; Plants décrit l'essence, les comportements et
+Une cellule est composée à son apparition : Map pose position, propriétaire
+et identité ; Plants décrit l'essence, les comportements et
 l'âge (`plantCellReplicaComponents`) ; les bases de vie et de reproduction
 sont celles d'Attributes (`restoreCellAttributeBases`).
 

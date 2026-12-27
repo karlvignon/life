@@ -3,9 +3,7 @@ import { birthShapeForm } from "@/shared/content/birthShapes";
 import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
 import { isCardPlayableOn } from "@/shared/content/cards/CardPatterns";
 import { POISON_DAMAGE, POISON_POWER } from "@/shared/content/cards/CardPower";
-import { PlayCardDto } from "@/shared/contracts/messages/playCard.message";
 import type { CellOffset } from "@/shared/content/map/grid";
-import { GRID_KINDS, gridShapeOf } from "@/shared/content/map/mapGrid";
 import { BLUE_TEAM_ID } from "@/shared/content/roster";
 import { cellAt, gridOf } from "./board/board";
 import { matchContent } from "./content";
@@ -14,7 +12,6 @@ import {
   BLUE_PLAYER,
   createTestEngine,
   lifeAt,
-  rejectionOf,
   spawnCells,
   stepOnce,
   stepWithoutCycle,
@@ -51,7 +48,6 @@ function play(overrides: Partial<PlayCard> = {}): PlayCard {
     cardId: MUSHROOM,
     x: CENTER.x,
     y: CENTER.y,
-    rotation: 0,
     ...overrides,
   };
 }
@@ -73,21 +69,7 @@ describe("a match on a map of hexagonal cells", () => {
     expect(matchContent(createTestEngine().state).gridKind).toBe("square");
   });
 
-  it("carries every orientation of every grid in the play message", () => {
-    for (const gridKind of GRID_KINDS) {
-      for (const rotation of gridShapeOf(gridKind).rotations) {
-        expect(
-          PlayCardDto.safeParse({ ...play(), rotation }).success,
-          `${gridKind} ${rotation}`,
-        ).toBe(true);
-      }
-    }
-    expect(PlayCardDto.safeParse({ ...play(), rotation: 45 }).success).toBe(
-      false,
-    );
-  });
-
-  it("plays a card turned by a sixth of a turn, and refuses a quarter turn", () => {
+  it("plays a card on a hexagonal cell next to its spawn", () => {
     const engine = hexEngine();
     // La Spawn pose sa Fixture au milieu de son motif : la portée s'ouvre.
     expect(
@@ -96,35 +78,15 @@ describe("a match on a map of hexagonal cells", () => {
       ]).rejections,
     ).toEqual([]);
     const fixture = [...engine.state.board.cells.values()][0]!;
-    const [target] = around(engine, [{ x: 1, y: 0 }]).map((cell) => ({
-      x: cell.x - CENTER.x + fixture.x,
-      y: cell.y - CENTER.y + fixture.y,
-    }));
+    const { x, y } = gridOf(engine.state.board).translate(fixture, {
+      x: 1,
+      y: 0,
+    });
 
-    expect(rejectionOf(engine, play({ ...target, rotation: 90 }))).toBe(
-      "ROTATION_INVALID",
-    );
-    expect(
-      stepWithoutCycle(engine, [play({ ...target, rotation: 60 })]).rejections,
-    ).toEqual([]);
-    expect(cellAt(engine.state.board, target!.x, target!.y)).toMatchObject({
+    expect(stepWithoutCycle(engine, [play({ x, y })]).rejections).toEqual([]);
+    expect(cellAt(engine.state.board, x, y)).toMatchObject({
       essenceId: "mushroom",
-      rotationDegrees: 60,
     });
-  });
-
-  it("refuses a sixth of a turn on a map of square cells", () => {
-    const engine = createTestEngine({
-      size: 9,
-      initialHand: [SPAWN, MUSHROOM],
-    });
-    stepWithoutCycle(engine, [
-      play({ commandId: "spawn", cardId: SPAWN, x: 3, y: 3 }),
-    ]);
-
-    expect(rejectionOf(engine, play({ x: 5, y: 4, rotation: 60 }))).toBe(
-      "ROTATION_INVALID",
-    );
   });
 
   it("gives birth inside the triangle of the hexagonal birth shape", () => {
@@ -159,23 +121,35 @@ describe("a match on a map of hexagonal cells", () => {
     expect(cellAt(partial.state.board, CENTER.x, CENTER.y)).toBeUndefined();
   });
 
-  it("does not give birth on the square shape of the same name", () => {
-    const engine = hexEngine();
-    const shape = matchContent(engine.state).balance.getBirthShape("mushroom")!;
-    // Les parents là où une carte carrée les attend, lus en colonnes et lignes.
-    spawnCells(
-      engine,
-      birthShapeForm(shape, "square").offsets.map(({ x, y }) => ({
-        x: CENTER.x + x,
-        y: CENTER.y + y,
-        essenceId: "mushroom",
-      })),
-    );
+  it.each(["mushroom", "tree"])(
+    "gives birth to a %s in both triangles",
+    (essenceId) => {
+      const { neighborOffsets } = gridOf(hexEngine().state.board);
+      const { offsets } = birthShapeForm("cross", "hex");
+      const isIn = (list: ReadonlyArray<CellOffset>, { x, y }: CellOffset) =>
+        list.some((offset) => offset.x === x && offset.y === y);
+      const others = neighborOffsets.filter((offset) => !isIn(offsets, offset));
+      for (const parents of [offsets, others]) {
+        const engine = hexEngine({
+          gameData: { birthShapes: { [essenceId]: "cross" } },
+        });
+        spawnCells(
+          engine,
+          around(engine, parents).map((cell) => ({
+            ...cell,
+            essenceId,
+          })),
+        );
 
-    stepOnce(engine);
+        stepOnce(engine);
 
-    expect(cellAt(engine.state.board, CENTER.x, CENTER.y)).toBeUndefined();
-  });
+        expect(cellAt(engine.state.board, CENTER.x, CENTER.y)).toMatchObject({
+          essenceId,
+          origin: "evolution",
+        });
+      }
+    },
+  );
 
   it("poisons the six neighbours, not the cells a square would add", () => {
     const engine = hexEngine();

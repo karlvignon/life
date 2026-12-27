@@ -1,7 +1,5 @@
 import { createUiLayer } from "../Core/view";
 import type { GameRuntime } from "@/client/code/Core/Runtime/GameRuntime";
-import { ControlsResource } from "@/client/code/Core/Runtime/ClientResources";
-import { GAME_COMMANDS } from "@/client/code/Core/Types/Controls.type";
 import { MapUiEvents } from "@/client/code/Map/main";
 import { MapOverlayLayerResource } from "../Map/view";
 import { CardCreatorRenderer } from "./Rendering/CardCreator.renderer";
@@ -21,13 +19,7 @@ export function registerCardsView(runtime: GameRuntime): void {
   const overlay = world.resources.get(MapOverlayLayerResource);
 
   const layer = createUiLayer(runtime, "cardsLayer");
-  const cardSelector = new CardSelectorRenderer(
-    events,
-    MapUiEvents.of(world),
-    world.resources
-      .get(ControlsResource)
-      .getBinding(GAME_COMMANDS.rotatePlacementClockwise).label,
-  );
+  const cardSelector = new CardSelectorRenderer(events, MapUiEvents.of(world));
   layer.addChild(cardSelector);
 
   const preview = new PlacementPreviewRenderer();
@@ -42,7 +34,6 @@ export function registerCardsView(runtime: GameRuntime): void {
       renderedHand: null,
       renderedHandRevision: -1,
       renderedSelectionRevision: -1,
-      renderedControlsRevision: -1,
       renderedScreenRevision: -1,
       playNotice: createPlayNoticeTimer(),
     })

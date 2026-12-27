@@ -77,13 +77,13 @@ describe("CardCreator", () => {
     creator.selectFamily("mushroom");
     creator.toggleCell(0, 0);
 
-    creator.selectEssence("mushroom-sprout");
+    creator.selectEssence("mushroom-sprout-2");
     creator.toggleCell(1, 0);
     creator.toggleCell(2, 0);
     expect(creator.cells).toEqual([
       { x: 0, y: 0, familyId: "mushroom" },
-      { x: 1, y: 0, familyId: "mushroom", essenceId: "mushroom-sprout" },
-      { x: 2, y: 0, familyId: "mushroom", essenceId: "mushroom-sprout" },
+      { x: 1, y: 0, familyId: "mushroom", essenceId: "mushroom-sprout-2" },
+      { x: 2, y: 0, familyId: "mushroom", essenceId: "mushroom-sprout-2" },
     ]);
     expect(creator.cost).toBe(
       3 * cellCost("mushroom") + CARD_COST.assignedEssence,
@@ -105,7 +105,7 @@ describe("CardCreator", () => {
   it("gives each cell the family selected when it was placed", () => {
     const creator = openCreator();
     creator.selectFamily("mushroom");
-    creator.selectEssence("mushroom-sprout");
+    creator.selectEssence("mushroom-sprout-2");
     creator.toggleCell(0, 0);
 
     // L'essence et les pouvoirs sélectionnés sont propres à une famille.
@@ -118,7 +118,7 @@ describe("CardCreator", () => {
 
     // Les cellules déjà posées ne changent pas avec la sélection.
     expect(creator.cells).toEqual([
-      { x: 0, y: 0, familyId: "mushroom", essenceId: "mushroom-sprout" },
+      { x: 0, y: 0, familyId: "mushroom", essenceId: "mushroom-sprout-2" },
       { x: 1, y: 0, familyId: "flora" },
       { x: 2, y: 0, familyId: "tree" },
     ]);
@@ -190,7 +190,7 @@ describe("CardCreator", () => {
     expect(creator.brushCost).toBe(cost);
 
     creator.selectFamily("mushroom");
-    creator.selectEssence("mushroom-sprout");
+    creator.selectEssence("mushroom-sprout-2");
     expect(creator.brushCost).toBe(
       cellCost("mushroom") + CARD_COST.assignedEssence,
     );
@@ -342,7 +342,7 @@ describe("presentCardCreator", () => {
   it("offers the family essence for free and its assignable essences at their cost", () => {
     const creator = openCreator();
     creator.selectFamily("mushroom");
-    creator.selectEssence("mushroom-sprout");
+    creator.selectEssence("mushroom-sprout-2");
     creator.toggleCell(2, 1);
     const mushroom = catalog.getFamily("mushroom")!;
 
@@ -360,13 +360,13 @@ describe("presentCardCreator", () => {
         id,
         label: contentMessage(`essences.${id}.name`, name),
         color,
-        active: id === "mushroom-sprout",
+        active: id === "mushroom-sprout-2",
         cost: CARD_COST.assignedEssence,
       })),
     ]);
     expect(view.essences.map(({ label }) => label)).toEqual(
       expect.arrayContaining([
-        contentMessage("essences.mushroom-sprout.name", "Mushroom sprout"),
+        contentMessage("essences.mushroom-sprout-2.name", "Mushroom sprout 2"),
         contentMessage("essences.turning-mushroom.name", "Turning mushroom"),
       ]),
     );

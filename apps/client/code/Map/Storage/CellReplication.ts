@@ -9,7 +9,6 @@ import {
   LifeIdentityComponentType,
   LivingCellTag,
   OwnershipComponentType,
-  RotationComponentType,
 } from "../../Core/Contracts/Cell.contract";
 import type { CommandBuffer } from "../../Core/ECS/CommandBuffer";
 import type { EntityId } from "../../Core/ECS/EntityId";
@@ -89,11 +88,6 @@ function queueCellUpdate(
       entity,
       OwnershipComponentType,
       Object.freeze({ playerId: record.playerId, teamId: record.teamId }),
-    )
-    .addComponent(
-      entity,
-      RotationComponentType,
-      Object.freeze({ degrees: record.rotationDegrees }),
     )
     .addComponent(entity, behaviors.type, behaviors.value)
     .defer(() => {

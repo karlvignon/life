@@ -1,6 +1,6 @@
 import { BehaviorInheritanceScore } from "./behaviors";
 import type { CellOrigin } from "./cellOrigins";
-import { lineOffsets, starOffsets, type CellOffset } from "./map/grid";
+import { starOffsets, type CellOffset } from "./map/grid";
 import { byGridKind } from "./map/mapGrid";
 
 /**
@@ -11,7 +11,7 @@ import { byGridKind } from "./map/mapGrid";
  *
  * Toutes les valeurs du mécanisme sont ici : en changer une ne demande de
  * toucher à rien d'autre. Les cases se disent avec la forme de la grille
- * (« devant », « à côté ») : chaque liste se lit pour un type de grille.
+ * (« à côté ») : chaque liste se lit pour un type de grille.
  */
 
 /** Longueur de chaque bras de l'étoile où tombent les spores. */
@@ -25,18 +25,6 @@ export const SPORE_DROP_RANGE = 3;
 export const sporeDropOffsetsOf = byGridKind(
   (shape): ReadonlyArray<Readonly<CellOffset>> =>
     starOffsets(shape, SPORE_DROP_RANGE),
-);
-
-/** Longueur de la traînée de spores d'une SporeTrail. */
-export const SPORE_TRAIL_RANGE = 10;
-
-/**
- * Cases où une SporeTrail dépose ses spores : en ligne devant elle, dans le
- * sens où la carte a été tournée.
- */
-export const sporeTrailOffsetsOf = byGridKind(
-  (shape): ReadonlyArray<Readonly<CellOffset>> =>
-    lineOffsets(shape, SPORE_TRAIL_RANGE),
 );
 
 /**

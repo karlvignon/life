@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { squareGrid } from "@/shared/content/map/squareGrid";
-import { packIndex } from "@/shared/content/map/grid";
+import { hexGrid } from "@/shared/content/map/hexGrid";
+import { packIndex, type CellOffset } from "@/shared/content/map/grid";
 import { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
 import { EssenceCatalog } from "@/shared/content/catalogs/EssenceCatalog";
-import { BUILTIN_BEHAVIOR_DEFINITIONS } from "@/shared/content/catalogs/builtinBehaviors";
+import {
+  BUILTIN_BEHAVIOR_DEFINITIONS,
+  builtinBehaviorsOf,
+} from "@/shared/content/catalogs/builtinBehaviors";
 import { BUILTIN_ESSENCE_DEFINITIONS } from "@/shared/content/catalogs/builtinEssences";
 import {
   BIRTH_SHAPES,
   birthShapeBehaviorId,
+  birthShapeForm,
   DEFAULT_FAMILY_BIRTH_SHAPE,
   type BirthFamilyId,
   type BirthShapeId,
@@ -248,9 +253,8 @@ describe("immutable Plants definitions parity", () => {
         waypoints: NO_WAYPOINTS,
       }).births;
     }
-    const source = (cursor: number, rotationDegrees = 0) => ({
+    const source = (cursor: number) => ({
       ...cell(3, 3, "turning-mushroom"),
-      rotationDegrees,
       behaviors: [sequenceAt(cursor)],
     });
 
@@ -261,20 +265,10 @@ describe("immutable Plants definitions parity", () => {
           {
             index: packIndex(3 + offset.x, 3 + offset.y, grid.width),
             parentIndices: [packIndex(3, 3, grid.width)],
-            rotationDegrees: 0,
           },
         ]);
       },
     );
-
-    it("turns the sequence with the cell", () => {
-      const [birth] = birthsFrom(source(0, 180));
-      const first = SEQUENCE.offsets[0];
-      expect(birth).toMatchObject({
-        index: packIndex(3 - first.x, 3 - first.y, grid.width),
-        rotationDegrees: 180,
-      });
-    });
 
     it("births nothing on an occupied cell", () => {
       const first = SEQUENCE.offsets[0];
@@ -403,6 +397,90 @@ describe("birth shapes", () => {
   );
 });
 
+describe("a birth shape read in every direction of the grid", () => {
+  const hex = hexGrid({ width: 7, height: 7 });
+  const hexBehaviors = new BehaviorCatalog(builtinBehaviorsOf("hex"));
+  const hexEssences = new EssenceCatalog(
+    BUILTIN_ESSENCE_DEFINITIONS,
+    hexBehaviors,
+  );
+  const CENTER = { x: 3, y: 3 };
+  const triangle = birthShapeForm("cross", "hex").offsets;
+  const turned = triangle.map((offset) => hex.rotateOffset(offset, 60));
+
+  const hexCells = (essenceId: string, offsets: ReadonlyArray<CellOffset>) =>
+    offsets.map((offset) => {
+      const { x, y } = hex.translate(CENTER, offset);
+      return cell(x, y, essenceId);
+    });
+  const generationsOf = (cells: ReadonlyArray<EvolutionCellSnapshot>) =>
+    computeEvolutionGenerations(
+      { grid: hex, cycle: 1, cells, waypoints: NO_WAYPOINTS },
+      hexEssences,
+      hexBehaviors,
+      { birthShapeOf: () => "cross" },
+    );
+  const centerBirths = (cells: ReadonlyArray<EvolutionCellSnapshot>) =>
+    generationsOf(cells)
+      .flatMap(({ births }) => births)
+      .filter(({ index }) => index === hex.indexOf(CENTER.x, CENTER.y));
+
+  it.each(["mushroom", "tree"])(
+    "lets a %s be born in either triangle of a hexagonal cell",
+    (essenceId) => {
+      expect(turned).not.toEqual(triangle);
+      for (const offsets of [triangle, turned]) {
+        expect(centerBirths(hexCells(essenceId, offsets))).toHaveLength(1);
+        expect(centerBirths(hexCells(essenceId, offsets.slice(1)))).toEqual([]);
+      }
+      // Trois voisines qui se suivent ne sont un triangle dans aucun sens.
+      expect(
+        centerBirths(hexCells(essenceId, hex.neighborOffsets.slice(0, 3))),
+      ).toEqual([]);
+    },
+  );
+
+  it("falls back on the other triangle when the first cannot pay", () => {
+    const ring = [
+      ...hexCells("mushroom", triangle),
+      ...hexCells("mushroom", turned),
+    ];
+    expect(centerBirths(ring)).toHaveLength(2);
+    const cells = ring.map((parent, rank) =>
+      rank < triangle.length ? { ...parent, reproductionPoints: 0 } : parent,
+    );
+
+    const { acceptedBirths } = resolveBirthCompetition(
+      generationsOf(cells),
+      cells,
+      1,
+      hexEssences,
+    );
+
+    const birth = acceptedBirths.get(hex.indexOf(CENTER.x, CENTER.y));
+    expect(birth?.parentContributions.map(({ index }) => index).sort()).toEqual(
+      cells
+        .slice(triangle.length)
+        .map(({ index }) => index)
+        .sort(),
+    );
+  });
+
+  it("proposes a square shape once: turned, it is the same", () => {
+    const cells = birthParentsAround(3, 3, "tree").map(([x, y]) =>
+      cell(x!, y!, "tree"),
+    );
+    const births = computeEvolutionGenerations(
+      { grid, cycle: 1, cells, waypoints: NO_WAYPOINTS },
+      essences,
+      behaviors,
+    )[0]!.births;
+    expect(births.map(({ index }) => index)).toEqual([
+      packIndex(3, 3, grid.width),
+    ]);
+  });
+});
+
 /** Parents de la forme de lancement de la famille autour de la case (x, y). */
 function birthParentsAround(
   x: number,
@@ -427,7 +505,6 @@ function cell(
     reproductionPoints: 10,
     playerId,
     teamId,
-    rotationDegrees: 0,
     behaviors: [],
     bornAtCycle: 0,
   };
@@ -443,6 +520,6 @@ function generation(
     teamId,
     inputIndices: new Set(parents),
     outputIndices: new Set([...parents, target]),
-    births: [{ index: target, parentIndices: parents, rotationDegrees: 0 }],
+    births: [{ index: target, parentIndices: parents }],
   };
 }

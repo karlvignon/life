@@ -23,7 +23,7 @@ type PlayCardCommand = Extract<Command, { type: "playCard" }>;
  * le coût et l'équipe se lisent dans l'état, le motif dans le catalogue de la
  * partie.
  *
- * Ordre des refus : la possession, l'orientation, la règle de pose, puis le
+ * Ordre des refus : la possession, la règle de pose, puis le
  * paiement. Un refus dit d'abord pourquoi le motif ne tient pas.
  *
  * Une carte behavior donne son pouvoir à une cellule vivante (`graftPower`).
@@ -47,18 +47,9 @@ export function playCard(
   if (!card) return { ok: false, code: "CARD_UNKNOWN" };
 
   const { board } = state;
-  const grid = gridOf(board);
-  if (!grid.rotations.includes(cmd.rotation)) {
-    return { ok: false, code: "ROTATION_INVALID" };
-  }
   if (card.graft) return graftPower(state, player, card, card.graft, cmd);
 
-  const projection = projectCard(
-    grid,
-    card,
-    { x: cmd.x, y: cmd.y },
-    cmd.rotation,
-  );
+  const projection = projectCard(gridOf(board), card, { x: cmd.x, y: cmd.y });
 
   const issue = placementIssue(board, projection.cells);
   if (issue) return { ok: false, code: issue };
@@ -73,7 +64,6 @@ export function playCard(
       reproductionPoints: essence.initialState.reproductionPoints,
       playerId: player.id,
       teamId: player.teamId,
-      rotationDegrees: projection.rotation,
       behaviors: mergeBehaviors(projection.behaviors, behaviors),
       origin: "card",
     }),

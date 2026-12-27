@@ -3,7 +3,11 @@ import {
   collectionCardOf,
   type CollectionCard,
 } from "@/shared/content/deck";
-import { savePlan, type CollectionService } from "../collection.service";
+import {
+  keptCard,
+  savePlan,
+  type CollectionService,
+} from "../collection.service";
 
 /**
  * Les cartes créées en mémoire, pour les tests qui n'ont pas de base. Mêmes
@@ -17,7 +21,7 @@ export function memoryCollection(): CollectionService {
     kept.filter((entry) => entry.accountId === accountId.toLowerCase());
   return {
     async list(accountId) {
-      return of(accountId).map(({ card }) => card);
+      return of(accountId).map(({ card }) => keptCard(card));
     },
     async add(accountId, card) {
       if (of(accountId).length >= COLLECTION_SIZE) return "full";
@@ -31,7 +35,7 @@ export function memoryCollection(): CollectionService {
     },
     async save(accountId, card, gridKind, replacedId) {
       const { target, duplicateIds } = savePlan(
-        of(accountId).map((entry) => entry.card),
+        of(accountId).map((entry) => keptCard(entry.card)),
         card,
         gridKind,
         replacedId,

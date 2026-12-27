@@ -98,7 +98,6 @@ export function readEngine(state: MatchState): ReadMatch {
         reproductionPoints: cell.reproductionPoints,
         playerId: cell.playerId,
         teamId: cell.teamId,
-        rotationDegrees: cell.rotationDegrees,
         behaviors: cell.behaviors.map((behavior) => ({ ...behavior })),
         bornAtCycle: cell.bornAtCycle,
       }))
@@ -183,7 +182,6 @@ export function readSchema(schema: MatchSchema, width: number): ReadMatch {
           reproductionPoints: cell.reproductionPoints,
           playerId: owner.id,
           teamId: owner.player.teamId,
-          rotationDegrees: cell.rotationDegrees,
           behaviors: decodeBehaviorInstances(cell.behaviors),
           bornAtCycle: cell.bornAtCycle,
         };

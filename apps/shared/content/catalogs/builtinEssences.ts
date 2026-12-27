@@ -1,7 +1,6 @@
 import {
   MUSHROOM_SPROUT_2_ESSENCE_ID,
   MUSHROOM_SPROUT_2_REPRODUCTION_POINTS,
-  MUSHROOM_SPROUT_REPRODUCTION_POINTS,
 } from "../essences";
 import { defineEssence } from "../essenceDefinitions";
 import { SACRED_TREE_ESSENCE_ID } from "../fixtures";
@@ -50,17 +49,6 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     name: "Mushroom",
     color: 0x8b4513,
     evolutionBehaviorIds: [FAMILY_BIRTH_BEHAVIOR_ID],
-    weatherBehaviorIds: ["mushroom-cold-damage"],
-  }),
-  defineEssence({
-    id: "mushroom-sprout",
-    familyId: "mushroom",
-    priority: 1,
-    name: "Mushroom sprout",
-    color: 0x8b4513,
-    assignable: true,
-    initialState: { reproductionPoints: MUSHROOM_SPROUT_REPRODUCTION_POINTS },
-    evolutionBehaviorIds: [FAMILY_BIRTH_BEHAVIOR_ID, "mushroom-sprout-birth"],
     weatherBehaviorIds: ["mushroom-cold-damage"],
   }),
   defineEssence({

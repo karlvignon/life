@@ -232,7 +232,6 @@ function syncCell(
   view.maximumLife = cell.maximumLife;
   view.reproductionPoints = cell.reproductionPoints;
   view.owner = owner;
-  view.rotationDegrees = cell.rotationDegrees;
   view.behaviors = behaviorsOf(cell.behaviors);
 }
 

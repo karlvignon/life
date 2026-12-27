@@ -5,7 +5,7 @@ import type { CustomCardCellDraft } from "./CustomCard";
 
 const LINE: CustomCardCellDraft[] = [
   { x: 1, y: 1, familyId: "flora", powerIds: [POISON_POWER.id] },
-  { x: 2, y: 1, familyId: "mushroom", essenceId: "mushroom-sprout" },
+  { x: 2, y: 1, familyId: "mushroom", essenceId: "mushroom-sprout-2" },
   { x: 3, y: 1, familyId: "tree" },
 ];
 

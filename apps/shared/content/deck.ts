@@ -2,7 +2,10 @@ import { CARD_DEFINITIONS } from "./cards/Card.catalog";
 import type { CardDefinition, CardId } from "./cards/Card.type";
 import { SELECTABLE_ESSENCE_FAMILY_IDS } from "./cards/CardCatalog";
 import { isCardPlayableOn } from "./cards/CardPatterns";
+import { getCardPower } from "./cards/CardPower";
 import type { CustomCardCellDraft, CustomCardDraft } from "./cards/CustomCard";
+import { BUILTIN_ESSENCE_DEFINITIONS } from "./catalogs/builtinEssences";
+import type { EssenceId } from "./essences";
 import type { GridKind } from "./map/grid";
 import { GRID_KINDS } from "./map/mapGrid";
 
@@ -97,6 +100,34 @@ export function collectionCardOf(
     id: draft.id,
     label: draft.label,
     drawings: { [gridKind]: draft.cells },
+  };
+}
+
+const KNOWN_ESSENCE_IDS: ReadonlySet<EssenceId> = new Set(
+  BUILTIN_ESSENCE_DEFINITIONS.map(({ id }) => id),
+);
+
+/**
+ * Cette carte gardée, sans ce que le jeu ne connaît plus : une essence
+ * retirée laisse la cellule à l'essence type de sa famille, un pouvoir retiré
+ * s'en va. Sans cela, une partie ne pourrait pas prendre la carte.
+ */
+export function withKnownContent(card: CollectionCard): CollectionCard {
+  return {
+    ...card,
+    drawings: Object.fromEntries(
+      drawnGridKinds(card).map((kind) => [
+        kind,
+        card.drawings[kind]!.map(({ essenceId, powerIds, ...cell }) => ({
+          ...cell,
+          ...(essenceId !== undefined &&
+            KNOWN_ESSENCE_IDS.has(essenceId) && { essenceId }),
+          ...(powerIds && {
+            powerIds: powerIds.filter((id) => getCardPower(id) !== undefined),
+          }),
+        })),
+      ]),
+    ),
   };
 }
 

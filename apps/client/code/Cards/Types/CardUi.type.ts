@@ -5,7 +5,6 @@ import type {
   EssenceFamilyId,
   EssenceId,
 } from "@/shared/content/cards/Card.type";
-import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
 
 export type CardIntentMap = {
   "card:select": { cardId: CardId };
@@ -25,7 +24,6 @@ export type CardIntentMap = {
   "card-creator:power": { powerId: CardPowerId };
   "card-creator:cell": { x: number; y: number };
   "card-creator:validate": void;
-  [GAME_COMMANDS.rotatePlacementClockwise]: void;
 };
 
 export type CardEvents = EventEmitter<CardIntentMap>;

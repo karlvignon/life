@@ -14,7 +14,6 @@ import {
   LivingCellTag,
   OwnershipComponentType,
   ReproductionComponentType,
-  RotationComponentType,
   VitalityComponentType,
 } from "@/client/code/Core/Contracts/Cell.contract";
 import { SimulationStepResource } from "@/client/code/Core/Contracts/Simulation.contract";
@@ -67,7 +66,6 @@ export const SERVICE_COVERAGE: ReadonlyArray<ServiceCoverage> = [
       LivingCellTag,
       GridPositionComponentType,
       OwnershipComponentType,
-      RotationComponentType,
       VitalityComponentType,
       ReproductionComponentType,
       LifeIdentityComponentType,

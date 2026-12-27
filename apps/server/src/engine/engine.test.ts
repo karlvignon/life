@@ -36,7 +36,7 @@ function play(
   y: number,
   commandId = `${playerId}:${cardId}:${x}:${y}`,
 ): Command {
-  return { type: "playCard", playerId, commandId, cardId, x, y, rotation: 0 };
+  return { type: "playCard", playerId, commandId, cardId, x, y };
 }
 
 describe("GameEngine.addPlayer", () => {

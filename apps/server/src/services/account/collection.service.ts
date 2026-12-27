@@ -6,6 +6,7 @@ import {
   collectionCardOf,
   drawingOf,
   drawnGridKinds,
+  withKnownContent,
   type CollectionCard,
 } from "@/shared/content/deck";
 import type { GridKind } from "@/shared/content/map/grid";
@@ -191,12 +192,13 @@ const FIRST_GRID_KIND: GridKind = "square";
 
 /**
  * La carte que dit une ligne gardée. Une ligne d'avant les dessins par type
- * de grille ne porte qu'un dessin, fait sur une grille carrée.
+ * de grille ne porte qu'un dessin, fait sur une grille carrée. Ce que le jeu
+ * ne connaît plus en est ôté (`withKnownContent`) ; la ligne reste telle quelle.
  */
 export function keptCard(stored: StoredCreatedCard): CollectionCard {
-  return "drawings" in stored
-    ? stored
-    : collectionCardOf(stored, FIRST_GRID_KIND);
+  return withKnownContent(
+    "drawings" in stored ? stored : collectionCardOf(stored, FIRST_GRID_KIND),
+  );
 }
 
 function unknownAccount(accountId: string): Error {

@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 import {
   COLLECTION_SIZE,
+  collectionCardDraft,
   collectionCardOf,
   DEFAULT_DECK,
   type CollectionCard,
 } from "@/shared/content/deck";
 import type { GridKind } from "@/shared/content/map/grid";
+import { BLUE_TEAM_ID } from "@/shared/content/roster";
+import { GameEngine } from "../../../engine/engine";
 import type { Stores } from "../../services";
 import { loadAccountCards } from "../deck.service";
 import { freshEmail } from "./accountServiceContract";
@@ -30,7 +33,13 @@ function freshDrawing(label = "Mine"): CustomCardDraft {
     label,
     cells: [
       { x: 0, y: 0, familyId: "flora" },
-      { x: 1, y: 0, familyId: "flora", essenceId: "flora", powerIds: ["p"] },
+      {
+        x: 1,
+        y: 0,
+        familyId: "flora",
+        essenceId: "flora",
+        powerIds: ["poison"],
+      },
     ],
   };
 }
@@ -101,6 +110,45 @@ export function accountCardsContract(
       expect(await stores.collection.add(ada, third)).toBe("added");
 
       expect(await stores.collection.list(ada)).toEqual([first, second, third]);
+    });
+
+    it("leaves out what the game no longer has, so that a match can take the card", async () => {
+      const stores = open();
+      const ada = await account(stores);
+      const cell = { x: 0, y: 0, familyId: "mushroom" };
+      const flower = { x: 1, y: 0, familyId: "flora" };
+      const [sprout, trail] = [freshDrawing(), freshDrawing()];
+      await stores.collection.add(
+        ada,
+        keptAs({
+          ...sprout,
+          cells: [{ ...cell, essenceId: "mushroom-sprout" }],
+        }),
+      );
+      await stores.collection.add(
+        ada,
+        keptAs({
+          ...trail,
+          cells: [{ ...flower, powerIds: ["spore-trail", "poison"] }],
+        }),
+      );
+
+      const { created } = await loadAccountCards(stores, ada);
+
+      expect(created).toEqual([
+        keptAs({ ...sprout, cells: [cell] }),
+        keptAs({ ...trail, cells: [{ ...flower, powerIds: ["poison"] }] }),
+      ]);
+      const engine = new GameEngine();
+      engine.addPlayer("ada", {
+        teamId: BLUE_TEAM_ID,
+        hand: [sprout.id, trail.id],
+        cards: created.map((card) => collectionCardDraft(card, GRID)!),
+      });
+      expect(engine.state.players.get("ada")!.hand).toEqual([
+        sprout.id,
+        trail.id,
+      ]);
     });
 
     it("keeps each account's cards apart", async () => {

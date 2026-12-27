@@ -115,7 +115,6 @@ export const CellSchema = schema(
      * `NEUTRAL_OWNER_RANK` : elle n'est à personne.
      */
     owner: t.uint8(),
-    rotationDegrees: t.uint16(),
     bornAtCycle: t.uint32(),
     /** Ses comportements, par `encodeBehaviorInstances`. */
     behaviors: t.string(),

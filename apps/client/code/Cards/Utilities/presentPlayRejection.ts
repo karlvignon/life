@@ -16,7 +16,6 @@ const MESSAGES: Readonly<Record<ErrorCode, Message>> = Object.freeze({
   CELL_DUPLICATED: message("cards:playRejection.placementInvalid"),
   CELL_OCCUPIED: message("cards:playRejection.cellOccupied"),
   OUT_OF_SEED_RANGE: message("cards:playRejection.outOfSeedRange"),
-  ROTATION_INVALID: message("cards:playRejection.rotationInvalid"),
   PLACEMENT_INVALID: message("cards:playRejection.placementInvalid"),
   TARGET_NO_CELL: message("cards:playRejection.targetNoCell"),
   TARGET_WRONG_FAMILY: message("cards:playRejection.targetWrongFamily"),

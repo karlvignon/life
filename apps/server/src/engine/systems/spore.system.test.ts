@@ -90,9 +90,7 @@ function growUp(engine: GameEngine): void {
 describe("sporeSystem", () => {
   it("grows the same plant on an allied spore beside a cell that comes of age", () => {
     const engine = createTestEngine();
-    const [parent] = plant(engine, [
-      { x: 3, y: 3, rotationDegrees: 90, life: 40 },
-    ]);
+    const [parent] = plant(engine, [{ x: 3, y: 3, life: 40 }]);
     const tile = { x: 3 + BESIDE.x, y: 3 + BESIDE.y };
     drop(engine, tile.x, tile.y);
 
@@ -107,7 +105,6 @@ describe("sporeSystem", () => {
       essenceId: parent!.essenceId,
       playerId: parent!.playerId,
       teamId: parent!.teamId,
-      rotationDegrees: parent!.rotationDegrees,
       // Une plante neuve : elle ne reprend pas la vie de celle qui l'a semée.
       ...initial,
       bornAtCycle: engine.state.clock.cycle,
@@ -341,14 +338,14 @@ describe("sporeSystem", () => {
   it("gives the spore to the first cell born when two come of age beside it", () => {
     const engine = createTestEngine();
     plant(engine, [
-      { x: 2, y: 3, rotationDegrees: 180 },
-      { x: 4, y: 3, rotationDegrees: 270 },
+      { x: 2, y: 3, essenceId: "mushroom" },
+      { x: 4, y: 3, essenceId: "tree" },
     ]);
     drop(engine, 3, 3);
 
     stepWithoutCycle(engine);
 
-    expect(cellAt(engine.state.board, 3, 3)!.rotationDegrees).toBe(180);
+    expect(cellAt(engine.state.board, 3, 3)!.essenceId).toBe("mushroom");
   });
 
   it("lets a spore dropped during a step act from the next one only", () => {

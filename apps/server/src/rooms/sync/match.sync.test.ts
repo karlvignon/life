@@ -64,7 +64,7 @@ const HEIGHT = 12;
 
 function play(playerId: string, cardId: string, x: number, y: number): Command {
   const commandId = `${playerId}:${cardId}:${x}:${y}`;
-  return { type: "playCard", playerId, commandId, cardId, x, y, rotation: 0 };
+  return { type: "playCard", playerId, commandId, cardId, x, y };
 }
 
 /** Un pouvoir qu'une cellule de cette famille peut porter. */

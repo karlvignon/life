@@ -48,7 +48,7 @@ Une main est privée : le client ne reçoit que celle de son joueur
 | État                                                               | Rôle                                     | Écrivain                                                                  |
 | ------------------------------------------------------------------ | ---------------------------------------- | ------------------------------------------------------------------------- |
 | `CardCommandQueueResource`                                         | demandes en attente d'envoi              | qui demande (entrées de Cards, DevTools) ; vidée par `net.command-uplink` |
-| `CardSelectionResource`                                            | carte choisie, orientation, case visée   | `cards.selection-input`, `cards.selection-reset`                          |
+| `CardSelectionResource`                                            | carte choisie, case visée                | `cards.selection-input`, `cards.selection-reset`                          |
 | `PlacementAimResource` (contrat hébergé par Core)                  | une carte est sélectionnée (`armed`)     | personne : elle lit `CardSelectionResource`                               |
 | `CardCreatorResource`                                              | brouillon du créateur de carte           | `cards.creator-input`                                                     |
 | `CardUiEvents`                                                     | intentions des widgets (`CardIntentMap`) | l'interface ; lues par les systèmes d'entrée                              |
@@ -64,8 +64,8 @@ une définition a un motif par type de grille (`patterns`), le catalogue ne
 résout que celui de sa grille et laisse de côté une carte qui n'en a pas. Le
 motif d'une carte et la grille du créateur se dessinent avec l'affichage de
 cette grille (`createMapDisplay`, `apps/client/code/Core/Display/`) : cases
-carrées ou hexagonales. L'orientation d'une pose est l'une de celles de la
-grille (`GridRotation` : quatre en cases carrées, six en cases hexagonales).
+carrées ou hexagonales. Un motif se pose comme il est dessiné : ni une carte
+ni une cellule n'a de sens.
 
 ## Commandes
 
@@ -75,7 +75,7 @@ sérialisable : identifiants et coordonnées, rien de calculé par l'émetteur.
 
 | Commande       | Données                                     | Déposée par                                                         | Ce que le serveur relit lui-même                                  |
 | -------------- | ------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `play-card`    | `playerId`, `cardId`, `origin`, `rotation`  | `cards.play-input`                                                  | la main, le motif, le coût, l'équipe du joueur                    |
+| `play-card`    | `playerId`, `cardId`, `origin`              | `cards.play-input`                                                  | la main, le motif, le coût, l'équipe du joueur                    |
 | `create-card`  | `playerId`, `cells`, `editedCardId`, `save` | `cards.creator-input`                                               | la validité du dessin, son coût, si la carte modifiée se remplace |
 | `discard-card` | `playerId`, `cardId`                        | `cards.creator-input`                                               | si la carte a été créée pendant la partie                         |
 | `set-rules`    | `rules`                                     | DevTools (`apps/client/code/DevTools/Systems/DevUIInput.system.ts`) | —                                                                 |
@@ -237,7 +237,7 @@ créateur. À l'affichage de choisir entre l'icône et la lettre.
 
 | Système                 | Phase                                | Rôle                                                                       |
 | ----------------------- | ------------------------------------ | -------------------------------------------------------------------------- |
-| `cards.selection-input` | Input, après `map.hover-input`       | carte choisie, orientation, case visée                                     |
+| `cards.selection-input` | Input, après `map.hover-input`       | carte choisie, case visée                                                  |
 | `cards.play-input`      | Input, après `cards.selection-input` | clic sur la carte → commande `play-card`                                   |
 | `cards.creator-input`   | Input                                | brouillon ; validation → commande `create-card` ; retrait → `discard-card` |
 | `cards.selection-reset` | PostSimulation                       | carte vidée (`map:cleared`) → plus de sélection                            |

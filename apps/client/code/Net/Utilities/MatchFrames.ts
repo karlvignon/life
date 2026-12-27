@@ -314,7 +314,6 @@ function cellReader(
       reproductionPoints: cell.reproductionPoints,
       playerId: owner.playerId,
       teamId: owner.teamId,
-      rotationDegrees: cell.rotationDegrees,
       behaviors: behaviorsOf(cell.behaviors),
       bornAtCycle: cell.bornAtCycle,
     };

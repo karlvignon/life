@@ -30,7 +30,7 @@ function withinRange(x: number, y: number, range: number): CellIndex[] {
 }
 
 describe("grille hexagonale", () => {
-  it("has six orientations, a sixth of a turn apart", () => {
+  it("has six turns, a sixth of a turn apart", () => {
     expect(grid.kind).toBe("hex");
     expect(grid.rotations).toEqual([0, 60, 120, 180, 240, 300]);
   });

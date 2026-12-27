@@ -17,7 +17,6 @@ function boardWith(essenceId: string, x: number, y: number): BoardState {
         reproductionPoints: 0,
         playerId: "p1",
         teamId: "blue",
-        rotationDegrees: 0,
         behaviors: [],
         origin: "card",
       },

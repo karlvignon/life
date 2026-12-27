@@ -1,11 +1,6 @@
 import type { BehaviorInstance } from "@/shared/content/behaviors";
 import type { EssenceId } from "@/shared/content/essences";
-import type {
-  CellIndex,
-  GridRotation,
-  GridBounds,
-  MapGrid,
-} from "@/shared/content/map/grid";
+import type { CellIndex, GridBounds, MapGrid } from "@/shared/content/map/grid";
 import type { PlayerId } from "@/shared/content/players";
 import type { TeamId } from "@/shared/content/teams";
 import {
@@ -27,7 +22,6 @@ import type { World } from "../ECS/World";
  * | `LivingCellTag`        | Map          | gateway de cellule (apparition, disparition) |
  * | `GridPosition`         | Map          | gateway, fixé à l'apparition               |
  * | `Ownership`            | Map          | gateway ; réplication d'une case reprise   |
- * | `Rotation`             | Map          | gateway ; réplication d'une case reprise   |
  * | `LifeIdentity`         | Map          | gateway, fixé à l'apparition               |
  * | `Vitality`             | Attributes   | `restoreCellAttributeBases` (bases `life`…) |
  * | `Reproduction`         | Attributes   | `restoreCellAttributeBases`                |
@@ -62,10 +56,6 @@ export interface ReproductionComponent {
   points: number;
 }
 
-export interface RotationComponent {
-  readonly degrees: number;
-}
-
 export interface LifeIdentityComponent {
   readonly lifeId: string;
 }
@@ -80,8 +70,6 @@ export const VitalityComponentType =
   defineComponent<VitalityComponent>("core.vitality");
 export const ReproductionComponentType =
   defineComponent<ReproductionComponent>("core.reproduction");
-export const RotationComponentType =
-  defineComponent<RotationComponent>("core.rotation");
 export const LifeIdentityComponentType =
   defineComponent<LifeIdentityComponent>("core.life-identity");
 
@@ -100,7 +88,6 @@ export interface CellRecord {
   readonly reproductionPoints: number;
   readonly playerId: PlayerId;
   readonly teamId: TeamId;
-  readonly rotationDegrees: number;
   readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
   readonly bornAtCycle: number;
 }
@@ -116,9 +103,9 @@ export interface CellChanges {
 export interface CellGridAccess extends GridBounds {
   /**
    * La grille de la carte : ce par quoi passe tout calcul qui dépend de la
-   * forme des cases (voisines, distance, portée, rotation).
+   * forme des cases (voisines, distance, portée).
    */
-  readonly geometry: MapGrid<GridRotation>;
+  readonly geometry: MapGrid;
   contains(x: number, y: number): boolean;
 }
 

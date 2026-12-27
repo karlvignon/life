@@ -6,7 +6,6 @@ import {
   type CellOffset,
   type GridBounds,
   type GridShape,
-  type HexRotation,
   type MapGrid,
 } from "./grid";
 import { findAStarPath } from "./pathfinding";
@@ -29,19 +28,17 @@ import { findAStarPath } from "./pathfinding";
  * « Horaire », « est » et « sud » se lisent sur l'écran, où `y` grandit vers
  * le bas.
  *
- * Une case n'a pas de voisine juste au-dessus : « devant » est le nord-est.
- * Ses six voisines partagent toutes un bord avec elle : elles sont toutes
- * « à côté ».
+ * Les six voisines d'une case partagent toutes un bord avec elle : elles sont
+ * toutes « à côté ».
  */
 
-export type { HexRotation };
-
-/** Angle entre deux orientations voisines. */
+/** Angle entre deux tours voisins. */
 const ROTATION_STEP_DEGREES = 60;
 
-export const HEX_ROTATIONS: ReadonlyArray<HexRotation> = Object.freeze<
-  HexRotation[]
->([0, 60, 120, 180, 240, 300]);
+/** Tours qui ramènent la grille sur elle-même, dans le sens horaire. */
+const HEX_ROTATIONS: ReadonlyArray<number> = Object.freeze([
+  0, 60, 120, 180, 240, 300,
+]);
 
 /**
  * Les six voisines d'une case, ligne par ligne : nord-ouest, nord-est, ouest,
@@ -137,7 +134,7 @@ export function rotateHexOffset(
   return { x: x + 0, y: y + 0 };
 }
 
-/** Le nord-est : la case en haut à droite, « devant » une cellule non tournée. */
+/** Le nord-est : la case en haut à droite. */
 const NORTH_EAST: Readonly<CellOffset> = Object.freeze({ x: 1, y: -1 });
 
 /**
@@ -152,12 +149,11 @@ export const HEX_ADJACENT_OFFSETS: ReadonlyArray<Readonly<CellOffset>> =
   );
 
 /** La forme des cases hexagonales. */
-export const HEX_SHAPE: GridShape<HexRotation> = Object.freeze({
+export const HEX_SHAPE: GridShape = Object.freeze({
   kind: "hex" as const,
   rotations: HEX_ROTATIONS,
   neighborOffsets: HEX_NEIGHBOR_OFFSETS,
   adjacentOffsets: HEX_ADJACENT_OFFSETS,
-  forward: NORTH_EAST,
   offsetLength: hexLength,
   // Les six voisines sont toutes « à côté » : un pas de chemin est un pas.
   stepLength: hexLength,
@@ -166,7 +162,7 @@ export const HEX_SHAPE: GridShape<HexRotation> = Object.freeze({
 });
 
 /** Grille de cases hexagonales de `bounds`. */
-export function hexGrid(bounds: GridBounds): MapGrid<HexRotation> {
+export function hexGrid(bounds: GridBounds): MapGrid {
   const { width, height } = bounds;
   const grid: GridBounds = { width, height };
 
@@ -187,7 +183,7 @@ export function hexGrid(bounds: GridBounds): MapGrid<HexRotation> {
     return { x: end.x - start.x, y: end.y - start.y };
   };
 
-  const self: MapGrid<HexRotation> = Object.freeze({
+  const self: MapGrid = Object.freeze({
     ...HEX_SHAPE,
     width,
     height,

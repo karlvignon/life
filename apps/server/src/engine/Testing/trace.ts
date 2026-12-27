@@ -1,3 +1,4 @@
+import type { BirthShapeAssignments } from "@/shared/content/birthShapes";
 import { GameEngine } from "../engine";
 import type { PlayerSeed } from "../player/player";
 import type { MatchConfig } from "../rules";
@@ -78,9 +79,25 @@ export function referencePath(name: string): URL {
   return new URL(`./reference/${name}.json`, import.meta.url);
 }
 
+/**
+ * Formes de naissance des parties enregistrées : les régler dans le contenu ne
+ * change pas ce qu'elles rejouent.
+ */
+const RECORDED_BIRTH_SHAPES: BirthShapeAssignments = {
+  mushroom: "cross",
+  flora: "ring",
+  tree: "diagonal",
+};
+
 /** Rejoue une partie enregistrée et rend l'empreinte de chaque pas. */
 export function replay(trace: ReferenceTrace): string[] {
-  const engine = new GameEngine(trace.config);
+  const engine = new GameEngine({
+    ...trace.config,
+    gameData: {
+      ...trace.config.gameData,
+      birthShapes: RECORDED_BIRTH_SHAPES,
+    },
+  });
   for (const { id, seed } of trace.players) engine.addPlayer(id, seed);
   return trace.digests.map((_, index) => {
     const result = engine.step(trace.tickMs, trace.commands[index + 1] ?? []);

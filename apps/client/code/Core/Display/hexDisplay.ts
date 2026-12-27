@@ -1,7 +1,6 @@
 import type { CellOffset, GridBounds } from "@/shared/content/map/grid";
-import { HEX_SHAPE, fromAxial } from "@/shared/content/map/hexGrid";
+import { fromAxial } from "@/shared/content/map/hexGrid";
 import {
-  normalize,
   type DisplayPath,
   type DisplayRect,
   type MapDisplay,
@@ -193,11 +192,6 @@ export function hexDisplay(cellSize: number): MapDisplay {
       }
       return lines;
     },
-
-    forwardVector: (rotation: number) =>
-      normalize(
-        offsetVector(HEX_SHAPE.rotateOffset(HEX_SHAPE.forward, rotation)),
-      ),
   });
 }
 

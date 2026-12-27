@@ -9,7 +9,6 @@ import {
   LivingCellTag,
   OwnershipComponentType,
   ReproductionComponentType,
-  RotationComponentType,
   VitalityComponentType,
 } from "../../Core/Contracts/Cell.contract";
 import type { CommandBuffer } from "../../Core/ECS/CommandBuffer";
@@ -75,11 +74,6 @@ function queueCellEntity(
       entity,
       OwnershipComponentType,
       Object.freeze({ playerId: input.playerId, teamId: input.teamId }),
-    )
-    .addComponent(
-      entity,
-      RotationComponentType,
-      Object.freeze({ degrees: input.rotationDegrees }),
     )
     .addComponent(
       entity,

@@ -15,7 +15,6 @@ import {
   LivingCellTag,
   OwnershipComponentType,
   ReproductionComponentType,
-  RotationComponentType,
   VitalityComponentType,
 } from "@/client/code/Core/Contracts/Cell.contract";
 import {
@@ -154,8 +153,6 @@ function cellsOf(world: World): CellRecord[] {
       ).points,
       playerId: ownership.playerId,
       teamId: ownership.teamId,
-      rotationDegrees: world.requireComponent(entity, RotationComponentType)
-        .degrees,
       behaviors: world.requireComponent(entity, BehaviorSetComponentType)
         .behaviors,
       bornAtCycle: world.requireComponent(entity, LifecycleStateComponentType)
@@ -197,7 +194,6 @@ export function matchStateOf(state: MatchState): ComparableGame {
         reproductionPoints: cell.reproductionPoints,
         playerId: cell.playerId,
         teamId: cell.teamId,
-        rotationDegrees: cell.rotationDegrees,
         behaviors: cell.behaviors,
         bornAtCycle: cell.bornAtCycle,
       }))

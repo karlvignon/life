@@ -13,15 +13,31 @@ export interface BirthShapeForm {
 /**
  * Une forme de naissance : la même règle (« ces parents, tous présents, font
  * naître une cellule »), dessinée pour chaque type de grille.
+ *
+ * Le dessin n'est qu'un de ses sens : la forme vaut dans tous ceux de la
+ * grille.
  */
 export type BirthShapeDefinition = Readonly<Record<GridKind, BirthShapeForm>>;
+
+/**
+ * Trois des six voisines, une sur deux. Tournée d'un cran, c'est l'autre
+ * triangle : une forme valant dans tous les sens, il n'y en a qu'un.
+ */
+const HEX_TRIANGLE = {
+  label: "Triangle",
+  parentsText: "les 3 parents en triangle",
+  offsets: [
+    { x: 0, y: -1 },
+    { x: 1, y: 0 },
+    { x: -1, y: 1 },
+  ],
+} as const satisfies BirthShapeForm;
 
 /**
  * Formes de naissance disponibles. En ajouter une ici suffit à la proposer.
  *
  * Sur une grille carrée, `cross` et `diagonal` se partagent les huit voisines
- * de `ring`. Sur une grille hexagonale, ce sont les deux triangles que
- * forment, une sur deux, les six voisines de `ring`.
+ * de `ring`. Sur une grille hexagonale, toutes deux sont le même triangle.
  */
 export const BIRTH_SHAPES = {
   cross: {
@@ -35,15 +51,7 @@ export const BIRTH_SHAPES = {
         { x: 0, y: 1 },
       ],
     },
-    hex: {
-      label: "Triangle",
-      parentsText: "les 3 parents en triangle (nord-ouest, est, sud-ouest)",
-      offsets: [
-        { x: 0, y: -1 },
-        { x: 1, y: 0 },
-        { x: -1, y: 1 },
-      ],
-    },
+    hex: HEX_TRIANGLE,
   },
   ring: {
     square: {
@@ -84,15 +92,7 @@ export const BIRTH_SHAPES = {
         { x: 1, y: 1 },
       ],
     },
-    hex: {
-      label: "Reverse triangle",
-      parentsText: "les 3 parents en triangle (nord-est, ouest, sud-est)",
-      offsets: [
-        { x: 1, y: -1 },
-        { x: -1, y: 0 },
-        { x: 0, y: 1 },
-      ],
-    },
+    hex: HEX_TRIANGLE,
   },
 } as const satisfies Record<string, BirthShapeDefinition>;
 

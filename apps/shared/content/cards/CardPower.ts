@@ -1,14 +1,17 @@
 import type { BehaviorDisplay } from "../behaviorDisplay";
 import type { CellOrigin } from "../cellOrigins";
-import type { CellOffset, GridKind, GridShape } from "../map/grid";
+import {
+  rangeOffsets,
+  type CellOffset,
+  type GridKind,
+  type GridShape,
+} from "../map/grid";
 import { byGridKind, DEFAULT_GRID_KIND, GRID_KINDS } from "../map/mapGrid";
 import {
   SPORE_DROP_RANGE,
   SPORE_GERMINATING_ORIGINS,
   SPORE_POWER_INHERITANCE,
-  SPORE_TRAIL_RANGE,
   sporeDropOffsetsOf,
-  sporeTrailOffsetsOf,
 } from "../spores";
 import {
   BehaviorInheritanceScore,
@@ -54,6 +57,8 @@ export const EXPLOSIVE_DAMAGE = 12;
 const DUPLICATION_GENERATIONS = 2;
 const HEAL_PERIOD_IN_CYCLES = 10;
 const HEAL_AMOUNT = 5;
+/** Distance jusqu'où un soigneur atteint, en pas d'une case à sa voisine. */
+export const HEAL_RANGE = 3;
 const VITALITY_REPRODUCTION_BONUS = 5;
 /** Part d'un coup que le gardien prend à la place de chaque voisine. */
 const GUARDIAN_SHARE = 0.5;
@@ -74,19 +79,12 @@ const POWER_DISPLAYS = Object.freeze({
   guardian: Object.freeze({ icon: "shield", color: 0x60a5fa }),
   silencer: Object.freeze({ icon: "mute", color: 0xa78bfa }),
   spore: Object.freeze({ icon: "spore", color: 0xd6a35c }),
-  sporeTrail: Object.freeze({ icon: "trail", color: 0xf472b6 }),
 } as const satisfies Record<keyof CardPowerSet, BehaviorDisplay>);
 
 /** Comment le texte d'une règle nomme les cases à côté d'une cellule. */
 const ADJACENT_WORDS: Readonly<Record<GridKind, string>> = {
   square: "en croix",
   hex: "en étoile",
-};
-
-/** Comment le texte d'une règle nomme la case devant une cellule (`forward`). */
-const FORWARD_WORDS: Readonly<Record<GridKind, string>> = {
-  square: "N",
-  hex: "NE",
 };
 
 /** Comment un texte de règle dit d'où vient une plante. */
@@ -117,8 +115,8 @@ function sporeGerminationRulesText(shape: GridShape): string {
 
 /**
  * Râle d'agonie qui dépose un spore sur chacune de ces cases, relatives à la
- * plante et tournées avec elle. Deux formes de dépôt sont deux comportements :
- * à chacune son identifiant.
+ * plante. Deux formes de dépôt sont deux comportements : à chacune son
+ * identifiant.
  */
 export function sporeBehavior(
   id: string,
@@ -148,7 +146,6 @@ interface CardPowerSet {
   readonly guardian: CardPowerDefinition;
   readonly silencer: CardPowerDefinition;
   readonly spore: CardPowerDefinition;
-  readonly sporeTrail: CardPowerDefinition;
 }
 
 function buildCardPowers(shape: GridShape): CardPowerSet {
@@ -156,21 +153,6 @@ function buildCardPowers(shape: GridShape): CardPowerSet {
   const adjacent: ReadonlyArray<CardEffectTarget> = shape.adjacentOffsets;
   const adjacentWords = ADJACENT_WORDS[shape.kind];
   const germination = sporeGerminationRulesText(shape);
-  // La cellule soignée est devant le porteur ; les deux autres champignons
-  // sont de part et d'autre d'elle, à un cran de rotation de « devant ».
-  const turn = shape.rotations[1] ?? 0;
-  const beside = (degrees: number): CardEffectTarget => {
-    const side = shape.rotateOffset(shape.forward, degrees);
-    return Object.freeze({
-      x: shape.forward.x + side.x,
-      y: shape.forward.y + side.y,
-    });
-  };
-  const healRequiredNeighbors: ReadonlyArray<CardEffectTarget> = Object.freeze([
-    beside(-turn),
-    beside(turn),
-  ]);
-
   return Object.freeze({
     poison: Object.freeze({
       id: "poison",
@@ -250,18 +232,25 @@ function buildCardPowers(shape: GridShape): CardPowerSet {
       id: "heal",
       label: "Heal",
       glyph: "H",
-      rulesText: `Formation — tous les ${HEAL_PERIOD_IN_CYCLES} cycles, soigne de ${HEAL_AMOUNT} la cellule ${FORWARD_WORDS[shape.kind]} encadrée par les ${healRequiredNeighbors.length + 1} champignons.`,
+      rulesText: `Tous les ${HEAL_PERIOD_IN_CYCLES} cycles, soigne de ${HEAL_AMOUNT} toutes les cellules à ${HEAL_RANGE} cases ou moins, alliées comme ennemies.`,
       familyIds: Object.freeze(["mushroom"]),
       behavior: Object.freeze({
-        kind: "lifecycle.formation-heal" as const,
-        id: "heal-mushroom-formation",
+        kind: "lifecycle.effects" as const,
+        id: "heal-mushroom-cycle",
         inheritableScore: BehaviorInheritanceScore.NONE,
         display: POWER_DISPLAYS.heal,
-        every: HEAL_PERIOD_IN_CYCLES,
-        amount: HEAL_AMOUNT,
-        target: Object.freeze({ x: shape.forward.x, y: shape.forward.y }),
-        requiredNeighbors: healRequiredNeighbors,
-        requiredEssenceId: "mushroom",
+        onCycle: Object.freeze({
+          every: HEAL_PERIOD_IN_CYCLES,
+          effects: Object.freeze(
+            rangeOffsets(shape, HEAL_RANGE).map((target) =>
+              Object.freeze({
+                type: "heal" as const,
+                target,
+                amount: HEAL_AMOUNT,
+              }),
+            ),
+          ),
+        }),
       }),
     }),
 
@@ -357,20 +346,6 @@ function buildCardPowers(shape: GridShape): CardPowerSet {
         POWER_DISPLAYS.spore,
       ),
     }),
-
-    // Traînée de spores : en ligne devant la plante, dans le sens de sa pose.
-    sporeTrail: Object.freeze({
-      id: "spore-trail",
-      label: "SporeTrail",
-      glyph: "T",
-      rulesText: `Râle d’agonie — dépose un spore sur chaque case libre devant elle, jusqu’à ${SPORE_TRAIL_RANGE} cases. ${germination}`,
-      familyIds: Object.freeze(["flora"]),
-      behavior: sporeBehavior(
-        "spore-trail-death",
-        sporeTrailOffsetsOf(shape.kind),
-        POWER_DISPLAYS.sporeTrail,
-      ),
-    }),
   });
 }
 
@@ -397,7 +372,6 @@ export const VITALITY_POWER = SQUARE_POWERS.vitality;
 export const GUARDIAN_POWER = SQUARE_POWERS.guardian;
 export const SILENCER_POWER = SQUARE_POWERS.silencer;
 export const SPORE_POWER = SQUARE_POWERS.spore;
-export const SPORE_TRAIL_POWER = SQUARE_POWERS.sporeTrail;
 export const CARD_POWERS: ReadonlyArray<CardPowerDefinition> =
   cardPowersOf(DEFAULT_GRID_KIND);
 

@@ -1,4 +1,4 @@
-import type { CellIndex } from "@/shared/content/grid";
+import type { CellIndex } from "@/shared/content/map/grid";
 import type { BehaviorInstance } from "@/shared/content/behaviors";
 import type { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
 import type { EvolutionCellSnapshot } from "./types";

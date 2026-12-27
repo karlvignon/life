@@ -6,7 +6,7 @@ import {
   presetChoiceOf,
 } from "@/shared/content/lobbyConfig";
 import { RACE_PRESET } from "@/shared/content/lobbyPresets/race.preset";
-import { isInBounds } from "@/shared/content/grid";
+import { isInBounds } from "@/shared/content/map/grid";
 import { createLobbyPolicy } from "./LobbyPolicy";
 
 /**

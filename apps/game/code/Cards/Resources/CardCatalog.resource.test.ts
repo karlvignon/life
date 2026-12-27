@@ -119,9 +119,11 @@ describe("CardCatalog", () => {
     for (const shapeId of ["ring", "cross"] as const) {
       const card = floraBirthCard(shapeId);
       expect(positions(card.pattern.getCells())).toEqual(
-        layoutBirthShape(shapeId).parents,
+        layoutBirthShape(shapeId, "square").parents,
       );
-      expect(card.rulesText).toContain(BIRTH_SHAPES[shapeId].parentsText);
+      expect(card.rulesText).toContain(
+        BIRTH_SHAPES[shapeId].square.parentsText,
+      );
       expect(card.id).toBe("flora:flora-birth");
     }
 
@@ -132,7 +134,9 @@ describe("CardCatalog", () => {
           .getCard("tree:tree-birth")!
           .pattern.getCells(),
       ),
-    ).toEqual(layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.tree).parents);
+    ).toEqual(
+      layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.tree, "square").parents,
+    );
   });
 
   it("rejects a birth card for a family that follows no birth shape", () => {
@@ -203,14 +207,16 @@ describe("CardCatalog", () => {
           id: "mushroom:mixed",
           familyId: "mushroom",
           label: "Mixed",
-          pattern: {
-            width: 3,
-            height: 1,
-            cells: [
-              { x: 0, y: 0 },
-              { x: 1, y: 0, essenceId: "mushroom-sprout" },
-              { x: 2, y: 0, essenceId: "turning-mushroom" },
-            ],
+          patterns: {
+            square: {
+              width: 3,
+              height: 1,
+              cells: [
+                { x: 0, y: 0 },
+                { x: 1, y: 0, essenceId: "mushroom-sprout" },
+                { x: 2, y: 0, essenceId: "turning-mushroom" },
+              ],
+            },
           },
         },
       ],
@@ -229,7 +235,7 @@ describe("CardCatalog", () => {
   it("makes a birth card cost the cells of its shape", () => {
     for (const shapeId of ["ring", "cross", "diagonal"] as const) {
       expect(floraBirthCard(shapeId).staminaCost).toBe(
-        layoutBirthShape(shapeId).parents.length * cellCost("flora"),
+        layoutBirthShape(shapeId, "square").parents.length * cellCost("flora"),
       );
     }
   });
@@ -240,7 +246,7 @@ describe("CardCatalog", () => {
       id: "tree:start",
       familyId: "tree",
       label: "START",
-      pattern: cardPattern("x=1;y=1;cells=1"),
+      patterns: { square: cardPattern("x=1;y=1;cells=1") },
     };
 
     expect(
@@ -256,7 +262,10 @@ describe("CardCatalog", () => {
       () =>
         new CardCatalog(essences, {
           definitions: [
-            { ...card, pattern: cardPattern("x=1;y=1;cells=1", "ghost") },
+            {
+              ...card,
+              patterns: { square: cardPattern("x=1;y=1;cells=1", "ghost") },
+            },
           ],
         }),
     ).toThrow("Unknown essence: ghost");
@@ -311,7 +320,7 @@ describe("CardCatalog", () => {
       id: "custom:1",
       familyId: "mushroom",
       label: "Custom 1",
-      pattern: cardPattern("x=2;y=1;cells=11", "mushroom-sprout"),
+      patterns: { square: cardPattern("x=2;y=1;cells=11", "mushroom-sprout") },
     };
 
     const card = catalog.addCard(definition);
@@ -338,7 +347,7 @@ describe("CardCatalog", () => {
         catalog.addCard({
           ...definition,
           id: "custom:3",
-          pattern: cardPattern("x=1;y=1;cells=1", essenceId),
+          patterns: { square: cardPattern("x=1;y=1;cells=1", essenceId) },
         }),
       ).toThrow(`essence ${essenceId} is not open to card creation`);
     }
@@ -351,25 +360,27 @@ describe("CardCatalog", () => {
       id: "custom:mixed",
       familyId: "mushroom",
       label: "Mixed",
-      pattern: {
-        width: 4,
-        height: 1,
-        cells: [
-          { x: 0, y: 0 },
-          {
-            x: 1,
-            y: 0,
-            essenceId: "flora",
-            behaviors: [POISON_POWER.behavior],
-          },
-          {
-            x: 2,
-            y: 0,
-            essenceId: "flora",
-            behaviors: [POISON_POWER.behavior],
-          },
-          { x: 3, y: 0, essenceId: "mushroom-sprout" },
-        ],
+      patterns: {
+        square: {
+          width: 4,
+          height: 1,
+          cells: [
+            { x: 0, y: 0 },
+            {
+              x: 1,
+              y: 0,
+              essenceId: "flora",
+              behaviors: [POISON_POWER.behavior],
+            },
+            {
+              x: 2,
+              y: 0,
+              essenceId: "flora",
+              behaviors: [POISON_POWER.behavior],
+            },
+            { x: 3, y: 0, essenceId: "mushroom-sprout" },
+          ],
+        },
       },
     });
 
@@ -407,9 +418,11 @@ describe("CardCatalog", () => {
       id: "tree:forest",
       familyId: "tree",
       label: "Forest",
-      pattern: cardPattern(
-        `x=${side};y=${side};cells=${"1".repeat(side ** 2)}`,
-      ),
+      patterns: {
+        square: cardPattern(
+          `x=${side};y=${side};cells=${"1".repeat(side ** 2)}`,
+        ),
+      },
     };
 
     expect(side ** 2 * cellCost("mushroom")).toBeGreaterThan(CARD_COST.maximum);

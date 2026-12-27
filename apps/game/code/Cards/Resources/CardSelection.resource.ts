@@ -1,4 +1,9 @@
-import type { CellOffset, CellRotation } from "@/shared/content/grid";
+import {
+  nextRotation,
+  type CellOffset,
+  type GridRotation,
+  type MapGrid,
+} from "@/shared/content/map/grid";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import type { Card } from "@/shared/content/cards/Card";
 import type {
@@ -15,10 +20,14 @@ export class CardSelection {
   private selectedFamily: EssenceFamily;
   private selectedCard: Card | null = null;
   private previewOrigin: CellOffset | null = null;
-  private placementRotation: CellRotation = 0;
+  private placementRotation: GridRotation = 0;
   private currentRevision = 0;
 
-  constructor(initialFamily: EssenceFamily) {
+  /** `grid` : la carte sur laquelle le motif se tourne et se pose. */
+  constructor(
+    initialFamily: EssenceFamily,
+    private readonly grid: MapGrid<GridRotation>,
+  ) {
     this.selectedFamily = initialFamily;
   }
 
@@ -68,15 +77,14 @@ export class CardSelection {
     return this.selectedCard?.id ?? null;
   }
 
-  getPlacementRotation(): CellRotation {
+  getPlacementRotation(): GridRotation {
     return this.placementRotation;
   }
 
   /** Sans effet tant qu'aucune carte n'est sélectionnée. */
   rotatePlacementClockwise(): void {
     if (!this.selectedCard) return;
-    this.placementRotation = ((this.placementRotation + 90) %
-      360) as CellRotation;
+    this.placementRotation = nextRotation(this.grid, this.placementRotation);
     this.currentRevision++;
   }
 
@@ -93,7 +101,7 @@ export class CardSelection {
     const origin = this.previewOrigin;
     if (!card || !origin) return null;
 
-    return projectCard(card, origin, this.placementRotation);
+    return projectCard(this.grid, card, origin, this.placementRotation);
   }
 }
 

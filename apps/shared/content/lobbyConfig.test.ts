@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { GRID_KINDS } from "./map/mapGrid";
+import { squareGrid } from "./map/squareGrid";
 import {
   DEFAULT_LOBBY_CONFIG,
   HOSTED_SIMULATION_SPEED,
@@ -7,6 +9,8 @@ import {
   matchSettingsOf,
   fixtureSetupOf,
   boundLobbyConfig,
+  gridKindChoiceOf,
+  gridKindOf,
   presetChoiceOf,
   presetOf,
   resolveLobbyConfig,
@@ -83,10 +87,36 @@ describe("match settings of a lobby", () => {
     expect(matchSettingsOf(config)).toEqual({
       simulation: HOSTED_SIMULATION_SPEED,
       roster: { teamCount: 3, playersPerTeam: 1 },
-      map: { gridWidth: config.gridWidth, gridHeight: config.gridHeight },
+      map: {
+        gridWidth: config.gridWidth,
+        gridHeight: config.gridHeight,
+        gridKind: "square",
+      },
       gameData: { staminaRecoveryPerCycle: 7 },
       victory: { sacredTrees: config.sacredTreesToWin },
     });
+  });
+
+  it("starts a game on the cells the lobby chose, square unless it says so", () => {
+    expect(DEFAULT_LOBBY_CONFIG.gridKind).toBe(gridKindChoiceOf("square"));
+    expect(gridKindOf(DEFAULT_LOBBY_CONFIG)).toBe("square");
+
+    const hex = resolveLobbyConfig({ gridKind: gridKindChoiceOf("hex") });
+    expect(gridKindOf(hex)).toBe("hex");
+    expect(matchSettingsOf(hex).map.gridKind).toBe("hex");
+    // Hors bornes : ramené au dernier type connu, jamais inconnu.
+    expect(GRID_KINDS).toContain(
+      gridKindOf(resolveLobbyConfig({ gridKind: 99 })),
+    );
+    // Un preset qui ne dit rien de ses cases les a carrées.
+    for (const preset of LOBBY_PRESETS) {
+      if (preset.settings.gridKind !== undefined) continue;
+      const lobby = resolveLobbyConfig({
+        preset: presetChoiceOf(preset),
+        gridKind: gridKindChoiceOf("hex"),
+      });
+      expect(gridKindOf(lobby)).toBe("square");
+    }
   });
 
   it("never asks for more sacred trees than the map has", () => {
@@ -156,7 +186,10 @@ describe("preset of a lobby", () => {
 
   it("gives its own fixtures, in place of the scattered ones", () => {
     const request = {
-      grid: { width: RACE_PRESET.settings.gridWidth!, height: 200 },
+      grid: squareGrid({
+        width: RACE_PRESET.settings.gridWidth!,
+        height: 200,
+      }),
       playerIds: ["ada", "bob"],
     };
     const layoutOf = (preset: number, seed: number) =>

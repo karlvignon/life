@@ -42,7 +42,7 @@ export function createdCardRefusal(
 
   let definition: CardDefinition;
   try {
-    definition = createCustomCard(draft);
+    definition = createCustomCard(draft, state.rules.grid.kind);
   } catch {
     return "CARD_INVALID";
   }

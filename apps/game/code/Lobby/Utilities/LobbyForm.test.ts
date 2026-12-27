@@ -2,14 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   boundLobbyConfig,
   DEFAULT_LOBBY_CONFIG,
+  gridKindChoiceOf,
   LOBBY_CONFIG_FIELDS,
   LOBBY_CONFIG_KEYS,
   presetChoiceOf,
   resolveLobbyConfig,
   seatCount,
   type LobbyConfig,
+  type LobbyConfigField,
 } from "@/shared/content/lobbyConfig";
 import { LOBBY_PRESETS } from "@/shared/content/lobbyPresets/lobbyPresets";
+import type { GridKind } from "@/shared/content/map/grid";
+import { GRID_KIND_LABELS, GRID_KINDS } from "@/shared/content/map/mapGrid";
 import { RACE_PRESET } from "@/shared/content/lobbyPresets/race.preset";
 import {
   CUSTOM_LOBBY_LABEL,
@@ -74,6 +78,27 @@ describe("lobbyFormRows", () => {
         label: LOBBY_CONFIG_FIELDS[key].label,
         value: DEFAULT_LOBBY_CONFIG[key],
       })),
+    );
+  });
+
+  it("shows a number as it is, and a choice by its name", () => {
+    for (const config of [DEFAULT_LOBBY_CONFIG, at("min"), at("max")]) {
+      for (const row of lobbyFormRows(config)) {
+        const field: LobbyConfigField = LOBBY_CONFIG_FIELDS[row.key];
+        const { choices, min } = field;
+        expect(row.text).toBe(
+          choices ? choices[row.value - min] : String(row.value),
+        );
+      }
+    }
+    // Le type de cases se choisit par son nom, pas par son rang.
+    const cells = (kind: GridKind) =>
+      lobbyFormRows({
+        ...DEFAULT_LOBBY_CONFIG,
+        gridKind: gridKindChoiceOf(kind),
+      }).find(({ key }) => key === "gridKind")!.text;
+    expect(GRID_KINDS.map(cells)).toEqual(
+      GRID_KINDS.map((kind) => GRID_KIND_LABELS[kind]),
     );
   });
 

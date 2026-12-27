@@ -1,5 +1,4 @@
 export {
-  CELL_ROTATIONS,
   projectCard,
   type PlacementPreview,
   type PlacementPreviewCell,

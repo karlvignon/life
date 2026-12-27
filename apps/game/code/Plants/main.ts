@@ -1,4 +1,5 @@
 import type { CellBehaviorDefinition } from "@/shared/content/behaviors";
+import type { GridKind } from "@/shared/content/map/grid";
 import { createBehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
 import { createEssenceCatalog } from "@/shared/content/catalogs/EssenceCatalog";
 import { InnateModifierSourceResource } from "../Attributes/main";
@@ -22,6 +23,8 @@ import {
 export interface PlantsFeatureOptions {
   readonly contentBehaviors?: ReadonlyArray<Readonly<CellBehaviorDefinition>>;
   readonly balance?: PlantsBalanceConfig;
+  /** Type de grille de la partie ; carrée par défaut. */
+  readonly gridKind?: GridKind;
 }
 
 /**
@@ -34,7 +37,10 @@ export function installPlantsState(
   runtime: GameRuntime,
   options: PlantsFeatureOptions = {},
 ): void {
-  const behaviors = createBehaviorCatalog(options.contentBehaviors);
+  const behaviors = createBehaviorCatalog(
+    options.contentBehaviors,
+    options.gridKind,
+  );
   const essences = createEssenceCatalog(behaviors);
   runtime
     .addResource(BehaviorCatalogResource, behaviors)

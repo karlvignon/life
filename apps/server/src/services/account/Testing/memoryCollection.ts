@@ -1,5 +1,8 @@
-import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
-import { COLLECTION_SIZE } from "@/shared/content/deck";
+import {
+  COLLECTION_SIZE,
+  collectionCardOf,
+  type CollectionCard,
+} from "@/shared/content/deck";
 import { savePlan, type CollectionService } from "../collection.service";
 
 /**
@@ -9,7 +12,7 @@ import { savePlan, type CollectionService } from "../collection.service";
  */
 export function memoryCollection(): CollectionService {
   /** Dans l'ordre de création. */
-  const kept: { accountId: string; card: CustomCardDraft }[] = [];
+  const kept: { accountId: string; card: CollectionCard }[] = [];
   const of = (accountId: string) =>
     kept.filter((entry) => entry.accountId === accountId.toLowerCase());
   return {
@@ -26,14 +29,20 @@ export function memoryCollection(): CollectionService {
       });
       return "added";
     },
-    async save(accountId, card, replacedId) {
+    async save(accountId, card, gridKind, replacedId) {
       const { target, duplicateIds } = savePlan(
         of(accountId).map((entry) => entry.card),
         card,
+        gridKind,
         replacedId,
       );
-      if (!target)
-        return (await this.add(accountId, card)) === "added" ? card.id : null;
+      if (!target) {
+        const added = await this.add(
+          accountId,
+          collectionCardOf(card, gridKind),
+        );
+        return added === "added" ? card.id : null;
+      }
       for (const entry of of(accountId)) {
         if (entry.card.id === target.id) entry.card = structuredClone(target);
       }

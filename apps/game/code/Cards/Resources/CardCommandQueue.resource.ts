@@ -1,6 +1,6 @@
 import type { CardId } from "@/shared/content/cards/Card.type";
 import type { CustomCardCellDraft } from "@/shared/content/cards/CustomCard";
-import type { CellOffset, CellRotation } from "@/shared/content/grid";
+import type { CellOffset, GridRotation } from "@/shared/content/map/grid";
 import type { PlayerId } from "@/shared/content/players";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import type { CardRules } from "./CardRules.resource";
@@ -17,7 +17,7 @@ export type CardCommand =
       readonly cardId: CardId;
       /** Case visée : coin haut-gauche du motif orienté. */
       readonly origin: CellOffset;
-      readonly rotation: CellRotation;
+      readonly rotation: GridRotation;
     }
   | {
       readonly kind: "create-card";

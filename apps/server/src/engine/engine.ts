@@ -1,4 +1,4 @@
-import type { CellIndex } from "@/shared/content/grid";
+import type { CellIndex } from "@/shared/content/map/grid";
 import type { MatchLayout } from "@/shared/content/matchLayout";
 import type { PlayerId } from "@/shared/content/players";
 import { createAttributes } from "./attributes/modifiers";
@@ -55,7 +55,7 @@ export function createMatchState(config: MatchConfig = {}): MatchState {
     weather: createWeather(season.transition, rules.weather),
     players: new Map(),
     cards: createCards(config.cardRules),
-    board: createBoard(rules.grid.width, rules.grid.height),
+    board: createBoard(rules.grid.width, rules.grid.height, rules.grid.kind),
     attributes: createAttributes(),
     plants: createPlants(),
     objectives: createObjectives(),
@@ -102,13 +102,16 @@ export class GameEngine {
       if (createdCardRefusal(state, draft)) refused.add(draft.id);
       else registerCreatedCard(state, draft);
     }
+    // Une carte du jeu sans motif pour la grille de la partie ne s'y joue
+    // pas : elle n'entre pas en main, d'où que la main vienne.
+    const { cards, unplayableCardIds } = matchContent(state);
     const hand = (
       seed.hand ??
       state.rules.initialHand ??
-      matchContent(state)
-        .cards.cards.filter((card) => card.inStartingHand)
-        .map(({ id }) => id)
-    ).filter((cardId) => !refused.has(cardId));
+      cards.cards.filter((card) => card.inStartingHand).map(({ id }) => id)
+    ).filter(
+      (cardId) => !refused.has(cardId) && !unplayableCardIds.has(cardId),
+    );
     state.players.set(playerId, createPlayer(playerId, seed, hand));
   }
 

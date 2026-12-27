@@ -1,6 +1,7 @@
-import type { CellOffset } from "./grid";
+import type { CellOffset, GridKind } from "./map/grid";
 
-export interface BirthShapeDefinition {
+/** Une forme de naissance, telle qu'elle se dessine sur un type de grille. */
+export interface BirthShapeForm {
   /** Nom court affiché dans le sélecteur de forme. */
   readonly label: string;
   /** Décrit la pose des parents dans le texte de règle des cartes. */
@@ -9,41 +10,89 @@ export interface BirthShapeDefinition {
   readonly offsets: ReadonlyArray<Readonly<CellOffset>>;
 }
 
-/** Formes de naissance disponibles. En ajouter une ici suffit à la proposer. */
+/**
+ * Une forme de naissance : la même règle (« ces parents, tous présents, font
+ * naître une cellule »), dessinée pour chaque type de grille.
+ */
+export type BirthShapeDefinition = Readonly<Record<GridKind, BirthShapeForm>>;
+
+/**
+ * Formes de naissance disponibles. En ajouter une ici suffit à la proposer.
+ *
+ * Sur une grille carrée, `cross` et `diagonal` se partagent les huit voisines
+ * de `ring`. Sur une grille hexagonale, ce sont les deux triangles que
+ * forment, une sur deux, les six voisines de `ring`.
+ */
 export const BIRTH_SHAPES = {
   cross: {
-    label: "Cross",
-    parentsText: "les 4 parents en croix",
-    offsets: [
-      { x: 0, y: -1 },
-      { x: -1, y: 0 },
-      { x: 1, y: 0 },
-      { x: 0, y: 1 },
-    ],
+    square: {
+      label: "Cross",
+      parentsText: "les 4 parents en croix",
+      offsets: [
+        { x: 0, y: -1 },
+        { x: -1, y: 0 },
+        { x: 1, y: 0 },
+        { x: 0, y: 1 },
+      ],
+    },
+    hex: {
+      label: "Triangle",
+      parentsText: "les 3 parents en triangle (nord-ouest, est, sud-ouest)",
+      offsets: [
+        { x: 0, y: -1 },
+        { x: 1, y: 0 },
+        { x: -1, y: 1 },
+      ],
+    },
   },
   ring: {
-    label: "Ring",
-    parentsText: "les 8 parents en anneau",
-    offsets: [
-      { x: -1, y: -1 },
-      { x: 0, y: -1 },
-      { x: 1, y: -1 },
-      { x: -1, y: 0 },
-      { x: 1, y: 0 },
-      { x: -1, y: 1 },
-      { x: 0, y: 1 },
-      { x: 1, y: 1 },
-    ],
+    square: {
+      label: "Ring",
+      parentsText: "les 8 parents en anneau",
+      offsets: [
+        { x: -1, y: -1 },
+        { x: 0, y: -1 },
+        { x: 1, y: -1 },
+        { x: -1, y: 0 },
+        { x: 1, y: 0 },
+        { x: -1, y: 1 },
+        { x: 0, y: 1 },
+        { x: 1, y: 1 },
+      ],
+    },
+    hex: {
+      label: "Ring",
+      parentsText: "les 6 parents en anneau",
+      offsets: [
+        { x: 0, y: -1 },
+        { x: 1, y: -1 },
+        { x: -1, y: 0 },
+        { x: 1, y: 0 },
+        { x: -1, y: 1 },
+        { x: 0, y: 1 },
+      ],
+    },
   },
   diagonal: {
-    label: "Diagonal",
-    parentsText: "les 4 parents en diagonale",
-    offsets: [
-      { x: -1, y: -1 },
-      { x: 1, y: -1 },
-      { x: -1, y: 1 },
-      { x: 1, y: 1 },
-    ],
+    square: {
+      label: "Diagonal",
+      parentsText: "les 4 parents en diagonale",
+      offsets: [
+        { x: -1, y: -1 },
+        { x: 1, y: -1 },
+        { x: -1, y: 1 },
+        { x: 1, y: 1 },
+      ],
+    },
+    hex: {
+      label: "Reverse triangle",
+      parentsText: "les 3 parents en triangle (nord-est, ouest, sud-est)",
+      offsets: [
+        { x: 1, y: -1 },
+        { x: -1, y: 0 },
+        { x: 0, y: 1 },
+      ],
+    },
   },
 } as const satisfies Record<string, BirthShapeDefinition>;
 
@@ -104,13 +153,23 @@ export interface BirthShapeLayout {
   readonly birth: Readonly<CellOffset>;
 }
 
+/** Cette forme, telle qu'elle se dessine sur ce type de grille. */
+export function birthShapeForm(
+  shapeId: BirthShapeId,
+  gridKind: GridKind,
+): BirthShapeForm {
+  return BIRTH_SHAPES[shapeId][gridKind];
+}
+
 /**
  * Forme ramenée dans le repère des motifs de carte : origine au coin
  * haut-gauche du cadre qui contient les parents et la case à naître.
  */
-export function layoutBirthShape(shapeId: BirthShapeId): BirthShapeLayout {
-  const offsets: ReadonlyArray<Readonly<CellOffset>> =
-    BIRTH_SHAPES[shapeId].offsets;
+export function layoutBirthShape(
+  shapeId: BirthShapeId,
+  gridKind: GridKind,
+): BirthShapeLayout {
+  const { offsets } = birthShapeForm(shapeId, gridKind);
   const xs = [0, ...offsets.map(({ x }) => x)];
   const ys = [0, ...offsets.map(({ y }) => y)];
   const minX = Math.min(...xs);

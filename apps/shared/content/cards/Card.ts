@@ -4,6 +4,8 @@ import type { BehaviorInstance } from "../behaviors";
 import type { EssenceDefinition } from "../essenceDefinitions";
 import type { GridPattern } from "./GridPattern";
 import type { CardId, EssenceFamilyId } from "./CardCatalog.type";
+import type { GridKind } from "../map/grid";
+import { DEFAULT_GRID_KIND } from "../map/mapGrid";
 
 type Essence = Readonly<EssenceDefinition>;
 
@@ -15,6 +17,8 @@ export interface CardConfig {
   readonly flavorText?: string;
   readonly patternAnnotations?: ReadonlyArray<CardPatternAnnotation>;
   readonly pattern: GridPattern;
+  /** Type de grille pour lequel le motif est dessiné ; carrée par défaut. */
+  readonly gridKind?: GridKind;
   /** Essence de la famille : celle des cases sans essence assignée. */
   readonly familyEssence: Essence;
   /**
@@ -32,12 +36,14 @@ export interface CardConfig {
 }
 
 /**
- * Carte résolue depuis une définition déclarative et les catalogues, sans
- * règle de simulation. Immuable une fois créée : motif, texte et coût sont
- * fixés à la construction du catalogue.
+ * Carte résolue depuis une définition déclarative et les catalogues, pour un
+ * type de grille, sans règle de simulation. Immuable une fois créée : motif,
+ * texte et coût sont fixés à la construction du catalogue.
  */
 export class Card {
   readonly id: CardId;
+  /** Type de grille de son motif : ses cases sont des décalages de celle-ci. */
+  readonly gridKind: GridKind;
   readonly pattern: GridPattern;
   readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
   readonly patternAnnotations: ReadonlyArray<CardPatternAnnotation>;
@@ -49,6 +55,7 @@ export class Card {
     }
     this.config = config;
     this.id = config.id;
+    this.gridKind = config.gridKind ?? DEFAULT_GRID_KIND;
     this.pattern = config.pattern;
     this.patternAnnotations = freezePatternAnnotations(
       config.patternAnnotations ?? [],

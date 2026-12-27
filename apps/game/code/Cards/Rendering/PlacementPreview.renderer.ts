@@ -1,4 +1,5 @@
 import { Container, Graphics } from "pixi.js";
+import type { MapDisplay } from "../../Core/Display/MapDisplay";
 import type { PlacementPreview } from "../Utilities/CardPlacement";
 import { PREVIEW_OPACITY } from "../Types/CardUi.type";
 
@@ -18,14 +19,14 @@ export class PlacementPreviewRenderer extends Container {
     this.addChild(this.cellLayer, this.directionArrow);
   }
 
-  syncPreview(preview: PlacementPreview | null, cellSize: number): void {
+  /** `display` est l'affichage de la carte (`MapViewport.display`). */
+  syncPreview(preview: PlacementPreview | null, display: MapDisplay): void {
     if (!preview) {
       this.visible = false;
       return;
     }
 
     this.visible = true;
-
     const worldCells = preview.cells;
     if (this.cellGraphics.length !== worldCells.length) {
       this.rebuildGraphics(worldCells.length);
@@ -34,12 +35,13 @@ export class PlacementPreviewRenderer extends Container {
     for (let i = 0; i < worldCells.length; i++) {
       const { x, y, essence } = worldCells[i];
       const graphic = this.cellGraphics[i];
+      const center = display.cellCenter(x, y);
       graphic.clear();
-      graphic.rect(0, 0, cellSize, cellSize).fill(essence.color);
-      graphic.position.set(x * cellSize, y * cellSize);
+      graphic.poly(display.outline(0, 0)).fill(essence.color);
+      graphic.position.set(center.x, center.y);
     }
 
-    this.drawDirectionArrow(preview, cellSize);
+    this.drawDirectionArrow(preview, display);
   }
 
   private rebuildGraphics(count: number): void {
@@ -54,16 +56,23 @@ export class PlacementPreviewRenderer extends Container {
 
   private drawDirectionArrow(
     { origin, bounds, rotation }: PlacementPreview,
-    cellSize: number,
+    display: MapDisplay,
   ): void {
+    const { cellSize } = display;
     const length = Math.max(8, cellSize * 1.25);
     const headSize = Math.max(3, Math.min(cellSize * 0.45, length * 0.42));
     const strokeWidth = Math.max(1.5, Math.min(3, cellSize * 0.12));
-    const centerX = (origin.x + bounds.width / 2) * cellSize;
-    const centerY = (origin.y + bounds.height / 2) * cellSize;
-    const angle = ((rotation - 90) * Math.PI) / 180;
-    const dx = Math.cos(angle);
-    const dy = Math.sin(angle);
+    // Milieu de l'emprise du motif : à mi-chemin, dans le repère de la
+    // grille, entre la case visée et le coin opposé.
+    const start = display.cellCenter(origin.x, origin.y);
+    const toMiddle = display.offsetVector({
+      x: (bounds.width - 1) / 2,
+      y: (bounds.height - 1) / 2,
+    });
+    const centerX = start.x + toMiddle.x;
+    const centerY = start.y + toMiddle.y;
+    // La flèche pointe vers la case « devant » les cellules posées.
+    const { x: dx, y: dy } = display.forwardVector(rotation);
     const startX = centerX - (dx * length) / 2;
     const startY = centerY - (dy * length) / 2;
     const tipX = centerX + (dx * length) / 2;

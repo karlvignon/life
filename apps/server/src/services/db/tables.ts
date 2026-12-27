@@ -8,6 +8,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
+import type { CollectionCard } from "@/shared/content/deck";
 
 /**
  * Tables Postgres. Les migrations de `./migrations` en sont dérivées :
@@ -28,8 +29,15 @@ export const accounts = pgTable("accounts", {
 });
 
 /**
- * Une carte créée par un joueur. Son dessin suffit à la refaire : c'est lui
- * qui est gardé, pas la carte.
+ * Ce que garde la colonne `draft` : la carte et ses dessins, un par type de
+ * grille. Une ligne écrite avant les dessins par type de grille ne garde
+ * qu'un dessin, fait sur une grille carrée (`keptCard` la lit).
+ */
+export type StoredCreatedCard = CollectionCard | CustomCardDraft;
+
+/**
+ * Une carte créée par un joueur. Ses dessins suffisent à la refaire : ce
+ * sont eux qui sont gardés, pas la carte.
  */
 export const createdCards = pgTable(
   "created_cards",
@@ -39,7 +47,7 @@ export const createdCards = pgTable(
     accountId: uuid("account_id")
       .notNull()
       .references(() => accounts.id, { onDelete: "cascade" }),
-    draft: jsonb("draft").$type<CustomCardDraft>().notNull(),
+    draft: jsonb("draft").$type<StoredCreatedCard>().notNull(),
     /** Rang de création : l'ordre dans lequel le compte retrouve ses cartes. */
     rank: serial("rank").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })

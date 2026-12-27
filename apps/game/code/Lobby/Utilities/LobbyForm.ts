@@ -5,6 +5,7 @@ import {
   resolveLobbyConfig,
   seatCount,
   type LobbyConfig,
+  type LobbyConfigField,
   type LobbyConfigKey,
 } from "@/shared/content/lobbyConfig";
 import { LOBBY_PRESETS } from "@/shared/content/lobbyPresets/lobbyPresets";
@@ -32,6 +33,8 @@ export interface LobbyFormRow {
   readonly key: LobbySettingKey;
   readonly label: string;
   readonly value: number;
+  /** Ce que la ligne montre : le nombre, ou le nom du choix qu'il désigne. */
+  readonly text: string;
   readonly canDecrease: boolean;
   readonly canIncrease: boolean;
 }
@@ -54,12 +57,14 @@ export function lobbyFormTabs(config: LobbyConfig): LobbyFormTab[] {
 export function lobbyFormRows(config: LobbyConfig): LobbyFormRow[] {
   if (config.preset !== 0) return [];
   return SETTING_KEYS.map((key) => {
-    const { label, min, max } = LOBBY_CONFIG_FIELDS[key];
+    const field: LobbyConfigField = LOBBY_CONFIG_FIELDS[key];
+    const { label, min, max } = field;
     const value = config[key];
     return {
       key,
       label,
       value,
+      text: field.choices?.[value - min] ?? String(value),
       canDecrease: value > min,
       canIncrease: value < max,
     };

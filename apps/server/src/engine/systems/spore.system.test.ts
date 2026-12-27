@@ -5,9 +5,9 @@ import { createInitialCellState } from "@/shared/content/essenceDefinitions";
 import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
 import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
 import {
-  SPORE_DROP_OFFSETS,
+  sporeDropOffsetsOf,
   SPORE_GERMINATING_ORIGINS,
-  SPORE_GERMINATION_NEIGHBORS,
+  sporeGerminationNeighborsOf,
 } from "@/shared/content/spores";
 import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
 import type { CellBehaviorDefinition } from "@/shared/content/behaviors";
@@ -47,7 +47,7 @@ const GERMINATING = SPORE_GERMINATING_ORIGINS[0]!;
 const CHAINS = SPORE_GERMINATING_ORIGINS.includes("spore");
 
 /** Première case « à côté » d'une plante, d'après la règle de germination. */
-const BESIDE = SPORE_GERMINATION_NEIGHBORS[0]!;
+const BESIDE = sporeGerminationNeighborsOf("square")[0]!;
 
 /** Spores de la carte : `"x,y"` → équipe, triés par case. */
 function spores(engine: GameEngine): Record<string, string> {
@@ -129,7 +129,7 @@ describe("sporeSystem", () => {
       ...GROWING,
     });
     plant(engine, [{ x: 3, y: 3 }]);
-    for (const { x, y } of SPORE_GERMINATION_NEIGHBORS) {
+    for (const { x, y } of sporeGerminationNeighborsOf("square")) {
       drop(engine, 3 + x, 3 + y);
     }
     // Hors de portée : la case d'après, dans le prolongement de la première.
@@ -139,7 +139,7 @@ describe("sporeSystem", () => {
     growUp(engine);
 
     expect(livingPositions(engine)).toHaveLength(
-      1 + SPORE_GERMINATION_NEIGHBORS.length,
+      1 + sporeGerminationNeighborsOf("square").length,
     );
     expect(spores(engine)).toEqual({ [`${far.x},${far.y}`]: BLUE_TEAM_ID });
   });
@@ -158,7 +158,7 @@ describe("sporeSystem", () => {
 
       stepWithoutCycle(engine);
 
-      const beside = SPORE_GERMINATION_NEIGHBORS.some(
+      const beside = sporeGerminationNeighborsOf("square").some(
         ({ x, y }) => x === offset.x && y === offset.y,
       );
       expect(cellAt(engine.state.board, tile.x, tile.y) !== undefined).toBe(
@@ -352,9 +352,11 @@ describe("sporeSystem", () => {
   });
 
   it("lets a spore dropped during a step act from the next one only", () => {
-    const engine = createTestEngine({ size: 2 * SPORE_DROP_OFFSETS.length });
+    const engine = createTestEngine({
+      size: 2 * sporeDropOffsetsOf("square").length,
+    });
     // La mourante vise la case entre elle et la plante qui naît.
-    const [toward] = SPORE_DROP_OFFSETS;
+    const [toward] = sporeDropOffsetsOf("square");
     const dying = { x: 6, y: 6 };
     const tile = { x: dying.x + toward!.x, y: dying.y + toward!.y };
     const newcomer = { x: tile.x + toward!.x, y: tile.y + toward!.y };

@@ -17,10 +17,10 @@ import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
 import { SIMULATION_TICK_MS } from "@/shared/content/simulationSpeed";
 import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
 import {
-  SPORE_DROP_OFFSETS,
+  sporeDropOffsetsOf,
   SPORE_DROP_RANGE,
   SPORE_GERMINATING_ORIGINS,
-  SPORE_GERMINATION_NEIGHBORS,
+  sporeGerminationNeighborsOf,
 } from "@/shared/content/spores";
 import { dropSpore, indexOf } from "../../engine/board/board";
 import { GameEngine } from "../../engine/engine";
@@ -436,21 +436,21 @@ describe("syncMatch", () => {
     growUp();
     state.plants.condemned.add(indexOf(board, center.x, center.y));
     step();
-    expect(client.state.spores.size).toBe(SPORE_DROP_OFFSETS.length);
+    expect(client.state.spores.size).toBe(sporeDropOffsetsOf("square").length);
 
     // Une plante devient adulte au même endroit : les spores à côté germent.
-    const beside = SPORE_DROP_OFFSETS.filter((offset) =>
-      SPORE_GERMINATION_NEIGHBORS.some(
+    const beside = sporeDropOffsetsOf("square").filter((offset) =>
+      sporeGerminationNeighborsOf("square").some(
         ({ x, y }) => x === offset.x && y === offset.y,
       ),
     );
     expect(beside.length).toBeGreaterThan(0);
-    expect(beside.length).toBeLessThan(SPORE_DROP_OFFSETS.length);
+    expect(beside.length).toBeLessThan(sporeDropOffsetsOf("square").length);
     // Une plante dont l'origine fait germer, quel que soit le réglage.
     spawnCells(engine, [{ ...center, origin: SPORE_GERMINATING_ORIGINS[0]! }]);
     growUp();
     expect(client.state.spores.size).toBe(
-      SPORE_DROP_OFFSETS.length - beside.length,
+      sporeDropOffsetsOf("square").length - beside.length,
     );
     expect(client.state.cells.size).toBe(1 + beside.length);
 

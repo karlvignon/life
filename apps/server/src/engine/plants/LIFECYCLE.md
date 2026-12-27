@@ -190,14 +190,18 @@ Ses valeurs sont dans `apps/shared/content/spores.ts`.
   adulte.
 - **Forme du dépôt.** Elle est celle des cibles de l'effet : `sporeBehavior`
   (`CardPower.ts`) en fait un comportement depuis une liste de décalages. Le
-  pouvoir Spore dépose en croix (`SPORE_DROP_OFFSETS`) ; la carte SporeTrail,
-  en ligne devant la plante (`SPORE_TRAIL_OFFSETS`). Comme toute cible
-  d'effet, la forme tourne avec la cellule : « devant » est le nord d'une
-  cellule non tournée, et suit la rotation choisie à la pose.
+  pouvoir Spore dépose le long des cases à côté de la plante
+  (`sporeDropOffsetsOf` : une croix en cases carrées, une étoile à six
+  branches en cases hexagonales) ; la carte SporeTrail, en ligne devant la
+  plante (`sporeTrailOffsetsOf`). Comme toute cible d'effet, la forme tourne
+  avec la cellule : « devant » est celui de la grille pour une cellule non
+  tournée (`GridShape.forward` : le nord en cases carrées, le nord-est en
+  cases hexagonales), et suit la rotation choisie à la pose.
 - **Germination.** `sporeSystem` passe avant `lifecycleSystem`. Une cellule
   qui devient adulte (`comesOfAge`, `./growth.ts`) fait pousser sa pareille
-  sur chaque spore de son équipe posé sur l'une de ses quatre voisines
-  directes (`SPORE_GERMINATION_NEIGHBORS` : pas de diagonale), et le
+  sur chaque spore de son équipe posé sur l'une des cases à côté d'elle
+  (`sporeGerminationNeighborsOf` : ses quatre voisines directes en cases
+  carrées, sans diagonale ; ses six voisines en cases hexagonales), et le
   consomme (`./spores.ts`). Le spore d'une autre équipe ne bouge pas. Une
   cellule condamnée par ce cycle ne fait rien germer.
 - **Qui fait germer.** Seulement une cellule dont l'origine est admise

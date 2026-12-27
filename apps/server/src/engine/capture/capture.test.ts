@@ -78,6 +78,46 @@ describe("surroundingPlayer", () => {
   });
 });
 
+describe("surroundingPlayer, on a map of hexagonal cells", () => {
+  function setupHex() {
+    const engine = createTestEngine({ map: { gridKind: "hex" } });
+    const [cell] = spawnCells(engine, [
+      { x: 3, y: 3, playerId: NEUTRAL_PLAYER_ID, teamId: NEUTRAL_TEAM_ID },
+    ]);
+    return { engine, board: engine.state.board, cell: cell! };
+  }
+
+  it("is the player who owns the six neighbours", () => {
+    const { engine, board, cell } = setupHex();
+    const neighbors = surround(engine, 3, 3);
+
+    expect(neighbors.map(({ x, y }) => `${x},${y}`)).toEqual([
+      "3,2",
+      "4,2",
+      "2,3",
+      "4,3",
+      "3,4",
+      "4,4",
+    ]);
+    expect(surroundingPlayer(board, cell)).toBe(BLUE_PLAYER);
+
+    removeCell(board, neighbors[0]!);
+    expect(surroundingPlayer(board, cell)).toBeNull();
+  });
+
+  it("ignores a cell that only touches by a corner on a square map", () => {
+    const { engine, board, cell } = setupHex();
+    // (2,2) et (2,4) sont voisines de (3,3) sur une carte carrée, pas ici.
+    spawnCells(engine, [
+      { x: 2, y: 2, playerId: RED_PLAYER, teamId: RED_TEAM_ID },
+      { x: 2, y: 4, playerId: RED_PLAYER, teamId: RED_TEAM_ID },
+    ]);
+    surround(engine, 3, 3);
+
+    expect(surroundingPlayer(board, cell)).toBe(BLUE_PLAYER);
+  });
+});
+
 describe("captureStep", () => {
   const progress = (playerId: string, cycles: number) =>
     ({ kind: "capture-progress", playerId, cycles }) as const;

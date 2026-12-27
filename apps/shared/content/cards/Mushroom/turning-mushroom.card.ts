@@ -1,14 +1,21 @@
 import type { CardDefinition } from "../Card.type";
 import { cardPattern } from "../CardPattern";
-import { TURNING_MUSHROOM_SEQUENCE } from "../EssenceBehaviors";
+import {
+  TURNING_MUSHROOM_SEQUENCE,
+  TURNING_MUSHROOM_SEQUENCE_TEXT,
+} from "../EssenceBehaviors";
 import { seedRangeBehavior } from "../SeedRange";
 
 export const TURNING_MUSHROOM_CARD = Object.freeze({
   id: "mushroom:turning-mushroom",
   familyId: "mushroom",
-  pattern: cardPattern("x=1;y=1;cells=1", "turning-mushroom"),
+  patterns: Object.freeze({
+    square: cardPattern("x=1;y=1;cells=1", "turning-mushroom"),
+  }),
   label: "TurningMushroom",
-  rulesText:
-    "Croissance — chaque naissance part de la précédente : ↓, ↓, →, →, puis recommence.",
+  rulesText: Object.freeze({
+    square: `Croissance — chaque naissance part de la précédente : ${TURNING_MUSHROOM_SEQUENCE_TEXT.square}, puis recommence.`,
+    hex: `Croissance — chaque naissance part de la précédente : ${TURNING_MUSHROOM_SEQUENCE_TEXT.hex}, puis recommence.`,
+  }),
   behaviors: Object.freeze([seedRangeBehavior(3), TURNING_MUSHROOM_SEQUENCE]),
 }) satisfies CardDefinition;

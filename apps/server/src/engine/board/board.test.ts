@@ -6,6 +6,7 @@ import {
   clearSpores,
   createCell,
   dropSpore,
+  gridOf,
   insertCell,
   removeCell,
   removeSpore,
@@ -29,6 +30,36 @@ function seed(overrides: Partial<CellSeed> = {}): CellSeed {
     ...overrides,
   };
 }
+
+describe("gridOf", () => {
+  it("is the square grid of the board unless the board says otherwise", () => {
+    const board = createBoard(4, 3);
+
+    expect(board.kind).toBe("square");
+    expect(gridOf(board)).toMatchObject({
+      kind: "square",
+      width: 4,
+      height: 3,
+    });
+    expect(gridOf(board).neighborOffsets).toHaveLength(8);
+  });
+
+  it("is the grid of the kind the board was created with", () => {
+    const board = createBoard(4, 3, "hex");
+
+    expect(gridOf(board)).toMatchObject({ kind: "hex", width: 4, height: 3 });
+    expect(gridOf(board).neighborOffsets).toHaveLength(6);
+  });
+
+  it("is built once per board, and found again from a copy of the board", () => {
+    const board = createBoard(4, 3, "hex");
+    const copy = structuredClone(board);
+
+    expect(gridOf(board)).toBe(gridOf(board));
+    expect(gridOf(copy)).not.toBe(gridOf(board));
+    expect(gridOf(copy)).toMatchObject({ kind: "hex", width: 4, height: 3 });
+  });
+});
 
 describe("board", () => {
   it("gives each life its own id, in the order cells are created", () => {

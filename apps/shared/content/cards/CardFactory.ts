@@ -1,6 +1,7 @@
 import { birthCardRulesText } from "./BirthCard";
 import type { CardDefinition } from "./Card.type";
 import { countCardPowers } from "./CardCost";
+import { cardPatternOf, rulesTextOf } from "./CardPatterns";
 import { declaredSeedRange } from "./SeedRange";
 import { BLIND_SEEDING_BEHAVIOR_ID } from "../behaviors";
 import { defaultBirthShapeOf, type BirthShapeId } from "../birthShapes";
@@ -10,13 +11,18 @@ import { Card } from "./Card";
 import type { EssenceFamily, EssenceFamilyId } from "./CardCatalog.type";
 import { createBirthShapePattern } from "./BirthShapePattern";
 import { GridPattern } from "./GridPattern";
+import type { GridKind } from "../map/grid";
+import { DEFAULT_GRID_KIND } from "../map/mapGrid";
 
 /** Forme de naissance d'une famille pour la partie, ou undefined sans forme. */
 export type BirthShapeResolver = (
   familyId: EssenceFamilyId,
 ) => BirthShapeId | undefined;
 
-/** Résout une définition déclarative en carte prête à être utilisée. */
+/**
+ * Résout une définition déclarative en carte prête à être utilisée sur un
+ * type de grille : son motif et son texte de règle sont ceux de ce type.
+ */
 export class CardFactory {
   private readonly familiesById: ReadonlyMap<EssenceFamilyId, EssenceFamily>;
   /** Essence type de chaque famille : aucune carte ne la paie. */
@@ -26,6 +32,7 @@ export class CardFactory {
     families: ReadonlyArray<EssenceFamily>,
     private readonly essences: EssenceCatalog,
     private readonly birthShapeOf: BirthShapeResolver = defaultBirthShapeOf,
+    private readonly gridKind: GridKind = DEFAULT_GRID_KIND,
   ) {
     const familiesById = new Map<EssenceFamilyId, EssenceFamily>();
     for (const family of families) {
@@ -47,26 +54,26 @@ export class CardFactory {
     const birthShape = definition.followsBirthShape
       ? this.birthShapeFor(definition)
       : null;
+    const pattern = cardPatternOf(definition, this.gridKind);
 
     return new Card({
       id: definition.id,
       familyId: definition.familyId,
       label: definition.label,
       rulesText: birthShape
-        ? birthCardRulesText(birthShape, family.label)
-        : (definition.rulesText ?? createDefaultRulesText(definition)),
+        ? birthCardRulesText(birthShape, family.label, this.gridKind)
+        : (rulesTextOf(definition.rulesText, this.gridKind) ??
+          createDefaultRulesText(definition)),
       flavorText: definition.flavorText,
-      patternAnnotations: definition.patternAnnotations,
+      patternAnnotations: birthShape ? undefined : pattern?.annotations,
       pattern: birthShape
-        ? createBirthShapePattern(birthShape, family.essence)
+        ? createBirthShapePattern(birthShape, family.essence, this.gridKind)
         : this.createGridPattern(definition, family),
+      gridKind: this.gridKind,
       familyEssence: family.essence,
       freeEssenceIds: this.familyEssenceIds,
       behaviors: (definition.behaviors ?? []).map(toBehaviorInstance),
-      powerCount: countCardPowers(
-        definition.behaviors,
-        definition.pattern?.cells,
-      ),
+      powerCount: countCardPowers(definition.behaviors, pattern?.cells),
       consumable: definition.consumable,
       inStartingHand: definition.inStartingHand,
     });
@@ -80,10 +87,13 @@ export class CardFactory {
     definition: CardDefinition,
     family: EssenceFamily,
   ): GridPattern {
-    if (!definition.pattern) {
-      throw new RangeError(`Card ${definition.id} has no pattern`);
+    const pattern = cardPatternOf(definition, this.gridKind);
+    if (!pattern) {
+      throw new RangeError(
+        `Card ${definition.id} has no pattern for a ${this.gridKind} grid`,
+      );
     }
-    return new GridPattern(definition.pattern, (essenceId) =>
+    return new GridPattern(pattern, (essenceId) =>
       essenceId === undefined ? family.essence : this.essences.get(essenceId),
     );
   }

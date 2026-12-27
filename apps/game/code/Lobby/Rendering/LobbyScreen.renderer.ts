@@ -440,7 +440,7 @@ export class LobbyScreen extends Container {
       const label = new Text({ text: row.label, style: font(13, TEXT) });
       label.y = y + 6;
       const value = new Text({
-        text: String(row.value),
+        text: row.text,
         style: font(13, TEXT),
       });
       value.anchor.set(0.5, 0);

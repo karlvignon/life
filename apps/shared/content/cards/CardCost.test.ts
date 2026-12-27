@@ -310,13 +310,15 @@ describe("custom card", () => {
       id: "custom:test",
       familyId: "mushroom",
       label: "Test",
-      pattern: {
-        width: 2,
-        height: 2,
-        cells: [
-          { x: 0, y: 0, essenceId: "mushroom-sprout" },
-          { x: 1, y: 1 },
-        ],
+      patterns: {
+        square: {
+          width: 2,
+          height: 2,
+          cells: [
+            { x: 0, y: 0, essenceId: "mushroom-sprout" },
+            { x: 1, y: 1 },
+          ],
+        },
       },
       behaviors: [seedRangeBehavior(DEFAULT_CARD_SEED_RANGE_VALUE)],
     });
@@ -325,9 +327,9 @@ describe("custom card", () => {
     );
     // Sans pouvoir : ni comportement de case, ni texte de règle propre.
     expect(card.rulesText).toBeUndefined();
-    expect(card.patternAnnotations).toBeUndefined();
-    expect(card.pattern?.cells.every((cell) => !("behaviors" in cell))).toBe(
-      true,
-    );
+    expect(card.patterns?.square?.annotations).toBeUndefined();
+    expect(
+      card.patterns?.square?.cells.every((cell) => !("behaviors" in cell)),
+    ).toBe(true);
   });
 });

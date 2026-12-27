@@ -1,10 +1,12 @@
 import {
   DEFAULT_LOBBY_CONFIG,
   fixtureSetupOf,
+  gridKindOf,
   matchSettingsOf,
   resolveLobbyConfig,
   type LobbyConfig,
 } from "@/shared/content/lobbyConfig";
+import { createMapGrid } from "@/shared/content/map/mapGrid";
 import {
   planMatchLayout,
   type MatchLayout,
@@ -66,7 +68,10 @@ export function createLobbyPolicy({
     matchConfigFor: matchSettingsOf,
     layoutFor: (config, playerIds) =>
       planMatchLayout(fixtureSetupOf(config), {
-        grid: { width: config.gridWidth, height: config.gridHeight },
+        grid: createMapGrid(gridKindOf(config), {
+          width: config.gridWidth,
+          height: config.gridHeight,
+        }),
         playerIds,
         random,
       }),

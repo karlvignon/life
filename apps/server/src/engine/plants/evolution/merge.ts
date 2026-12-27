@@ -1,5 +1,5 @@
 import type { EssenceId } from "@/shared/content/essences";
-import type { CellIndex } from "@/shared/content/grid";
+import type { CellIndex } from "@/shared/content/map/grid";
 import type {
   AcceptedBirth,
   EssenceGeneration,

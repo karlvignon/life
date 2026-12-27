@@ -53,6 +53,14 @@ résolue : motif, texte et coût sont fixés à la construction du catalogue. Le
 coût n'est jamais déclaré : il se calcule depuis le contenu
 (`apps/shared/content/cards/CardCost.ts`).
 
+Le catalogue est celui de la grille de la partie (`CardCatalog.gridKind`) :
+une définition a un motif par type de grille (`patterns`), le catalogue ne
+résout que celui de sa grille et laisse de côté une carte qui n'en a pas. Le
+motif d'une carte et la grille du créateur se dessinent avec l'affichage de
+cette grille (`createMapDisplay`, `apps/game/code/Core/Display/`) : cases
+carrées ou hexagonales. L'orientation d'une pose est l'une de celles de la
+grille (`GridRotation` : quatre en cases carrées, six en cases hexagonales).
+
 ## Commandes
 
 Toute demande passe par `CardCommandQueueResource`. Une commande
@@ -111,6 +119,11 @@ calculent avec `customCardIssues` et `customCardCost`
 son tour : `cards.creator-input` n'envoie qu'un dessin sans défaut. La
 commande ne porte que les cellules ; l'identifiant et le coût viennent du
 serveur.
+
+Le créateur dessine sur les cases de la partie, et propose les pouvoirs tels
+qu'ils sont écrits pour elles (`CardCreatorViewData.gridKind`). Un dessin
+vaut pour ce type de grille : une carte gardée en a un par type de grille,
+et une partie ne joue que celui de la sienne.
 
 Une carte créée ne vit que dans sa partie. L'interrupteur « Save » du
 créateur demande de la garder aussi dans « Your cards » (`save`) ; éteint à

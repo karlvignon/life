@@ -1,4 +1,5 @@
 import { Container, Graphics, Text } from "pixi.js";
+import type { MapDisplay } from "../../Core/Display/MapDisplay";
 import type { ReproductibilityMapSnapshot } from "../Types/Render.type";
 
 const BACKGROUND_COLOR = 0x000000;
@@ -10,7 +11,7 @@ export class ReproductibilityMapRenderer extends Container {
   private readonly backgrounds = new Graphics();
   private readonly labels = new Map<string, Text>();
 
-  constructor(private readonly cellSize: number) {
+  constructor(private readonly display: MapDisplay) {
     super();
     this.eventMode = "none";
     this.visible = false;
@@ -25,21 +26,17 @@ export class ReproductibilityMapRenderer extends Container {
       const key = `${cell.x},${cell.y}`;
       activeLabels.add(key);
       this.backgrounds
-        .rect(
-          cell.x * this.cellSize,
-          cell.y * this.cellSize,
-          this.cellSize,
-          this.cellSize,
-        )
+        .poly(this.display.cellOutline(cell.x, cell.y))
         .fill({ color: BACKGROUND_COLOR, alpha: BACKGROUND_ALPHA });
 
       const label = this.getOrCreateLabel(key);
       label.text = formatReproductibilityScore(cell.score);
-      label.style.fontSize = getScoreFontSize(label.text, this.cellSize);
-      label.position.set(
-        cell.x * this.cellSize + this.cellSize / 2,
-        cell.y * this.cellSize + this.cellSize / 2,
+      label.style.fontSize = getScoreFontSize(
+        label.text,
+        this.display.cellSize,
       );
+      const center = this.display.cellCenter(cell.x, cell.y);
+      label.position.set(center.x, center.y);
     }
 
     for (const [key, label] of this.labels) {
@@ -79,7 +76,7 @@ export class ReproductibilityMapRenderer extends Container {
       style: {
         fill: TEXT_COLOR,
         fontFamily: "monospace",
-        fontSize: getScoreFontSize("10", this.cellSize),
+        fontSize: getScoreFontSize("10", this.display.cellSize),
         fontWeight: "700",
       },
     });

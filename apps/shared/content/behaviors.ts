@@ -6,7 +6,7 @@ import {
   type EffectTarget,
 } from "./effects";
 import type { EssenceId } from "./essences";
-import type { CellOffset } from "./grid";
+import type { CellOffset, GridShape } from "./map/grid";
 import type { PlayerId } from "./players";
 import {
   validateModifierDefinition,
@@ -165,7 +165,7 @@ export interface PassiveBehaviorDefinition extends BehaviorDefinitionBase {
  * Ce qu'il faut pour capturer une cellule. Chaque cellule capturable porte
  * la sienne ; une nouvelle condition est une variante de plus.
  *
- * - `surrounded` : ses huit voisines sont des cellules d'un même joueur,
+ * - `surrounded` : toutes ses voisines sont des cellules d'un même joueur,
  *   pendant `cycles` cycles de suite. Un cycle où ce n'est plus vrai, ou plus
  *   au même joueur, repart de zéro.
  */
@@ -311,9 +311,14 @@ export function innateModifiers(
 /**
  * Valide un comportement. À appeler à la frontière : le contenu d'une carte
  * créée par un joueur n'est pas digne de confiance.
+ *
+ * `shape` est la forme des cases de la partie : une règle d'évolution ne
+ * compte pas plus de voisines qu'une case n'en a. Sans elle, ces comptes ne
+ * sont pas bornés par le haut.
  */
 export function validateBehaviorDefinition(
   definition: Readonly<BehaviorDefinition>,
+  shape?: Pick<GridShape, "neighborOffsets">,
 ): void {
   if (!definition.id.trim()) {
     throw new RangeError("behavior id must not be empty");
@@ -326,8 +331,8 @@ export function validateBehaviorDefinition(
   }
   switch (definition.kind) {
     case "evolution.life-like":
-      validateNeighborCounts(definition.birthNeighborCounts);
-      validateNeighborCounts(definition.survivalNeighborCounts);
+      validateNeighborCounts(definition.birthNeighborCounts, shape);
+      validateNeighborCounts(definition.survivalNeighborCounts, shape);
       return;
     case "evolution.pattern-birth":
       validateOffsets(definition.offsets);
@@ -455,15 +460,23 @@ function validateOffsets(offsets: ReadonlyArray<Readonly<CellOffset>>): void {
   }
 }
 
-function validateNeighborCounts(counts: ReadonlyArray<number>): void {
+function validateNeighborCounts(
+  counts: ReadonlyArray<number>,
+  shape?: Pick<GridShape, "neighborOffsets">,
+): void {
+  const most = shape?.neighborOffsets.length ?? Number.MAX_SAFE_INTEGER;
   const unique = new Set(counts);
   if (
     unique.size !== counts.length ||
     counts.some(
-      (value) => !Number.isSafeInteger(value) || value < 0 || value > 8,
+      (value) => !Number.isSafeInteger(value) || value < 0 || value > most,
     )
   ) {
-    throw new RangeError("neighbor counts must be unique integers from 0 to 8");
+    throw new RangeError(
+      shape
+        ? `neighbor counts must be unique integers from 0 to ${most}`
+        : "neighbor counts must be unique non-negative integers",
+    );
   }
 }
 

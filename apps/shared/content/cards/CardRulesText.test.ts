@@ -1,5 +1,6 @@
 import { ATTRIBUTES } from "../attributes";
 import { CARD_DEFINITIONS } from "./Card.catalog";
+import { rulesTextOf } from "./CardPatterns";
 import {
   CARD_POWERS,
   CELL_ORIGIN_RULES_TEXT,
@@ -14,11 +15,11 @@ import {
   type CardPowerDefinition,
 } from "./CardPower";
 import {
-  SPORE_DROP_OFFSETS,
+  sporeDropOffsetsOf,
   SPORE_DROP_RANGE,
   SPORE_GERMINATING_ORIGINS,
-  SPORE_GERMINATION_NEIGHBORS,
-  SPORE_TRAIL_OFFSETS,
+  sporeGerminationNeighborsOf,
+  sporeTrailOffsetsOf,
   SPORE_TRAIL_RANGE,
 } from "../spores";
 import { CELL_ORIGINS } from "../cellOrigins";
@@ -129,14 +130,18 @@ describe("card rules text", () => {
     const effects = lifecycleBehavior(SPORE_POWER).onDeath ?? [];
 
     expect(effects.map(({ type }) => type)).toEqual(
-      SPORE_DROP_OFFSETS.map(() => "drop-spore"),
+      sporeDropOffsetsOf("square").map(() => "drop-spore"),
     );
-    expect(effects.map(({ target }) => target)).toEqual(SPORE_DROP_OFFSETS);
+    expect(effects.map(({ target }) => target)).toEqual(
+      sporeDropOffsetsOf("square"),
+    );
     // Une croix : quatre bras, chacun de la portée annoncée.
-    expect(SPORE_DROP_OFFSETS).toHaveLength(4 * SPORE_DROP_RANGE);
+    expect(sporeDropOffsetsOf("square")).toHaveLength(4 * SPORE_DROP_RANGE);
     expect(
       Math.max(
-        ...SPORE_DROP_OFFSETS.map(({ x, y }) => Math.abs(x) + Math.abs(y)),
+        ...sporeDropOffsetsOf("square").map(
+          ({ x, y }) => Math.abs(x) + Math.abs(y),
+        ),
       ),
     ).toBe(SPORE_DROP_RANGE);
     expect(SPORE_POWER.rulesText).toContain(
@@ -151,11 +156,13 @@ describe("card rules text", () => {
     const effects = SPORE_TRAIL_BEHAVIOR.onDeath ?? [];
 
     expect(effects.map(({ type }) => type)).toEqual(
-      SPORE_TRAIL_OFFSETS.map(() => "drop-spore"),
+      sporeTrailOffsetsOf("square").map(() => "drop-spore"),
     );
-    expect(effects.map(({ target }) => target)).toEqual(SPORE_TRAIL_OFFSETS);
+    expect(effects.map(({ target }) => target)).toEqual(
+      sporeTrailOffsetsOf("square"),
+    );
     // Une ligne droite devant la fleur, case après case, sans trou.
-    expect(SPORE_TRAIL_OFFSETS).toEqual(
+    expect(sporeTrailOffsetsOf("square")).toEqual(
       Array.from({ length: SPORE_TRAIL_RANGE }, (_, step) => ({
         x: 0,
         y: -(step + 1),
@@ -163,7 +170,7 @@ describe("card rules text", () => {
     );
     // Aucune cible au-delà de ce qu'un effet a le droit d'atteindre.
     expect(SPORE_TRAIL_RANGE).toBeLessThanOrEqual(EFFECT_LIMITS.reach);
-    expect(SPORE_TRAIL_CARD.rulesText).toContain(
+    expect(SPORE_TRAIL_CARD.rulesText.square).toContain(
       `devant elle, jusqu’à ${SPORE_TRAIL_RANGE} cases`,
     );
     expect(SPORE_TRAIL_CARD.behaviors).toContain(SPORE_TRAIL_BEHAVIOR);
@@ -172,7 +179,7 @@ describe("card rules text", () => {
   });
 
   it("names the plants that make a spore grow, the way the rule picks them", () => {
-    const texts = [SPORE_POWER.rulesText, SPORE_TRAIL_CARD.rulesText];
+    const texts = [SPORE_POWER.rulesText, SPORE_TRAIL_CARD.rulesText.square];
 
     for (const origin of CELL_ORIGINS) {
       const named = CELL_ORIGIN_RULES_TEXT[origin];
@@ -185,11 +192,14 @@ describe("card rules text", () => {
   });
 
   it("says a diagonal does not count when the rule leaves diagonals out", () => {
-    const diagonal = SPORE_GERMINATION_NEIGHBORS.some(
+    const diagonal = sporeGerminationNeighborsOf("square").some(
       ({ x, y }) => x !== 0 && y !== 0,
     );
 
-    for (const text of [SPORE_POWER.rulesText, SPORE_TRAIL_CARD.rulesText]) {
+    for (const text of [
+      SPORE_POWER.rulesText,
+      SPORE_TRAIL_CARD.rulesText.square,
+    ]) {
       expect(text.includes("pas en diagonale")).toBe(!diagonal);
     }
   });
@@ -213,7 +223,7 @@ describe("card rules text", () => {
 
   it("states the seed range a starting card really opens", () => {
     const starters = CARD_DEFINITIONS.filter(({ rulesText }) =>
-      rulesText?.includes("portée de semis de"),
+      rulesTextOf(rulesText, "square")?.includes("portée de semis de"),
     );
 
     expect(starters.length).toBeGreaterThan(0);

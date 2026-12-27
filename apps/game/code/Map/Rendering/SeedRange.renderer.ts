@@ -1,4 +1,5 @@
 import { Container, Graphics } from "pixi.js";
+import type { MapDisplay } from "../../Core/Display/MapDisplay";
 import type { SeedRangeSnapshot } from "../Types/Render.type";
 
 /** Voile blanc posé sur une case à portée : il l'éclaircit légèrement. */
@@ -12,7 +13,7 @@ const SEED_RANGE_ALPHA = 0.07;
 export class SeedRangeRenderer extends Container {
   private readonly tiles = new Graphics();
 
-  constructor(private readonly cellSize: number) {
+  constructor(private readonly display: MapDisplay) {
     super();
     this.eventMode = "none";
     this.addChild(this.tiles);
@@ -21,9 +22,8 @@ export class SeedRangeRenderer extends Container {
   sync(snapshot: SeedRangeSnapshot): void {
     this.tiles.clear();
     if (snapshot.freeCells.length === 0) return;
-    const size = this.cellSize;
     for (const { x, y } of snapshot.freeCells) {
-      this.tiles.rect(x * size, y * size, size, size);
+      this.tiles.poly(this.display.cellOutline(x, y));
     }
     // Un seul remplissage pour toutes les cases : elles sont redessinées
     // souvent.

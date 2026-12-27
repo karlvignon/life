@@ -168,7 +168,9 @@ describe("deck and collection, online", () => {
       return collection.cards.length === 1;
     }, "the card to be kept");
     expect(collection).toEqual({
-      cards: [{ id: cardId, label: "Custom 2", cells: OTHER_CELLS }],
+      cards: [
+        { id: cardId, label: "Custom 2", drawings: { square: OTHER_CELLS } },
+      ],
       deck: DEFAULT_DECK,
     });
 
@@ -184,10 +186,13 @@ describe("deck and collection, online", () => {
     await until(() => !first.hand().includes(cardId), "the next version");
     await until(() => {
       void collectionOf(connection).then((value) => (collection = value));
-      return collection.cards[0]?.cells[0]?.familyId === CELLS[0]!.familyId;
+      return (
+        collection.cards[0]?.drawings.square?.[0]?.familyId ===
+        CELLS[0]!.familyId
+      );
     }, "the next version to be kept");
     expect(collection.cards).toEqual([
-      { id: cardId, label: "Custom 2", cells: CELLS },
+      { id: cardId, label: "Custom 2", drawings: { square: CELLS } },
     ]);
     first.session.send({
       kind: "discard-card",

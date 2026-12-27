@@ -41,6 +41,7 @@ sans Pixi.
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ECS/`                  | `World`, composants, tags, requêtes, `CommandBuffer`, `Scheduler` (voir `ECS/Scheduler.md`) ; `ECS/Testing/AccessRecorder.ts` pour le contrat de frame |
 | `Contracts/`            | composants et ressources lus par plusieurs features, un fichier par domaine propriétaire                                                               |
+| `Display/`              | géométrie d'écran des cases, carrées ou hexagonales : `MapDisplay`, `createMapDisplay`                                                                 |
 | `Events/`               | files d'événements de frame (`defineFrameEvents`)                                                                                                      |
 | `Runtime/`              | `GameRuntime`, ressources (`RuntimeResources.ts`, `ClientResources.ts`), plateforme abstraite (`GamePlatform`, `FakePlatform`), `SimulationClock.ts`   |
 | `Resources/`, `Types/`  | contrôles du joueur local (`Controls`, `GAME_COMMANDS`)                                                                                                |

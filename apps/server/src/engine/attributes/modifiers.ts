@@ -8,7 +8,7 @@ import {
   isCellAttributeId,
   isTileAttributeId,
 } from "@/shared/content/attributes";
-import type { CellIndex } from "@/shared/content/grid";
+import type { CellIndex } from "@/shared/content/map/grid";
 
 /**
  * Modificateurs actifs de la partie, qu'ils visent une case ou une cellule,

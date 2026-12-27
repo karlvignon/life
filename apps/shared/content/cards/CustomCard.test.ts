@@ -32,7 +32,7 @@ describe("createCustomCard", () => {
       ],
     });
 
-    expect(card.pattern?.cells).toEqual([
+    expect(card.patterns?.square?.cells).toEqual([
       {
         x: 0,
         y: 0,
@@ -48,7 +48,9 @@ describe("createCustomCard", () => {
       { x: 2, y: 0 },
     ]);
     // Une essence n'est pas un pouvoir : elle a son propre prix.
-    expect(countCardPowers(card.behaviors, card.pattern?.cells)).toBe(1);
+    expect(countCardPowers(card.behaviors, card.patterns?.square?.cells)).toBe(
+      1,
+    );
   });
 
   it("gives each cell the essence of its family and the behaviors of its powers", () => {
@@ -68,7 +70,7 @@ describe("createCustomCard", () => {
     });
 
     expect(card.familyId).toBe("flora");
-    expect(card.pattern?.cells).toEqual([
+    expect(card.patterns?.square?.cells).toEqual([
       { x: 0, y: 0, behaviors: [POISON_POWER.behavior] },
       { x: 1, y: 0 },
       { x: 0, y: 1, essenceId: "mushroom" },
@@ -84,13 +86,15 @@ describe("createCustomCard", () => {
       seedRangeBehavior(DEFAULT_CARD_SEED_RANGE_VALUE),
     ]);
     // Le motif marque les cases à pouvoir ; le texte en donne la légende.
-    expect(card.patternAnnotations).toEqual([
+    expect(card.patterns?.square?.annotations).toEqual([
       { x: 0, y: 0, label: POISON_POWER.glyph },
       { x: 1, y: 1, label: HEAL_POWER.glyph },
     ]);
     for (const { glyph, label } of [POISON_POWER, HEAL_POWER]) {
       expect(card.rulesText).toContain(`${glyph} = ${label}`);
     }
-    expect(countCardPowers(card.behaviors, card.pattern?.cells)).toBe(2);
+    expect(countCardPowers(card.behaviors, card.patterns?.square?.cells)).toBe(
+      2,
+    );
   });
 });

@@ -1,4 +1,4 @@
-import type { CellOffset } from "../grid";
+import type { CellOffset } from "../map/grid";
 import type { BehaviorInstance } from "../behaviors";
 import type { EssenceDefinition } from "../essenceDefinitions";
 

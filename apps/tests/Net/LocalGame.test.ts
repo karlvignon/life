@@ -14,9 +14,9 @@ import { SPORE_POWER } from "@/shared/content/cards/CardPower";
 import { NEUTRAL_PLAYER_ID } from "@/shared/content/players";
 import { BLUE_TEAM_ID, playerIdOf, RED_TEAM_ID } from "@/shared/content/roster";
 import {
-  SPORE_DROP_OFFSETS,
+  sporeDropOffsetsOf,
   SPORE_GERMINATING_ORIGINS,
-  SPORE_GERMINATION_NEIGHBORS,
+  sporeGerminationNeighborsOf,
 } from "@/shared/content/spores";
 import { NEUTRAL_TEAM_ID } from "@/shared/content/teams";
 import type { ErrorCode } from "@/shared/contracts/errors";
@@ -346,11 +346,13 @@ describe("local game — sacred trees", () => {
 describe("local game — spores", () => {
   const BLUE = { playerId: playerIdOf(1), teamId: BLUE_TEAM_ID };
   const CENTER = { x: 6, y: 6 };
-  const CROSS = SPORE_DROP_OFFSETS.map(({ x, y }) => ({
-    x: CENTER.x + x,
-    y: CENTER.y + y,
-    ...BLUE,
-  })).sort((left, right) => left.y - right.y || left.x - right.x);
+  const CROSS = sporeDropOffsetsOf("square")
+    .map(({ x, y }) => ({
+      x: CENTER.x + x,
+      y: CENTER.y + y,
+      ...BLUE,
+    }))
+    .sort((left, right) => left.y - right.y || left.x - right.x);
 
   /** Une petite carte, un cycle par pas : la croix tient autour du centre. */
   function meadow() {
@@ -381,7 +383,7 @@ describe("local game — spores", () => {
     const taken: T[] = [];
     const plants = [origin];
     for (const plant of plants) {
-      for (const { x, y } of SPORE_GERMINATION_NEIGHBORS) {
+      for (const { x, y } of sporeGerminationNeighborsOf("square")) {
         const key = `${plant.x + x},${plant.y + y}`;
         const spore = waiting.get(key);
         if (!spore) continue;

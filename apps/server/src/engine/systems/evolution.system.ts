@@ -1,8 +1,9 @@
 import { createInitialCellState } from "@/shared/content/essenceDefinitions";
+import { unpackIndex } from "@/shared/content/map/grid";
 import { effectiveReproductionPoints } from "@/shared/content/growth";
 import { applyEffect } from "../attributes/effects";
 import { currentAttribute } from "../attributes/current";
-import { createCell, indexOf, insertCell } from "../board/board";
+import { createCell, gridOf, indexOf, insertCell } from "../board/board";
 import { matchContent } from "../content";
 import { resolveBirthCompetition } from "../plants/evolution/competition";
 import { computeEvolutionGenerations } from "../plants/evolution/generations";
@@ -52,7 +53,7 @@ export function evolutionSystem(state: MatchState): void {
     });
   }
   const snapshot: EvolutionSnapshot = {
-    bounds: { width: board.width, height: board.height },
+    grid: gridOf(board),
     cycle,
     cells,
   };
@@ -97,8 +98,7 @@ export function evolutionSystem(state: MatchState): void {
       createCell(
         board,
         {
-          x: index % board.width,
-          y: Math.floor(index / board.width),
+          ...unpackIndex(index, board.width),
           essenceId: birth.essenceId,
           life: initial.life,
           maximumLife: initial.maximumLife,

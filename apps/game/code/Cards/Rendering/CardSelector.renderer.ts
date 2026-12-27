@@ -14,7 +14,7 @@ import { ButtonRenderer } from "./Button.renderer";
 import { ClearButtonRenderer } from "./ClearButton.renderer";
 import { PlayNoticeRenderer } from "./PlayNotice.renderer";
 import { RotationControlRenderer } from "./RotationControl.renderer";
-import type { CellRotation } from "@/shared/content/grid";
+import type { GridRotation } from "@/shared/content/map/grid";
 import {
   DEFAULT_CREATE_BUTTONS_UI_LAYOUT,
   type CreateButtonsUiLayoutConfig,
@@ -145,7 +145,7 @@ export class CardSelectorRenderer extends Container {
     this.layoutCards();
   }
 
-  syncRotation(rotation: CellRotation, enabled: boolean): void {
+  syncRotation(rotation: GridRotation, enabled: boolean): void {
     this.rotationControl.setState(rotation, enabled);
   }
 

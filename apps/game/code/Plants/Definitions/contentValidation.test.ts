@@ -182,7 +182,9 @@ describe("validateCellBehaviorDefinition", () => {
       ...CARD_POWERS.map(({ behavior }) => behavior),
       ...CARD_DEFINITIONS.flatMap((card) => [
         ...(card.behaviors ?? []),
-        ...(card.pattern?.cells ?? []).flatMap((cell) => cell.behaviors ?? []),
+        ...(card.patterns?.square?.cells ?? []).flatMap(
+          (cell) => cell.behaviors ?? [],
+        ),
       ]),
     ];
     expect(shipped.length).toBeGreaterThan(0);

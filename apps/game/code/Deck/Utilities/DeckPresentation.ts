@@ -3,15 +3,19 @@ import type { CardId } from "@/shared/content/cards/Card.type";
 import {
   createCustomCard,
   customCardCost,
-  type CustomCardDraft,
 } from "@/shared/content/cards/CustomCard";
 import {
   BUILT_IN_CARDS,
   COLLECTION_SIZE,
+  collectionCardDraft,
   DECK_SIZE,
   deckIssues,
+  drawnGridKinds,
+  type CollectionCard,
   type DeckIssue,
 } from "@/shared/content/deck";
+import type { GridKind } from "@/shared/content/map/grid";
+import { DEFAULT_GRID_KIND } from "@/shared/content/map/mapGrid";
 import {
   createMatchContent,
   type MatchContent,
@@ -57,9 +61,16 @@ const ISSUE_HINTS: Readonly<Record<DeckIssue, string>> = {
 /** Couleur d'une carte que le jeu ne sait plus faire. */
 const UNPLAYABLE_COLOR = 0x4b5563;
 
-let content: MatchContent | undefined;
-/** Les cartes du jeu, résolues à la première lecture. */
-const gameContent = () => (content ??= createMatchContent());
+const contents = new Map<GridKind, MatchContent>();
+/** Les cartes du jeu sur ce type de grille, résolues à la première lecture. */
+function gameContent(gridKind: GridKind = DEFAULT_GRID_KIND): MatchContent {
+  let content = contents.get(gridKind);
+  if (!content) {
+    content = createMatchContent(undefined, [], gridKind);
+    contents.set(gridKind, content);
+  }
+  return content;
+}
 
 export function presentDeck(state: DeckScreenState): DeckPresentation {
   const { collection, deck, busy } = state;
@@ -81,22 +92,22 @@ export function presentDeck(state: DeckScreenState): DeckPresentation {
   const line = (
     cardId: CardId,
     card: Card | undefined,
-    draft?: CustomCardDraft,
+    own?: CollectionCard,
   ): DeckCardLine => {
     const inDeck = deck.includes(cardId);
     return {
       cardId,
-      label: card?.label ?? draft?.label ?? cardId,
+      label: card?.label ?? own?.label ?? cardId,
       family: card
         ? (cards.getFamily(card.familyId)?.label ?? "")
         : "Unplayable",
       color: card?.essence.color ?? UNPLAYABLE_COLOR,
-      cost: card?.staminaCost ?? (draft ? customCardCost(draft) : 0),
+      cost: card?.staminaCost ?? (own ? drawnCost(own) : 0),
       inDeck,
       // Une carte du deck se retire toujours ; une autre n'entre que s'il
       // reste de la place, et si le jeu sait encore la faire.
       selectable: !busy && (inDeck || (!full && card !== undefined)),
-      removable: !busy && draft !== undefined,
+      removable: !busy && own !== undefined,
     };
   };
 
@@ -109,8 +120,8 @@ export function presentDeck(state: DeckScreenState): DeckPresentation {
     gameTitle: "Game cards",
     gameCards: BUILT_IN_CARDS.map(({ id }) => line(id, cards.getCard(id))),
     ownTitle: `Your cards (${collection.cards.length} / ${COLLECTION_SIZE})`,
-    ownCards: collection.cards.map((draft) =>
-      line(draft.id, createdCard(draft), draft),
+    ownCards: collection.cards.map((own) =>
+      line(own.id, createdCard(own), own),
     ),
     hints,
     save: {
@@ -120,12 +131,27 @@ export function presentDeck(state: DeckScreenState): DeckPresentation {
   };
 }
 
-/** La carte que ce dessin donne aujourd'hui ; rien si le jeu la refuse. */
-function createdCard(draft: CustomCardDraft): Card | undefined {
-  try {
-    const check = gameContent().cards.checkCreatedCard(createCustomCard(draft));
-    return check.accepted ? check.card : undefined;
-  } catch {
-    return undefined;
+/**
+ * La carte que cette carte créée donne aujourd'hui, sous le premier de ses
+ * dessins que le jeu sait faire ; rien s'il les refuse tous.
+ */
+function createdCard(own: CollectionCard): Card | undefined {
+  for (const gridKind of drawnGridKinds(own)) {
+    try {
+      const check = gameContent(gridKind).cards.checkCreatedCard(
+        createCustomCard(collectionCardDraft(own, gridKind)!, gridKind),
+      );
+      if (check.accepted) return check.card;
+    } catch {
+      // Ce dessin ne fait plus une carte : un autre le peut encore.
+    }
   }
+  return undefined;
+}
+
+/** Ce que coûte le premier dessin d'une carte que le jeu ne sait plus faire. */
+function drawnCost(own: CollectionCard): number {
+  const [gridKind] = drawnGridKinds(own);
+  const draft = gridKind && collectionCardDraft(own, gridKind);
+  return draft ? customCardCost(draft) : 0;
 }

@@ -1,32 +1,36 @@
 import { describe, expect, it } from "vitest";
 import { cellCost } from "@/shared/content/cards/CardCost";
 import {
+  createCustomCard,
   customCardCost,
-  type CustomCardDraft,
 } from "@/shared/content/cards/CustomCard";
 import {
   BUILT_IN_CARDS,
   COLLECTION_SIZE,
+  collectionCardDraft,
   DECK_SIZE,
   DEFAULT_DECK,
+  type CardDrawing,
+  type CollectionCard,
 } from "@/shared/content/deck";
 import { createMatchContent } from "@/shared/content/matchContent";
 import type { DeckScreenState } from "../Types/DeckScreen.type";
 import { presentDeck } from "./DeckPresentation";
 
-const OWN: CustomCardDraft = {
+const OWN_CELLS: CardDrawing = [
+  { x: 0, y: 0, familyId: "flora" },
+  { x: 1, y: 0, familyId: "flora" },
+];
+const OWN: CollectionCard = {
   id: "custom:own",
   label: "Mine",
-  cells: [
-    { x: 0, y: 0, familyId: "flora" },
-    { x: 1, y: 0, familyId: "flora" },
-  ],
+  drawings: { square: OWN_CELLS },
 };
 /** Un dessin que le jeu ne sait pas faire : sa famille n'existe pas. */
-const BROKEN: CustomCardDraft = {
+const BROKEN: CollectionCard = {
   id: "custom:broken",
   label: "Broken",
-  cells: [{ x: 0, y: 0, familyId: "nobody" }],
+  drawings: { square: [{ x: 0, y: 0, familyId: "nobody" }] },
 };
 
 const ids = BUILT_IN_CARDS.map(({ id }) => id);
@@ -95,13 +99,42 @@ describe("presentDeck", () => {
         label: "Mine",
         family: catalog.getFamily("flora")!.label,
         color: catalog.getFamily("flora")!.essence.color,
-        cost: customCardCost(OWN),
+        cost: customCardCost(collectionCardDraft(OWN, "square")!),
         inDeck: true,
         selectable: true,
         removable: true,
       },
     ]);
-    expect(view.ownCards[0]!.cost).toBe(OWN.cells.length * cellCost("flora"));
+    expect(view.ownCards[0]!.cost).toBe(OWN_CELLS.length * cellCost("flora"));
+  });
+
+  it("shows a card drawn for another grid only as the card it makes there", () => {
+    const onHex: CollectionCard = {
+      id: "custom:on-hex",
+      label: "On hex",
+      drawings: { hex: OWN_CELLS },
+    };
+    const made = createMatchContent(
+      undefined,
+      [],
+      "hex",
+    ).cards.checkCreatedCard(
+      createCustomCard(collectionCardDraft(onHex, "hex")!, "hex"),
+    );
+    if (!made.accepted) throw new Error("the hex drawing makes no card");
+
+    const [line] = presentDeck(
+      state({ collection: { cards: [onHex], deck: DEFAULT_DECK } }),
+    ).ownCards;
+
+    expect(line).toMatchObject({
+      cardId: onHex.id,
+      label: "On hex",
+      family: catalog.getFamily("flora")!.label,
+      cost: made.card.staminaCost,
+      selectable: true,
+      removable: true,
+    });
   });
 
   it("lets no card in once the deck is full, but any card out", () => {

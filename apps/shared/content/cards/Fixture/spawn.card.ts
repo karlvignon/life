@@ -14,7 +14,7 @@ import { seedRangeBehavior, STARTING_SEED_RANGE_VALUE } from "../SeedRange";
 export const FIXTURE_SPAWN_CARD = Object.freeze({
   id: "fixture:spawn",
   familyId: "fixture",
-  pattern: cardPattern("x=3;y=3;cells=000010000"),
+  patterns: Object.freeze({ square: cardPattern("x=3;y=3;cells=000010000") }),
   label: "Spawn",
   rulesText: `Usage unique. Pose 1 Fixture sans portée préalable et crée une portée de semis de ${STARTING_SEED_RANGE_VALUE} cases.`,
   consumable: true,

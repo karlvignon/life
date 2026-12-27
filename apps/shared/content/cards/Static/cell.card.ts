@@ -5,7 +5,7 @@ import { seedRangeBehavior } from "../SeedRange";
 export const STATIC_CELL_CARD = Object.freeze({
   id: "static:cell",
   familyId: "static",
-  pattern: cardPattern("x=1;y=1;cells=1"),
+  patterns: Object.freeze({ square: cardPattern("x=1;y=1;cells=1") }),
   label: "Cell",
   behaviors: Object.freeze([seedRangeBehavior(3)]),
 }) satisfies CardDefinition;

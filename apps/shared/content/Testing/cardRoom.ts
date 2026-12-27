@@ -1,5 +1,5 @@
 import { STARTING_SEED_RANGE_VALUE } from "../cards/SeedRange";
-import type { CellOffset } from "../grid";
+import type { CellOffset } from "../map/grid";
 import { createMatchContent } from "../matchContent";
 
 export interface CardRoomRequest {

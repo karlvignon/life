@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { squareGrid } from "@/shared/content/map/squareGrid";
 import type {
   FormationHealDefinition,
   LifecycleEffectsDefinition,
@@ -10,6 +11,8 @@ import {
   type LifecycleCell,
 } from "./lifecycleEffects";
 
+/** La grille des cellules de test : assez grande pour toutes leurs cibles. */
+const GRID = squareGrid({ width: 12, height: 12 });
 const EVERY = 3;
 const HEAL_AMOUNT = 4;
 
@@ -62,7 +65,9 @@ const board =
 describe("collectHookEffects", () => {
   it("resolves birth effects around the cell that triggers them", () => {
     const source = cell();
-    expect(collectHookEffects("birth", [HOOKS], source, 1, EMPTY)).toEqual([
+    expect(
+      collectHookEffects(GRID, "birth", [HOOKS], source, 1, EMPTY),
+    ).toEqual([
       {
         kind: "attribute-effect",
         x: 6,
@@ -74,7 +79,14 @@ describe("collectHookEffects", () => {
   });
 
   it("keeps death effects in their declared order", () => {
-    const effects = collectHookEffects("death", [HOOKS], cell(), 1, EMPTY);
+    const effects = collectHookEffects(
+      GRID,
+      "death",
+      [HOOKS],
+      cell(),
+      1,
+      EMPTY,
+    );
     expect(effects.map(({ x, y }) => [x, y])).toEqual([
       [4, 5],
       [5, 4],
@@ -83,7 +95,7 @@ describe("collectHookEffects", () => {
 
   it("fires cycle effects only on the cycles of their interval", () => {
     const at = (cycle: number) =>
-      collectHookEffects("cycle", [HOOKS], cell(), cycle, EMPTY);
+      collectHookEffects(GRID, "cycle", [HOOKS], cell(), cycle, EMPTY);
 
     expect(at(EVERY - 1)).toEqual([]);
     expect(at(EVERY)).toHaveLength(1);
@@ -99,16 +111,17 @@ describe("collectHookEffects", () => {
       onBirth: [damage(1, 0, 1)],
     };
     expect(
-      collectHookEffects("cycle", [birthOnly], cell(), EVERY, EMPTY),
+      collectHookEffects(GRID, "cycle", [birthOnly], cell(), EVERY, EMPTY),
     ).toEqual([]);
-    expect(collectHookEffects("death", [birthOnly], cell(), 1, EMPTY)).toEqual(
-      [],
-    );
+    expect(
+      collectHookEffects(GRID, "death", [birthOnly], cell(), 1, EMPTY),
+    ).toEqual([]);
   });
 
   it("turns the targets with the cell", () => {
     const targetAt = (rotationDegrees: number) => {
       const [effect] = collectHookEffects(
+        GRID,
         "birth",
         [HOOKS],
         cell({ rotationDegrees }),
@@ -142,7 +155,9 @@ describe("collectHookEffects", () => {
     };
     const source = cell();
 
-    expect(collectHookEffects("death", [spawner], source, 1, EMPTY)).toEqual([
+    expect(
+      collectHookEffects(GRID, "death", [spawner], source, 1, EMPTY),
+    ).toEqual([
       {
         kind: "spawn-cell",
         x: 6,
@@ -171,6 +186,7 @@ describe("collectHookEffects", () => {
       onBirth: [damage(0, 2, 9)],
     };
     const effects = collectHookEffects(
+      GRID,
       "birth",
       [HOOKS, second],
       cell(),
@@ -189,7 +205,7 @@ describe("collectHookEffects", () => {
     it("heals its target when every required neighbor is alive", () => {
       const source = cell();
       expect(
-        collectHookEffects("cycle", [FORMATION], source, EVERY, complete),
+        collectHookEffects(GRID, "cycle", [FORMATION], source, EVERY, complete),
       ).toEqual([
         {
           kind: "attribute-effect",
@@ -204,6 +220,7 @@ describe("collectHookEffects", () => {
     it("does nothing while a neighbor is missing", () => {
       expect(
         collectHookEffects(
+          GRID,
           "cycle",
           [FORMATION],
           cell(),
@@ -215,7 +232,7 @@ describe("collectHookEffects", () => {
 
     it("only fires on the cycle hook, on its interval", () => {
       const at = (phase: "birth" | "cycle" | "death", cycle: number) =>
-        collectHookEffects(phase, [FORMATION], cell(), cycle, complete);
+        collectHookEffects(GRID, phase, [FORMATION], cell(), cycle, complete);
 
       expect(at("birth", EVERY)).toEqual([]);
       expect(at("death", EVERY)).toEqual([]);
@@ -226,7 +243,7 @@ describe("collectHookEffects", () => {
     it("can demand a given essence from its neighbors", () => {
       const strict = { ...FORMATION, requiredEssenceId: "tree" };
       const heal = (essences: EssenceAt) =>
-        collectHookEffects("cycle", [strict], cell(), EVERY, essences);
+        collectHookEffects(GRID, "cycle", [strict], cell(), EVERY, essences);
 
       expect(heal(complete)).toEqual([]);
       expect(heal(board({ "6,5": "tree", "4,5": "tree" }))).toHaveLength(1);
@@ -235,6 +252,7 @@ describe("collectHookEffects", () => {
     it("turns the formation and its target with the cell", () => {
       // À 90°, les voisins requis passent au-dessus et au-dessous.
       const effects = collectHookEffects(
+        GRID,
         "cycle",
         [FORMATION],
         cell({ rotationDegrees: 90 }),

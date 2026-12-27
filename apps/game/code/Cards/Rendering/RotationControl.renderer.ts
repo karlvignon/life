@@ -5,7 +5,7 @@ import {
   Rectangle,
   Text,
 } from "pixi.js";
-import type { CellRotation } from "@/shared/content/grid";
+import type { GridRotation } from "@/shared/content/map/grid";
 import { GAME_COMMANDS } from "../../Core/Types/Controls.type";
 import type { CardEvents } from "../Types/CardUi.type";
 
@@ -22,7 +22,7 @@ export class RotationControlRenderer extends Container {
   private buttonWidth = 0;
   private buttonHeight = 0;
   private shortcutLabel: string;
-  private placementRotation: CellRotation = 0;
+  private placementRotation: GridRotation = 0;
   private enabled = false;
   private hovered = false;
 
@@ -61,7 +61,7 @@ export class RotationControlRenderer extends Container {
     return this.buttonHeight;
   }
 
-  setState(rotation: CellRotation, enabled: boolean): void {
+  setState(rotation: GridRotation, enabled: boolean): void {
     this.placementRotation = rotation;
     this.updateLabelAndBounds();
     this.enabled = enabled;

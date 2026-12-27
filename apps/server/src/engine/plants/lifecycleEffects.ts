@@ -1,6 +1,6 @@
 import type { EffectDefinition } from "@/shared/content/effects";
 import type { EssenceId } from "@/shared/content/essences";
-import { rotateOffset } from "@/shared/content/grid";
+import type { CellOffset, MapGrid } from "@/shared/content/map/grid";
 import type {
   BehaviorDefinition,
   BehaviorInstance,
@@ -61,8 +61,12 @@ export function isLifecycleDefinition(
   );
 }
 
-/** Fonction pure : traduit les hooks d'une cellule en effets absolus. */
+/**
+ * Fonction pure : traduit les hooks d'une cellule en effets absolus, sur la
+ * grille où elle vit.
+ */
 export function collectHookEffects<TCell extends LifecycleCell>(
+  grid: MapGrid,
   phase: LifecycleHookPhase,
   definitions: ReadonlyArray<Readonly<BehaviorDefinition>>,
   source: TCell,
@@ -81,7 +85,7 @@ export function collectHookEffects<TCell extends LifecycleCell>(
               ? definition.onCycle.effects
               : [];
       for (const effect of declared) {
-        effects.push(toAbsoluteEffect(effect, source));
+        effects.push(toAbsoluteEffect(grid, effect, source));
       }
       continue;
     }
@@ -93,8 +97,8 @@ export function collectHookEffects<TCell extends LifecycleCell>(
       continue;
     }
     const formationComplete = definition.requiredNeighbors.every((offset) => {
-      const rotated = rotateOffset(offset, source.rotationDegrees);
-      const essenceId = essenceAt(source.x + rotated.x, source.y + rotated.y);
+      const neighbor = targetOf(grid, source, offset);
+      const essenceId = essenceAt(neighbor.x, neighbor.y);
       return (
         essenceId !== undefined &&
         (!definition.requiredEssenceId ||
@@ -102,11 +106,11 @@ export function collectHookEffects<TCell extends LifecycleCell>(
       );
     });
     if (!formationComplete) continue;
-    const target = rotateOffset(definition.target, source.rotationDegrees);
+    const target = targetOf(grid, source, definition.target);
     effects.push({
       kind: "attribute-effect",
-      x: source.x + target.x,
-      y: source.y + target.y,
+      x: target.x,
+      y: target.y,
       effect: { type: "heal", amount: definition.amount },
       source,
     });
@@ -114,13 +118,25 @@ export function collectHookEffects<TCell extends LifecycleCell>(
   return effects;
 }
 
+/** Case que vise un décalage déclaré, depuis la cellule et dans son sens. */
+function targetOf(
+  grid: MapGrid,
+  source: LifecycleCell,
+  offset: Readonly<CellOffset>,
+): CellOffset {
+  return grid.translate(
+    source,
+    grid.rotateOffset(offset, source.rotationDegrees),
+  );
+}
+
 function toAbsoluteEffect<TCell extends LifecycleCell>(
+  grid: MapGrid,
   declared: EffectDefinition,
   source: TCell,
 ): LifecycleEffect<TCell> {
   const { target, ...effect } = declared;
-  const offset = rotateOffset(target, source.rotationDegrees);
-  const position = { x: source.x + offset.x, y: source.y + offset.y };
+  const position = targetOf(grid, source, target);
   if (effect.type === "spawn-essence") {
     return {
       kind: "spawn-cell",

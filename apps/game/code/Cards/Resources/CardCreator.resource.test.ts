@@ -6,7 +6,8 @@ import {
   POISON_POWER,
 } from "@/shared/content/cards/CardPower";
 import { CUSTOM_CARD_GRID_SIZE } from "@/shared/content/cards/CustomCard";
-import { createEssenceCatalog } from "../../Plants/main";
+import { GRID_KINDS } from "@/shared/content/map/mapGrid";
+import { createBehaviorCatalog, createEssenceCatalog } from "../../Plants/main";
 import { presentCardCreator } from "../Rendering/presentCardCreator";
 import { CardCatalog } from "./CardCatalog.resource";
 import { CardCreator, type EditedCard } from "./CardCreator.resource";
@@ -407,6 +408,28 @@ describe("presentCardCreator", () => {
     expect(budget(maximum + 1, 0)).toBe("over");
     expect(budget(0, maximum + 1)).toBe("over");
   });
+
+  it.each(GRID_KINDS)(
+    "draws on the cells of a %s game, with the powers written for them",
+    (gridKind) => {
+      const behaviors = createBehaviorCatalog([], gridKind);
+      const onGrid = new CardCatalog(createEssenceCatalog(behaviors), {
+        gridKind,
+      });
+      const creator = openCreator();
+      creator.selectFamily("flora");
+
+      const view = presentCardCreator(creator, onGrid);
+
+      expect(view.gridKind).toBe(gridKind);
+      expect(view.powers.map(({ id, rulesText }) => [id, rulesText])).toEqual(
+        cardPowersOfFamily("flora", gridKind).map(({ id, rulesText }) => [
+          id,
+          rulesText,
+        ]),
+      );
+    },
+  );
 
   it("offers the powers of the selected family and marks the cells carrying them", () => {
     const creator = openCreator();

@@ -1,23 +1,57 @@
 import { describe, expect, it } from "vitest";
 import { CARD_DEFINITIONS } from "./cards/Card.catalog";
 import { FIXTURE_SPAWN_CARD } from "./cards/Fixture/spawn.card";
-import type { CustomCardDraft } from "./cards/CustomCard";
+import { isCardPlayableOn } from "./cards/CardPatterns";
 import {
   BUILT_IN_CARDS,
   COLLECTION_SIZE,
+  collectionCardDraft,
+  collectionCardOf,
   DECK_SIZE,
+  deckEntry,
   DEFAULT_DECK,
   deckIssues,
+  drawingOf,
+  drawnGridKinds,
   resolveDeck,
+  type CardDrawing,
+  type CollectionCard,
 } from "./deck";
+import { GRID_KINDS } from "./map/mapGrid";
 import { createMatchContent } from "./matchContent";
 
-const OWN: CustomCardDraft = {
+const ONE_CELL: CardDrawing = [{ x: 0, y: 0, familyId: "flora" }];
+const TWO_CELLS: CardDrawing = [
+  { x: 0, y: 0, familyId: "flora" },
+  { x: 1, y: 0, familyId: "flora" },
+];
+const OTHER_CELLS: CardDrawing = [
+  { x: 0, y: 0, familyId: "mushroom" },
+  { x: 0, y: 1, familyId: "mushroom" },
+];
+
+const OWN: CollectionCard = {
   id: "custom:own",
   label: "Mine",
-  cells: [{ x: 0, y: 0, familyId: "flora" }],
+  drawings: { square: ONE_CELL },
 };
-const OTHER: CustomCardDraft = { ...OWN, id: "custom:other", label: "Other" };
+const OTHER: CollectionCard = { ...OWN, id: "custom:other", label: "Other" };
+/** Des cartes de plusieurs cellules : chaque dessin ne vaut que sur sa grille. */
+const ON_SQUARE: CollectionCard = {
+  id: "custom:on-square",
+  label: "On square",
+  drawings: { square: TWO_CELLS },
+};
+const ON_HEX: CollectionCard = {
+  id: "custom:on-hex",
+  label: "On hex",
+  drawings: { hex: TWO_CELLS },
+};
+const ON_BOTH: CollectionCard = {
+  id: "custom:on-both",
+  label: "On both",
+  drawings: { square: TWO_CELLS, hex: OTHER_CELLS },
+};
 
 const builtIn = BUILT_IN_CARDS.map(({ id }) => id);
 /** Un deck plein, fait des premières cartes du jeu. */
@@ -136,6 +170,111 @@ describe("resolveDeck", () => {
   it("never gives more cards than a deck holds, nor the same card twice", () => {
     const saved = [builtIn[0]!, ...builtIn, ...builtIn];
     expect(resolveDeck(saved, []).cardIds).toEqual(full);
+  });
+});
+
+describe("collection card", () => {
+  it("is kept from a drawing under the grid it was drawn on", () => {
+    const draft = { id: "custom:new", label: "New", cells: TWO_CELLS };
+
+    expect(collectionCardOf(draft, "hex")).toEqual({
+      id: draft.id,
+      label: draft.label,
+      drawings: { hex: TWO_CELLS },
+    });
+  });
+
+  it("names the grids it has a drawing of its own for", () => {
+    expect(drawnGridKinds(ON_SQUARE)).toEqual(["square"]);
+    expect(drawnGridKinds(ON_HEX)).toEqual(["hex"]);
+    expect(drawnGridKinds(ON_BOTH)).toEqual(GRID_KINDS);
+  });
+
+  it("plays on a grid the drawing made for it, and no other", () => {
+    expect(drawingOf(ON_BOTH, "square")).toBe(TWO_CELLS);
+    expect(drawingOf(ON_BOTH, "hex")).toBe(OTHER_CELLS);
+    expect(drawingOf(ON_SQUARE, "hex")).toBeUndefined();
+    expect(drawingOf(ON_HEX, "square")).toBeUndefined();
+  });
+
+  it("plays a one-cell drawing on every grid", () => {
+    for (const gridKind of GRID_KINDS) {
+      expect(drawingOf(OWN, gridKind)).toBe(ONE_CELL);
+    }
+    // Son propre dessin passe avant celui d'une cellule fait ailleurs.
+    const both = { ...OWN, drawings: { square: ONE_CELL, hex: TWO_CELLS } };
+    expect(drawingOf(both, "hex")).toBe(TWO_CELLS);
+  });
+
+  it("enters a game as the draft of its drawing for the grid of that game", () => {
+    expect(collectionCardDraft(ON_BOTH, "hex")).toEqual({
+      id: ON_BOTH.id,
+      label: ON_BOTH.label,
+      cells: OTHER_CELLS,
+    });
+    expect(collectionCardDraft(ON_SQUARE, "hex")).toBeUndefined();
+  });
+});
+
+describe("deckEntry", () => {
+  const deck = (cardIds: ReadonlyArray<string>) =>
+    resolveDeck(cardIds, [OWN, ON_SQUARE, ON_HEX, ON_BOTH]);
+
+  it("brings every card of the deck to a game they all play in", () => {
+    const cardIds = [builtIn[0]!, OWN.id, ON_SQUARE.id, ON_BOTH.id];
+
+    expect(deckEntry(deck(cardIds), "square")).toEqual({
+      hand: cardIds,
+      cards: [
+        collectionCardDraft(OWN, "square"),
+        collectionCardDraft(ON_SQUARE, "square"),
+        collectionCardDraft(ON_BOTH, "square"),
+      ],
+    });
+  });
+
+  it("leaves out the created cards with no drawing for the grid of the game", () => {
+    const cardIds = [ON_SQUARE.id, OWN.id, ON_HEX.id, ON_BOTH.id];
+
+    expect(deckEntry(deck(cardIds), "hex")).toEqual({
+      hand: [OWN.id, ON_HEX.id, ON_BOTH.id],
+      cards: [
+        collectionCardDraft(OWN, "hex"),
+        collectionCardDraft(ON_HEX, "hex"),
+        collectionCardDraft(ON_BOTH, "hex"),
+      ],
+    });
+    expect(deckEntry(deck(cardIds), "square").hand).toEqual([
+      ON_SQUARE.id,
+      OWN.id,
+      ON_BOTH.id,
+    ]);
+  });
+
+  it.each(GRID_KINDS)(
+    "brings to a %s game the game cards that have a pattern for it, and no other",
+    (gridKind) => {
+      // Toutes les cartes du jeu, plus qu'un deck n'en tient : seul le tri
+      // par grille est regardé ici.
+      const every = { cardIds: builtIn, createdCards: [] };
+
+      expect(deckEntry(every, gridKind).hand).toEqual(
+        BUILT_IN_CARDS.filter((definition) =>
+          isCardPlayableOn(definition, gridKind),
+        ).map(({ id }) => id),
+      );
+    },
+  );
+
+  it("falls back to the default deck when no card of the deck plays on the grid", () => {
+    expect(deckEntry(deck([ON_SQUARE.id]), "hex")).toEqual({
+      hand: DEFAULT_DECK,
+      cards: [],
+    });
+  });
+
+  it.each(GRID_KINDS)("plays the whole default deck on a %s grid", (kind) => {
+    expect(deckEntry(resolveDeck(null, []), kind).hand).toEqual(DEFAULT_DECK);
   });
 });
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { squareGrid } from "@/shared/content/map/squareGrid";
 import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
 import {
   declaredSeedRange,
@@ -28,7 +29,10 @@ function setup() {
   const mushroom = catalog.getFamily("mushroom")!;
   const tree = catalog.getFamily("tree")!;
   return {
-    selection: new CardSelection(mushroom),
+    selection: new CardSelection(
+      mushroom,
+      squareGrid({ width: 20, height: 20 }),
+    ),
     mushroom,
     tree,
     line: catalog.getCard("mushroom:horizontal-line")!,

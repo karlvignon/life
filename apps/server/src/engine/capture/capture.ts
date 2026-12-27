@@ -2,15 +2,16 @@ import type {
   BehaviorInstance,
   CaptureCondition,
 } from "@/shared/content/behaviors";
-import { forEachMooreNeighborIndex } from "@/shared/content/grid";
 import { NEUTRAL_PLAYER_ID, type PlayerId } from "@/shared/content/players";
-import { indexOf, type BoardState, type CellState } from "../board/board";
-
-/** Nombre de voisines d'une case qui n'est pas au bord de la grille. */
-const FULL_NEIGHBORHOOD = 8;
+import {
+  gridOf,
+  indexOf,
+  type BoardState,
+  type CellState,
+} from "../board/board";
 
 /**
- * Joueur qui encercle la cellule : ses huit voisines existent, sont vivantes
+ * Joueur qui encercle la cellule : toutes ses voisines existent, sont vivantes
  * et sont toutes à lui. `null` sinon : une voisine vide, à personne ou à un
  * autre joueur, ou une cellule au bord de la grille, que rien n'encercle.
  */
@@ -21,7 +22,8 @@ export function surroundingPlayer(
   let neighbors = 0;
   let playerId: PlayerId | null = null;
   let broken = false;
-  forEachMooreNeighborIndex(indexOf(board, cell.x, cell.y), board, (index) => {
+  const grid = gridOf(board);
+  grid.forEachNeighborIndex(indexOf(board, cell.x, cell.y), (index) => {
     neighbors += 1;
     const neighbor = board.cells.get(index);
     if (!neighbor || neighbor.playerId === NEUTRAL_PLAYER_ID) {
@@ -32,7 +34,7 @@ export function surroundingPlayer(
       broken = true;
     }
   });
-  return broken || neighbors < FULL_NEIGHBORHOOD ? null : playerId;
+  return broken || neighbors < grid.neighborOffsets.length ? null : playerId;
 }
 
 /** Joueur qui remplit la condition de capture de la cellule ce cycle-ci. */

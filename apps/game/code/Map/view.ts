@@ -26,20 +26,20 @@ export function registerMapView(
 ): void {
   const world = runtime.world;
   const stage = world.resources.get(StageResource);
-  const { cellSize } = world.resources.get(MapViewportResource);
+  const { display } = world.resources.get(MapViewportResource);
 
-  const grid = new MapRenderer(cellSize);
+  const grid = new MapRenderer(display);
   // Un clic sur la carte doit avoir une cible, même sans cellule vivante.
   grid.eventMode = "static";
   stage.addChildAt(grid, 0);
 
-  const reproductibility = new ReproductibilityMapRenderer(cellSize);
-  const seedRange = new SeedRangeRenderer(cellSize);
-  const chunkDebug = new ChunkRenderDebugRenderer(cellSize);
+  const reproductibility = new ReproductibilityMapRenderer(display);
+  const seedRange = new SeedRangeRenderer(display);
+  const chunkDebug = new ChunkRenderDebugRenderer(display);
   reproductibility.visible = false;
   chunkDebug.visible = false;
   // Sous les overlays de diagnostic et les aperçus de placement.
-  const spores = new SporesRenderer(cellSize);
+  const spores = new SporesRenderer(display);
   grid
     .getOverlayLayer()
     .addChild(seedRange, spores, reproductibility, chunkDebug);

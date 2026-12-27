@@ -15,6 +15,7 @@ const MESSAGES: Readonly<Record<ErrorCode, string>> = Object.freeze({
   CELL_DUPLICATED: "Pose impossible",
   CELL_OCCUPIED: "Case déjà occupée",
   OUT_OF_SEED_RANGE: "Hors de portée de semis",
+  ROTATION_INVALID: "Orientation impossible",
   PLACEMENT_INVALID: "Pose impossible",
   CARD_NO_CELL: "Carte sans cellule",
   CARD_CELL_OUTSIDE_GRID: "Cellule hors de la grille",

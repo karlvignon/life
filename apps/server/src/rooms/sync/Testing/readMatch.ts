@@ -1,7 +1,7 @@
 import type { ActiveModifierEntry } from "@/shared/content/activeModifiers";
 import { decodeBehaviorInstances } from "@/shared/content/behaviorInstances";
 import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
-import { packIndex, unpackIndex } from "@/shared/content/grid";
+import { packIndex, unpackIndex } from "@/shared/content/map/grid";
 import { lifeIdOf } from "@/shared/content/lives";
 import {
   NEUTRAL_OWNER_RANK,

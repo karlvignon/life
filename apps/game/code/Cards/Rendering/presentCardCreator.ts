@@ -1,3 +1,4 @@
+import type { GridKind } from "@/shared/content/map/grid";
 import type { EssenceId } from "@/shared/content/cards/Card.type";
 import { CARD_COST } from "@/shared/content/cards/CardCost";
 import {
@@ -116,6 +117,11 @@ export interface CardCreatorViewData {
   readonly essenceSlots: number;
   readonly familySelected: boolean;
   readonly gridSize: number;
+  /**
+   * Forme des cases de la grille de création : celle de la carte de la
+   * partie. Un dessin vaut pour ce type de grille.
+   */
+  readonly gridKind: GridKind;
   readonly cells: ReadonlyArray<CardCreatorCellView>;
   readonly cost: number;
   /** Prix de la cellule que le prochain clic pose, prise seule. */
@@ -176,7 +182,7 @@ export function presentCardCreator(
         ]
       : [],
     powers: family
-      ? cardPowersOfFamily(family.id).map(
+      ? cardPowersOfFamily(family.id, catalog.gridKind).map(
           ({ id, label, glyph, rulesText }) => ({
             id,
             label,
@@ -194,6 +200,7 @@ export function presentCardCreator(
     ),
     familySelected: family !== undefined,
     gridSize: CUSTOM_CARD_GRID_SIZE,
+    gridKind: catalog.gridKind,
     cells: creator.cells.map(({ x, y, familyId, essenceId, powerIds }) => {
       const cellFamily = catalog.getFamily(familyId);
       const assigned = assignedEssenceOf(cellFamily, essenceId);

@@ -105,7 +105,7 @@ export class CardsRenderSystem implements System {
 
     view.preview.syncPreview(
       selection.getPlacementPreview(),
-      world.resources.get(MapViewportResource).cellSize,
+      world.resources.get(MapViewportResource).display,
     );
   }
 

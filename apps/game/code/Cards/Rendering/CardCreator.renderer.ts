@@ -4,9 +4,12 @@ import {
   FederatedPointerEvent,
   FederatedWheelEvent,
   Graphics,
+  Polygon,
   Rectangle,
   Text,
 } from "pixi.js";
+import { createMapDisplay } from "../../Core/Display/createMapDisplay";
+import { offsetsExtent, type MapDisplay } from "../../Core/Display/MapDisplay";
 import type { CardEvents } from "../Types/CardUi.type";
 import { BUTTON_HEIGHT, ButtonRenderer } from "./Button.renderer";
 import type {
@@ -552,6 +555,96 @@ export class CardCreatorRenderer extends Container {
   }
 
   private addGrid(data: CardCreatorViewData, startY: number): number {
+    return data.gridKind === "square"
+      ? this.addSquareGrid(data, startY)
+      : this.addShapedGrid(data, startY);
+  }
+
+  /**
+   * Grille de création d'une carte à cases non carrées : chaque case est là
+   * où son décalage la mène (`MapDisplay.offsetVector`), comme le motif se
+   * posera sur la carte. Une grille hexagonale est donc penchée.
+   */
+  private addShapedGrid(data: CardCreatorViewData, startY: number): number {
+    const offsets: { x: number; y: number }[] = [];
+    for (let y = 0; y < data.gridSize; y++) {
+      for (let x = 0; x < data.gridSize; x++) offsets.push({ x, y });
+    }
+    // La plus grande case qui tient dans la colonne, sans dépasser le pas
+    // de la grille carrée.
+    const unit = offsetsExtent(createMapDisplay(data.gridKind, 1), offsets);
+    const display = createMapDisplay(
+      data.gridKind,
+      Math.min(GRID_CELL_SIZE + GRID_GAP, CONTENT_WIDTH / unit.width),
+    );
+    const extent = offsetsExtent(display, offsets);
+    const originX = CONTENT_CENTER_X - extent.width / 2 - extent.x;
+    const originY = startY - extent.y;
+    const cells = new Map(
+      data.cells.map((cell) => [`${cell.x}:${cell.y}`, cell]),
+    );
+
+    for (const offset of offsets) {
+      const { x, y } = offset;
+      const tile = this.createShapedTile(x, y, cells.get(`${x}:${y}`), display);
+      const vector = display.offsetVector(offset);
+      tile.position.set(originX + vector.x, originY + vector.y);
+      this.content.addChild(tile);
+    }
+    return startY + extent.height + SECTION_GAP;
+  }
+
+  /** Une case de la grille de création, dessinée autour de son centre. */
+  private createShapedTile(
+    x: number,
+    y: number,
+    cell: CardCreatorCellView | undefined,
+    display: MapDisplay,
+  ): Container {
+    const tile = new Container();
+    const background = new Graphics()
+      .poly(display.outline(0, 0, GRID_GAP / 2))
+      .fill(cell?.color ?? EMPTY_CELL_COLOR)
+      .stroke({
+        width: 1,
+        color: cell ? 0xffffff : EMPTY_CELL_BORDER,
+        alpha: cell ? 0.35 : 1,
+      });
+    if (cell?.assigned) {
+      background
+        .circle(0, 0, display.cellSize / 6)
+        .fill({ color: 0xffffff, alpha: 0.85 });
+    }
+    tile.addChild(background);
+    if (cell?.powerGlyphs) {
+      const glyphs = new Text({
+        text: cell.powerGlyphs,
+        style: {
+          fill: POWER_ACCENT,
+          fontFamily: "monospace",
+          fontSize: 11,
+          fontWeight: "bold",
+          stroke: { color: GLYPH_STROKE, width: 3 },
+        },
+      });
+      // Sous le centre : les coins d'une case qui n'est pas carrée sont
+      // hors de sa forme.
+      glyphs.anchor.set(0.5, 0);
+      glyphs.position.set(0, 2);
+      tile.addChild(glyphs);
+    }
+    tile.label = `cardCreatorCell:${x}:${y}`;
+    tile.eventMode = "static";
+    tile.cursor = "pointer";
+    tile.hitArea = new Polygon(display.outline(0, 0));
+    tile.on("pointerdown", (event: FederatedPointerEvent) => {
+      event.stopPropagation();
+      this.events.emit("card-creator:cell", { x, y });
+    });
+    return tile;
+  }
+
+  private addSquareGrid(data: CardCreatorViewData, startY: number): number {
     const side =
       data.gridSize * GRID_CELL_SIZE + (data.gridSize - 1) * GRID_GAP;
     const startX = CONTENT_CENTER_X - side / 2;

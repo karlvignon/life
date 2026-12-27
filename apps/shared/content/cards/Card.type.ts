@@ -1,6 +1,7 @@
 import type { EssenceId } from "../essences";
 import type { CellBehaviorDefinition } from "../behaviors";
 import type { EffectTarget } from "../effects";
+import type { GridKind } from "../map/grid";
 export { BehaviorInheritanceScore } from "../behaviors";
 
 /** @deprecated Importer EssenceId depuis Core/Contracts. */
@@ -41,22 +42,43 @@ export interface CardCellDefinition {
   readonly behaviors?: ReadonlyArray<CardBehaviorDefinition>;
 }
 
-/** Motif porté par la carte : une grille et ses cases occupées. */
+/**
+ * Motif porté par la carte : un cadre et ses cases occupées. Les cases sont
+ * des décalages depuis le coin du cadre, dans le repère de la grille pour
+ * laquelle le motif est dessiné.
+ */
 export interface CardPatternDefinition {
   readonly width: number;
   readonly height: number;
   readonly cells: ReadonlyArray<CardCellDefinition>;
+  /** Repères purement visuels affichés sur des cases du motif. */
+  readonly annotations?: ReadonlyArray<CardPatternAnnotation>;
 }
+
+/**
+ * Les motifs d'une carte : un par type de grille sur lequel elle se joue. Une
+ * carte sans motif pour le type de grille d'une partie n'y est pas jouable,
+ * sauf si elle ne pose qu'une cellule : un tel motif vaut pour toute grille
+ * (`cardPatternOf`).
+ */
+export type CardPatterns = Readonly<
+  Partial<Record<GridKind, CardPatternDefinition>>
+>;
+
+/**
+ * Un texte de règle : le même partout, ou un par type de grille quand il
+ * nomme des cases (voisines, directions).
+ */
+export type CardRulesText =
+  string | Readonly<Partial<Record<GridKind, string>>>;
 
 interface CardDefinitionBase {
   readonly id: CardId;
   readonly familyId: EssenceFamilyId;
   readonly label: string;
   /** Texte de règle déjà rédigé pour la couche de présentation. */
-  readonly rulesText?: string;
+  readonly rulesText?: CardRulesText;
   readonly flavorText?: string;
-  /** Repères purement visuels affichés sur des cases du motif. */
-  readonly patternAnnotations?: ReadonlyArray<CardPatternAnnotation>;
   readonly behaviors?: ReadonlyArray<CardBehaviorDefinition>;
   /** Carte à usage unique : elle quitte la main une fois posée. */
   readonly consumable?: boolean;
@@ -66,7 +88,7 @@ interface CardDefinitionBase {
 
 /** Carte dont le motif est dessiné case par case. */
 export interface DrawnCardDefinition extends CardDefinitionBase {
-  readonly pattern: CardPatternDefinition;
+  readonly patterns: CardPatterns;
   readonly followsBirthShape?: false;
 }
 
@@ -76,7 +98,7 @@ export interface DrawnCardDefinition extends CardDefinitionBase {
  */
 export interface BirthCardDefinition extends CardDefinitionBase {
   readonly followsBirthShape: true;
-  readonly pattern?: undefined;
+  readonly patterns?: undefined;
 }
 
 /**

@@ -8,7 +8,7 @@ import type { SetCardRulesDto } from "@/shared/contracts/messages/setCardRules.m
 import type { SetSpeedDto } from "@/shared/contracts/messages/setSpeed.message";
 import type { SetWeatherOverrideDto } from "@/shared/contracts/messages/setWeatherOverride.message";
 import type { CardId } from "@/shared/content/cards/Card.type";
-import type { CellIndex } from "@/shared/content/grid";
+import type { CellIndex } from "@/shared/content/map/grid";
 import type { MatchLayout } from "@/shared/content/matchLayout";
 import type { PlayerId } from "@/shared/content/players";
 import type { AttributesState } from "./attributes/modifiers";

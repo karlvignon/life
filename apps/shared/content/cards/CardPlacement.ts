@@ -1,6 +1,6 @@
 import type { BehaviorInstance } from "../behaviors";
 import type { EssenceDefinition } from "../essenceDefinitions";
-import type { CellOffset, CellRotation } from "../grid";
+import { rotatePattern, type CellOffset, type MapGrid } from "../map/grid";
 import type { Card } from "./Card";
 
 /**
@@ -20,7 +20,8 @@ export interface PlacementPreviewCell extends CellOffset {
 export interface PlacementPreview {
   /** Case visée : coin haut-gauche du motif orienté. */
   readonly origin: CellOffset;
-  readonly rotation: CellRotation;
+  /** Une des orientations de la grille (`MapGrid.rotations`), en degrés. */
+  readonly rotation: number;
   /** Emprise du motif, rotation appliquée. */
   readonly bounds: Readonly<{ width: number; height: number }>;
   readonly cells: ReadonlyArray<PlacementPreviewCell>;
@@ -28,50 +29,22 @@ export interface PlacementPreview {
   readonly behaviors: ReadonlyArray<Readonly<BehaviorInstance>>;
 }
 
-export const CELL_ROTATIONS: ReadonlyArray<CellRotation> = [0, 90, 180, 270];
-
-/** Motif de la carte, orienté puis posé sur la case visée. */
+/** Motif de la carte, orienté puis posé sur la case visée de la grille. */
 export function projectCard(
+  grid: MapGrid,
   card: Card,
   origin: CellOffset,
-  rotation: CellRotation,
+  rotation: number,
 ): PlacementPreview {
-  const { width, height } = card.pattern.getBounds();
-  const quarterTurned = rotation === 90 || rotation === 270;
+  const turned = rotatePattern(grid, card.pattern.getBounds(), rotation);
   return {
     origin: { x: origin.x, y: origin.y },
     rotation,
-    bounds: quarterTurned
-      ? { width: height, height: width }
-      : { width, height },
+    bounds: turned.bounds,
     cells: card.pattern.getCells().map((cell) => {
-      const rotated = rotateCell(cell, width, height, rotation);
-      return {
-        x: origin.x + rotated.x,
-        y: origin.y + rotated.y,
-        essence: cell.essence,
-        behaviors: cell.behaviors,
-      };
+      const { x, y } = grid.translate(origin, turned.rotate(cell));
+      return { x, y, essence: cell.essence, behaviors: cell.behaviors };
     }),
     behaviors: card.behaviors,
   };
-}
-
-/** Case d'un motif de `width` × `height` après rotation horaire. */
-function rotateCell(
-  cell: CellOffset,
-  width: number,
-  height: number,
-  rotation: CellRotation,
-): CellOffset {
-  switch (rotation) {
-    case 90:
-      return { x: height - 1 - cell.y, y: cell.x };
-    case 180:
-      return { x: width - 1 - cell.x, y: height - 1 - cell.y };
-    case 270:
-      return { x: cell.y, y: width - 1 - cell.x };
-    default:
-      return cell;
-  }
 }

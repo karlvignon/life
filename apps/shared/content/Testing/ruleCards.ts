@@ -44,7 +44,7 @@ const birthCard = (familyId: string): CardDefinition => ({
 const startCard = (familyId: string): CardDefinition => ({
   id: `${familyId}:start`,
   familyId,
-  pattern: cardPattern("x=1;y=1;cells=1"),
+  patterns: { square: cardPattern("x=1;y=1;cells=1") },
   label: "START",
   behaviors: [
     seedRangeBehavior(STARTING_SEED_RANGE_VALUE),
@@ -69,7 +69,7 @@ export const RULE_CARDS: ReadonlyArray<CardDefinition> = [
   {
     id: "mushroom:horizontal-line",
     familyId: "mushroom",
-    pattern: cardPattern("x=3;y=1;cells=111"),
+    patterns: { square: cardPattern("x=3;y=1;cells=111") },
     label: "Horizontal line",
     behaviors,
   },
@@ -77,7 +77,7 @@ export const RULE_CARDS: ReadonlyArray<CardDefinition> = [
   {
     id: "mushroom:heal-mushroom",
     familyId: "mushroom",
-    pattern: cardPattern("x=3;y=3;cells=000101010"),
+    patterns: { square: cardPattern("x=3;y=3;cells=000101010") },
     label: "HealMushroom",
     behaviors: [...behaviors, HEAL_POWER.behavior],
   },
@@ -85,16 +85,22 @@ export const RULE_CARDS: ReadonlyArray<CardDefinition> = [
   {
     id: "flora:toxic-bloom",
     familyId: "flora",
-    pattern: { width: 3, height: 3, cells: BLOOM.map(({ cell }) => cell) },
+    patterns: {
+      square: {
+        width: 3,
+        height: 3,
+        cells: BLOOM.map(({ cell }) => cell),
+        annotations: BLOOM.map(({ annotation }) => annotation),
+      },
+    },
     label: "ToxicBloom",
-    patternAnnotations: BLOOM.map(({ annotation }) => annotation),
     behaviors,
     inStartingHand: true,
   },
   {
     id: "tree:five-cell-cross",
     familyId: "tree",
-    pattern: cardPattern("x=3;y=3;cells=010111010"),
+    patterns: { square: cardPattern("x=3;y=3;cells=010111010") },
     label: "5-cell cross",
     behaviors,
   },

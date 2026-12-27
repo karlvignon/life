@@ -3,6 +3,7 @@ import { projectCard } from "@/shared/content/cards/CardPlacement";
 import {
   cellSeedIssue,
   createCell,
+  gridOf,
   indexOf,
   insertCell,
   type CellSeed,
@@ -21,8 +22,8 @@ type PlayCardCommand = Extract<Command, { type: "playCard" }>;
  * le coût et l'équipe se lisent dans l'état, le motif dans le catalogue de la
  * partie.
  *
- * Ordre des refus : la possession, la règle de pose, puis le paiement. Un
- * refus dit d'abord pourquoi le motif ne tient pas.
+ * Ordre des refus : la possession, l'orientation, la règle de pose, puis le
+ * paiement. Un refus dit d'abord pourquoi le motif ne tient pas.
  *
  * Une carte ne se joue jamais sur une cellule vivante. Un motif qui en
  * recouvre ne pose que sa différence : ses cases vides reçoivent une cellule,
@@ -44,7 +45,16 @@ export function playCard(
   if (!card) return { ok: false, code: "CARD_UNKNOWN" };
 
   const { board } = state;
-  const projection = projectCard(card, { x: cmd.x, y: cmd.y }, cmd.rotation);
+  const grid = gridOf(board);
+  if (!grid.rotations.includes(cmd.rotation)) {
+    return { ok: false, code: "ROTATION_INVALID" };
+  }
+  const projection = projectCard(
+    grid,
+    card,
+    { x: cmd.x, y: cmd.y },
+    cmd.rotation,
+  );
 
   const issue = placementIssue(board, projection.cells);
   if (issue) return { ok: false, code: issue };

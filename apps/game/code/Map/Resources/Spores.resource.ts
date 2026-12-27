@@ -1,4 +1,4 @@
-import type { CellIndex } from "@/shared/content/grid";
+import type { CellIndex } from "@/shared/content/map/grid";
 import { defineResource } from "../../Core/ECS/ComponentType";
 import type { SporeRecord, SporesSnapshot } from "../Types/Spore.type";
 

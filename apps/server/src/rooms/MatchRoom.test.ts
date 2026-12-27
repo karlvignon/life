@@ -4,20 +4,21 @@ import type { ErrorCode } from "@/shared/contracts/errors";
 import type { ServerEventName, ServerEvents } from "@/shared/contracts/events";
 import type { ClientMessages } from "@/shared/contracts/messages";
 import { MATCH_LIST_ROOM, MATCH_ROOM } from "@/shared/contracts/rooms";
-import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 import {
   BUILT_IN_CARDS,
   COLLECTION_SIZE,
   DEFAULT_DECK,
+  type CollectionCard,
 } from "@/shared/content/deck";
 import {
   SACRED_TREE_ESSENCE_ID,
   SPAWN_FIXTURE,
 } from "@/shared/content/fixtures";
-import { unpackIndex, type CellOffset } from "@/shared/content/grid";
+import { unpackIndex, type CellOffset } from "@/shared/content/map/grid";
 import type { LobbyStatus } from "@/shared/content/lobby";
 import {
   DEFAULT_LOBBY_CONFIG,
+  gridKindChoiceOf,
   HOSTED_SIMULATION_SPEED,
   presetChoiceOf,
   seatCount,
@@ -923,10 +924,10 @@ describe("MatchRoom — commands", () => {
 });
 
 describe("MatchRoom — deck and collection", () => {
-  const ownCard = (id: string): CustomCardDraft => ({
+  const ownCard = (id: string): CollectionCard => ({
     id,
     label: id,
-    cells: [{ x: 0, y: 0, familyId: "flora" }],
+    drawings: { square: [{ x: 0, y: 0, familyId: "flora" }] },
   });
   const kept = (accountId: string) =>
     server!.services.collection.list(accountId);
@@ -1021,7 +1022,7 @@ describe("MatchRoom — deck and collection", () => {
     expect(ownCardsOf(a)).toEqual([first, second]);
     expect(await saveResultOf(a, second)).toBe("saved");
     expect(await kept(a.accountId)).toEqual([
-      { id: second, label: "Custom 2", cells: CELLS },
+      { id: second, label: "Custom 2", drawings: { square: CELLS } },
     ]);
     expect(a.events.filter(({ type }) => type === "cardSaved")).toHaveLength(1);
   });
@@ -1041,7 +1042,7 @@ describe("MatchRoom — deck and collection", () => {
     expect((await kept(eve.accountId)).at(-1)).toEqual({
       id: cardId,
       label: "Custom 3",
-      cells: CELLS,
+      drawings: { square: CELLS },
     });
     expect(await kept(ada.accountId)).toEqual([]);
     // Ni sa main ni ce qu'il en fait ne se voient d'un autre joueur.
@@ -1107,7 +1108,7 @@ describe("MatchRoom — deck and collection", () => {
     await server!.services.collection.add(ada.accountId, own);
     await server!.services.collection.add(ada.accountId, {
       ...aside,
-      cells: CELLS,
+      drawings: { square: CELLS },
     });
     await server!.services.decks.save(ada.accountId, [own.id]);
     const a = await create(SOLO, ada);
@@ -1131,9 +1132,84 @@ describe("MatchRoom — deck and collection", () => {
     // La version gardée garde son identifiant et son nom : son deck la joue
     // sous son nouveau dessin.
     expect(await kept(ada.accountId)).toEqual([
-      { id: own.id, label: own.label, cells: OTHER_CELLS },
-      { ...aside, cells: CELLS },
+      { id: own.id, label: own.label, drawings: { square: OTHER_CELLS } },
+      { ...aside, drawings: { square: CELLS } },
     ]);
+  });
+
+  it("deals a game on another grid only the cards drawn for it, and saves a drawing under its grid", async () => {
+    await serve(true);
+    const ada = await visitor();
+    const onSquare = {
+      ...ownCard("custom:ada-square"),
+      drawings: { square: CELLS },
+    };
+    // Un dessin à elle : ni `CELLS` ni `OTHER_CELLS`, que la partie garde.
+    const onHex = {
+      ...ownCard("custom:ada-hex"),
+      drawings: {
+        hex: [
+          { x: 0, y: 0, familyId: "flora" },
+          { x: 1, y: 0, familyId: "flora" },
+        ],
+      },
+    };
+    // Une seule cellule : le dessin vaut sur toute grille.
+    const oneCell = ownCard("custom:ada-one");
+    for (const card of [onSquare, onHex, oneCell]) {
+      await server!.services.collection.add(ada.accountId, card);
+    }
+    await server!.services.decks.save(ada.accountId, [
+      onSquare.id,
+      onHex.id,
+      oneCell.id,
+      DEFAULT_DECK[0]!,
+    ]);
+    const a = await create({ ...SOLO, gridKind: gridKindChoiceOf("hex") }, ada);
+    await launch(a);
+    await running(a);
+    await until(() => handOf(a).length > 0, "a hand");
+
+    expect(handOf(a)).toEqual([onHex.id, oneCell.id, DEFAULT_DECK[0]]);
+    expect([...a.state.createdCards].map(({ id }) => id)).toEqual([
+      onHex.id,
+      oneCell.id,
+    ]);
+
+    // Une nouvelle version de la carte d'une cellule, dessinée ici.
+    const next = createdCardId(
+      await createCard(a, { editedCardId: oneCell.id, save: true }),
+    );
+    const fresh = createdCardId(
+      await createCard(a, { cells: OTHER_CELLS, save: true }),
+    );
+
+    expect(await saveResultOf(a, next)).toBe("saved");
+    expect(await saveResultOf(a, fresh)).toBe("saved");
+    expect(await kept(ada.accountId)).toEqual([
+      onSquare,
+      onHex,
+      { ...oneCell, drawings: { ...oneCell.drawings, hex: CELLS } },
+      { id: fresh, label: "Custom 5", drawings: { hex: OTHER_CELLS } },
+    ]);
+  });
+
+  it("deals the default deck to a player whose deck has no card for the grid of the game", async () => {
+    await serve(true);
+    const ada = await visitor();
+    const onSquare = {
+      ...ownCard("custom:ada-square"),
+      drawings: { square: CELLS },
+    };
+    await server!.services.collection.add(ada.accountId, onSquare);
+    await server!.services.decks.save(ada.accountId, [onSquare.id]);
+    const a = await create({ ...SOLO, gridKind: gridKindChoiceOf("hex") }, ada);
+    await launch(a);
+    await running(a);
+    await until(() => handOf(a).length > 0, "a hand");
+
+    expect(handOf(a)).toEqual(DEFAULT_DECK);
+    expect([...a.state.createdCards]).toEqual([]);
   });
 
   it("saves the next version of a card over the one it kept", async () => {
@@ -1154,7 +1230,7 @@ describe("MatchRoom — deck and collection", () => {
 
     expect(await saveResultOf(a, next)).toBe("saved");
     expect(await kept(a.accountId)).toEqual([
-      { id: first, label: "Custom 1", cells: OTHER_CELLS },
+      { id: first, label: "Custom 1", drawings: { square: OTHER_CELLS } },
     ]);
   });
 

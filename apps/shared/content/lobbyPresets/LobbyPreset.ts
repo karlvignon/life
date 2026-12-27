@@ -6,6 +6,8 @@ export interface LobbyPresetSettings {
   readonly playersPerTeam: number;
   readonly gridWidth: number;
   readonly gridHeight: number;
+  /** Forme des cases (`gridKindChoiceOf`) ; carrées quand il ne le dit pas. */
+  readonly gridKind: number;
   readonly staminaRecoveryPerCycle: number;
   readonly sacredTreeCount: number;
   readonly sacredTreesToWin: number;

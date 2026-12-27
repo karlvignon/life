@@ -15,7 +15,7 @@ du moteur du serveur (`apps/server/src/engine/`, voir « Règles » plus bas).
 
 | Fichier   | Porte                                                                                 | Appelée par                                                                   |
 | --------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `main.ts` | `installMapState(world, width, height)`                                               | `installGameState` (`apps/game/code/App/installGameState.ts`)                 |
+| `main.ts` | `installMapState(world, width, height, kind?)`                                        | `installGameState` (`apps/game/code/App/installGameState.ts`)                 |
 | `main.ts` | `registerMapExtraction(runtime, config)`                                              | `registerClient` (`apps/game/code/App/registerClient.ts`)                     |
 | `view.ts` | `registerMapView(runtime, config)`, après `registerCoreView` et avant les autres vues | `registerGamePresentation` (`apps/game/code/App/registerGamePresentation.ts`) |
 
@@ -31,34 +31,34 @@ autres sont donnés depuis la racine du dépôt.
 réplication de Map : `restoreCells` pour une trame complète,
 `applyCellChanges` pour un delta (`Storage/CellReplication.ts`).
 
-| État                                                                      | Rôle                                              | Écrivain                                                                                                      |
-| ------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `LivingCellTag`, `GridPositionComponentType`, `LifeIdentityComponentType` | une cellule existe, ici, sous cette identité      | port de réplication, à l'apparition de la cellule                                                             |
-| `OwnershipComponentType`, `RotationComponentType`                         | à qui elle est, dans quel sens                    | port de réplication ; remplacés en bloc quand la cellule change                                               |
-| `CellGridResource`                                                        | dimensions de la carte                            | fixé au lancement (`installMapState`)                                                                         |
-| `CellSpatialResource`                                                     | case → entité                                     | port de réplication                                                                                           |
-| `CellRevisionResource`, `CellChangeLogResource`                           | signalement de ce qui a changé, pour le rendu     | port de réplication ; `map.render-extraction` y signale croissance et attributs changés, puis vide le journal |
-| `SporesResource`                                                          | spores de la carte, par index de case             | port de réplication (`restoreSpores`, `applySporeChanges`, `Storage/SporeReplication.ts`)                     |
-| `CellCommandGatewayResource`                                              | service : apparition et disparition d'une cellule | —                                                                                                             |
-| `MapUiEvents`                                                             | intention `map:clear`                             | l'interface ; lue par `net.command-uplink`                                                                    |
-| `MapFacts`                                                                | fait `map:cleared`                                | `net.replication-apply`, qui republie le fait reçu du serveur                                                 |
+| État                                                                      | Rôle                                                                                      | Écrivain                                                                                                      |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `LivingCellTag`, `GridPositionComponentType`, `LifeIdentityComponentType` | une cellule existe, ici, sous cette identité                                              | port de réplication, à l'apparition de la cellule                                                             |
+| `OwnershipComponentType`, `RotationComponentType`                         | à qui elle est, dans quel sens                                                            | port de réplication ; remplacés en bloc quand la cellule change                                               |
+| `CellGridResource`                                                        | dimensions de la carte et grille de la partie (`geometry` : cases carrées ou hexagonales) | fixé au lancement (`installMapState`)                                                                         |
+| `CellSpatialResource`                                                     | case → entité                                                                             | port de réplication                                                                                           |
+| `CellRevisionResource`, `CellChangeLogResource`                           | signalement de ce qui a changé, pour le rendu                                             | port de réplication ; `map.render-extraction` y signale croissance et attributs changés, puis vide le journal |
+| `SporesResource`                                                          | spores de la carte, par index de case                                                     | port de réplication (`restoreSpores`, `applySporeChanges`, `Storage/SporeReplication.ts`)                     |
+| `CellCommandGatewayResource`                                              | service : apparition et disparition d'une cellule                                         | —                                                                                                             |
+| `MapUiEvents`                                                             | intention `map:clear`                                                                     | l'interface ; lue par `net.command-uplink`                                                                    |
+| `MapFacts`                                                                | fait `map:cleared`                                                                        | `net.replication-apply`, qui republie le fait reçu du serveur                                                 |
 
 `net.replication-apply` déclare ses écritures de cellules sous la façade
 `CellCommandGatewayResource` (`apps/tests/App/serviceCoverage.ts`).
 
 État du joueur local, dans `Resources/` :
 
-| État                                         | Rôle                                            | Écrivain                                                       |
-| -------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
-| `MapCameraResource`                          | point visé et zoom                              | `map.camera-input`                                             |
-| `MapViewportResource`                        | taille d'une case, échelle et origine à l'écran | `map.grid-layout`                                              |
-| `HoveredGridCellResource`                    | case sous le pointeur, ou aucune                | `map.hover-input`                                              |
-| `MapExtractionResource`                      | cellules à redessiner                           | `map.render-extraction` ; `map.render` consomme la mise à jour |
-| `SporesExtractionResource`                   | spores à dessiner, à la couleur de leur équipe  | `map.spores-extraction`                                        |
-| `SeedRangeExtractionResource`                | cases libres à portée de semis                  | `map.seed-range-extraction`                                    |
-| `TileInfoExtractionResource`                 | infobulle de la case survolée                   | `map.tile-info-extraction`                                     |
-| `MapDebugOverlaysResource`                   | overlays de diagnostic activés                  | `map.debug-overlay-extraction`                                 |
-| `MapViewResource`, `MapOverlayLayerResource` | renderers Pixi et calque d'overlay (`view.ts`)  | `registerMapView` ; systèmes de rendu de Map                   |
+| État                                         | Rôle                                                                   | Écrivain                                                       |
+| -------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `MapCameraResource`                          | point visé et zoom                                                     | `map.camera-input`                                             |
+| `MapViewportResource`                        | taille d'une case, affichage (`display`), échelle et origine à l'écran | `map.grid-layout`                                              |
+| `HoveredGridCellResource`                    | case sous le pointeur, ou aucune                                       | `map.hover-input`                                              |
+| `MapExtractionResource`                      | cellules à redessiner                                                  | `map.render-extraction` ; `map.render` consomme la mise à jour |
+| `SporesExtractionResource`                   | spores à dessiner, à la couleur de leur équipe                         | `map.spores-extraction`                                        |
+| `SeedRangeExtractionResource`                | cases libres à portée de semis                                         | `map.seed-range-extraction`                                    |
+| `TileInfoExtractionResource`                 | infobulle de la case survolée                                          | `map.tile-info-extraction`                                     |
+| `MapDebugOverlaysResource`                   | overlays de diagnostic activés                                         | `map.debug-overlay-extraction`                                 |
+| `MapViewResource`, `MapOverlayLayerResource` | renderers Pixi et calque d'overlay (`view.ts`)                         | `registerMapView` ; systèmes de rendu de Map                   |
 
 Une cellule est composée à son apparition : Map pose position, propriétaire,
 orientation et identité ; Plants décrit l'essence, les comportements et
@@ -84,7 +84,7 @@ monde ECS du client : il ne sort jamais du processus.
 
 | Export                                                                                                                                | Usage                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `installMapState(world, width, height)`                                                                                               | grille, index, révision, journal, gateway, files d'événements                 |
+| `installMapState(world, width, height, kind?)`                                                                                        | grille, index, révision, journal, gateway, files d'événements                 |
 | `registerMapExtraction(runtime, config)`                                                                                              | état du joueur local, systèmes d'entrée et d'extraction                       |
 | `restoreCells`, `applyCellChanges`                                                                                                    | port de réplication : refaire les cellules d'une trame                        |
 | `restoreSpores`, `applySporeChanges`, `SporeRecord`, `SporeChanges`                                                                   | port de réplication : refaire les spores d'une trame                          |
@@ -94,7 +94,7 @@ monde ECS du client : il ne sort jamais du processus.
 | `MapViewportResource`, `HoveredGridCellResource`, `screenToGrid`                                                                      | traduire un pointeur en case                                                  |
 | `MapCameraResource`, `MapExtractionResource`, `TileInfoExtractionResource`, `SeedRangeExtractionResource`, `MapDebugOverlaysResource` | caméra et extractions, lues par les tests de boucle complète                  |
 | `MapConfig`, `MapViewConfig`                                                                                                          | taille d'une case, placement de l'infobulle                                   |
-| `MapGridConfig`, `DEFAULT_GRID_WIDTH`, `DEFAULT_GRID_HEIGHT`                                                                          | dimensions de la carte, réexportées de `apps/shared/content/mapGrid.ts`       |
+| `MapGridConfig`, `DEFAULT_GRID_WIDTH`, `DEFAULT_GRID_HEIGHT`                                                                          | dimensions de la carte, réexportées de `apps/shared/content/map/mapGrid.ts`   |
 | `MAP_SYSTEMS`                                                                                                                         | `gridLayout`, `hoverInput`, `sporesExtraction` : s'ordonner par rapport à eux |
 | `installMapResources`                                                                                                                 | état de la carte et état du joueur local d'un coup, pour un test              |
 
@@ -155,8 +155,31 @@ du cycle : c'est cette extraction qui la fait grandir à l'écran, sans que
 la trame le signale.
 
 Une cellule de l'équipe du joueur sélectionné a la couleur de son essence. Une
-cellule adverse a la couleur de son équipe, avec au centre un carré à la
-couleur de son essence. Changer de joueur redessine donc toute la carte.
+cellule adverse a la couleur de son équipe, avec au centre la même forme, plus
+petite, à la couleur de son essence. Changer de joueur redessine donc toute la
+carte.
+
+### Cases carrées ou hexagonales
+
+La forme des cases est celle de la grille de la partie
+(`CellGridResource.geometry.kind`, voir `apps/shared/content/map/grid.ts`).
+Tout ce qui place ou dessine une case passe par l'affichage qui lui
+correspond, un `MapDisplay` (`apps/game/code/Core/Display/MapDisplay.ts`) :
+`squareDisplay` ou `hexDisplay`, choisi par `createMapDisplay` à
+l'installation et rangé dans `MapViewportResource.display`. Il donne le
+centre et le contour d'une case, la case sous un point, la taille de la carte
+et son quadrillage ; les renderers, la souris (`screenToGrid`) et la caméra
+n'ont pas d'autre géométrie. Il n'y a qu'un jeu de renderers pour les deux
+formes.
+
+Le point visé par la caméra se compte en colonnes et en lignes : leur pas à
+l'écran est `MapDisplay.pitch`. Sur une carte hexagonale, les lignes sont
+plus serrées que les colonnes et les lignes impaires sont décalées d'une
+demi-case vers la droite.
+
+La jauge de vie coupe la forme de la cellule à l'horizontale : la part vive
+monte du bas. Une cellule qui pousse garde la forme de sa case, chaque bord
+rentré de la même marge.
 
 ## Changements structurels
 

@@ -778,6 +778,7 @@ describe("a whole game without a renderer", () => {
   it("births the empty cell of the flora birth pattern on the next cycle", () => {
     const { birth, parents } = layoutBirthShape(
       DEFAULT_FAMILY_BIRTH_SHAPE.flora,
+      "square",
     );
     const game = createGame();
     game.selectCard("flora:start");
@@ -800,7 +801,7 @@ describe("a whole game without a renderer", () => {
   });
 
   it("starts a game with the birth shapes given at launch", () => {
-    const { birth, parents } = layoutBirthShape("cross");
+    const { birth, parents } = layoutBirthShape("cross", "square");
     const game = createGame({ gameData: { birthShapes: { flora: "cross" } } });
     game.selectCard("flora:start");
     game.clickCell(8, 6);
@@ -816,7 +817,7 @@ describe("a whole game without a renderer", () => {
 
   it("plays the birth card and applies the birth rule of the launch shape", () => {
     for (const shapeId of ["cross", "diagonal"] as const) {
-      const { birth, parents } = layoutBirthShape(shapeId);
+      const { birth, parents } = layoutBirthShape(shapeId, "square");
       const game = createGame({
         gameData: { birthShapes: { flora: shapeId } },
       });
@@ -840,7 +841,7 @@ describe("a whole game without a renderer", () => {
 
   it("lets a pattern of another shape give birth to nothing", () => {
     // Sous « cross », la diagonale posée case par case ne fait rien naître.
-    const diagonal = layoutBirthShape("diagonal");
+    const diagonal = layoutBirthShape("diagonal", "square");
     const game = createGame({ gameData: { birthShapes: { flora: "cross" } } });
     game.selectCard("flora:start");
     game.clickCell(8, 6);
@@ -1099,7 +1100,10 @@ describe("a whole game without a renderer", () => {
     expect(game.selectedCardId()).toBeNull();
 
     // Les autres cartes se posent dans la portée ouverte, et restent en main.
-    const { parents } = layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.mushroom);
+    const { parents } = layoutBirthShape(
+      DEFAULT_FAMILY_BIRTH_SHAPE.mushroom,
+      "square",
+    );
     game.selectCard("mushroom:mushroom-birth");
     game.clickCell(7, 5);
     expect(game.cellCount()).toBe(1 + parents.length);
@@ -1443,7 +1447,10 @@ describe("a whole game without a renderer", () => {
   });
 
   it("lets a family reproduce only once its cells are grown", () => {
-    const { birth } = layoutBirthShape(DEFAULT_FAMILY_BIRTH_SHAPE.flora);
+    const { birth } = layoutBirthShape(
+      DEFAULT_FAMILY_BIRTH_SHAPE.flora,
+      "square",
+    );
     const game = createGame({ gameData: { growthCycles: { flora: 2 } } });
     placeSpawn(game);
     game.selectCard("flora:flora-birth");

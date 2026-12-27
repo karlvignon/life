@@ -28,7 +28,10 @@ describe("cards of the game", () => {
       expect(card.staminaCost, card.id).toBe(
         cells +
           card.assignedEssences.length * CARD_COST.assignedEssence +
-          countCardPowers(definition.behaviors, definition.pattern?.cells) *
+          countCardPowers(
+            definition.behaviors,
+            definition.patterns?.square?.cells,
+          ) *
             CARD_COST.power,
       );
       expect(card.staminaCost, card.id).toBeGreaterThan(0);

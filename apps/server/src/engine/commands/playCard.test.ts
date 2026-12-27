@@ -7,7 +7,14 @@ import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
 import { BLUE_TEAM_ID, RED_TEAM_ID } from "@/shared/content/roster";
 import { SPORE_TRAIL_RANGE } from "@/shared/content/spores";
 import { projectCard } from "@/shared/content/cards/CardPlacement";
-import { cellAt, dropSpore, indexOf, isInside, sporeAt } from "../board/board";
+import {
+  cellAt,
+  dropSpore,
+  gridOf,
+  indexOf,
+  isInside,
+  sporeAt,
+} from "../board/board";
 import { seedCoverage } from "../cards/seeding";
 import { matchContent } from "../content";
 import type { GameEngine } from "../engine";
@@ -160,6 +167,7 @@ describe("playCard", () => {
     const { board } = engine.state;
     const command = play({ cardId: LINE, x: 3, y: 3 });
     const pattern = projectCard(
+      gridOf(board),
       matchContent(engine.state).cards.getCard(LINE)!,
       command,
       command.rotation,
@@ -220,7 +228,7 @@ describe("playCard", () => {
     const straddling = (() => {
       for (let y = 0; y < board.height; y++) {
         for (let x = 0; x < board.width; x++) {
-          const cells = projectCard(card, { x, y }, 0).cells;
+          const cells = projectCard(gridOf(board), card, { x, y }, 0).cells;
           if (!cells.every((cell) => isInside(board, cell.x, cell.y))) continue;
           if (
             cells.some((cell) =>

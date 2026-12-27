@@ -1,4 +1,4 @@
-import type { CellOffset } from "@/shared/content/grid";
+import type { CellOffset, GridKind } from "@/shared/content/map/grid";
 import type { Card } from "@/shared/content/cards/Card";
 import type {
   CardId,
@@ -6,6 +6,8 @@ import type {
 } from "@/shared/content/cards/CardCatalog.type";
 
 export interface CardPatternViewData {
+  /** Forme des cases du motif : celle de la carte où la carte se joue. */
+  readonly gridKind: GridKind;
   readonly bounds: Readonly<{ width: number; height: number }>;
   /** Chaque case porte la couleur de sa propre essence. */
   readonly cells: ReadonlyArray<Readonly<CellOffset & { color: number }>>;
@@ -74,6 +76,7 @@ export function transformToCardViewData(card: Card): CardViewData {
       card.assignedEssences.map(({ name }) => name),
     ),
     pattern: Object.freeze({
+      gridKind: card.gridKind,
       bounds: Object.freeze({ ...bounds }),
       cells: Object.freeze(cells),
       cellCount: cells.length,

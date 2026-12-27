@@ -2,7 +2,7 @@ import type {
   BehaviorDefinition,
   BehaviorState,
 } from "@/shared/content/behaviors";
-import type { CellOffset } from "@/shared/content/grid";
+import type { CellOffset } from "@/shared/content/map/grid";
 import type { BehaviorInstance } from "@/shared/content/behaviors";
 import type { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog";
 

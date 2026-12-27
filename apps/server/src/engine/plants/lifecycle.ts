@@ -1,6 +1,6 @@
 import type { BehaviorDefinition } from "@/shared/content/behaviors";
 import { createInitialCellState } from "@/shared/content/essenceDefinitions";
-import type { CellIndex } from "@/shared/content/grid";
+import type { CellIndex } from "@/shared/content/map/grid";
 import {
   applyEffect,
   applyModifierChange,
@@ -13,6 +13,7 @@ import {
   cellAt,
   createCell,
   dropSpore,
+  gridOf,
   indexOf,
   insertCell,
   isInside,
@@ -111,6 +112,7 @@ export function createLifecycleResolution(
   const enqueueHooks = (phase: LifecycleHookPhase, cell: CellState): void => {
     if (!isAdult(state, cell)) return;
     for (const effect of collectHookEffects(
+      gridOf(board),
       phase,
       definitionsOf(cell),
       cell,

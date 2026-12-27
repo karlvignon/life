@@ -20,11 +20,18 @@ export interface CreatedCardCellDto {
   readonly powerIds?: ReadonlyArray<string>;
 }
 
-/** Une carte créée par le joueur : son dessin suffit à la refaire. */
+/**
+ * Une carte créée par le joueur : ses dessins suffisent à la refaire. Elle en
+ * a un par type de grille où elle a été dessinée ; une partie ne joue que
+ * celui de sa grille.
+ */
 export interface CreatedCardDto {
   readonly id: string;
   readonly label: string;
-  readonly cells: ReadonlyArray<CreatedCardCellDto>;
+  readonly drawings: {
+    readonly square?: ReadonlyArray<CreatedCardCellDto>;
+    readonly hex?: ReadonlyArray<CreatedCardCellDto>;
+  };
 }
 
 /** Réponse de toute route de collection qui aboutit. */

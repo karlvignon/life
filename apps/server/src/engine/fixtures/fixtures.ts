@@ -5,7 +5,7 @@ import {
   SPAWN_FIXTURE,
   type FixtureDefinition,
 } from "@/shared/content/fixtures";
-import type { CellIndex } from "@/shared/content/grid";
+import type { CellIndex } from "@/shared/content/map/grid";
 import type { MatchLayout } from "@/shared/content/matchLayout";
 import { NEUTRAL_PLAYER_ID, type PlayerId } from "@/shared/content/players";
 import { NEUTRAL_TEAM_ID, type TeamId } from "@/shared/content/teams";

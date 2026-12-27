@@ -4,7 +4,7 @@ import {
   type StoredCellAttributeId,
 } from "./attributes";
 import type { EssenceId } from "./essences";
-import type { CellOffset } from "./grid";
+import type { CellOffset } from "./map/grid";
 import {
   validateModifierDefinition,
   validateModifierLifetime,
@@ -140,7 +140,7 @@ export function splitDamage(
  * de ce qu'elle déclare n'est accepté hors de ces limites.
  */
 export const EFFECT_LIMITS = Object.freeze({
-  /** Distance maximale d'une cible à sa source, sur chaque axe. */
+  /** Valeur absolue maximale de chaque coordonnée d'une cible. */
   reach: 10,
   /** Valeur absolue maximale d'un montant ou d'une valeur. */
   magnitude: 1_000_000,

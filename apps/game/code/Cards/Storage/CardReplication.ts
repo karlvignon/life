@@ -68,7 +68,7 @@ export function applyCreatedCards(
   const created = world.resources.get(CreatedCardsResource);
   for (const draft of drafts) {
     if (catalog.getCard(draft.id)) continue;
-    catalog.addCard(createCustomCard(draft));
+    catalog.addCard(createCustomCard(draft, catalog.gridKind));
     created.push(draft);
     for (const [, hand] of world.query(CardHandComponentType)) {
       if (hand.cardIds.includes(draft.id)) hand.revision++;

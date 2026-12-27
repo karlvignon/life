@@ -686,7 +686,7 @@ describe("AppFlow — the deck", () => {
   const OWN = {
     id: "custom:own",
     label: "Mine",
-    cells: [{ x: 0, y: 0, familyId: "flora" }],
+    drawings: { square: [{ x: 0, y: 0, familyId: "flora" }] },
   };
   const KEPT: Collection = { cards: [OWN], deck: DEFAULT_DECK };
   const extra = BUILT_IN_CARDS.map(({ id }) => id).find(

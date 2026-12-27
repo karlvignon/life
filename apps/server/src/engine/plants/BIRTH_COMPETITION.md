@@ -137,8 +137,9 @@ compétition ne fait que calculer et exposer ces paiements
 
 ## Exemple Mushroom / Sprout
 
-Dans la configuration suivante, `e` est la case disputée, `m` une cellule
-Mushroom et `s` une cellule Sprout, toutes de même orientation :
+Dans la configuration suivante, en cases carrées, `e` est la case disputée,
+`m` une cellule Mushroom et `s` une cellule Sprout, toutes tournées vers le
+haut :
 
 ```text
 0 m 0
@@ -151,8 +152,9 @@ Si les cinq cellules appartiennent à la même équipe, et que la famille
 `mushroom` naît en croix (sa forme par défaut) :
 
 - l'évolution de la famille en croix propose `e` avec quatre parents ;
-- l'évolution verticale du Sprout (`mushroom-sprout-birth`) propose aussi `e`
-  avec deux parents ;
+- l'évolution du Sprout (`mushroom-sprout-birth` : deux pousses l'une
+  derrière l'autre font naître la case devant elles) propose aussi `e` avec
+  deux parents ;
 - la croix est prioritaire : Mushroom passe avant Sprout ;
 - seuls ses quatre parents paient ;
 - la cellule Sprout du bas, inutile à la croix, ne paie pas ;

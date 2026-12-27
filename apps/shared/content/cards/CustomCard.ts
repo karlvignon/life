@@ -15,6 +15,8 @@ import { assignedEssenceIds, CARD_COST, computeCardCost } from "./CardCost";
 import { seedRangeBehavior } from "./SeedRange";
 import type { Card } from "./Card";
 import { essenceCellBehaviors } from "./EssenceBehaviors";
+import type { GridKind } from "../map/grid";
+import { DEFAULT_GRID_KIND } from "../map/mapGrid";
 import {
   CARD_POWERS,
   getCardPower,
@@ -45,7 +47,11 @@ export interface CustomCardCellDraft {
   readonly powerIds?: ReadonlyArray<CardPowerId>;
 }
 
-/** Carte en cours de création par un joueur : une grille vide au départ. */
+/**
+ * Carte en cours de création par un joueur : une grille vide au départ. Un
+ * dessin vaut pour un type de grille, celui de la partie où il est fait : ses
+ * cases sont des décalages dans le repère de cette grille.
+ */
 export interface CustomCardDraft {
   readonly id: CardId;
   readonly label: string;
@@ -102,11 +108,16 @@ export function customCardIssues(
 }
 
 /**
- * Transforme un brouillon valide en définition de carte. Le motif est recadré
- * sur ses cellules : la carte se pose depuis la première, pas depuis le coin
- * de la grille de création. La carte prend la famille de sa première cellule.
+ * Transforme un brouillon valide en définition de carte, pour le type de
+ * grille sur lequel il a été dessiné : la carte n'a que ce motif, et ses
+ * pouvoirs visent les cases de cette grille. Le motif est recadré sur ses
+ * cellules : la carte se pose depuis la première, pas depuis le coin de la
+ * grille de création. La carte prend la famille de sa première cellule.
  */
-export function createCustomCard(draft: CustomCardDraft): CardDefinition {
+export function createCustomCard(
+  draft: CustomCardDraft,
+  gridKind: GridKind = DEFAULT_GRID_KIND,
+): CardDefinition {
   const issues = customCardIssues(draft);
   if (issues.length > 0) {
     throw new RangeError(
@@ -129,7 +140,7 @@ export function createCustomCard(draft: CustomCardDraft): CardDefinition {
         ? undefined
         : familyEssenceIdOf(cell.familyId));
     const cellPowers = [...new Set(cell.powerIds ?? [])].map((powerId) =>
-      getCardPower(powerId)!,
+      getCardPower(powerId, gridKind)!,
     );
     for (const power of cellPowers) {
       // Frontière de confiance : ce que la carte donne à ses cellules est
@@ -151,7 +162,7 @@ export function createCustomCard(draft: CustomCardDraft): CardDefinition {
 
     // Ce que l'essence donne à sa cellule, puis ses pouvoirs.
     const behaviors = [
-      ...essenceCellBehaviors(essenceId),
+      ...essenceCellBehaviors(essenceId, gridKind),
       ...cellPowers.map(({ behavior }) => behavior),
     ];
     return Object.freeze({
@@ -168,12 +179,14 @@ export function createCustomCard(draft: CustomCardDraft): CardDefinition {
     label: draft.label,
     ...(powers.size > 0 && {
       rulesText: customCardRulesText([...powers.values()]),
-      patternAnnotations: Object.freeze(annotations),
     }),
-    pattern: Object.freeze({
-      width: Math.max(...cells.map(({ x }) => x)) + 1,
-      height: Math.max(...cells.map(({ y }) => y)) + 1,
-      cells: Object.freeze(cells),
+    patterns: Object.freeze({
+      [gridKind]: Object.freeze({
+        width: Math.max(...cells.map(({ x }) => x)) + 1,
+        height: Math.max(...cells.map(({ y }) => y)) + 1,
+        cells: Object.freeze(cells),
+        ...(powers.size > 0 && { annotations: Object.freeze(annotations) }),
+      }),
     }),
     behaviors: Object.freeze([
       seedRangeBehavior(DEFAULT_CARD_SEED_RANGE_VALUE),

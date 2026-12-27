@@ -3,7 +3,7 @@ import {
   type BirthShapeId,
 } from "@/shared/content/birthShapes";
 import type { EssenceId } from "@/shared/content/essences";
-import type { CellIndex, GridBounds } from "@/shared/content/grid";
+import type { CellIndex, MapGrid } from "@/shared/content/map/grid";
 import type { PlayerId } from "@/shared/content/players";
 import type { TeamId } from "@/shared/content/teams";
 import type { BehaviorInstance } from "@/shared/content/behaviors";
@@ -54,7 +54,8 @@ export interface BirthCompetitionResult {
 }
 
 export interface EvolutionSnapshot {
-  readonly bounds: GridBounds;
+  /** La grille du plateau : voisines, rotation, case atteinte par un décalage. */
+  readonly grid: MapGrid;
   readonly cycle: number;
   readonly cells: ReadonlyArray<EvolutionCellSnapshot>;
 }

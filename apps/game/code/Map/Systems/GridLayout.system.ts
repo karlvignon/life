@@ -20,10 +20,16 @@ export class GridLayoutSystem implements System {
     const screen = world.resources.get(ScreenSizeResource);
     const camera = world.resources.get(MapCameraResource);
     const viewport = world.resources.get(MapViewportResource);
-    const size = viewport.cellSize * camera.zoom;
+    // Le point visé se compte en colonnes et en lignes : leur pas à l'écran
+    // dépend de la forme des cases.
+    const { pitch } = viewport.display;
+    const columnSize = pitch.x * camera.zoom;
+    const rowSize = pitch.y * camera.zoom;
     viewport.scale = camera.zoom;
     // Pixels entiers : un décalage fractionnaire floute le quadrillage.
-    viewport.originX = Math.round(screen.width / 2 - camera.centerX * size);
-    viewport.originY = Math.round(screen.height / 2 - camera.centerY * size);
+    viewport.originX = Math.round(
+      screen.width / 2 - camera.centerX * columnSize,
+    );
+    viewport.originY = Math.round(screen.height / 2 - camera.centerY * rowSize);
   }
 }

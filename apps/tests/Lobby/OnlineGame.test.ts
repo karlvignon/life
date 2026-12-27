@@ -25,7 +25,7 @@ import {
   type LobbyView,
 } from "@/shared/content/lobby";
 import { SACRED_TREE_FIXTURE, SPAWN_FIXTURE } from "@/shared/content/fixtures";
-import type { CellOffset } from "@/shared/content/grid";
+import type { CellOffset } from "@/shared/content/map/grid";
 import { cardFootprint, roomForCard } from "@/shared/content/Testing/cardRoom";
 import { lifeSequenceOf } from "@/shared/content/lives";
 import type { ErrorCode } from "@/shared/contracts/errors";

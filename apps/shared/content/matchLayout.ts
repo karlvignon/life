@@ -1,4 +1,4 @@
-import { isInBounds, type CellOffset, type GridBounds } from "./grid";
+import type { CellOffset, GridBounds, MapGrid } from "./map/grid";
 import type { PlayerId } from "./players";
 
 /**
@@ -12,7 +12,8 @@ import type { PlayerId } from "./players";
 export interface PlacementRequest {
   /** Nombre de cases à choisir. */
   readonly count: number;
-  readonly grid: GridBounds;
+  /** La carte : ses dimensions, et ce qui s'y mesure (`distance`). */
+  readonly grid: MapGrid;
   /** Cases déjà prises par les fixtures posées avant celles-ci. */
   readonly taken: ReadonlyArray<Readonly<CellOffset>>;
   /** Aléa de la partie, dans [0, 1[ : fourni par l'appelant. */
@@ -53,8 +54,9 @@ export interface ScatterOptions {
   /** Cases laissées libres le long de chaque bord. */
   readonly margin: number;
   /**
-   * Écart voulu entre deux cases choisies, et avec celles déjà prises, sur
-   * au moins un axe. Il se réduit de lui-même si la grille est trop petite.
+   * Écart voulu entre deux cases choisies, et avec celles déjà prises
+   * (`MapGrid.distance`). Il se réduit de lui-même si la grille est trop
+   * petite.
    */
   readonly spacing: number;
 }
@@ -96,7 +98,7 @@ export function scatterPlacement({
           x: area.x + Math.floor(random() * area.width),
           y: area.y + Math.floor(random() * area.height),
         };
-        if (isApart(candidate, others, distance)) return candidate;
+        if (isApart(grid, candidate, others, distance)) return candidate;
       }
       return null;
     };
@@ -146,7 +148,7 @@ export function fixedPlacement(
 export function planMatchLayout(
   setup: FixtureSetup,
   request: {
-    readonly grid: GridBounds;
+    readonly grid: MapGrid;
     /** Joueurs de la partie, dans l'ordre des places. */
     readonly playerIds: ReadonlyArray<PlayerId>;
     readonly random: () => number;
@@ -195,7 +197,7 @@ function pick(
     if (
       !Number.isSafeInteger(cell.x) ||
       !Number.isSafeInteger(cell.y) ||
-      !isInBounds(cell.x, cell.y, request.grid)
+      !request.grid.contains(cell.x, cell.y)
     ) {
       throw new RangeError(
         `a placement chose (${cell.x},${cell.y}), outside the grid`,
@@ -229,15 +231,12 @@ function areaWithin(grid: GridBounds, margin: number): Area | null {
 
 /** Vrai si la case est à `distance` au moins de chacune des autres. */
 function isApart(
+  grid: MapGrid,
   cell: Readonly<CellOffset>,
   others: ReadonlyArray<Readonly<CellOffset>>,
   distance: number,
 ): boolean {
-  return others.every(
-    (other) =>
-      Math.max(Math.abs(other.x - cell.x), Math.abs(other.y - cell.y)) >=
-      distance,
-  );
+  return others.every((other) => grid.distance(other, cell) >= distance);
 }
 
 /** Première case libre, ligne par ligne, dans la zone ou dans toute la grille. */

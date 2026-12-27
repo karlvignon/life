@@ -5,7 +5,7 @@ import { seedRangeBehavior } from "../SeedRange";
 export const GAME_OF_LIFE_CELL_CARD = Object.freeze({
   id: "game-of-life:cell",
   familyId: "game-of-life",
-  pattern: cardPattern("x=1;y=1;cells=1"),
+  patterns: Object.freeze({ square: cardPattern("x=1;y=1;cells=1") }),
   label: "Cell",
   behaviors: Object.freeze([seedRangeBehavior(3)]),
 }) satisfies CardDefinition;

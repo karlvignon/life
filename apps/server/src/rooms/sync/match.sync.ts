@@ -1,7 +1,7 @@
 import { encodeBehaviorInstances } from "@/shared/content/behaviorInstances";
 import type { BehaviorInstance } from "@/shared/content/behaviors";
 import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
-import { packIndex, type CellIndex } from "@/shared/content/grid";
+import { packIndex, type CellIndex } from "@/shared/content/map/grid";
 import { lifeSequenceOf } from "@/shared/content/lives";
 import {
   NEUTRAL_OWNER_RANK,

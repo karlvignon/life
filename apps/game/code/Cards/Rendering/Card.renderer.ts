@@ -7,6 +7,8 @@ import {
   Text,
 } from "pixi.js";
 import type { Card } from "@/shared/content/cards/Card";
+import { createMapDisplay } from "../../Core/Display/createMapDisplay";
+import { offsetsExtent } from "../../Core/Display/MapDisplay";
 import { transformToCardViewData, type CardViewData } from "./presentCard";
 import type { CardEvents } from "../Types/CardUi.type";
 import type { CardId } from "@/shared/content/cards/CardCatalog.type";
@@ -273,6 +275,83 @@ export class CardRenderer extends Container {
   }
 
   private createPatternPreview(): Container {
+    return this.data.pattern.gridKind === "square"
+      ? this.createSquarePatternPreview()
+      : this.createShapedPatternPreview();
+  }
+
+  /**
+   * Motif d'une carte à cases non carrées : chaque case du cadre est dessinée
+   * là où son décalage la mène (`MapDisplay.offsetVector`), comme elle se
+   * posera sur la carte. Le cadre d'un motif hexagonal est donc penché.
+   */
+  private createShapedPatternPreview(): Container {
+    const preview = new Container();
+    const grid = new Graphics();
+    const { gridKind, bounds, cells } = this.data.pattern;
+    const offsets: { x: number; y: number }[] = [];
+    for (let y = 0; y < bounds.height; y++) {
+      for (let x = 0; x < bounds.width; x++) offsets.push({ x, y });
+    }
+    // Taille d'une case : la plus grande qui tient dans le cadre, 14 au plus.
+    const unit = offsetsExtent(createMapDisplay(gridKind, 1), offsets);
+    const cellSize = Math.max(
+      1,
+      Math.min(
+        14,
+        (PREVIEW_WIDTH - 12) / unit.width,
+        (PREVIEW_HEIGHT - 12) / unit.height,
+      ),
+    );
+    const display = createMapDisplay(gridKind, cellSize);
+    const extent = offsetsExtent(display, offsets);
+    const originX = PREVIEW_X + (PREVIEW_WIDTH - extent.width) / 2 - extent.x;
+    const originY = PREVIEW_Y + (PREVIEW_HEIGHT - extent.height) / 2 - extent.y;
+    const centerOf = (offset: { x: number; y: number }) => {
+      const vector = display.offsetVector(offset);
+      return { x: originX + vector.x, y: originY + vector.y };
+    };
+    const cellColors = new Map(
+      cells.map(({ x, y, color }) => [`${x}:${y}`, color]),
+    );
+    const inset = cellSize >= 6 ? 1 : 0;
+
+    for (const offset of offsets) {
+      const cellColor = cellColors.get(`${offset.x}:${offset.y}`);
+      const isAlive = cellColor !== undefined;
+      const center = centerOf(offset);
+      grid.poly(display.outline(center.x, center.y, inset)).fill({
+        color: cellColor ?? 0x1e293b,
+        alpha: isAlive ? 1 : 0.7,
+      });
+      if (isAlive && cellSize >= 4) {
+        grid.stroke({ width: 1, color: 0xffffff, alpha: 0.28 });
+      }
+    }
+
+    const annotations = this.data.pattern.annotations.map((annotation) => {
+      const marker = new Text({
+        text: annotation.label,
+        style: {
+          align: "center",
+          fill: 0xf7c65c,
+          fontFamily: "Arial, sans-serif",
+          fontSize: Math.max(7, Math.min(12, cellSize * 0.7)),
+          fontWeight: "800",
+          stroke: { color: 0x0a1020, width: 2 },
+        },
+      });
+      marker.anchor.set(0.5);
+      const center = centerOf(annotation);
+      marker.position.set(center.x, center.y);
+      return marker;
+    });
+
+    preview.addChild(grid, ...annotations);
+    return preview;
+  }
+
+  private createSquarePatternPreview(): Container {
     const preview = new Container();
     const grid = new Graphics();
     const { width, height } = this.data.pattern.bounds;

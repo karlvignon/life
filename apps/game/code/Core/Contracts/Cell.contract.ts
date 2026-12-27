@@ -1,6 +1,11 @@
 import type { BehaviorInstance } from "@/shared/content/behaviors";
 import type { EssenceId } from "@/shared/content/essences";
-import type { CellIndex, GridBounds } from "@/shared/content/grid";
+import type {
+  CellIndex,
+  GridRotation,
+  GridBounds,
+  MapGrid,
+} from "@/shared/content/map/grid";
 import type { PlayerId } from "@/shared/content/players";
 import type { TeamId } from "@/shared/content/teams";
 import {
@@ -109,6 +114,11 @@ export interface CellChanges {
 }
 
 export interface CellGridAccess extends GridBounds {
+  /**
+   * La grille de la carte : ce par quoi passe tout calcul qui dépend de la
+   * forme des cases (voisines, distance, portée, rotation).
+   */
+  readonly geometry: MapGrid<GridRotation>;
   contains(x: number, y: number): boolean;
 }
 

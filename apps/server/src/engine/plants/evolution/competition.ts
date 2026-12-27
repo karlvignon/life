@@ -1,4 +1,4 @@
-import type { CellIndex } from "@/shared/content/grid";
+import type { CellIndex } from "@/shared/content/map/grid";
 import type { PlayerId } from "@/shared/content/players";
 import type { TeamId } from "@/shared/content/teams";
 import type { EssenceCatalog } from "@/shared/content/catalogs/EssenceCatalog";

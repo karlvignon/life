@@ -1,7 +1,14 @@
 import { STARTING_SEED_RANGE_VALUE } from "./cards/SeedRange";
 import type { LobbyPreset } from "./lobbyPresets/LobbyPreset";
 import { LOBBY_PRESETS } from "./lobbyPresets/lobbyPresets";
-import { DEFAULT_GRID_HEIGHT, DEFAULT_GRID_WIDTH } from "./mapGrid";
+import type { GridKind } from "./map/grid";
+import {
+  DEFAULT_GRID_HEIGHT,
+  DEFAULT_GRID_KIND,
+  DEFAULT_GRID_WIDTH,
+  GRID_KIND_LABELS,
+  GRID_KINDS,
+} from "./map/mapGrid";
 import { scatterPlacement, type FixtureSetup } from "./matchLayout";
 import {
   DEFAULT_MAXIMUM_STAMINA,
@@ -18,6 +25,11 @@ export interface LobbyConfigField {
   readonly default: number;
   /** De combien un formulaire le fait varier d'un cran. */
   readonly step: number;
+  /**
+   * Pour un réglage qui choisit dans une liste : le nom de chaque valeur, de
+   * `min` à `max`. Un formulaire montre ce nom à la place du nombre.
+   */
+  readonly choices?: ReadonlyArray<string>;
 }
 
 /**
@@ -62,6 +74,15 @@ export const LOBBY_CONFIG_FIELDS = {
     max: 200,
     default: DEFAULT_GRID_HEIGHT,
     step: 10,
+  },
+  /** Forme des cases : le n-ième type de `GRID_KINDS`. */
+  gridKind: {
+    label: "Cells",
+    min: 0,
+    max: GRID_KINDS.length - 1,
+    default: GRID_KINDS.indexOf(DEFAULT_GRID_KIND),
+    step: 1,
+    choices: GRID_KINDS.map((kind) => GRID_KIND_LABELS[kind]),
   },
   staminaRecoveryPerCycle: {
     label: "Stamina per cycle",
@@ -159,6 +180,16 @@ export function boundLobbyConfig(raw: unknown): LobbyConfig {
   );
 }
 
+/** La forme des cases de la carte de ce lobby. */
+export function gridKindOf(config: Pick<LobbyConfig, "gridKind">): GridKind {
+  return GRID_KINDS[config.gridKind] ?? DEFAULT_GRID_KIND;
+}
+
+/** La valeur du réglage `gridKind` qui choisit ce type de grille. */
+export function gridKindChoiceOf(kind: GridKind): number {
+  return GRID_KINDS.indexOf(kind);
+}
+
 /** Nombre de places d'un lobby : une par joueur de l'effectif. */
 export function seatCount(config: LobbyConfig): number {
   return config.teamCount * config.playersPerTeam;
@@ -183,7 +214,11 @@ export function matchSettingsOf(config: LobbyConfig) {
       teamCount: config.teamCount,
       playersPerTeam: config.playersPerTeam,
     },
-    map: { gridWidth: config.gridWidth, gridHeight: config.gridHeight },
+    map: {
+      gridWidth: config.gridWidth,
+      gridHeight: config.gridHeight,
+      gridKind: gridKindOf(config),
+    },
     gameData: { staminaRecoveryPerCycle: config.staminaRecoveryPerCycle },
     victory: { sacredTrees: sacredTreesToWinOf(config) },
   };
@@ -207,8 +242,8 @@ const SPAWN_PLACEMENT = scatterPlacement({
 });
 
 /**
- * Où un sacred-tree peut tomber : jamais au bord (ses huit voisines doivent
- * exister pour qu'on l'encercle), et hors de la portée d'un spawn.
+ * Où un sacred-tree peut tomber : jamais au bord (toutes ses voisines
+ * doivent exister pour qu'on l'encercle), et hors de la portée d'un spawn.
  */
 const SACRED_TREE_PLACEMENT = scatterPlacement({
   margin: 2,

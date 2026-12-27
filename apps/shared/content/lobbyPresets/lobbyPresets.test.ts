@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { squareGrid } from "../map/squareGrid";
 import {
   LOBBY_CONFIG_FIELDS,
   presetChoiceOf,
@@ -23,7 +24,7 @@ function gameOf(preset: LobbyPreset, random: () => number = () => 0) {
     config,
     playerIds,
     layout: planMatchLayout(preset.fixtures, {
-      grid: { width: config.gridWidth, height: config.gridHeight },
+      grid: squareGrid({ width: config.gridWidth, height: config.gridHeight }),
       playerIds,
       random,
     }),
@@ -147,7 +148,7 @@ describe("fixedMapPreset", () => {
   it("places its fixtures on the cells of the drawing", () => {
     const { fixtures } = fixedMapPreset(map);
     const request = {
-      grid: { width: map.width, height: map.height },
+      grid: squareGrid({ width: map.width, height: map.height }),
       taken: [],
       random: () => 0,
     };

@@ -2,7 +2,14 @@ import { clampAttribute } from "@/shared/content/attributes";
 import type { BehaviorInstance } from "@/shared/content/behaviors";
 import type { CellOrigin } from "@/shared/content/cellOrigins";
 import type { EssenceId } from "@/shared/content/essences";
-import { packIndex, type CellIndex } from "@/shared/content/grid";
+import {
+  isInBounds,
+  packIndex,
+  type CellIndex,
+  type GridKind,
+  type MapGrid,
+} from "@/shared/content/map/grid";
+import { createMapGrid, DEFAULT_GRID_KIND } from "@/shared/content/map/mapGrid";
 import { lifeIdOf } from "@/shared/content/lives";
 import type { PlayerId } from "@/shared/content/players";
 import type { TeamId } from "@/shared/content/teams";
@@ -53,6 +60,8 @@ export type CellSeed = Omit<CellState, "lifeId" | "bornAtCycle" | "newborn">;
 export interface BoardState {
   readonly width: number;
   readonly height: number;
+  /** Forme des cases : la grille du plateau s'en déduit (`gridOf`). */
+  readonly kind: GridKind;
   /** Dernier numéro de vie attribué. */
   lifeSequence: number;
   /**
@@ -71,7 +80,11 @@ export interface BoardState {
   touchedSpores: Set<CellIndex>;
 }
 
-export function createBoard(width: number, height: number): BoardState {
+export function createBoard(
+  width: number,
+  height: number,
+  kind: GridKind = DEFAULT_GRID_KIND,
+): BoardState {
   for (const [label, value] of [
     ["width", width],
     ["height", height],
@@ -83,6 +96,7 @@ export function createBoard(width: number, height: number): BoardState {
   return {
     width,
     height,
+    kind,
     lifeSequence: 0,
     cells: new Map(),
     touched: new Set(),
@@ -91,8 +105,25 @@ export function createBoard(width: number, height: number): BoardState {
   };
 }
 
+const grids = new WeakMap<BoardState, MapGrid>();
+
+/**
+ * La grille du plateau : ce par quoi passe tout calcul qui dépend de la forme
+ * des cases (voisines, distance, portée, rotation, case atteinte par un
+ * décalage). Fonction pure de l'état, mémorisée par plateau : l'état reste
+ * une donnée, et un plateau recopié retrouve la même grille.
+ */
+export function gridOf(board: BoardState): MapGrid {
+  let grid = grids.get(board);
+  if (!grid) {
+    grid = createMapGrid(board.kind, board);
+    grids.set(board, grid);
+  }
+  return grid;
+}
+
 export function isInside(board: BoardState, x: number, y: number): boolean {
-  return x >= 0 && x < board.width && y >= 0 && y < board.height;
+  return isInBounds(x, y, board);
 }
 
 export function indexOf(board: BoardState, x: number, y: number): CellIndex {

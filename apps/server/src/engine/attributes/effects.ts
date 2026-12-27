@@ -6,7 +6,7 @@ import type {
 import { isCellAttributeId } from "@/shared/content/attributes";
 import type { EffectDefinition } from "@/shared/content/effects";
 import type { EssenceId } from "@/shared/content/essences";
-import { isInside, touchCell, type CellState } from "../board/board";
+import { indexOf, isInside, touchCell, type CellState } from "../board/board";
 import type { MatchState } from "../types";
 import {
   addCellModifier,
@@ -334,5 +334,5 @@ function instant(
 
 function isOnBoard(state: MatchState, cell: CellState): boolean {
   const { board } = state;
-  return board.cells.get(cell.y * board.width + cell.x) === cell;
+  return board.cells.get(indexOf(board, cell.x, cell.y)) === cell;
 }

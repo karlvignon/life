@@ -2,7 +2,7 @@ import type { ActiveModifierEntry } from "@/shared/content/activeModifiers";
 import { decodeBehaviorInstances } from "@/shared/content/behaviorInstances";
 import type { BehaviorInstance } from "@/shared/content/behaviors";
 import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
-import { unpackIndex } from "@/shared/content/grid";
+import { unpackIndex } from "@/shared/content/map/grid";
 import { lifeIdOf } from "@/shared/content/lives";
 import {
   matchSettingsOf,

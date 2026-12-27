@@ -20,8 +20,12 @@ import {
   type LobbyStatus,
 } from "@/shared/content/lobby";
 import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
-import type { Deck } from "@/shared/content/deck";
-import { seatCount, type LobbyConfig } from "@/shared/content/lobbyConfig";
+import { deckEntry, type Deck } from "@/shared/content/deck";
+import {
+  gridKindOf,
+  seatCount,
+  type LobbyConfig,
+} from "@/shared/content/lobbyConfig";
 import { GameEngine } from "../engine/engine";
 import type { Command } from "../engine/types";
 import { MatchSchema } from "@/shared/schema/MatchSchema";
@@ -251,13 +255,16 @@ export abstract class MatchRoom extends Room<{
   /** Lance la partie pour toute la room, d'un seul coup. */
   private async start(): Promise<void> {
     const engine = new GameEngine(this.policy.matchConfigFor(this.config));
+    const gridKind = gridKindOf(this.config);
     for (const seat of this.seats.view) {
       const deck = this.decks.get(seat.playerId);
+      // De son deck, la partie ne reçoit que ce qui se joue sur sa grille.
+      const entry = deck && deckEntry(deck, gridKind);
       engine.addPlayer(seat.playerId, {
         teamId: seat.teamId,
         label: seat.label,
-        hand: deck?.cardIds,
-        cards: deck?.createdCards,
+        hand: entry?.hand,
+        cards: entry?.cards,
       });
     }
     // Chacun part d'un spawn déjà posé, et les sacred-trees sont en place.
@@ -332,7 +339,8 @@ export abstract class MatchRoom extends Room<{
   }
 
   /**
-   * Garde cette carte pour le compte de son auteur et le lui dit. Sans
+   * Garde cette carte pour le compte de son auteur et le lui dit : son dessin
+   * vaut pour la grille de cette partie. Sans
    * attendre : une base lente ou en panne ne retient pas la partie. Dans
    * tous les cas la carte reste jouable dans cette partie.
    */
@@ -346,6 +354,7 @@ export abstract class MatchRoom extends Room<{
         this.services.collection.save(
           accountId,
           card,
+          gridKindOf(this.config),
           this.keptVersions.get(card.id),
         ),
       )

@@ -9,7 +9,9 @@ import {
   createSimulationStep,
   SimulationStepResource,
 } from "../../Core/Contracts/Simulation.contract";
+import { createMapDisplay } from "../../Core/Display/createMapDisplay";
 import type { World } from "../../Core/ECS/World";
+import type { GridKind } from "@/shared/content/map/grid";
 import { GridState } from "./Grid.resource";
 import { MapChangeBuffer } from "./MapChangeBuffer.resource";
 import { MapFacts, MapUiEvents } from "./MapEvents.resource";
@@ -49,8 +51,10 @@ export function installMapState(
   world: World,
   width: number,
   height: number,
+  /** Forme des cases de la partie ; carrées quand elle est absente. */
+  kind?: GridKind,
 ): void {
-  world.resources.add(CellGridResource, new GridState(width, height));
+  world.resources.add(CellGridResource, new GridState(width, height, kind));
   world.resources.add(CellSpatialResource, new SpatialIndex());
   world.resources.add(CellRevisionResource, new MapRevision());
   world.resources.add(CellChangeLogResource, new MapChangeBuffer());
@@ -75,14 +79,18 @@ export function installMapExtractionResources(
   cellSize = DEFAULT_CELL_SIZE,
 ): void {
   const grid = world.resources.get(CellGridResource);
+  // L'affichage suit la forme des cases de la grille de la partie.
+  const display = createMapDisplay(grid.geometry.kind, cellSize);
   // La caméra démarre centrée sur la carte.
+  const extent = display.mapSize(grid);
   world.resources.add(MapCameraResource, {
-    centerX: grid.width / 2,
-    centerY: grid.height / 2,
+    centerX: extent.width / 2 / display.pitch.x,
+    centerY: extent.height / 2 / display.pitch.y,
     zoom: 1,
   });
   world.resources.add(MapViewportResource, {
     cellSize,
+    display,
     scale: 1,
     originX: 0,
     originY: 0,
@@ -109,7 +117,8 @@ export function installMapResources(
   width: number,
   height: number,
   cellSize = DEFAULT_CELL_SIZE,
+  kind?: GridKind,
 ): void {
-  installMapState(world, width, height);
+  installMapState(world, width, height, kind);
   installMapExtractionResources(world, cellSize);
 }

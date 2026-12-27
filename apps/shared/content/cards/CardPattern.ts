@@ -1,4 +1,5 @@
 import type { EssenceId } from "../essences";
+import { unpackIndex } from "../map/grid";
 import type { CardPatternDefinition } from "./Card.type";
 
 export type PatternEncoding = string;
@@ -40,7 +41,7 @@ export function cardPattern(
   const cells: CardPatternDefinition["cells"][number][] = [];
   for (let index = 0; index < bits.length; index += 1) {
     if (bits[index] !== "1") continue;
-    const position = { x: index % width, y: Math.floor(index / width) };
+    const position = unpackIndex(index, width);
     cells.push(
       Object.freeze(
         essenceId === undefined ? position : { ...position, essenceId },

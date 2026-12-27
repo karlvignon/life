@@ -1,6 +1,9 @@
 import { CARD_DEFINITIONS, ESSENCE_DEFINITIONS } from "./Card.catalog";
 import type { CardDefinition, EssenceCatalogEntry } from "./Card.type";
 import { CARD_COST } from "./CardCost";
+import { cardPatternOf, isCardPlayableOn } from "./CardPatterns";
+import type { GridKind } from "../map/grid";
+import { DEFAULT_GRID_KIND } from "../map/mapGrid";
 import type { EssenceCatalog } from "../catalogs/EssenceCatalog";
 import { CardFactory, type BirthShapeResolver } from "./CardFactory";
 import type { Card } from "./Card";
@@ -20,6 +23,11 @@ export interface CardCatalogOptions {
   readonly selectableFamilyIds?: ReadonlyArray<EssenceFamilyId>;
   /** Forme de naissance courante ; celles de lancement par défaut. */
   readonly birthShapeOf?: BirthShapeResolver;
+  /**
+   * Type de grille de la partie ; carrée par défaut. Une carte déclarée sans
+   * motif pour ce type n'entre pas au catalogue : elle n'y est pas jouable.
+   */
+  readonly gridKind?: GridKind;
 }
 
 /** Pourquoi une carte créée n'entre pas au catalogue. */
@@ -39,11 +47,13 @@ export type CreatedCardCheck =
     };
 
 /**
- * Cartes et familles jouables. Les cartes déclarées sont résolues une fois au
- * démarrage ; celles que les joueurs créent s'y ajoutent en cours de partie.
+ * Cartes et familles jouables sur un type de grille. Les cartes déclarées
+ * sont résolues une fois au démarrage ; celles que les joueurs créent s'y
+ * ajoutent en cours de partie.
  */
 export class CardCatalog {
   readonly families: ReadonlyArray<EssenceFamily>;
+  readonly gridKind: GridKind;
   private readonly factory: CardFactory;
   private readonly essences: EssenceCatalog;
   private readonly playableCards: Card[];
@@ -74,14 +84,16 @@ export class CardCatalog {
         ),
       });
     });
+    const gridKind = options.gridKind ?? DEFAULT_GRID_KIND;
     const factory = new CardFactory(
       allFamilies,
       essences,
       options.birthShapeOf,
+      gridKind,
     );
-    const allCards = (options.definitions ?? CARD_DEFINITIONS).map(
-      (definition) => factory.create(definition),
-    );
+    const allCards = (options.definitions ?? CARD_DEFINITIONS)
+      .filter((definition) => isCardPlayableOn(definition, gridKind))
+      .map((definition) => factory.create(definition));
     validateCards(allCards);
 
     this.families = Object.freeze(
@@ -90,6 +102,7 @@ export class CardCatalog {
     if (this.families.length === 0) {
       throw new RangeError("card catalog needs at least one selectable family");
     }
+    this.gridKind = gridKind;
     this.factory = factory;
     this.essences = essences;
     this.playableCards = allCards.filter((card) =>
@@ -127,7 +140,14 @@ export class CardCatalog {
     if (this.cardsById.has(definition.id)) {
       return refuse("id-taken", `Duplicate card id: ${definition.id}`);
     }
-    for (const { essenceId } of definition.pattern?.cells ?? []) {
+    if (!isCardPlayableOn(definition, this.gridKind)) {
+      return refuse(
+        "invalid",
+        `Card ${definition.id} has no pattern for a ${this.gridKind} grid`,
+      );
+    }
+    const pattern = cardPatternOf(definition, this.gridKind);
+    for (const { essenceId } of pattern?.cells ?? []) {
       if (essenceId !== undefined && !this.essences.has(essenceId)) {
         return refuse("essence-not-allowed", `Unknown essence: ${essenceId}`);
       }

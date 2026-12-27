@@ -108,14 +108,14 @@ liste des salles (salle `MATCH_LIST_ROOM`).
 | entrée d'un client  | en attente : la place demandée (son rang), ou la première libre ; refusé si elle est prise. Le joueur de la partie est le compte : une seconde connexion du même compte est refusée. Le client présent depuis le plus longtemps est l'hôte ; s'il part, le suivant le remplace |
 | `takeSeat`          | change de place, avant le lancement                                                                                                                                                                                                                                            |
 | `startMatch`        | demandé par l'hôte, refusé à tout autre ou s'il reste une place libre. Le moteur est créé, les joueurs ajoutés dans l'ordre des places, l'état projeté dans le Schema                                                                                                          |
-| lancement, suite    | chaque joueur reçoit le deck de son compte, lu à son entrée : sa main de départ, et les cartes créées qu'elle cite                                                                                                                                                             |
+| lancement, suite    | chaque joueur reçoit le deck de son compte, lu à son entrée : sa main de départ, et les cartes créées qu'elle cite. Seulement ce qui se joue sur la grille de la partie (`deckEntry`) ; s'il n'en reste rien, le deck par défaut                                                                                                                                                         |
 | lancement, fixtures | la politique tire les cases de départ (`layoutFor`) : un spawn par joueur, les sacred-trees ; le moteur les pose (`placeFixtures`) avant la première projection                                                                                                                |
 | partie gagnée       | le moteur se fige : le Schema porte l'équipe gagnante (`winnerTeamId`), chaque commande est refusée avec `MATCH_ENDED`. La salle reste ouverte                                                                                                                                 |
 | chaque pas          | les commandes reçues passent au moteur dans l'ordre d'arrivée, puis `syncMatch` reporte dans le Schema ce que le pas a touché                                                                                                                                                  |
 | commande de jeu     | un message par action (`playCard`, `createCard`, `discardCard`, `clearMap`…), validé par son Dto : une forme invalide ferme la connexion (4002). Le joueur est celui du compte, jamais lu dans le message                                                                      |
 | réponse             | `cardPlayed`, `cardCreated` ou `commandRejected { commandId, code }` au seul émetteur ; `mapCleared` à tous                                                                                                                                                                    |
 | carte créée         | sans limite, pour cette partie seulement. Partie d'une carte de sa main (`editedCardId`), elle la remplace si son auteur l'a créée pendant la partie, et s'ajoute en copie sinon. Il ne retire (`discardCard`) que celles qu'il a créées pendant la partie                     |
-| carte gardée        | à la demande de son auteur (`save`), après le pas et sans l'attendre ; il reçoit `cardSaved { cardId, result }`. Le même dessin n'est pas gardé deux fois, et la nouvelle version d'une carte gardée la remplace                                                               |
+| carte gardée        | à la demande de son auteur (`save`), après le pas et sans l'attendre ; il reçoit `cardSaved { cardId, result }`. Le dessin est gardé pour la grille de la partie. Le même n'est pas gardé deux fois, et la nouvelle version d'une carte gardée la remplace, pour cette grille seulement                                                               |
 | commande de réglage | vitesse, règles de cartes, météo forcée : refusée (`NOT_ALLOWED`) hors `LIFE_DEV`                                                                                                                                                                                              |
 | connexion perdue    | en attente, la place est rendue ; en partie, elle reste à son compte, et la connexion peut reprendre pendant `RECONNECTION_SECONDS`                                                                                                                                            |
 | retour              | le même compte retrouve son joueur, par reconnexion ou en rejoignant la salle depuis la liste ; un autre compte est refusé                                                                                                                                                     |
@@ -150,6 +150,14 @@ validité d'un deck (`deckIssues`), deck par défaut (les cartes
 
 Un deck gardé se relit à chaque partie (`resolveDeck`) : une carte supprimée
 en sort, et s'il n'en reste aucune c'est le deck par défaut.
+
+Une carte gardée a un dessin par type de grille (`CollectionCard.drawings`) :
+chacun est fait dans une partie, pour la grille de cette partie. Une partie
+ne reçoit d'un deck que ce qui se joue sur sa grille (`deckEntry`) : les
+cartes du jeu qui y ont un motif, et les cartes créées qui y ont un dessin.
+Un dessin d'une seule cellule vaut sur toute grille. Les autres cartes
+restent dans le deck, pour les parties où elles se jouent ; si aucune ne se
+joue, le joueur commence avec le deck par défaut.
 
 ## Déroulement d'une partie
 

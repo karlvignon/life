@@ -21,6 +21,8 @@ export const ERROR_CODES = [
   /** Toutes les cases du motif portent déjà une cellule vivante. */
   "CELL_OCCUPIED",
   "OUT_OF_SEED_RANGE",
+  /** La grille de la partie n'a pas cette orientation. */
+  "ROTATION_INVALID",
   /** Une donnée de cellule sort des bornes de ses attributs. */
   "PLACEMENT_INVALID",
 

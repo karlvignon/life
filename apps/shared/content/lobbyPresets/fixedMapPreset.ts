@@ -1,4 +1,4 @@
-import type { CellOffset } from "../grid";
+import type { CellOffset } from "../map/grid";
 import { fixedPlacement } from "../matchLayout";
 import type { LobbyPreset, LobbyPresetSettings } from "./LobbyPreset";
 

@@ -8,6 +8,11 @@ export const PlayCardDto = z.object({
   /** Coin haut-gauche du motif orienté. */
   x: CellCoordinate,
   y: CellCoordinate,
-  rotation: z.literal([0, 90, 180, 270]),
+  /**
+   * En degrés, sens horaire : une orientation d'un type de grille, carrée
+   * (quart de tour) ou hexagonale (sixième de tour). Le moteur refuse celle
+   * que la grille de la partie n'a pas (`ROTATION_INVALID`).
+   */
+  rotation: z.literal([0, 60, 90, 120, 180, 240, 270, 300]),
 });
 export type PlayCardDto = z.infer<typeof PlayCardDto>;

@@ -23,6 +23,8 @@ import {
 const behaviors = new BehaviorCatalog(BUILTIN_BEHAVIOR_DEFINITIONS);
 const essences = new EssenceCatalog(BUILTIN_ESSENCE_DEFINITIONS, behaviors);
 const grid = squareGrid({ width: 7, height: 7 });
+/** Aucun joueur n'a posé de waypoint. */
+const NO_WAYPOINTS = new Map<string, never>();
 
 /** Suite de naissances de test : ↓, ↓, →, avec un décalage répété. */
 const SEQUENCE = {
@@ -97,7 +99,7 @@ describe("immutable Plants definitions parity", () => {
   ])("preserves $family evolution", ({ essenceId, alive, expectedBirth }) => {
     const cells = alive.map(([x, y]) => cell(x, y, essenceId));
     const generations = computeEvolutionGenerations(
-      { grid, cycle: 1, cells },
+      { grid, cycle: 1, cells, waypoints: NO_WAYPOINTS },
       essences,
       behaviors,
     );
@@ -127,6 +129,7 @@ describe("immutable Plants definitions parity", () => {
         grid,
         cycle: 1,
         cells: alive.map(([x, y]) => cell(x, y, "high-life")),
+        waypoints: NO_WAYPOINTS,
       },
       essences,
       behaviors,
@@ -136,6 +139,7 @@ describe("immutable Plants definitions parity", () => {
         grid,
         cycle: 1,
         cells: alive.map(([x, y]) => cell(x, y, "game-of-life")),
+        waypoints: NO_WAYPOINTS,
       },
       essences,
       behaviors,
@@ -153,7 +157,7 @@ describe("immutable Plants definitions parity", () => {
     ].map(([x, y]) => cell(x, y, "game-of-life"));
     const run = () =>
       computeEvolutionGenerations(
-        { grid, cycle: 8, cells },
+        { grid, cycle: 8, cells, waypoints: NO_WAYPOINTS },
         essences,
         behaviors,
       ).map((generation) => ({
@@ -240,6 +244,8 @@ describe("immutable Plants definitions parity", () => {
         sourceIndices: indices,
         sources: [source],
         behaviors: catalog,
+        cycle: 1,
+        waypoints: NO_WAYPOINTS,
       }).births;
     }
     const source = (cursor: number, rotationDegrees = 0) => ({
@@ -352,6 +358,8 @@ describe("birth shapes", () => {
         sourceIndices: indices,
         sources,
         behaviors,
+        cycle: 1,
+        waypoints: NO_WAYPOINTS,
       },
     ).births;
   }
@@ -375,7 +383,7 @@ describe("birth shapes", () => {
       const cells = parents.map(([x, y]) => cell(x, y, "tree"));
       const birthsWith = (chosen: BirthShapeId | undefined) =>
         computeEvolutionGenerations(
-          { grid, cycle: 1, cells },
+          { grid, cycle: 1, cells, waypoints: NO_WAYPOINTS },
           essences,
           behaviors,
           { birthShapeOf: () => chosen },
@@ -421,6 +429,7 @@ function cell(
     teamId,
     rotationDegrees: 0,
     behaviors: [],
+    bornAtCycle: 0,
   };
 }
 

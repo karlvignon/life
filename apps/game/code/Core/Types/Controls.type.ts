@@ -1,6 +1,7 @@
 export const GAME_COMMANDS = {
   placeSelectedCard: "placement:place-selected-card",
   rotatePlacementClockwise: "placement:rotate-clockwise",
+  placeWaypoint: "waypoint:place",
   panCameraUp: "camera:pan-up",
   panCameraDown: "camera:pan-down",
   panCameraLeft: "camera:pan-left",
@@ -48,6 +49,7 @@ function pointer(button: number, label: string): PointerControlBinding {
 export const DEFAULT_GAME_CONTROLS = Object.freeze({
   [GAME_COMMANDS.placeSelectedCard]: pointer(0, "Left click"),
   [GAME_COMMANDS.rotatePlacementClockwise]: keyboard("KeyR", "R"),
+  [GAME_COMMANDS.placeWaypoint]: pointer(2, "Right click"),
   [GAME_COMMANDS.panCameraUp]: keyboard("ArrowUp", "↑"),
   [GAME_COMMANDS.panCameraDown]: keyboard("ArrowDown", "↓"),
   [GAME_COMMANDS.panCameraLeft]: keyboard("ArrowLeft", "←"),

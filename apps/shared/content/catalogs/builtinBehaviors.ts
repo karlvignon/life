@@ -16,6 +16,9 @@ import { byGridKind, DEFAULT_GRID_KIND } from "../map/mapGrid";
 /** Naissance selon la forme de la famille pour la partie en cours. */
 export const FAMILY_BIRTH_BEHAVIOR_ID = "family-birth";
 
+/** Naissance d'un Sprout 2 : la tête de sa course, vers le waypoint. */
+export const MUSHROOM_SPROUT_2_BIRTH_BEHAVIOR_ID = "mushroom-sprout-2-birth";
+
 /** Annule tous les dégâts subis : porté par les Fixtures. */
 export const FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID = "fixture-damage-immunity";
 
@@ -130,6 +133,11 @@ function builtinBehaviors(shape: GridShape): ReadonlyArray<BehaviorDefinition> {
     BLIND_SEEDING_BEHAVIOR,
     // Ce que portent les fixtures, et ce que leur capture active.
     ...FIXTURE_BEHAVIORS.filter(({ id }) => id !== BLIND_SEEDING_BEHAVIOR.id),
+    {
+      id: MUSHROOM_SPROUT_2_BIRTH_BEHAVIOR_ID,
+      kind: "evolution.waypoint-run",
+      inheritableScore: 0,
+    },
   ];
 }
 

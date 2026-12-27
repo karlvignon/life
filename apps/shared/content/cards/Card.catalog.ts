@@ -23,6 +23,7 @@ import { STATIC_CELL_CARD } from "./Static/cell.card";
 import { MUSHROOM_CELL_CARD } from "./Mushroom/cell.card";
 import { VITALITY_MUSHROOM_CARD } from "./Mushroom/vitality-mushroom.card";
 import { MUSHROOM_SPROUT_CARD } from "./Mushroom/mushroom-sprout.card";
+import { MUSHROOM_SPROUT_2_CARD } from "./Mushroom/mushroom-sprout-2.card";
 import { TURNING_MUSHROOM_CARD } from "./Mushroom/turning-mushroom.card";
 import { FLORA_CELL_CARD } from "./Flora/cell.card";
 import { EXPLOSIVE_FLORA_CARD } from "./Flora/explosive-flora.card";
@@ -88,4 +89,6 @@ export const CARD_DEFINITIONS: ReadonlyArray<CardDefinition> = Object.freeze([
   TREE_CELL_CARD,
   GUARDIAN_TREE_CARD,
   SPORE_TREE_CARD,
+  // En fin de catalogue : le rang des cartes qui précèdent ne bouge pas.
+  MUSHROOM_SPROUT_2_CARD,
 ]);

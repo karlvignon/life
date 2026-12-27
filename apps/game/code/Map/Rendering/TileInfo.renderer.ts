@@ -316,19 +316,31 @@ export class TileInfoRenderer extends Container {
 }
 
 /**
- * Qui tient la cellule et, si elle se capture, où en est sa capture : une
- * ligne chacun.
+ * Qui tient la cellule et, si elle se capture, où en est sa capture, ou si
+ * elle est la tête d'une course, où en est son attente : une ligne chacun.
  */
 export function formatOwnership({
   playerId,
   capture,
-}: Pick<TileInfoCellView, "playerId" | "capture">): string {
-  const owner = `OWNER  ${playerId ?? "Neutral"}`;
-  if (!capture) return owner;
-  const progress = `CAPTURE  ${capture.cycles}/${capture.required}`;
-  return capture.playerId === null
-    ? `${owner}\n${progress}`
-    : `${owner}\n${progress} · ${capture.playerId}`;
+  runner,
+}: Pick<TileInfoCellView, "playerId" | "capture" | "runner">): string {
+  const lines = [`OWNER  ${playerId ?? "Neutral"}`];
+  if (capture) {
+    const progress = `CAPTURE  ${capture.cycles}/${capture.required}`;
+    lines.push(
+      capture.playerId === null
+        ? progress
+        : `${progress} · ${capture.playerId}`,
+    );
+  }
+  if (runner) {
+    lines.push(
+      runner.waited >= runner.required
+        ? "RUN  ready"
+        : `RUN  ${runner.waited}/${runner.required}`,
+    );
+  }
+  return lines.join("\n");
 }
 
 /**

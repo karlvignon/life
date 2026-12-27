@@ -1,9 +1,14 @@
-import { MUSHROOM_SPROUT_REPRODUCTION_POINTS } from "../essences";
+import {
+  MUSHROOM_SPROUT_2_ESSENCE_ID,
+  MUSHROOM_SPROUT_2_REPRODUCTION_POINTS,
+  MUSHROOM_SPROUT_REPRODUCTION_POINTS,
+} from "../essences";
 import { defineEssence } from "../essenceDefinitions";
 import { SACRED_TREE_ESSENCE_ID } from "../fixtures";
 import {
   FAMILY_BIRTH_BEHAVIOR_ID,
   FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID,
+  MUSHROOM_SPROUT_2_BIRTH_BEHAVIOR_ID,
 } from "./builtinBehaviors";
 
 export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
@@ -83,5 +88,21 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     color: 0x16a34a,
     evolutionBehaviorIds: [FAMILY_BIRTH_BEHAVIOR_ID],
     lifecycleBehaviorIds: ["tree-temperature-aura"],
+  }),
+  // En fin de catalogue : le rang des essences qui précèdent ne bouge pas.
+  defineEssence({
+    id: MUSHROOM_SPROUT_2_ESSENCE_ID,
+    familyId: "mushroom",
+    priority: 1,
+    name: "Mushroom sprout 2",
+    color: 0x8b4513,
+    assignable: true,
+    initialState: {
+      reproductionPoints: MUSHROOM_SPROUT_2_REPRODUCTION_POINTS,
+    },
+    // Pas de naissance de famille : seule sa course la fait naître, et une
+    // course n'a qu'une tête.
+    evolutionBehaviorIds: [MUSHROOM_SPROUT_2_BIRTH_BEHAVIOR_ID],
+    weatherBehaviorIds: ["mushroom-cold-damage"],
   }),
 ]);

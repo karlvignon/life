@@ -111,4 +111,69 @@ describe("grille hexagonale", () => {
       { x: 3, y: 1 }, // nord-est
     ]);
   });
+
+  it("counts a path step as a step to a neighbour: all six are beside", () => {
+    for (const offset of [
+      { x: 1, y: -1 },
+      { x: 2, y: 1 },
+      { x: -3, y: 2 },
+    ]) {
+      expect(grid.stepLength(offset)).toBe(hexLength(offset));
+    }
+  });
+
+  it("draws a straight path through the cells its segment crosses", () => {
+    const path = (from: CellOffset, to: CellOffset) =>
+      grid.findStraightPath(from, to).map(({ x, y }) => `${x},${y}`);
+    // Le long d'une ligne.
+    expect(path({ x: 0, y: 0 }, { x: 4, y: 0 })).toEqual([
+      "0,0",
+      "1,0",
+      "2,0",
+      "3,0",
+      "4,0",
+    ]);
+    // Le long du sud-est : une ligne sur deux change de colonne.
+    expect(path({ x: 1, y: 1 }, { x: 3, y: 4 })).toEqual([
+      "1,1",
+      "2,2",
+      "2,3",
+      "3,4",
+    ]);
+    // Entre deux axes : la ligne alterne est et sud-est.
+    expect(path({ x: 1, y: 2 }, { x: 5, y: 3 })).toEqual([
+      "1,2",
+      "2,2",
+      "3,2",
+      "3,3",
+      "4,3",
+      "5,3",
+    ]);
+  });
+
+  it("leans the same way when a segment runs between two cells, even off the map", () => {
+    const path = (from: CellOffset, to: CellOffset) =>
+      grid.findStraightPath(from, to).map(({ x, y }) => `${x},${y}`);
+    // Deux lignes plus bas, même colonne : le segment longe le bord entre
+    // deux cases, et penche toujours vers l'est.
+    expect(path({ x: 0, y: 0 }, { x: 0, y: 2 })).toEqual(["0,0", "0,1", "0,2"]);
+    expect(path({ x: 0, y: 2 }, { x: 0, y: 0 })).toEqual(["0,2", "0,1", "0,0"]);
+    // Au bord est, la case vers laquelle il penche est hors de la carte : à
+    // l'appelant de le voir.
+    expect(path({ x: 6, y: 1 }, { x: 6, y: 3 })).toEqual(["6,1", "7,2", "6,3"]);
+    expect(grid.contains(7, 2)).toBe(false);
+  });
+
+  it("goes round a wall by its nearest end", () => {
+    // Le mur occupe la colonne 3, des lignes 1 à 4.
+    const isWall = (index: CellIndex) => {
+      const { x, y } = grid.positionOf(index);
+      return x === 3 && y >= 1 && y <= 4;
+    };
+    expect(
+      grid
+        .findContourningPath({ x: 1, y: 2 }, { x: 5, y: 2 }, isWall)
+        .map(({ x, y }) => `${x},${y}`),
+    ).toEqual(["1,2", "2,2", "2,1", "3,0", "4,0", "4,1", "5,2"]);
+  });
 });

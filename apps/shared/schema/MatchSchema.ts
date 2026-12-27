@@ -4,7 +4,8 @@ import { schema, t, type SchemaType } from "@colyseus/schema";
  * Contrat d'état : ce que les clients voient d'une room, de l'attente à la
  * partie. Seul `rooms/sync/` écrit ici (R2).
  *
- * Tout ce qui est ici est public, sauf la main d'un joueur (`.view()`, R6).
+ * Tout ce qui est ici est public, sauf la main d'un joueur et son waypoint
+ * (`.view()`, R6).
  */
 
 /** Une place de la room, avant et pendant la partie. */
@@ -57,6 +58,9 @@ export const CardRulesSchema = schema(
 );
 export type CardRulesSchema = SchemaType<typeof CardRulesSchema>;
 
+/** Ce que vaut `PlayerSchema.waypoint` quand le joueur n'en a pas posé. */
+export const NO_WAYPOINT = -1;
+
 /** Un joueur de la partie. La clé de `players` est son `accountId`. */
 export const PlayerSchema = schema(
   {
@@ -76,6 +80,11 @@ export const PlayerSchema = schema(
      * qu'il peut remplacer ou retirer. Privé, comme sa main.
      */
     ownCards: t.array("string").view(),
+    /**
+     * Index de la case de son waypoint ; `NO_WAYPOINT` s'il n'en a pas posé.
+     * Privé : les autres joueurs ne savent pas ce qu'il vise.
+     */
+    waypoint: t.int32().view(),
   },
   "Player",
 );

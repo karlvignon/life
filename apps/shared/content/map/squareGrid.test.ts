@@ -109,4 +109,61 @@ describe("grille carrée", () => {
       cells: ["0,2", "0,0", "1,1"],
     });
   });
+
+  it("counts a diagonal as two path steps, though it is one neighbour away", () => {
+    expect(grid.stepLength({ x: 1, y: 1 })).toBe(2);
+    expect(grid.offsetLength({ x: 1, y: 1 })).toBe(1);
+    expect(grid.stepLength({ x: -3, y: 2 })).toBe(5);
+  });
+
+  it("draws a straight path through the sides of its cells, never a corner", () => {
+    const path = (from: CellOffset, to: CellOffset) =>
+      keys(grid.findStraightPath(from, to));
+    // Une pente douce : trois colonnes pour une ligne.
+    expect(path({ x: 0, y: 0 }, { x: 3, y: 1 })).toEqual([
+      "0,0",
+      "1,0",
+      "2,0",
+      "2,1",
+      "3,1",
+    ]);
+    // Une diagonale est un escalier.
+    expect(path({ x: 0, y: 0 }, { x: 2, y: 2 })).toEqual([
+      "0,0",
+      "1,0",
+      "1,1",
+      "2,1",
+      "2,2",
+    ]);
+    expect(path({ x: 5, y: 4 }, { x: 1, y: 3 })).toEqual([
+      "5,4",
+      "4,4",
+      "3,4",
+      "3,3",
+      "2,3",
+      "1,3",
+    ]);
+  });
+
+  it("goes round a wall by its nearest end", () => {
+    // Colonnes 0 à 6, lignes 0 à 5 ; le mur occupe la colonne 3, des lignes
+    // 1 à 4. D = départ, A = arrivée, * = le chemin.
+    //
+    //   . . * * * * .        . . . . . . .
+    //   . . * # . * .        . . . # . . .
+    //   . D * # . A .        . . . # . . .
+    //   . . . # . . .        . D * # * A .
+    //   . . . # . . .        . . * # * . .
+    //   . . . . . . .        . . * * * . .
+    const isWall = (index: number) => {
+      const { x, y } = grid.positionOf(index);
+      return x === 3 && y >= 1 && y <= 4;
+    };
+    expect(
+      keys(grid.findContourningPath({ x: 1, y: 2 }, { x: 5, y: 2 }, isWall)),
+    ).toEqual(["1,2", "2,2", "2,1", "2,0", "3,0", "4,0", "5,0", "5,1", "5,2"]);
+    expect(
+      keys(grid.findContourningPath({ x: 1, y: 3 }, { x: 5, y: 3 }, isWall)),
+    ).toEqual(["1,3", "2,3", "2,4", "2,5", "3,5", "4,5", "4,4", "4,3", "5,3"]);
+  });
 });

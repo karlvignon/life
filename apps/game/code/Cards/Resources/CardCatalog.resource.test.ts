@@ -301,14 +301,23 @@ describe("CardCatalog", () => {
   });
 
   it("lists for each family the essences a created card may assign", () => {
-    const catalog = new CardCatalog(createCatalogs().essences);
+    const { essences } = createCatalogs();
+    const catalog = new CardCatalog(essences);
     const assignable = (familyId: string) =>
       catalog.getFamily(familyId)!.assignableEssences.map(({ id }) => id);
+    /** Ce que le contenu déclare assignable, dans l'ordre du catalogue. */
+    const declared = (familyId: string) =>
+      essences
+        .values()
+        .filter(
+          (essence) => essence.familyId === familyId && essence.assignable,
+        )
+        .map(({ id }) => id);
 
-    expect(assignable("mushroom")).toEqual([
-      "mushroom-sprout",
-      "turning-mushroom",
-    ]);
+    expect(assignable("mushroom")).toEqual(declared("mushroom"));
+    expect(assignable("mushroom")).toEqual(
+      expect.arrayContaining(["mushroom-sprout", "turning-mushroom"]),
+    );
     expect(assignable("flora")).toEqual([]);
     expect(assignable("tree")).toEqual([]);
   });

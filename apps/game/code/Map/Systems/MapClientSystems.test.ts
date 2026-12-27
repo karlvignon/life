@@ -434,6 +434,7 @@ describe("map.tile-info-extraction", () => {
       maximumLife: CELL.maximumLife,
       playerId: CELL.playerId,
       capture: null,
+      runner: null,
     });
   });
 

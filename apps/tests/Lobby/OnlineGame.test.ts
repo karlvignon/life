@@ -9,6 +9,10 @@ import {
   type LobbySession,
   type ReconnectionStore,
 } from "@/game/code/Lobby/main";
+import {
+  WaypointExtractionResource,
+  WaypointsResource,
+} from "@/game/code/Map/main";
 import { appliedTick, type GameSession } from "@/game/code/Net/main";
 import {
   startTestServer,
@@ -36,6 +40,7 @@ import {
   insertCell,
   removeSpore,
 } from "@/server/src/engine/board/board";
+import { waypointOf } from "@/server/src/engine/board/waypoints";
 import type { MatchState } from "@/server/src/engine/types";
 import { CELL_ATTRIBUTE_PRECISION } from "@/shared/schema/MatchSchema";
 import type { CellRecord } from "@/game/code/Core/Contracts/Cell.contract";
@@ -505,6 +510,57 @@ describe("online game", () => {
     removeSpore(board, indexOf(board, second.x, second.y));
     await shownByAll("the spore to disappear");
     expect(worldStateOf(clients[0]!.runtime.world).spores).toHaveLength(2);
+  });
+
+  it("shows a waypoint to the client of its player, and to no other", async () => {
+    const { url, matchOf } = await serve();
+    const a = track(await (await newPlayer(url)).create(DUEL));
+    const b = await joinFirst(url);
+    await launch(a);
+    const [sessionA, sessionB] = await Promise.all([started(a), started(b)]);
+    const [clientA, clientB] = [play(sessionA), play(sessionB)];
+    const [playerA] = sessionA.welcome.controlledPlayers;
+    const [playerB] = sessionB.welcome.controlledPlayers;
+    const match = () => matchOf(a.membership!.view.roomId)!;
+    const frame = () => {
+      clientA.frame(16);
+      clientB.frame(16);
+      return true;
+    };
+    const known = (client: GameClient) =>
+      Object.fromEntries(
+        client.runtime.world.resources.get(WaypointsResource).byPlayer,
+      );
+    const shown = (client: GameClient) =>
+      client.runtime.world.resources.get(WaypointExtractionResource).marker;
+    const serverWaypoint = (playerId: string) =>
+      waypointOf(match().board, playerId)?.index;
+
+    sessionA.send({
+      kind: "set-waypoint",
+      playerId: playerA!,
+      position: { x: 4, y: 7 },
+    });
+    await until(() => frame() && shown(clientA) !== null, "its waypoint");
+    expect(known(clientA)).toEqual({ [playerA!]: { x: 4, y: 7 } });
+    expect(shown(clientA)).toMatchObject({ x: 4, y: 7 });
+    expect(serverWaypoint(playerA!)).toBe(indexOf(match().board, 4, 7));
+
+    // L'autre client pose le sien : il l'apprend, pas celui du premier.
+    sessionB.send({
+      kind: "set-waypoint",
+      playerId: playerB!,
+      position: { x: 9, y: 2 },
+    });
+    await until(() => frame() && shown(clientB) !== null, "the other waypoint");
+    expect(known(clientB)).toEqual({ [playerB!]: { x: 9, y: 2 } });
+    expect(known(clientA)).toEqual({ [playerA!]: { x: 4, y: 7 } });
+
+    sessionA.send({ kind: "set-waypoint", playerId: playerA!, position: null });
+    await until(() => frame() && shown(clientA) === null, "no waypoint left");
+    expect(known(clientA)).toEqual({});
+    expect(serverWaypoint(playerA!)).toBeUndefined();
+    expect(known(clientB)).toEqual({ [playerB!]: { x: 9, y: 2 } });
   });
 
   it("tells a client why its card was not played", async () => {

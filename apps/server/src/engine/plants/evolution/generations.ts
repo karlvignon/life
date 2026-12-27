@@ -11,6 +11,7 @@ import type {
   LifeLikeBehaviorDefinition,
   PatternBirthBehaviorDefinition,
 } from "@/shared/content/behaviors";
+import type { PlayerId } from "@/shared/content/players";
 import {
   DEFAULT_EVOLUTION_RULES,
   type EssenceGeneration,
@@ -18,8 +19,10 @@ import {
   type EvolutionCellSnapshot,
   type EvolutionRules,
   type EvolutionSnapshot,
+  type EvolutionWaypoint,
 } from "./types";
 import { nextSequenceOffset } from "./relativeSequence";
+import { proposeRunnerBirth } from "./waypointRun";
 
 /**
  * Première étape du pas : ce que chaque essence propose (naissances, morts),
@@ -79,6 +82,8 @@ export function computeEvolutionGenerations(
           sourceIndices,
           sources,
           behaviors,
+          cycle: snapshot.cycle,
+          waypoints: snapshot.waypoints,
         });
         for (const death of proposal.deaths) survivors.delete(death);
         for (const birth of proposal.births) {
@@ -121,6 +126,8 @@ interface EvaluationInput {
   readonly sources: ReadonlyArray<EvolutionCellSnapshot>;
   /** Catalogue où lire la configuration des comportements des cellules. */
   readonly behaviors: BehaviorCatalog;
+  readonly cycle: number;
+  readonly waypoints: ReadonlyMap<PlayerId, Readonly<EvolutionWaypoint>>;
 }
 
 interface EvolutionProposal {
@@ -139,6 +146,8 @@ export function evaluateEvolutionBehavior(
       return evaluatePatternBirth(definition, input);
     case "evolution.relative-sequence":
       return evaluateRelativeSequence(input);
+    case "evolution.waypoint-run":
+      return evaluateWaypointRun(input);
     default:
       return { births: [], deaths: [] };
   }
@@ -256,6 +265,23 @@ function evaluateRelativeSequence(input: EvaluationInput): EvolutionProposal {
         rotationDegrees: source.rotationDegrees,
       });
     }
+  }
+  return { births, deaths: [] };
+}
+
+/** Chaque tête de course propose sa naissance ; les autres cellules, rien. */
+function evaluateWaypointRun(input: EvaluationInput): EvolutionProposal {
+  const births: EvolutionBirth[] = [];
+  for (const source of input.sources) {
+    const birth = proposeRunnerBirth(source, {
+      grid: input.grid,
+      cycle: input.cycle,
+      occupied: input.occupied,
+      allies: input.sourceIndices,
+      waypoints: input.waypoints,
+      behaviors: input.behaviors,
+    });
+    if (birth) births.push(birth);
   }
   return { births, deaths: [] };
 }

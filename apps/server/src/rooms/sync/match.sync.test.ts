@@ -38,6 +38,7 @@ import type { Command, StepResult } from "../../engine/types";
 import {
   CELL_ATTRIBUTE_PRECISION,
   MatchSchema,
+  NO_WAYPOINT,
 } from "@/shared/schema/MatchSchema";
 import { syncMatch } from "./match.sync";
 import { readEngine, readSchema } from "./Testing/readMatch";
@@ -235,6 +236,53 @@ describe("syncMatch", () => {
     expect(ownCardsOf(ada)).toEqual(["card:ada-1"]);
     expect(ownCardsOf(bob)).toEqual([]);
     expect(ownCardsOf(watcher)).toEqual([]);
+  });
+
+  it("shows a waypoint to its owner only", () => {
+    const { engine, schema, link, step } = setup();
+    const ada = link.join(schema.players.get(ADA));
+    const bob = link.join(schema.players.get(BOB));
+    const watcher = link.join();
+    const waypointOf = (client: typeof ada, playerId: string) =>
+      client.state.players.get(playerId)!.waypoint ?? NO_WAYPOINT;
+    const setWaypoint = (
+      playerId: string,
+      position: { x: number; y: number } | null,
+    ): Command => ({
+      type: "setWaypoint",
+      playerId,
+      commandId: `${playerId}:waypoint`,
+      position,
+    });
+    const at = (x: number, y: number) => indexOf(engine.state.board, x, y);
+
+    for (const client of [ada, bob, watcher]) {
+      expect(waypointOf(client, ADA)).toBe(NO_WAYPOINT);
+      expect(waypointOf(client, BOB)).toBe(NO_WAYPOINT);
+    }
+
+    step([setWaypoint(ADA, { x: 5, y: 3 })]);
+    expect(waypointOf(ada, ADA)).toBe(at(5, 3));
+    expect(waypointOf(bob, ADA)).toBe(NO_WAYPOINT);
+    expect(waypointOf(watcher, ADA)).toBe(NO_WAYPOINT);
+
+    // Chacun le sien : Bob pose, Ada déplace, personne n'apprend rien de l'autre.
+    step([setWaypoint(BOB, { x: 9, y: 9 }), setWaypoint(ADA, { x: 6, y: 3 })]);
+    expect(waypointOf(ada, ADA)).toBe(at(6, 3));
+    expect(waypointOf(ada, BOB)).toBe(NO_WAYPOINT);
+    expect(waypointOf(bob, BOB)).toBe(at(9, 9));
+    expect(waypointOf(bob, ADA)).toBe(NO_WAYPOINT);
+    expect(waypointOf(watcher, BOB)).toBe(NO_WAYPOINT);
+
+    step([setWaypoint(ADA, null)]);
+    expect(waypointOf(ada, ADA)).toBe(NO_WAYPOINT);
+    expect(waypointOf(bob, BOB)).toBe(at(9, 9));
+
+    // Celui qui arrive en cours de partie ne reçoit que le sien.
+    const late = link.join(schema.players.get(BOB));
+    expect(waypointOf(late, BOB)).toBe(at(9, 9));
+    step([setWaypoint(ADA, { x: 2, y: 2 })]);
+    expect(waypointOf(late, ADA)).toBe(NO_WAYPOINT);
   });
 
   it("sends nothing about the cells on a step that changes none", () => {

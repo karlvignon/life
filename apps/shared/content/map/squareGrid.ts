@@ -9,6 +9,7 @@ import {
   type GridShape,
   type MapGrid,
 } from "./grid";
+import { findAStarPath } from "./pathfinding";
 
 /**
  * Grille de cases carrées : une position et un décalage ont le même repère
@@ -73,6 +74,37 @@ export function rotateSquareOffset(
   }
 }
 
+/** Longueur d'un décalage en pas de côté à côté : une diagonale en vaut deux. */
+export function squareStepLength(offset: Readonly<CellOffset>): number {
+  return Math.abs(offset.x) + Math.abs(offset.y);
+}
+
+/**
+ * Ligne droite de l'origine à `offset`, par les côtés : chaque pas avance
+ * d'une colonne ou d'une ligne, jamais des deux.
+ *
+ * Au pas `t`, la ligne a avancé de `t × |x| / longueur` colonnes, arrondi au
+ * plus proche, et du reste en lignes. Tout se calcule en entiers : la même
+ * pente donne la même ligne, à n'importe quelle longueur.
+ */
+export function squareStraightLine(offset: Readonly<CellOffset>): CellOffset[] {
+  const columns = Math.abs(offset.x);
+  const length = squareStepLength(offset);
+  const stepX = Math.sign(offset.x);
+  const stepY = Math.sign(offset.y);
+  const line: CellOffset[] = [];
+  for (let step = 0; step <= length; step++) {
+    // Arrondi au plus proche de step × columns / length, moitié vers le haut.
+    const across =
+      length === 0
+        ? 0
+        : Math.floor((2 * step * columns + length) / (2 * length));
+    // `+ 0` : un pas nul reste 0, jamais -0.
+    line.push({ x: across * stepX + 0, y: (step - across) * stepY + 0 });
+  }
+  return line;
+}
+
 /** Le nord : la case au-dessus, « devant » une cellule non tournée. */
 const NORTH: Readonly<CellOffset> = Object.freeze({ x: 0, y: -1 });
 
@@ -96,6 +128,8 @@ export const SQUARE_SHAPE: GridShape<CellRotation> = Object.freeze({
   forward: NORTH,
   offsetLength: (offset: Readonly<CellOffset>) =>
     Math.max(Math.abs(offset.x), Math.abs(offset.y)),
+  stepLength: squareStepLength,
+  straightLine: squareStraightLine,
   rotateOffset: rotateSquareOffset,
 });
 
@@ -103,7 +137,7 @@ export const SQUARE_SHAPE: GridShape<CellRotation> = Object.freeze({
 export function squareGrid(bounds: GridBounds): MapGrid<CellRotation> {
   const { width, height } = bounds;
   const grid: GridBounds = { width, height };
-  return Object.freeze({
+  const self: MapGrid<CellRotation> = Object.freeze({
     ...SQUARE_SHAPE,
     width,
     height,
@@ -136,6 +170,22 @@ export function squareGrid(bounds: GridBounds): MapGrid<CellRotation> {
 
     distance: squareDistance,
 
+    offsetBetween: (from: Readonly<CellOffset>, to: Readonly<CellOffset>) => ({
+      x: to.x - from.x,
+      y: to.y - from.y,
+    }),
+
+    findStraightPath: (from: Readonly<CellOffset>, to: Readonly<CellOffset>) =>
+      squareStraightLine({ x: to.x - from.x, y: to.y - from.y }).map(
+        (offset) => ({ x: from.x + offset.x, y: from.y + offset.y }),
+      ),
+
+    findContourningPath: (
+      from: Readonly<CellOffset>,
+      to: Readonly<CellOffset>,
+      isBlocked: (index: CellIndex) => boolean,
+    ) => findAStarPath(self, from, to, isBlocked),
+
     forEachIndexWithinRange(
       x: number,
       y: number,
@@ -153,4 +203,5 @@ export function squareGrid(bounds: GridBounds): MapGrid<CellRotation> {
       }
     },
   });
+  return self;
 }

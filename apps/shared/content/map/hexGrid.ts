@@ -9,6 +9,7 @@ import {
   type HexRotation,
   type MapGrid,
 } from "./grid";
+import { findAStarPath } from "./pathfinding";
 
 /**
  * Grille de cases hexagonales, pointe en haut, rangées en lignes : une ligne
@@ -77,6 +78,50 @@ export function hexLength(offset: Readonly<CellOffset>): number {
   );
 }
 
+/**
+ * Ce qui départage un point à égale distance de deux cases : il penche
+ * toujours du même côté, quelle que soit la ligne. Assez petit pour ne
+ * déplacer aucun autre point, assez grand pour l'emporter sur l'arrondi des
+ * nombres à virgule.
+ */
+const TIE_NUDGE = Object.freeze({ x: 1e-6, y: 2e-6 });
+
+/** La case qui contient un point donné en coordonnées axiales à virgule. */
+function roundAxial(x: number, y: number): CellOffset {
+  // En coordonnées cube, les trois axes somment à zéro : celui qui s'écarte
+  // le plus de son arrondi est recalculé depuis les deux autres.
+  const z = -x - y;
+  let column = Math.round(x);
+  let row = Math.round(y);
+  const depth = Math.round(z);
+  const columnGap = Math.abs(column - x);
+  const rowGap = Math.abs(row - y);
+  const depthGap = Math.abs(depth - z);
+  if (columnGap > rowGap && columnGap > depthGap) column = -row - depth;
+  else if (rowGap > depthGap) row = -column - depth;
+  return { x: column + 0, y: row + 0 };
+}
+
+/**
+ * Ligne droite de l'origine à `offset` : les cases que traverse le segment
+ * qui joint leurs centres, une par pas. Chaque point du segment est pris à
+ * intervalle régulier, puis ramené à la case qui le contient.
+ */
+export function hexStraightLine(offset: Readonly<CellOffset>): CellOffset[] {
+  const length = hexLength(offset);
+  const line: CellOffset[] = [];
+  for (let step = 0; step <= length; step++) {
+    const along = length === 0 ? 0 : step / length;
+    line.push(
+      roundAxial(
+        offset.x * along + TIE_NUDGE.x,
+        offset.y * along + TIE_NUDGE.y,
+      ),
+    );
+  }
+  return line;
+}
+
 /** Décalage après rotation horaire de `degrees` (multiple de 60). */
 export function rotateHexOffset(
   offset: Readonly<CellOffset>,
@@ -114,6 +159,9 @@ export const HEX_SHAPE: GridShape<HexRotation> = Object.freeze({
   adjacentOffsets: HEX_ADJACENT_OFFSETS,
   forward: NORTH_EAST,
   offsetLength: hexLength,
+  // Les six voisines sont toutes « à côté » : un pas de chemin est un pas.
+  stepLength: hexLength,
+  straightLine: hexStraightLine,
   rotateOffset: rotateHexOffset,
 });
 
@@ -130,7 +178,16 @@ export function hexGrid(bounds: GridBounds): MapGrid<HexRotation> {
     return fromAxial({ x: axial.x + offset.x, y: axial.y + offset.y });
   };
 
-  return Object.freeze({
+  const offsetBetween = (
+    from: Readonly<CellOffset>,
+    to: Readonly<CellOffset>,
+  ): CellOffset => {
+    const start = toAxial(from);
+    const end = toAxial(to);
+    return { x: end.x - start.x, y: end.y - start.y };
+  };
+
+  const self: MapGrid<HexRotation> = Object.freeze({
     ...HEX_SHAPE,
     width,
     height,
@@ -154,11 +211,21 @@ export function hexGrid(bounds: GridBounds): MapGrid<HexRotation> {
       }
     },
 
-    distance(a: Readonly<CellOffset>, b: Readonly<CellOffset>): number {
-      const from = toAxial(a);
-      const to = toAxial(b);
-      return hexLength({ x: to.x - from.x, y: to.y - from.y });
-    },
+    distance: (a: Readonly<CellOffset>, b: Readonly<CellOffset>) =>
+      hexLength(offsetBetween(a, b)),
+
+    offsetBetween,
+
+    findStraightPath: (from: Readonly<CellOffset>, to: Readonly<CellOffset>) =>
+      hexStraightLine(offsetBetween(from, to)).map((offset) =>
+        translate(from, offset),
+      ),
+
+    findContourningPath: (
+      from: Readonly<CellOffset>,
+      to: Readonly<CellOffset>,
+      isBlocked: (index: CellIndex) => boolean,
+    ) => findAStarPath(self, from, to, isBlocked),
 
     forEachIndexWithinRange(
       x: number,
@@ -185,4 +252,5 @@ export function hexGrid(bounds: GridBounds): MapGrid<HexRotation> {
       }
     },
   });
+  return self;
 }

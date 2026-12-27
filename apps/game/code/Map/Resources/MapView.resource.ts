@@ -7,6 +7,7 @@ import type { ReproductibilityMapRenderer } from "../Rendering/ReproductibilityM
 import type { SeedRangeRenderer } from "../Rendering/SeedRange.renderer";
 import type { SporesRenderer } from "../Rendering/Spores.renderer";
 import type { TileInfoRenderer } from "../Rendering/TileInfo.renderer";
+import type { WaypointRenderer } from "../Rendering/Waypoint.renderer";
 
 /** Objets PixiJS de la carte et mémoire de ce qui est déjà affiché. */
 export interface MapView {
@@ -14,6 +15,7 @@ export interface MapView {
   readonly tileInfoLayer: Container;
   readonly tileInfo: TileInfoRenderer;
   readonly spores: SporesRenderer;
+  readonly waypoint: WaypointRenderer;
   readonly reproductibility: ReproductibilityMapRenderer;
   readonly seedRange: SeedRangeRenderer;
   readonly chunkDebug: ChunkRenderDebugRenderer;
@@ -21,6 +23,7 @@ export interface MapView {
   renderedTileInfoRevision: number;
   renderedOverlaysRevision: number;
   renderedSporesRevision: number;
+  renderedWaypointRevision: number;
   renderedSeedRangeRevision: number;
   renderedScreenRevision: number;
 }

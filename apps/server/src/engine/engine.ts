@@ -12,6 +12,7 @@ import { discardCard } from "./commands/discardCard";
 import { playCard } from "./commands/playCard";
 import { setCardRules } from "./commands/setCardRules";
 import { setSpeed } from "./commands/setSpeed";
+import { setWaypoint } from "./commands/setWaypoint";
 import { setWeatherOverride } from "./commands/setWeatherOverride";
 import { matchContent } from "./content";
 import { placeStartingFixtures } from "./fixtures/fixtures";
@@ -208,6 +209,8 @@ export class GameEngine {
         return createCard(this.state, cmd);
       case "discardCard":
         return discardCard(this.state, cmd);
+      case "setWaypoint":
+        return setWaypoint(this.state, cmd);
       case "clearMap":
         return clearMap(this.state, cmd);
       case "setSpeed":

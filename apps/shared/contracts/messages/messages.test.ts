@@ -11,6 +11,7 @@ import { JoinMatchDto } from "./joinMatch.message";
 import { PlayCardDto } from "./playCard.message";
 import { SetCardRulesDto } from "./setCardRules.message";
 import { SetSpeedDto } from "./setSpeed.message";
+import { SetWaypointDto } from "./setWaypoint.message";
 import { SetWeatherOverrideDto } from "./setWeatherOverride.message";
 import { StartMatchDto } from "./startMatch.message";
 import { TakeSeatDto } from "./takeSeat.message";
@@ -88,6 +89,19 @@ const CASES: ReadonlyArray<{
         "power not a string",
         { commandId, cells: [{ ...cell, powerIds: [1] }] },
       ],
+    ],
+  },
+  {
+    name: "setWaypoint",
+    dto: SetWaypointDto,
+    valid: { commandId, position: { x: 3, y: -2 } },
+    invalid: [
+      ["no command id", { position: { x: 0, y: 0 } }],
+      ["no position", { commandId }],
+      ["fractional cell", { commandId, position: { x: 0.5, y: 0 } }],
+      ["unsafe cell", { commandId, position: { x: 0, y: 2 ** 60 } }],
+      ["half a position", { commandId, position: { x: 1 } }],
+      ["a cell index", { commandId, position: 12 }],
     ],
   },
   {

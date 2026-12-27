@@ -3,12 +3,22 @@ import { unpackIndex } from "@/shared/content/map/grid";
 import { effectiveReproductionPoints } from "@/shared/content/growth";
 import { applyEffect } from "../attributes/effects";
 import { currentAttribute } from "../attributes/current";
-import { createCell, gridOf, indexOf, insertCell } from "../board/board";
+import {
+  createCell,
+  gridOf,
+  indexOf,
+  insertCell,
+  touchCell,
+} from "../board/board";
 import { matchContent } from "../content";
 import { resolveBirthCompetition } from "../plants/evolution/competition";
 import { computeEvolutionGenerations } from "../plants/evolution/generations";
 import { inheritBehaviorSet } from "../plants/evolution/inheritance";
 import { mergeGenerations } from "../plants/evolution/merge";
+import {
+  afterRunnerBirth,
+  withBirthState,
+} from "../plants/evolution/waypointRun";
 import type {
   EvolutionCellSnapshot,
   EvolutionSnapshot,
@@ -23,7 +33,9 @@ import type { MatchState } from "../types";
  * 1. chaque essence propose ses naissances et ses morts ;
  * 2. les naissances qui visent la même case sont arbitrées, et leurs parents
  *    paient ;
- * 3. chaque nouveau-né hérite des comportements d'un parent ;
+ * 3. chaque nouveau-né hérite des comportements d'un parent, sauf l'état
+ *    que la règle de sa naissance lui donne elle-même : celui-là quitte ses
+ *    parents pour lui (la tête d'une course, par exemple) ;
  * 4. les survivantes paient, les autres sont condamnées, les nouveau-nés
  *    apparaissent.
  *
@@ -50,12 +62,14 @@ export function evolutionSystem(state: MatchState): void {
       teamId: cell.teamId,
       rotationDegrees: cell.rotationDegrees,
       behaviors: cell.behaviors,
+      bornAtCycle: cell.bornAtCycle,
     });
   }
   const snapshot: EvolutionSnapshot = {
     grid: gridOf(board),
     cycle,
     cells,
+    waypoints: board.waypoints,
   };
 
   const generations = computeEvolutionGenerations(
@@ -92,6 +106,27 @@ export function evolutionSystem(state: MatchState): void {
 
   for (const [index, birth] of competition.acceptedBirths) {
     if (snapshotByIndex.has(index)) continue;
+    const inherited = inheritBehaviorSet(
+      birth.parentContributions,
+      snapshotByIndex,
+      cycle,
+      index,
+      behaviors,
+    );
+    const { behaviorState } = birth;
+    if (behaviorState) {
+      // Cet état passe au nouveau-né : ses parents ne le portent plus.
+      for (const parentIndex of birth.parentIndices) {
+        const parent = board.cells.get(parentIndex);
+        const spent =
+          parent &&
+          afterRunnerBirth(parent.behaviors, behaviorState.behaviorId);
+        if (!parent || !spent) continue;
+        // La liste se remplace, jamais ne se modifie.
+        parent.behaviors = spent;
+        touchCell(board, parent);
+      }
+    }
     const initial = createInitialCellState(essences.get(birth.essenceId));
     insertCell(
       board,
@@ -111,13 +146,9 @@ export function evolutionSystem(state: MatchState): void {
           playerId: birth.playerId,
           teamId: birth.teamId,
           rotationDegrees: birth.rotationDegrees,
-          behaviors: inheritBehaviorSet(
-            birth.parentContributions,
-            snapshotByIndex,
-            cycle,
-            index,
-            behaviors,
-          ),
+          behaviors: behaviorState
+            ? withBirthState(inherited, behaviorState)
+            : inherited,
           origin: "evolution",
         },
         cycle,

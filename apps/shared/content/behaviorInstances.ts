@@ -16,21 +16,32 @@ export function toBehaviorInstance(
     behaviorId: definition.id,
     inheritanceRemaining: definition.inheritableScore,
   };
-  return Object.freeze(
-    definition.kind === "cell.relative-sequence"
-      ? {
-          ...instance,
-          state: Object.freeze({ kind: "sequence-cursor" as const, cursor: 0 }),
-        }
-      : instance,
-  );
+  switch (definition.kind) {
+    case "cell.relative-sequence":
+      return Object.freeze({
+        ...instance,
+        state: Object.freeze({ kind: "sequence-cursor" as const, cursor: 0 }),
+      });
+    case "cell.waypoint-runner":
+      // Posée par une carte, la cellule est la tête de sa propre course.
+      return Object.freeze({
+        ...instance,
+        state: Object.freeze({ kind: "runner" as const }),
+      });
+    default:
+      return Object.freeze(instance);
+  }
 }
 
 /**
  * Progression d'un comportement, sous sa forme transportée : un nombre pour
- * le curseur d'une suite, `[joueur, cycles]` pour une capture en cours.
+ * le curseur d'une suite, `[joueur, cycles]` pour une capture en cours, et
+ * pour une tête de course son cap (`[origine, x, y, rang, numéro de pose]`),
+ * ou `[]` tant qu'elle n'en a pas pris.
  */
-type EncodedState = number | [playerId: string, cycles: number];
+type EncodedCourse =
+  [] | [origin: number, x: number, y: number, step: number, revision: number];
+type EncodedState = number | [playerId: string, cycles: number] | EncodedCourse;
 
 /** `[identifiant, budget d'héritage]`, plus sa progression s'il en a une. */
 type EncodedInstance = [string, number] | [string, number, EncodedState];
@@ -41,13 +52,36 @@ function encodeState(state: Readonly<BehaviorState>): EncodedState {
       return state.cursor;
     case "capture-progress":
       return [state.playerId, state.cycles];
+    case "runner": {
+      const { course } = state;
+      return course
+        ? [
+            course.origin,
+            course.heading.x,
+            course.heading.y,
+            course.step,
+            course.revision,
+          ]
+        : [];
+    }
   }
 }
 
 function decodeState(encoded: EncodedState): BehaviorState {
-  return typeof encoded === "number"
-    ? { kind: "sequence-cursor", cursor: encoded }
-    : { kind: "capture-progress", playerId: encoded[0], cycles: encoded[1] };
+  if (typeof encoded === "number") {
+    return { kind: "sequence-cursor", cursor: encoded };
+  }
+  // Seule une capture commence par un joueur.
+  if (typeof encoded[0] === "string") {
+    const [playerId, cycles] = encoded as [string, number];
+    return { kind: "capture-progress", playerId, cycles };
+  }
+  if (encoded.length === 0) return { kind: "runner" };
+  const [origin, x, y, step, revision] = encoded as Exclude<EncodedCourse, []>;
+  return {
+    kind: "runner",
+    course: { origin, heading: { x, y }, step, revision },
+  };
 }
 
 /**

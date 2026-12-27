@@ -112,10 +112,11 @@ liste des salles (salle `MATCH_LIST_ROOM`).
 | lancement, fixtures | la politique tire les cases de départ (`layoutFor`) : un spawn par joueur, les sacred-trees ; le moteur les pose (`placeFixtures`) avant la première projection                                                                                                                |
 | partie gagnée       | le moteur se fige : le Schema porte l'équipe gagnante (`winnerTeamId`), chaque commande est refusée avec `MATCH_ENDED`. La salle reste ouverte                                                                                                                                 |
 | chaque pas          | les commandes reçues passent au moteur dans l'ordre d'arrivée, puis `syncMatch` reporte dans le Schema ce que le pas a touché                                                                                                                                                  |
-| commande de jeu     | un message par action (`playCard`, `createCard`, `discardCard`, `clearMap`…), validé par son Dto : une forme invalide ferme la connexion (4002). Le joueur est celui du compte, jamais lu dans le message                                                                      |
+| commande de jeu     | un message par action (`playCard`, `createCard`, `discardCard`, `setWaypoint`, `clearMap`…), validé par son Dto : une forme invalide ferme la connexion (4002). Le joueur est celui du compte, jamais lu dans le message                                                                      |
 | réponse             | `cardPlayed`, `cardCreated` ou `commandRejected { commandId, code }` au seul émetteur ; `mapCleared` à tous                                                                                                                                                                    |
 | carte créée         | sans limite, pour cette partie seulement. Partie d'une carte de sa main (`editedCardId`), elle la remplace si son auteur l'a créée pendant la partie, et s'ajoute en copie sinon. Il ne retire (`discardCard`) que celles qu'il a créées pendant la partie                     |
 | carte gardée        | à la demande de son auteur (`save`), après le pas et sans l'attendre ; il reçoit `cardSaved { cardId, result }`. Le dessin est gardé pour la grille de la partie. Le même n'est pas gardé deux fois, et la nouvelle version d'une carte gardée la remplace, pour cette grille seulement                                                               |
+| waypoint            | `setWaypoint { position }` pose ou déplace le waypoint de son émetteur, `position: null` le retire : gratuit, à tout moment, sur toute case de la carte. Lui seul le reçoit (`PlayerSchema.waypoint`) |
 | commande de réglage | vitesse, règles de cartes, météo forcée : refusée (`NOT_ALLOWED`) hors `LIFE_DEV`                                                                                                                                                                                              |
 | connexion perdue    | en attente, la place est rendue ; en partie, elle reste à son compte, et la connexion peut reprendre pendant `RECONNECTION_SECONDS`                                                                                                                                            |
 | retour              | le même compte retrouve son joueur, par reconnexion ou en rejoignant la salle depuis la liste ; un autre compte est refusé                                                                                                                                                     |
@@ -123,8 +124,8 @@ liste des salles (salle `MATCH_LIST_ROOM`).
 
 Tout l'état voyage dans le Schema (`apps/shared/schema/MatchSchema.ts`) :
 phase, configuration et places, puis horloge, météo, joueurs, cellules,
-modificateurs et cartes créées. La main d'un joueur n'est visible que de lui
-(`StateView`). Phase, configuration et places sont aussi publiées en
+modificateurs et cartes créées. La main d'un joueur et son waypoint ne sont
+visibles que de lui (`StateView`). Phase, configuration et places sont aussi publiées en
 métadonnées, pour la liste des lobbies.
 
 Limite connue : une partie en cours dont un joueur est parti n'est pas

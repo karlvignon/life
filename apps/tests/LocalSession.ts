@@ -209,6 +209,9 @@ export class LocalSession implements GameSession {
       case "discardCard":
         this.queue.push({ type, playerId, ...payload });
         return;
+      case "setWaypoint":
+        this.queue.push({ type, playerId, ...payload });
+        return;
       case "clearMap":
         this.queue.push({ type, playerId, ...payload });
         return;

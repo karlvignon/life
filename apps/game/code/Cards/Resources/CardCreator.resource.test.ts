@@ -353,21 +353,18 @@ describe("presentCardCreator", () => {
         active: false,
         cost: 0,
       },
-      {
-        id: "mushroom-sprout",
-        label: "Mushroom sprout",
-        color: mushroom.assignableEssences[0]!.color,
-        active: true,
+      // Chaque essence assignable de la famille, celle choisie est active.
+      ...mushroom.assignableEssences.map(({ id, name, color }) => ({
+        id,
+        label: name,
+        color,
+        active: id === "mushroom-sprout",
         cost: CARD_COST.assignedEssence,
-      },
-      {
-        id: "turning-mushroom",
-        label: "Turning mushroom",
-        color: mushroom.assignableEssences[1]!.color,
-        active: false,
-        cost: CARD_COST.assignedEssence,
-      },
+      })),
     ]);
+    expect(view.essences.map(({ label }) => label)).toEqual(
+      expect.arrayContaining(["Mushroom sprout", "Turning mushroom"]),
+    );
     expect(view.cells).toEqual([
       {
         x: 2,

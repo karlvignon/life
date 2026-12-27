@@ -43,6 +43,7 @@ import {
   MapUiEvents,
   MapViewportResource,
   TileInfoExtractionResource,
+  WaypointExtractionResource,
 } from "@/game/code/Map/main";
 import type { MapRenderUpdate } from "@/game/code/Map/Types/Render.type";
 import type { GameCommand } from "@/game/code/Net/main";
@@ -76,18 +77,26 @@ import {
 } from "@/shared/content/cards/CardPower";
 import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 import { COLD_DAMAGE } from "@/shared/content/catalogs/builtinBehaviors";
-import { FAMILY_LIFE } from "@/shared/content/essences";
+import {
+  FAMILY_LIFE,
+  MUSHROOM_SPROUT_2_ESSENCE_ID,
+} from "@/shared/content/essences";
+import { SPROUT_2_RUNNER } from "@/shared/content/cards/EssenceBehaviors";
 import { FIXTURE_SPAWN_CARD } from "@/shared/content/cards/Fixture/spawn.card";
+import { MUSHROOM_SPROUT_2_CARD } from "@/shared/content/cards/Mushroom/mushroom-sprout-2.card";
 import { TURNING_MUSHROOM_CARD } from "@/shared/content/cards/Mushroom/turning-mushroom.card";
 import {
   declaredSeedRange,
   seedRangeBehavior,
 } from "@/shared/content/cards/SeedRange";
 import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
+import { BLUE_TEAM_COLOR, RED_TEAM_COLOR } from "@/shared/content/roster";
 import {
   SIMULATION_TICK_MS,
   SIMULATION_TICK_RATE,
 } from "@/shared/content/simulationSpeed";
+import { gridOf, indexOf } from "@/server/src/engine/board/board";
+import { waypointOf } from "@/server/src/engine/board/waypoints";
 import type { PlayerSeed } from "@/server/src/engine/player/player";
 import { computeSeasonalWeather } from "@/server/src/engine/weather/weather";
 import { LocalSession, type LocalSessionOptions } from "../LocalSession";
@@ -277,6 +286,23 @@ function createGame({ player, customCards, ...match }: GameSetup = {}) {
         y * CELL_SIZE + CELL_SIZE / 2,
       );
       game.act();
+    },
+    /** Clic droit au centre d'une case : pose, déplace ou retire le waypoint. */
+    rightClickCell(x: number, y: number): void {
+      platform.press(
+        x * CELL_SIZE + CELL_SIZE / 2,
+        y * CELL_SIZE + CELL_SIZE / 2,
+        2,
+      );
+      game.act();
+    },
+    /** Le waypoint que le client montre au joueur qui tient la souris. */
+    shownWaypoint() {
+      return world.resources.get(WaypointExtractionResource).marker;
+    },
+    /** La case du waypoint de ce joueur, d'après le serveur. */
+    serverWaypoint(playerId: string = DEFAULT_PLAYER_ID) {
+      return waypointOf(session.engine.state.board, playerId)?.index;
     },
     hoverCell(x: number, y: number): void {
       platform.pointer = {
@@ -1840,6 +1866,116 @@ describe("a whole game without a renderer", () => {
         ? last.delta.changedCells.find(({ x, y }) => x === 8 && y === 6)
         : undefined,
     ).toMatchObject({ alive: false, lifeRatio: 0 });
+  });
+
+  it("places the waypoint of the player on a right click, moves it, and removes it on a second one", () => {
+    const game = createGame();
+    const { board } = game.session.engine.state;
+    expect(game.shownWaypoint()).toBeNull();
+
+    game.rightClickCell(7, 4);
+    expect(game.serverWaypoint()).toBe(indexOf(board, 7, 4));
+    expect(game.shownWaypoint()).toEqual({
+      x: 7,
+      y: 4,
+      color: BLUE_TEAM_COLOR,
+    });
+
+    game.rightClickCell(12, 9);
+    expect(game.serverWaypoint()).toBe(indexOf(board, 12, 9));
+    expect(game.shownWaypoint()).toMatchObject({ x: 12, y: 9 });
+
+    // Sur la case où il est déjà : il est retiré.
+    game.rightClickCell(12, 9);
+    expect(game.serverWaypoint()).toBeUndefined();
+    expect(game.shownWaypoint()).toBeNull();
+  });
+
+  it("places a waypoint with no card in hand, on a tile that is taken, without playing anything", () => {
+    const game = createGame();
+    game.selectCard("mushroom:start");
+    game.clickCell(5, 5);
+    const cells = game.cellCount();
+    const stamina = game.stamina();
+
+    // La carte est encore choisie : le clic droit ne la joue pas.
+    game.rightClickCell(5, 5);
+    game.rightClickCell(9, 9);
+
+    expect(game.shownWaypoint()).toMatchObject({ x: 9, y: 9 });
+    expect(game.cellCount()).toBe(cells);
+    expect(game.stamina()).toBe(stamina);
+  });
+
+  it("keeps a waypoint per player, and shows only the one of the player holding the mouse", () => {
+    const game = createGame();
+    const { board } = game.session.engine.state;
+    game.rightClickCell(3, 3);
+
+    game.selectPlayer(THIRD_LOCAL_PLAYER_ID);
+    expect(game.shownWaypoint()).toBeNull();
+    game.rightClickCell(15, 10);
+    expect(game.shownWaypoint()).toEqual({
+      x: 15,
+      y: 10,
+      color: RED_TEAM_COLOR,
+    });
+    expect(game.serverWaypoint(THIRD_LOCAL_PLAYER_ID)).toBe(
+      indexOf(board, 15, 10),
+    );
+    // Celui du premier joueur n'a pas bougé.
+    expect(game.serverWaypoint()).toBe(indexOf(board, 3, 3));
+
+    game.selectPlayer(DEFAULT_PLAYER_ID);
+    expect(game.shownWaypoint()).toMatchObject({ x: 3, y: 3 });
+  });
+
+  it("ignores a right click off the map", () => {
+    const game = createGame();
+    game.platform.press(-5, -5, 2);
+    game.act();
+    expect(game.serverWaypoint()).toBeUndefined();
+    expect(game.shownWaypoint()).toBeNull();
+  });
+
+  it("runs a Sprout 2 toward the waypoint of its player, and tells its head from its trail", () => {
+    const required = SPROUT_2_RUNNER.bufferCycles;
+    const game = createGame();
+    const grid = gridOf(game.session.engine.state.board);
+    const tileInfo = game.world.resources.get(TileInfoExtractionResource);
+    const runnerAt = ({ x, y }: { x: number; y: number }) => {
+      game.hoverCell(x, y);
+      return tileInfo.view?.cell?.runner;
+    };
+    game.selectCard("mushroom:start");
+    game.clickCell(2, 2);
+    game.selectCard(MUSHROOM_SPROUT_2_CARD.id);
+    game.clickCell(5, 2);
+    const start = { x: 5, y: 2 };
+    const target = { x: 9, y: 4 };
+    const path = grid.findStraightPath(start, target);
+
+    // Sans waypoint, la tête est prête et attend.
+    game.advanceCycles(required);
+    expect(game.cellCount()).toBe(2);
+    expect(runnerAt(start)).toEqual({ waited: required, required });
+
+    game.rightClickCell(target.x, target.y);
+    for (let born = 1; born < path.length; born++) {
+      game.advanceCycles(1);
+      const head = path[born]!;
+      expect(game.cellAt(head.x, head.y)).toMatchObject({
+        essenceId: MUSHROOM_SPROUT_2_ESSENCE_ID,
+      });
+      // La née vient d'arriver : elle n'a rien attendu, et celle d'avant
+      // n'est plus une tête.
+      expect(runnerAt(head)).toEqual({ waited: 0, required });
+      expect(runnerAt(path[born - 1]!)).toBeNull();
+
+      game.advanceCycles(required - 1);
+      expect(runnerAt(head)).toEqual({ waited: required - 1, required });
+      expect(game.cellCount()).toBe(2 + born);
+    }
   });
 
   it("releases every platform listener on destroy", () => {

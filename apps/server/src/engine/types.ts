@@ -6,6 +6,7 @@ import type { DiscardCardDto } from "@/shared/contracts/messages/discardCard.mes
 import type { PlayCardDto } from "@/shared/contracts/messages/playCard.message";
 import type { SetCardRulesDto } from "@/shared/contracts/messages/setCardRules.message";
 import type { SetSpeedDto } from "@/shared/contracts/messages/setSpeed.message";
+import type { SetWaypointDto } from "@/shared/contracts/messages/setWaypoint.message";
 import type { SetWeatherOverrideDto } from "@/shared/contracts/messages/setWeatherOverride.message";
 import type { CardId } from "@/shared/content/cards/Card.type";
 import type { CellIndex } from "@/shared/content/map/grid";
@@ -63,6 +64,7 @@ export type Command =
       label: string;
     } & CreateCardDto)
   | ({ type: "discardCard"; playerId: PlayerId } & DiscardCardDto)
+  | ({ type: "setWaypoint"; playerId: PlayerId } & SetWaypointDto)
   | ({ type: "clearMap"; playerId: PlayerId } & ClearMapDto)
   | ({ type: "setSpeed"; playerId: PlayerId } & SetSpeedDto)
   | ({ type: "setCardRules"; playerId: PlayerId } & SetCardRulesDto)

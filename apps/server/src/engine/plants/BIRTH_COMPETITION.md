@@ -70,6 +70,15 @@ Une cellule qui pousse encore entre dans l'instantané avec une
 reproductibilité de 0 : elle peut compléter un motif, mais ne peut payer
 aucun coût non nul.
 
+Une proposition n'a pas à venir d'un motif, ni ses parents à toucher la case
+visée : la tête d'un Sprout 2 propose seule la prochaine case de sa course,
+qui peut être plus loin quand elle traverse des cellules de son essence
+(voir « Course vers un waypoint » dans [`LIFECYCLE.md`](./LIFECYCLE.md)).
+Elle entre en compétition comme les autres : un seul parent, qui paie s'il
+gagne. Ce qu'une règle donne en plus au nouveau-né
+(`EvolutionBirth.behaviorState`) suit la proposition gagnante, et elle
+seule.
+
 ## Priorité au sein d'une équipe
 
 Pour une équipe donnée, les propositions sont essayées dans cet ordre :
@@ -179,6 +188,7 @@ proposition gagnante.
 - `evolution/competition.ts` : arbitrage et coûts ;
 - `evolution/inheritance.ts` : sélection du parent et transmission des
   comportements héritables ;
+- `evolution/waypointRun.ts` : proposition d'une tête de course ;
 - `evolution/merge.ts` : cases occupées après le pas ;
 - `evolution/types.ts` : données échangées entre ces étapes ;
 - `../systems/evolution.system.ts` : le système qui les enchaîne et applique

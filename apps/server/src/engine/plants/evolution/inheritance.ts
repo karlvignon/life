@@ -38,19 +38,18 @@ export function inheritBehaviorInstances(
   return Object.freeze(
     behaviors.flatMap((behavior) => {
       if (behavior.inheritanceRemaining === 0) return [];
+      const state =
+        behavior.state &&
+        inheritBehaviorState(behavior.state, catalog.find(behavior.behaviorId));
       return [
         Object.freeze({
-          ...behavior,
+          behaviorId: behavior.behaviorId,
           inheritanceRemaining:
             behavior.inheritanceRemaining === -1
               ? -1
               : behavior.inheritanceRemaining - 1,
-          state:
-            behavior.state &&
-            inheritBehaviorState(
-              behavior.state,
-              catalog.find(behavior.behaviorId),
-            ),
+          // Un état qui ne se transmet pas ne laisse aucune trace.
+          ...(state && { state }),
         }),
       ];
     }),

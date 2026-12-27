@@ -114,6 +114,11 @@ des fonctions pures de `./evolution/` :
    faire naître la cellule avec ses comportements hérités, avant tout
    `onBirth`.
 
+Une règle peut donner elle-même un état à un comportement du nouveau-né
+(`EvolutionBirth.behaviorState`) : il est posé après l'héritage, et retiré
+des parents de la naissance. Seule la course vers un waypoint s'en sert
+aujourd'hui (voir « Course vers un waypoint »).
+
 Tout se calcule sur l'instantané pris au début de l'évolution : les parents
 qu'elle élimine sont encore là pendant l'héritage. Ils ne meurent pas
 sur-le-champ : ils sont condamnés (`state.plants.condemned`) et restent en
@@ -157,6 +162,47 @@ Puis les compétitions de naissance sont arbitrées
 
 Une évolution ne remplace jamais directement une cellule vivante par une autre
 essence : une case déjà occupée ne peut pas recevoir une naissance d'évolution.
+
+#### Course vers un waypoint
+
+Le Sprout 2 ne naît d'aucun motif : il court vers le waypoint de son joueur
+(`./evolution/waypointRun.ts` ; règle `evolution.waypoint-run` de l'essence,
+comportement `cell.waypoint-runner` de la cellule).
+
+Une course n'a qu'une **tête** : la cellule qui porte l'état `runner`. Les
+cellules qu'elle laisse derrière elle sont sa **traînée** : elles gardent le
+comportement, sans état, et ne font plus rien.
+
+1. Une tête est prête quand elle a `bufferCycles` cycles d'âge
+   (`cycle - bornAtCycle`). Rien n'est compté ni réécrit d'un cycle à
+   l'autre : une tête ne fait naître qu'une fois, son âge suffit.
+2. Prête, elle lit le waypoint de son joueur (`state.board.waypoints`). S'il
+   a été posé ou déplacé depuis son dernier cap (`revision` différente), elle
+   prend un **cap** : la droite qui part de sa case vers lui, donnée par le
+   plus petit décalage entier qui pointe de ce côté. Sinon elle garde son
+   cap. Sans cap ni waypoint, elle attend. Posé sous elle, un waypoint est
+   tenu pour atteint : elle garde son cap.
+3. Son but est la première case libre de sa droite, après le rang qu'elle y
+   a atteint. La droite passe par le waypoint et continue au-delà : une
+   course n'a aucune notion d'arrivée.
+4. Si rien d'autre que des cellules de son essence et de son équipe ne l'en
+   sépare, elle y va par la droite. Sinon elle prend le plus court chemin
+   qui contourne tout le reste (`MapGrid.findContourningPath`). Aucun
+   chemin : elle reste prête, et réessaie au cycle suivant.
+5. Elle propose la première case de ce chemin qui n'est pas une cellule de
+   son essence et de son équipe : elle traverse les siennes au lieu de les
+   longer. Elle en est le seul parent, et paie le coût de reproduction.
+6. Naissance acceptée : le nouveau-né reçoit l'état `runner` et le cap (son
+   rang avance s'il est né sur la droite), la tête perd le sien. Naissance
+   refusée par la compétition : la tête reste prête.
+
+Ce qui arrête une course est sa reproductibilité : chaque tête paie, et son
+nouveau-né part avec ce qu'il lui reste. Le bord de la carte l'arrête aussi.
+
+Seule cette règle désigne une tête : une cellule née d'une tête par une
+autre voie (spore, effet) hérite du comportement sans état, donc en traînée.
+L'état ne porte jamais la case du waypoint, seulement le cap et la
+`revision` : les comportements d'une cellule sont publics, le waypoint non.
 
 ### 2.3 Météo
 

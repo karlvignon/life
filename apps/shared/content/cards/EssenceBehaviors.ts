@@ -1,4 +1,9 @@
-import type { EssenceId } from "../essences";
+import type { WaypointRunnerDefinition } from "../behaviors";
+import {
+  MUSHROOM_SPROUT_2_BUFFER_CYCLES,
+  MUSHROOM_SPROUT_2_ESSENCE_ID,
+  type EssenceId,
+} from "../essences";
 import { oppositeOffset, type GridKind, type GridShape } from "../map/grid";
 import { byGridKind, DEFAULT_GRID_KIND } from "../map/mapGrid";
 import {
@@ -30,6 +35,18 @@ export const TURNING_MUSHROOM_SEQUENCE_TEXT: Readonly<
 > = Object.freeze({ square: "↓, ↓, →, →", hex: "↙, ↙, →, →" });
 
 /**
+ * Course d'un Sprout 2 : sa tête fait naître la case suivante vers le
+ * waypoint de son joueur, à son rythme. La même sur toutes les grilles : la
+ * course se trace par la grille de la partie.
+ */
+export const SPROUT_2_RUNNER: WaypointRunnerDefinition = Object.freeze({
+  kind: "cell.waypoint-runner" as const,
+  id: "mushroom-sprout-2-runner",
+  inheritableScore: BehaviorInheritanceScore.INFINITE,
+  bufferCycles: MUSHROOM_SPROUT_2_BUFFER_CYCLES,
+});
+
+/**
  * Comportements qu'une cellule reçoit avec son essence, quand la carte qui la
  * pose est dessinée par un joueur : sans eux, l'essence ne ferait rien. Ils
  * viennent avec l'essence, et ne se paient pas en plus d'elle.
@@ -38,6 +55,7 @@ const essenceCellBehaviorsOf = byGridKind(
   (shape): Readonly<Record<EssenceId, ReadonlyArray<CardBehaviorDefinition>>> =>
     Object.freeze({
       "turning-mushroom": Object.freeze([turningMushroomSequence(shape)]),
+      [MUSHROOM_SPROUT_2_ESSENCE_ID]: Object.freeze([SPROUT_2_RUNNER]),
     }),
 );
 

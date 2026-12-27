@@ -6,6 +6,7 @@ import {
 } from "./behaviorInstances";
 import type { BehaviorInstance } from "./behaviors";
 import { BUILTIN_BEHAVIOR_DEFINITIONS } from "./catalogs/builtinBehaviors";
+import { SPROUT_2_RUNNER } from "./cards/EssenceBehaviors";
 import { seedRangeBehavior } from "./cards/SeedRange";
 
 describe("behavior instances on the wire", () => {
@@ -36,11 +37,56 @@ describe("behavior instances on the wire", () => {
         inheritanceRemaining: 0,
         state: { kind: "capture-progress", playerId: "7", cycles: 0 },
       },
+      // Une tête de course qui n'a pas encore de cap, puis une qui en suit un.
+      {
+        behaviorId: "runner",
+        inheritanceRemaining: -1,
+        state: { kind: "runner" },
+      },
+      {
+        behaviorId: "runner-2",
+        inheritanceRemaining: -1,
+        state: {
+          kind: "runner",
+          course: { origin: 0, heading: { x: 0, y: -1 }, step: 0, revision: 1 },
+        },
+      },
+      {
+        behaviorId: "runner-3",
+        inheritanceRemaining: 4,
+        state: {
+          kind: "runner",
+          course: {
+            origin: 9_999,
+            heading: { x: -3, y: 2 },
+            step: 41,
+            revision: 12,
+          },
+        },
+      },
+      // La traînée d'une course : le même comportement, sans état.
+      { behaviorId: "runner", inheritanceRemaining: -1 },
     ];
 
     expect(decodeBehaviorInstances(encodeBehaviorInstances(instances))).toEqual(
       instances,
     );
+  });
+
+  it("tell a head from its trail: only the head carries a state", () => {
+    const head = toBehaviorInstance(SPROUT_2_RUNNER);
+    const trail: BehaviorInstance = {
+      behaviorId: head.behaviorId,
+      inheritanceRemaining: head.inheritanceRemaining,
+    };
+    const [decodedHead, decodedTrail] = decodeBehaviorInstances(
+      encodeBehaviorInstances([head, trail]),
+    );
+
+    expect(head.state).toEqual({ kind: "runner" });
+    expect(decodedHead).toEqual(head);
+    expect(decodedTrail).toEqual(trail);
+    expect(decodedTrail).not.toHaveProperty("state");
   });
 
   it("carry every behavior of the catalog, as a card would place it", () => {

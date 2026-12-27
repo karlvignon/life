@@ -8,6 +8,8 @@ import { MapExtractionSystem } from "./Systems/MapExtraction.system";
 import { SeedRangeExtractionSystem } from "./Systems/SeedRangeExtraction.system";
 import { SporesExtractionSystem } from "./Systems/SporesExtraction.system";
 import { TileInfoExtractionSystem } from "./Systems/TileInfoExtraction.system";
+import { WaypointExtractionSystem } from "./Systems/WaypointExtraction.system";
+import { WaypointInputSystem } from "./Systems/WaypointInput.system";
 import { DEFAULT_CELL_SIZE, type MapConfig } from "./Types/Map.type";
 
 /**
@@ -26,9 +28,11 @@ export function registerMapExtraction(
     .addSystem(new CameraInputSystem())
     .addSystem(new GridLayoutSystem())
     .addSystem(new HoverInputSystem())
+    .addSystem(new WaypointInputSystem())
     .addSystem(new MapExtractionSystem())
     .addSystem(new SeedRangeExtractionSystem())
     .addSystem(new SporesExtractionSystem())
+    .addSystem(new WaypointExtractionSystem())
     .addSystem(new TileInfoExtractionSystem())
     .addSystem(new DebugOverlayExtractionSystem());
 }
@@ -54,6 +58,13 @@ export {
   type Spores,
 } from "./Resources/Spores.resource";
 export type { SporeChanges, SporeRecord } from "./Types/Spore.type";
+export { applyWaypoints } from "./Storage/WaypointReplication";
+export {
+  WaypointExtractionResource,
+  WaypointsResource,
+  type Waypoints,
+} from "./Resources/Waypoints.resource";
+export type { WaypointReplica } from "./Types/Waypoint.type";
 export {
   MapFacts,
   MapUiEvents,

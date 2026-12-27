@@ -18,12 +18,13 @@ import type { RosterPlayerConfig } from "@/shared/content/roster";
 import { SIMULATION_TICK_MS } from "@/shared/content/simulationSpeed";
 import { NEUTRAL_TEAM_ID, type TeamId } from "@/shared/content/teams";
 import type { SeasonName } from "@/shared/content/weather";
-import type {
-  CellSchema,
-  CreatedCardSchema,
-  MatchSchema,
-  ModifierSchema,
-  SporeSchema,
+import {
+  NO_WAYPOINT,
+  type CellSchema,
+  type CreatedCardSchema,
+  type MatchSchema,
+  type ModifierSchema,
+  type SporeSchema,
 } from "@/shared/schema/MatchSchema";
 import type { CellRecord } from "../../Core/Contracts/Cell.contract";
 import type { SporeRecord } from "../../Map/main";
@@ -142,6 +143,20 @@ function sessionStateOf(state: MatchSchema): SessionState {
       ),
       rules: { staminaCostsDisabled: state.cardRules.staminaCostsDisabled },
     },
+    // Un waypoint est privé : seul celui que ce client a reçu est là.
+    waypoints: players.flatMap(([playerId, { waypoint }]) =>
+      waypoint === undefined
+        ? []
+        : [
+            {
+              playerId,
+              position:
+                waypoint === NO_WAYPOINT
+                  ? null
+                  : unpackIndex(waypoint, widthOf(state)),
+            },
+          ],
+    ),
     weather: {
       snapshot: {
         cycle: weather.cycle,

@@ -239,6 +239,15 @@ export class MatchSession implements GameSession {
       case "clear-map":
         this.link.send("clearMap", { commandId });
         return;
+      case "set-waypoint":
+        this.link.send("setWaypoint", {
+          commandId,
+          position: command.position && {
+            x: command.position.x,
+            y: command.position.y,
+          },
+        });
+        return;
       case "set-speed":
         // Le serveur ferme la connexion d'un message hors de sa forme.
         if (!Number.isFinite(command.stepsPerSecond)) return;

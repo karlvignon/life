@@ -10,6 +10,7 @@ import { JoinMatchDto } from "@/shared/contracts/messages/joinMatch.message";
 import { PlayCardDto } from "@/shared/contracts/messages/playCard.message";
 import { SetCardRulesDto } from "@/shared/contracts/messages/setCardRules.message";
 import { SetSpeedDto } from "@/shared/contracts/messages/setSpeed.message";
+import { SetWaypointDto } from "@/shared/contracts/messages/setWaypoint.message";
 import { SetWeatherOverrideDto } from "@/shared/contracts/messages/setWeatherOverride.message";
 import { StartMatchDto } from "@/shared/contracts/messages/startMatch.message";
 import { TakeSeatDto } from "@/shared/contracts/messages/takeSeat.message";
@@ -142,6 +143,9 @@ export abstract class MatchRoom extends Room<{
     }),
     discardCard: validate(DiscardCardDto, (client: MatchClient, dto) => {
       this.submit(client, { type: "discardCard", ...dto });
+    }),
+    setWaypoint: validate(SetWaypointDto, (client: MatchClient, dto) => {
+      this.submit(client, { type: "setWaypoint", ...dto });
     }),
     clearMap: validate(ClearMapDto, (client: MatchClient, dto) => {
       this.submitTuning(client, { type: "clearMap", ...dto });

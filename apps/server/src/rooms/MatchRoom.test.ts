@@ -14,7 +14,11 @@ import {
   SACRED_TREE_ESSENCE_ID,
   SPAWN_FIXTURE,
 } from "@/shared/content/fixtures";
-import { unpackIndex, type CellOffset } from "@/shared/content/map/grid";
+import {
+  packIndex,
+  unpackIndex,
+  type CellOffset,
+} from "@/shared/content/map/grid";
 import type { LobbyStatus } from "@/shared/content/lobby";
 import {
   DEFAULT_LOBBY_CONFIG,
@@ -27,7 +31,7 @@ import {
 import { roomForCard } from "@/shared/content/Testing/cardRoom";
 import { RACE_PRESET } from "@/shared/content/lobbyPresets/race.preset";
 import { NEUTRAL_OWNER_RANK } from "@/shared/content/players";
-import type { MatchSchema } from "@/shared/schema/MatchSchema";
+import { NO_WAYPOINT, type MatchSchema } from "@/shared/schema/MatchSchema";
 import { startTestServer, type TestServer } from "./Testing/testServer";
 
 /** Petite carte : la room n'a pas besoin de plus pour être observée. */
@@ -795,6 +799,50 @@ describe("MatchRoom — commands", () => {
         .map(([, cell]) => cell.owner),
     );
     expect([...owners]).toEqual([a.state.players.get(b.accountId)!.rank]);
+  });
+
+  it("places the waypoint of its sender, which the other players never learn", async () => {
+    await serve(true);
+    const a = await create(DUEL);
+    const b = await quickJoin();
+    await launch(a);
+    await running(a, b);
+    const waypointOf = (client: typeof a, accountId: string) =>
+      client.state.players.get(accountId)!.waypoint ?? NO_WAYPOINT;
+    const width = a.state.config.get("gridWidth")!;
+
+    b.send("setWaypoint", {
+      commandId: nextCommandId(),
+      position: { x: 3, y: 2 },
+    });
+    await until(
+      () => waypointOf(b, b.accountId) !== NO_WAYPOINT,
+      "its waypoint",
+    );
+    expect(waypointOf(b, b.accountId)).toBe(packIndex(3, 2, width));
+
+    // Un pas plus tard, l'autre joueur n'en sait toujours rien.
+    a.send("setWaypoint", {
+      commandId: nextCommandId(),
+      position: { x: 1, y: 1 },
+    });
+    await until(
+      () => waypointOf(a, a.accountId) !== NO_WAYPOINT,
+      "the other waypoint",
+    );
+    expect(waypointOf(a, b.accountId)).toBe(NO_WAYPOINT);
+    expect(waypointOf(b, a.accountId)).toBe(NO_WAYPOINT);
+
+    const commandId = nextCommandId();
+    b.send("setWaypoint", { commandId, position: { x: -1, y: 0 } });
+    await until(() => b.rejections().length > 0, "the refusal");
+    expect(b.rejections()).toEqual([{ commandId, code: "CELL_OUT_OF_BOUNDS" }]);
+
+    b.send("setWaypoint", { commandId: nextCommandId(), position: null });
+    await until(
+      () => waypointOf(b, b.accountId) === NO_WAYPOINT,
+      "the waypoint removed",
+    );
   });
 
   it("refuses a card played away from the spawn of its player", async () => {

@@ -41,10 +41,16 @@ import {
   SeedRangeExtractionResource,
 } from "./SeedRangeExtraction.resource";
 import { TileInfoExtractionResource } from "./TileInfoExtraction.resource";
+import {
+  emptyWaypointExtraction,
+  emptyWaypoints,
+  WaypointExtractionResource,
+  WaypointsResource,
+} from "./Waypoints.resource";
 
 /**
  * La carte reçue du serveur : grille, index spatial, révision, journal des
- * changements, spores et passerelle d'apparition d'une cellule. Le client y refait
+ * changements, spores, waypoints et passerelle d'apparition d'une cellule. Le client y refait
  * ce que le serveur lui envoie. Ne dépend ni de l'affichage ni d'un pointeur.
  */
 export function installMapState(
@@ -59,6 +65,7 @@ export function installMapState(
   world.resources.add(CellRevisionResource, new MapRevision());
   world.resources.add(CellChangeLogResource, new MapChangeBuffer());
   world.resources.add(SporesResource, emptySpores());
+  world.resources.add(WaypointsResource, emptyWaypoints());
   MapUiEvents.install(world);
   MapFacts.install(world);
   if (!world.resources.has(SimulationStepResource)) {
@@ -98,6 +105,7 @@ export function installMapExtractionResources(
   world.resources.add(MapExtractionResource, emptyMapExtraction());
   world.resources.add(SporesExtractionResource, emptySporesExtraction());
   world.resources.add(SeedRangeExtractionResource, emptySeedRangeExtraction());
+  world.resources.add(WaypointExtractionResource, emptyWaypointExtraction());
   world.resources.add(HoveredGridCellResource, { position: null });
   world.resources.add(TileInfoExtractionResource, {
     view: null,

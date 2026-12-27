@@ -78,6 +78,26 @@ export interface BoardState {
   spores: Map<CellIndex, SporeState>;
   /** Cases dont le spore est apparu ou a disparu depuis la dernière lecture. */
   touchedSpores: Set<CellIndex>;
+  /**
+   * Le waypoint de chaque joueur qui en a posé un (`board/waypoints.ts`) :
+   * la case qu'il désigne comme cible à ce qui, sur la carte, en suit une.
+   */
+  waypoints: Map<PlayerId, WaypointState>;
+  /** Dernier numéro de pose attribué à un waypoint. */
+  waypointRevision: number;
+}
+
+/**
+ * Le waypoint d'un joueur : une case de la carte, libre ou non. Les autres
+ * joueurs ne le voient pas.
+ */
+export interface WaypointState {
+  readonly index: CellIndex;
+  /**
+   * Numéro de sa pose, différent à chaque fois qu'il est posé ou déplacé :
+   * ce qui le suit sait qu'il a changé sans avoir à retenir où il était.
+   */
+  readonly revision: number;
 }
 
 export function createBoard(
@@ -102,6 +122,8 @@ export function createBoard(
     touched: new Set(),
     spores: new Map(),
     touchedSpores: new Set(),
+    waypoints: new Map(),
+    waypointRevision: 0,
   };
 }
 

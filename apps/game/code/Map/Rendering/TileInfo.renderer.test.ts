@@ -3,15 +3,15 @@ import { formatModifier, formatOwnership } from "./TileInfo.renderer";
 
 describe("TileInfoRenderer ownership formatting", () => {
   it("names the owner of a cell", () => {
-    expect(formatOwnership({ playerId: "player-1", capture: null })).toBe(
-      "OWNER  player-1",
-    );
+    expect(
+      formatOwnership({ playerId: "player-1", capture: null, runner: null }),
+    ).toBe("OWNER  player-1");
   });
 
   it("says a cell nobody holds is neutral", () => {
-    expect(formatOwnership({ playerId: null, capture: null })).toBe(
-      "OWNER  Neutral",
-    );
+    expect(
+      formatOwnership({ playerId: null, capture: null, runner: null }),
+    ).toBe("OWNER  Neutral");
   });
 
   it("adds the capture of a cell that can be captured", () => {
@@ -19,14 +19,28 @@ describe("TileInfoRenderer ownership formatting", () => {
       formatOwnership({
         playerId: null,
         capture: { cycles: 0, required: 10, playerId: null },
+        runner: null,
       }),
     ).toBe("OWNER  Neutral\nCAPTURE  0/10");
     expect(
       formatOwnership({
         playerId: "player-1",
         capture: { cycles: 3, required: 10, playerId: "player-2" },
+        runner: null,
       }),
     ).toBe("OWNER  player-1\nCAPTURE  3/10 · player-2");
+  });
+});
+
+describe("TileInfoRenderer run formatting", () => {
+  it("shows how long the head of a run has waited, then that it is ready", () => {
+    const cell = { playerId: "player-1", capture: null };
+    expect(
+      formatOwnership({ ...cell, runner: { waited: 1, required: 3 } }),
+    ).toBe("OWNER  player-1\nRUN  1/3");
+    expect(
+      formatOwnership({ ...cell, runner: { waited: 3, required: 3 } }),
+    ).toBe("OWNER  player-1\nRUN  ready");
   });
 });
 

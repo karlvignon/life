@@ -3,6 +3,7 @@ import {
   nextRotation,
   oppositeOffset,
   rotatePattern,
+  scaleOffset,
   type CellIndex,
   type CellOffset,
   type GridBounds,
@@ -77,6 +78,47 @@ export function describeMapGridContract(
     }
     return steps;
   };
+
+  /** Les cases « à côté » d'une case qui sont sur la carte. */
+  const besideOf = (index: CellIndex): CellIndex[] =>
+    grid.adjacentOffsets
+      .map((offset) => grid.translate(grid.positionOf(index), offset))
+      .filter(({ x, y }) => grid.contains(x, y))
+      .map(indexOf);
+  /**
+   * Nombre de pas du plus court chemin, de case « à côté » en case « à
+   * côté », sans passer par une case bloquée : la référence à laquelle la
+   * recherche de chemin se mesure.
+   */
+  const pathStepsFrom = (
+    start: CellOffset,
+    isBlocked: (index: CellIndex) => boolean = () => false,
+  ): Map<CellIndex, number> => {
+    const steps = new Map<CellIndex, number>([[indexOf(start), 0]]);
+    const queue = [indexOf(start)];
+    for (let cursor = 0; cursor < queue.length; cursor++) {
+      const current = queue[cursor]!;
+      for (const next of besideOf(current)) {
+        if (steps.has(next) || isBlocked(next)) continue;
+        steps.set(next, steps.get(current)! + 1);
+        queue.push(next);
+      }
+    }
+    return steps;
+  };
+  const isBeside = (a: CellOffset, b: CellOffset) =>
+    grid.stepLength(grid.offsetBetween(a, b)) === 1;
+  /** Un mur d'une colonne, ouvert à un seul bout. */
+  const WALLS: ReadonlyArray<(index: CellIndex) => boolean> = [
+    (index) => {
+      const { x, y } = grid.positionOf(index);
+      return x === 3 && y !== 0;
+    },
+    (index) => {
+      const { x, y } = grid.positionOf(index);
+      return x === 2 && y !== BOUNDS.height - 1;
+    },
+  ];
 
   describe(`${name} : contrat d'une grille`, () => {
     it("stores its cells row by row", () => {
@@ -256,6 +298,204 @@ export function describeMapGridContract(
             rotation,
           ),
         );
+      }
+    });
+  });
+
+  describe(`${name} : chemins`, () => {
+    it("finds the offset between two positions, the reverse of a move", () => {
+      const positions = [...cells, { x: -3, y: -5 }, { x: 12, y: 9 }];
+      for (const position of positions) {
+        for (const offset of OFFSETS) {
+          expect(
+            grid.offsetBetween(position, grid.translate(position, offset)),
+          ).toEqual(offset);
+        }
+      }
+      for (const start of [...INTERIOR, ...CORNERS]) {
+        for (const cell of cells) {
+          expect(
+            grid.translate(start, grid.offsetBetween(start, cell)),
+          ).toEqual(cell);
+        }
+      }
+    });
+
+    it("counts a path step as a move to a cell beside", () => {
+      expect(grid.stepLength({ x: 0, y: 0 })).toBe(0);
+      for (const offset of grid.adjacentOffsets) {
+        expect(grid.stepLength(offset)).toBe(1);
+      }
+      for (const start of [...INTERIOR, ...CORNERS]) {
+        const steps = pathStepsFrom(start);
+        expect(steps.size).toBe(cells.length);
+        for (const cell of cells) {
+          expect(grid.stepLength(grid.offsetBetween(start, cell))).toBe(
+            steps.get(indexOf(cell)),
+          );
+        }
+      }
+    });
+
+    it("draws a straight path from one cell to another, one cell beside the last", () => {
+      for (const start of cells) {
+        for (const end of cells) {
+          const path = grid.findStraightPath(start, end);
+          expect(path[0]).toEqual(start);
+          expect(path[path.length - 1]).toEqual(end);
+          expect(path).toHaveLength(
+            grid.stepLength(grid.offsetBetween(start, end)) + 1,
+          );
+          for (let rank = 1; rank < path.length; rank++) {
+            expect(isBeside(path[rank - 1]!, path[rank]!)).toBe(true);
+          }
+        }
+      }
+    });
+
+    it("draws the same straight line from anywhere", () => {
+      for (const start of [...INTERIOR, ...CORNERS]) {
+        for (const end of cells) {
+          const offset = grid.offsetBetween(start, end);
+          expect(grid.findStraightPath(start, end)).toEqual(
+            grid
+              .straightLine(offset)
+              .map((step) => grid.translate(start, step)),
+          );
+        }
+      }
+    });
+
+    it("goes straight along each direction beside a cell", () => {
+      for (const direction of grid.adjacentOffsets) {
+        expect(grid.straightLine(scaleOffset(direction, 3))).toEqual([
+          { x: 0, y: 0 },
+          direction,
+          scaleOffset(direction, 2),
+          scaleOffset(direction, 3),
+        ]);
+      }
+    });
+
+    it("extends a straight line without changing what is already drawn", () => {
+      // Bien plus loin que la carte du test : c'est sur de longues lignes
+      // qu'une égalité entre deux cases se trancherait d'un côté puis de
+      // l'autre.
+      const REACH = 16;
+      const offsets: CellOffset[] = [];
+      for (let x = -REACH; x <= REACH; x++) {
+        for (let y = -REACH; y <= REACH; y++) offsets.push({ x, y });
+      }
+      for (const offset of offsets) {
+        const once = grid.straightLine(offset);
+        for (const times of [2, 3, 5, 7]) {
+          const expected: CellOffset[] = [{ x: 0, y: 0 }];
+          for (let lap = 0; lap < times; lap++) {
+            const from = scaleOffset(offset, lap);
+            expected.push(...once.slice(1).map((step) => sum(from, step)));
+          }
+          expect(grid.straightLine(scaleOffset(offset, times))).toEqual(
+            expected,
+          );
+        }
+      }
+    });
+
+    it("finds a path as short as the straight one when nothing is in the way", () => {
+      const free = () => false;
+      for (const start of [...INTERIOR, ...CORNERS]) {
+        for (const end of cells) {
+          const path = grid.findContourningPath(start, end, free);
+          expect(path[0]).toEqual(start);
+          expect(path[path.length - 1]).toEqual(end);
+          expect(path).toHaveLength(grid.findStraightPath(start, end).length);
+          for (let rank = 1; rank < path.length; rank++) {
+            expect(isBeside(path[rank - 1]!, path[rank]!)).toBe(true);
+          }
+        }
+      }
+    });
+
+    it("heads for its target on open ground, without looking at the cells around its path", () => {
+      for (const start of CORNERS) {
+        for (const end of INTERIOR) {
+          let examined = 0;
+          const path = grid.findContourningPath(start, end, () => {
+            examined++;
+            return false;
+          });
+          // Chaque case du chemin regarde ses voisines, et aucune autre case
+          // n'en regarde : la plus avancée passe toujours la première.
+          expect(examined).toBeLessThanOrEqual(
+            (path.length - 1) * grid.adjacentOffsets.length,
+          );
+          expect(path.length).toBeGreaterThan(2);
+        }
+      }
+    });
+
+    it("goes round what is in the way by the shortest path there is", () => {
+      for (const isBlocked of WALLS) {
+        for (const start of CORNERS) {
+          const steps = pathStepsFrom(start, isBlocked);
+          for (const end of cells) {
+            const path = grid.findContourningPath(start, end, isBlocked);
+            const shortest = steps.get(indexOf(end));
+            if (isBlocked(indexOf(end)) || shortest === undefined) {
+              expect(path).toEqual([]);
+              continue;
+            }
+            expect(path).toHaveLength(shortest + 1);
+            expect(path[0]).toEqual(start);
+            expect(path[path.length - 1]).toEqual(end);
+            for (let rank = 1; rank < path.length; rank++) {
+              expect(isBlocked(indexOf(path[rank]!))).toBe(false);
+              expect(isBeside(path[rank - 1]!, path[rank]!)).toBe(true);
+            }
+          }
+        }
+      }
+    });
+
+    it("leaves from a blocked cell, but never ends on one", () => {
+      const [start, end] = [CORNERS[0]!, CORNERS[3]!];
+      const onlyStart = (index: CellIndex) => index === indexOf(start);
+      expect(
+        grid.findContourningPath(start, end, onlyStart).length,
+      ).toBeGreaterThan(1);
+      const onlyEnd = (index: CellIndex) => index === indexOf(end);
+      expect(grid.findContourningPath(start, end, onlyEnd)).toEqual([]);
+    });
+
+    it("finds no path to a cell that is walled in", () => {
+      const end = INTERIOR[0]!;
+      const around = new Set(besideOf(indexOf(end)));
+      for (const start of CORNERS) {
+        expect(
+          grid.findContourningPath(start, end, (index) => around.has(index)),
+        ).toEqual([]);
+      }
+    });
+
+    it("stays where it is when it is already there, and nowhere off the map", () => {
+      const free = () => false;
+      const cell = INTERIOR[0]!;
+      expect(grid.findContourningPath(cell, cell, free)).toEqual([cell]);
+      expect(grid.findStraightPath(cell, cell)).toEqual([cell]);
+      const outside = { x: -1, y: 0 };
+      expect(grid.findContourningPath(cell, outside, free)).toEqual([]);
+      expect(grid.findContourningPath(outside, cell, free)).toEqual([]);
+    });
+
+    it("finds the same path every time", () => {
+      for (const isBlocked of WALLS) {
+        for (const start of CORNERS) {
+          for (const end of [...INTERIOR, ...CORNERS]) {
+            expect(grid.findContourningPath(start, end, isBlocked)).toEqual(
+              grid.findContourningPath(start, end, isBlocked),
+            );
+          }
+        }
       }
     });
   });

@@ -6,7 +6,7 @@ import {
   type EffectTarget,
 } from "./effects";
 import type { EssenceId } from "./essences";
-import type { CellOffset, GridShape } from "./map/grid";
+import type { CellIndex, CellOffset, GridShape } from "./map/grid";
 import type { PlayerId } from "./players";
 import {
   validateModifierDefinition,
@@ -28,7 +28,7 @@ import {
  * - `weather.*` : réaction à la météo ; porté par une essence ;
  * - `lifecycle.*` : effets à la naissance, à chaque cycle, à la mort ;
  * - `cell.*` : ce que la cellule porte en propre (modificateurs innés, suite
- *   de naissances, marqueur, capture, points).
+ *   de naissances, course vers un waypoint, marqueur, capture, points).
  *
  * Ajouter un comportement : sa forme ici, sa ligne dans
  * `validateBehaviorDefinition` (le compilateur la réclame), puis son
@@ -83,11 +83,21 @@ export interface RelativeSequenceEvolutionDefinition extends BehaviorDefinitionB
   readonly kind: "evolution.relative-sequence";
 }
 
+/**
+ * Naissance vers le waypoint du joueur : la règle suit le comportement
+ * `cell.waypoint-runner` de la cellule. Seule la tête d'une ligne fait
+ * naître, une case à la fois, et son nouveau-né prend sa place de tête.
+ */
+export interface WaypointRunEvolutionDefinition extends BehaviorDefinitionBase {
+  readonly kind: "evolution.waypoint-run";
+}
+
 export type EvolutionBehaviorDefinition =
   | LifeLikeBehaviorDefinition
   | PatternBirthBehaviorDefinition
   | FamilyBirthBehaviorDefinition
-  | RelativeSequenceEvolutionDefinition;
+  | RelativeSequenceEvolutionDefinition
+  | WaypointRunEvolutionDefinition;
 
 // ------------------------------------------------------------------ weather
 
@@ -154,6 +164,20 @@ export interface RelativeSequenceDefinition extends BehaviorDefinitionBase {
 }
 
 /**
+ * La cellule court vers le waypoint de son joueur : tant qu'elle en est la
+ * tête (`runner`), elle fait naître la case suivante de sa course, puis
+ * laisse sa place de tête au nouveau-né.
+ */
+export interface WaypointRunnerDefinition extends BehaviorDefinitionBase {
+  readonly kind: "cell.waypoint-runner";
+  /**
+   * Cycles qu'une tête attend, depuis sa propre naissance, avant de pouvoir
+   * faire naître : 1 pour une case par cycle.
+   */
+  readonly bufferCycles: number;
+}
+
+/**
  * Marqueur sans règle propre : d'autres règles regardent si la cellule le
  * porte (le semis à l'aveugle, par exemple).
  */
@@ -205,6 +229,7 @@ export type BehaviorDefinition =
   | LifecycleBehaviorDefinition
   | CellModifiersBehaviorDefinition
   | RelativeSequenceDefinition
+  | WaypointRunnerDefinition
   | PassiveBehaviorDefinition
   | CapturableBehaviorDefinition
   | ScoreBehaviorDefinition;
@@ -218,6 +243,7 @@ export type CellBehaviorDefinition =
   | LifecycleBehaviorDefinition
   | CellModifiersBehaviorDefinition
   | RelativeSequenceDefinition
+  | WaypointRunnerDefinition
   | PassiveBehaviorDefinition
   | CapturableBehaviorDefinition
   | ScoreBehaviorDefinition;
@@ -229,6 +255,7 @@ const CELL_BEHAVIOR_KINDS: ReadonlySet<BehaviorDefinition["kind"]> = new Set<
   "lifecycle.formation-heal",
   "cell.modifiers",
   "cell.relative-sequence",
+  "cell.waypoint-runner",
   "cell.passive",
   "cell.capturable",
   "cell.score",
@@ -275,7 +302,38 @@ export type BehaviorState =
       readonly kind: "capture-progress";
       readonly playerId: PlayerId;
       readonly cycles: number;
+    }
+  | {
+      /**
+       * La cellule est la tête d'une course (`cell.waypoint-runner`) : c'est
+       * elle qui fera naître la case suivante. Sans cet état, la cellule est
+       * une traînée : elle a déjà passé la main.
+       */
+      readonly kind: "runner";
+      /** Le cap qu'elle suit ; absent tant qu'elle n'en a pris aucun. */
+      readonly course?: Readonly<RunnerCourse>;
     };
+
+/**
+ * Le cap d'une course : une droite qui part d'une case, passe par le
+ * waypoint visé quand le cap a été pris, et continue au-delà.
+ *
+ * La position du waypoint n'y figure pas : l'état d'une cellule est public,
+ * un waypoint ne l'est pas. Le cap, lui, se lit de toute façon sur la carte.
+ */
+export interface RunnerCourse {
+  /** Index de la case d'où part la droite. */
+  readonly origin: CellIndex;
+  /**
+   * Direction de la droite : le plus petit décalage entier qui la porte
+   * (repère de la grille). La droite est ce décalage répété sans fin.
+   */
+  readonly heading: Readonly<CellOffset>;
+  /** Rang, sur la droite, de la dernière de ses cases que la course a atteinte. */
+  readonly step: number;
+  /** Numéro de pose du waypoint visé : un autre numéro, et le cap est repris. */
+  readonly revision: number;
+}
 
 /**
  * Comportement porté par une cellule : son identifiant de catalogue, le
@@ -339,7 +397,11 @@ export function validateBehaviorDefinition(
       return;
     case "evolution.family-birth":
     case "evolution.relative-sequence":
+    case "evolution.waypoint-run":
     case "cell.passive":
+      return;
+    case "cell.waypoint-runner":
+      validateInterval(definition.bufferCycles);
       return;
     case "weather.min-degree-damage":
     case "weather.max-degree-damage":

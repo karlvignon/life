@@ -8,6 +8,7 @@ import {
   NEUTRAL_PLAYER_ID,
   type PlayerId,
 } from "@/shared/content/players";
+import { waypointOf } from "../../engine/board/waypoints";
 import { pointsOf } from "../../engine/objectives/objectives";
 import type { MatchState, StepResult } from "../../engine/types";
 import {
@@ -15,6 +16,7 @@ import {
   CreatedCardCellSchema,
   CreatedCardSchema,
   ModifierSchema,
+  NO_WAYPOINT,
   PlayerSchema,
   SporeSchema,
   type MatchSchema,
@@ -121,6 +123,8 @@ function syncPlayers(
     if (!sameList(view.ownCards, player.ownCards)) {
       view.ownCards.splice(0, view.ownCards.length, ...player.ownCards);
     }
+    const waypoint = waypointOf(state.board, id)?.index ?? NO_WAYPOINT;
+    if (view.waypoint !== waypoint) view.waypoint = waypoint;
   }
   return ranks;
 }

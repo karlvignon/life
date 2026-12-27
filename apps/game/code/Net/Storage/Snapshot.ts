@@ -5,6 +5,7 @@ import { applySimulationClock } from "../../Core/main";
 import {
   applyCellChanges,
   applySporeChanges,
+  applyWaypoints,
   MapFacts,
   restoreCells,
   restoreSpores,
@@ -38,6 +39,7 @@ export function applyFrame(world: World, frame: ReplicationFrame): void {
   if (frame.world) applyCreatedCards(world, frame.world.createdCards);
   applyCards(world, state.cards);
   applyWeather(world, state.weather);
+  applyWaypoints(world, state.waypoints);
   if (frame.world) applyWorld(world, frame.world);
   for (const fact of frame.facts ?? []) publishFact(world, fact);
 }

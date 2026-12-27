@@ -39,8 +39,9 @@ réplication de Map : `restoreCells` pour une trame complète,
 | `CellSpatialResource`                                                     | case → entité                                                                             | port de réplication                                                                                           |
 | `CellRevisionResource`, `CellChangeLogResource`                           | signalement de ce qui a changé, pour le rendu                                             | port de réplication ; `map.render-extraction` y signale croissance et attributs changés, puis vide le journal |
 | `SporesResource`                                                          | spores de la carte, par index de case                                                     | port de réplication (`restoreSpores`, `applySporeChanges`, `Storage/SporeReplication.ts`)                     |
+| `WaypointsResource`                                                       | waypoint connu de chaque joueur : seulement celui du joueur local                         | port de réplication (`applyWaypoints`, `Storage/WaypointReplication.ts`)                                      |
 | `CellCommandGatewayResource`                                              | service : apparition et disparition d'une cellule                                         | —                                                                                                             |
-| `MapUiEvents`                                                             | intention `map:clear`                                                                     | l'interface ; lue par `net.command-uplink`                                                                    |
+| `MapUiEvents`                                                             | intentions `map:clear` et `map:set-waypoint`                                              | l'interface et `map.waypoint-input` ; lues par `net.command-uplink`                                           |
 | `MapFacts`                                                                | fait `map:cleared`                                                                        | `net.replication-apply`, qui republie le fait reçu du serveur                                                 |
 
 `net.replication-apply` déclare ses écritures de cellules sous la façade
@@ -57,6 +58,7 @@ réplication de Map : `restoreCells` pour une trame complète,
 | `SporesExtractionResource`                   | spores à dessiner, à la couleur de leur équipe                         | `map.spores-extraction`                                        |
 | `SeedRangeExtractionResource`                | cases libres à portée de semis                                         | `map.seed-range-extraction`                                    |
 | `TileInfoExtractionResource`                 | infobulle de la case survolée                                          | `map.tile-info-extraction`                                     |
+| `WaypointExtractionResource`                 | marqueur du waypoint du joueur sélectionné, à la couleur de son équipe | `map.waypoint-extraction`                                      |
 | `MapDebugOverlaysResource`                   | overlays de diagnostic activés                                         | `map.debug-overlay-extraction`                                 |
 | `MapViewResource`, `MapOverlayLayerResource` | renderers Pixi et calque d'overlay (`view.ts`)                         | `registerMapView` ; systèmes de rendu de Map                   |
 
@@ -82,21 +84,22 @@ monde ECS du client : il ne sort jamais du processus.
 
 `main.ts` :
 
-| Export                                                                                                                                | Usage                                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `installMapState(world, width, height, kind?)`                                                                                        | grille, index, révision, journal, gateway, files d'événements                 |
-| `registerMapExtraction(runtime, config)`                                                                                              | état du joueur local, systèmes d'entrée et d'extraction                       |
-| `restoreCells`, `applyCellChanges`                                                                                                    | port de réplication : refaire les cellules d'une trame                        |
-| `restoreSpores`, `applySporeChanges`, `SporeRecord`, `SporeChanges`                                                                   | port de réplication : refaire les spores d'une trame                          |
-| `SporesResource`, `SporesExtractionResource`                                                                                          | spores de la carte et ce que le rendu en dessine (lecture seule)              |
-| `MapUiEvents`, `MapIntentMap`                                                                                                         | demander de vider la carte                                                    |
-| `MapFacts`                                                                                                                            | savoir qu'elle l'a été                                                        |
-| `MapViewportResource`, `HoveredGridCellResource`, `screenToGrid`                                                                      | traduire un pointeur en case                                                  |
-| `MapCameraResource`, `MapExtractionResource`, `TileInfoExtractionResource`, `SeedRangeExtractionResource`, `MapDebugOverlaysResource` | caméra et extractions, lues par les tests de boucle complète                  |
-| `MapConfig`, `MapViewConfig`                                                                                                          | taille d'une case, placement de l'infobulle                                   |
-| `MapGridConfig`, `DEFAULT_GRID_WIDTH`, `DEFAULT_GRID_HEIGHT`                                                                          | dimensions de la carte, réexportées de `apps/shared/content/map/mapGrid.ts`   |
-| `MAP_SYSTEMS`                                                                                                                         | `gridLayout`, `hoverInput`, `sporesExtraction` : s'ordonner par rapport à eux |
-| `installMapResources`                                                                                                                 | état de la carte et état du joueur local d'un coup, pour un test              |
+| Export                                                                                                                                | Usage                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `installMapState(world, width, height, kind?)`                                                                                        | grille, index, révision, journal, gateway, files d'événements                                                        |
+| `registerMapExtraction(runtime, config)`                                                                                              | état du joueur local, systèmes d'entrée et d'extraction                                                              |
+| `restoreCells`, `applyCellChanges`                                                                                                    | port de réplication : refaire les cellules d'une trame                                                               |
+| `restoreSpores`, `applySporeChanges`, `SporeRecord`, `SporeChanges`                                                                   | port de réplication : refaire les spores d'une trame                                                                 |
+| `SporesResource`, `SporesExtractionResource`                                                                                          | spores de la carte et ce que le rendu en dessine (lecture seule)                                                     |
+| `applyWaypoints`, `WaypointReplica`, `WaypointsResource`, `WaypointExtractionResource`                                                | port de réplication des waypoints, et ce que le rendu en dessine                                                     |
+| `MapUiEvents`, `MapIntentMap`                                                                                                         | demander de vider la carte                                                                                           |
+| `MapFacts`                                                                                                                            | savoir qu'elle l'a été                                                                                               |
+| `MapViewportResource`, `HoveredGridCellResource`, `screenToGrid`                                                                      | traduire un pointeur en case                                                                                         |
+| `MapCameraResource`, `MapExtractionResource`, `TileInfoExtractionResource`, `SeedRangeExtractionResource`, `MapDebugOverlaysResource` | caméra et extractions, lues par les tests de boucle complète                                                         |
+| `MapConfig`, `MapViewConfig`                                                                                                          | taille d'une case, placement de l'infobulle                                                                          |
+| `MapGridConfig`, `DEFAULT_GRID_WIDTH`, `DEFAULT_GRID_HEIGHT`                                                                          | dimensions de la carte, réexportées de `apps/shared/content/map/mapGrid.ts`                                          |
+| `MAP_SYSTEMS`                                                                                                                         | `gridLayout`, `hoverInput`, `waypointInput`, `waypointExtraction`, `sporesExtraction` : s'ordonner par rapport à eux |
+| `installMapResources`                                                                                                                 | état de la carte et état du joueur local d'un coup, pour un test                                                     |
 
 `view.ts` : `registerMapView` (renderers Pixi), `MapOverlayLayerResource`
 (calque où Cards dessine au-dessus de la carte), `MapViewResource`.
@@ -112,6 +115,7 @@ Elles sont dans le moteur du serveur, et ne sont pas redécrites ici :
 | portée de semis                     | `apps/server/src/engine/cards/seeding.ts`                                                                                                          |
 | pose d'un motif par une carte       | `apps/server/src/engine/commands/playCard.ts`                                                                                                      |
 | vider la carte                      | `apps/server/src/engine/commands/clearMap.ts`                                                                                                      |
+| waypoint d'un joueur                | `apps/server/src/engine/board/waypoints.ts`, `apps/server/src/engine/commands/setWaypoint.ts`                                                      |
 | spores : dépôt et germination       | `apps/server/src/engine/systems/spore.system.ts`, `apps/shared/content/spores.ts`                                                                  |
 | vie, mort et naissance des cellules | [`LIFECYCLE.md`](../../../server/src/engine/plants/LIFECYCLE.md), [`BIRTH_COMPETITION.md`](../../../server/src/engine/plants/BIRTH_COMPETITION.md) |
 
@@ -121,21 +125,24 @@ permanence en éclaircissant les cases libres : elle ne décide d'aucune pose.
 
 ## Systèmes et ordre
 
-| Système                        | Phase                            | Rôle                                                 |
-| ------------------------------ | -------------------------------- | ---------------------------------------------------- |
-| `map.camera-input`             | Input, avant `map.grid-layout`   | déplace et zoome la caméra                           |
-| `map.grid-layout`              | Input                            | place la carte à l'écran                             |
-| `map.hover-input`              | Input, après `map.grid-layout`   | case survolée, dans le repère de la frame            |
-| `map.render-extraction`        | RenderExtraction                 | cellules changées, pour le rendu                     |
-| `map.seed-range-extraction`    | RenderExtraction                 | cases libres à portée de semis de l'équipe du joueur |
-| `map.spores-extraction`        | RenderExtraction                 | spores à dessiner, quand ils ont changé              |
-| `map.tile-info-extraction`     | RenderExtraction                 | infobulle de la case survolée                        |
-| `map.debug-overlay-extraction` | RenderExtraction                 | overlays de diagnostic activés                       |
-| `map.render`                   | Render (vue)                     | dessine les cellules extraites                       |
-| `map.seed-range-render`        | Render (vue), après `map.render` | dessine la portée de semis                           |
-| `map.spores-render`            | Render (vue), après `map.render` | dessine les spores extraits                          |
-| `map.debug-overlay-render`     | Render (vue), après `map.render` | dessine les overlays et les flashs de chunks         |
-| `map.tile-info-render`         | Render (vue)                     | dessine l'infobulle                                  |
+| Système                        | Phase                            | Rôle                                                                      |
+| ------------------------------ | -------------------------------- | ------------------------------------------------------------------------- |
+| `map.camera-input`             | Input, avant `map.grid-layout`   | déplace et zoome la caméra                                                |
+| `map.grid-layout`              | Input                            | place la carte à l'écran                                                  |
+| `map.hover-input`              | Input, après `map.grid-layout`   | case survolée, dans le repère de la frame                                 |
+| `map.waypoint-input`           | Input, après `map.grid-layout`   | clic droit sur une case : demande d'y poser le waypoint, ou de le retirer |
+| `map.render-extraction`        | RenderExtraction                 | cellules changées, pour le rendu                                          |
+| `map.seed-range-extraction`    | RenderExtraction                 | cases libres à portée de semis de l'équipe du joueur                      |
+| `map.spores-extraction`        | RenderExtraction                 | spores à dessiner, quand ils ont changé                                   |
+| `map.tile-info-extraction`     | RenderExtraction                 | infobulle de la case survolée                                             |
+| `map.waypoint-extraction`      | RenderExtraction                 | marqueur du waypoint, quand il a changé                                   |
+| `map.debug-overlay-extraction` | RenderExtraction                 | overlays de diagnostic activés                                            |
+| `map.render`                   | Render (vue)                     | dessine les cellules extraites                                            |
+| `map.seed-range-render`        | Render (vue), après `map.render` | dessine la portée de semis                                                |
+| `map.spores-render`            | Render (vue), après `map.render` | dessine les spores extraits                                               |
+| `map.waypoint-render`          | Render (vue), après `map.render` | dessine le marqueur du waypoint                                           |
+| `map.debug-overlay-render`     | Render (vue), après `map.render` | dessine les overlays et les flashs de chunks                              |
+| `map.tile-info-render`         | Render (vue)                     | dessine l'infobulle                                                       |
 
 L'ordre des systèmes sans Pixi est fixé par
 `apps/tests/App/FrameContract.test.ts` ; ceux de la vue ne s'instancient pas
@@ -146,6 +153,20 @@ Vider la carte, de bout en bout : l'interface émet `map:clear` ;
 n'accepte que s'il est de développement. Les cellules disparaissent par la
 trame, comme toute autre mort, et `net.replication-apply` republie le fait
 `map:cleared` dans `MapFacts`, que lit `cards.selection-reset`.
+
+Le waypoint, de bout en bout : un clic droit sur une case de la carte
+(`GAME_COMMANDS.placeWaypoint`) fait émettre `map:set-waypoint` par
+`map.waypoint-input`, pour le joueur sélectionné ; sur la case où est déjà
+son waypoint, la demande est de le retirer. `net.command-uplink` l'envoie en
+commande `set-waypoint`. Rien n'est montré avant la réponse du serveur : le
+waypoint revient par la trame (`WaypointsResource`), puis
+`map.waypoint-extraction` en fait un marqueur, que `Rendering/Waypoint.renderer.ts`
+trace par le `MapDisplay` de la partie. Un client ne reçoit que le waypoint de
+son joueur : ceux des autres ne lui parviennent jamais.
+
+L'infobulle d'une cellule qui est la tête d'une course vers un waypoint
+(Sprout 2) dit où en est son attente (`RUN`), lue par `runnerBuffer`
+(`apps/shared/content/runners.ts`) : la même lecture que le moteur.
 
 Les extractions ne recalculent que si leur source a changé (révision de la
 carte, cycle, case survolée, réglages). `map.render-extraction` vide aussi

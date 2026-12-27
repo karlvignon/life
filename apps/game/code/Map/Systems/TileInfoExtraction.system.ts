@@ -13,11 +13,13 @@ import type { System } from "../../Core/ECS/System";
 import { SystemPhase } from "../../Core/ECS/System";
 import type { World } from "../../Core/ECS/World";
 import { NEUTRAL_PLAYER_ID } from "@/shared/content/players";
+import { runnerBuffer } from "@/shared/content/runners";
 import {
   BehaviorCatalogResource,
   BehaviorSetComponentType,
   EssenceCatalogResource,
   EssenceRefComponentType,
+  LifecycleStateComponentType,
 } from "../../Plants/main";
 import { LifeIdentityComponentType } from "../../Core/Contracts/Cell.contract";
 import { OwnershipComponentType } from "../../Core/Contracts/Cell.contract";
@@ -43,9 +45,10 @@ export class TileInfoExtractionSystem implements System {
     CellRevisionResource,
     SimulationStepResource,
     OwnershipComponentType,
-    // Capture en cours d'une cellule capturable.
+    // Capture en cours d'une cellule capturable, attente d'une tête de course.
     BehaviorCatalogResource,
     BehaviorSetComponentType,
+    LifecycleStateComponentType,
   ] as const;
   readonly writes = [TileInfoExtractionResource] as const;
 
@@ -108,16 +111,24 @@ function extractTileInfo(world: World, x: number, y: number): TileInfoView {
     const essence = essences.get(essenceId);
     const { playerId } = world.requireComponent(entity, OwnershipComponentType);
     const behaviors = world.resources.get(BehaviorCatalogResource);
+    const carried =
+      world.getComponent(entity, BehaviorSetComponentType)?.behaviors ?? [];
+    const lifecycle = world.getComponent(entity, LifecycleStateComponentType);
     cell = Object.freeze({
       essenceName: essence.name,
       essenceColor: essence.color,
       life: attributes.current(entity, "life"),
       maximumLife: attributes.current(entity, "maximumLife"),
       playerId: playerId === NEUTRAL_PLAYER_ID ? null : playerId,
-      capture: captureProgressOf(
-        world.getComponent(entity, BehaviorSetComponentType)?.behaviors ?? [],
-        (id) => behaviors.find(id),
-      ),
+      capture: captureProgressOf(carried, (id) => behaviors.find(id)),
+      runner: lifecycle
+        ? runnerBuffer(
+            carried,
+            (id) => behaviors.find(id),
+            lifecycle.bornAtCycle,
+            cycle,
+          )
+        : null,
     });
     const identity = world.getComponent(entity, LifeIdentityComponentType);
     if (identity)

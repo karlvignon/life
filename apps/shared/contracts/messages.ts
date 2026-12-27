@@ -4,6 +4,7 @@ import type { DiscardCardDto } from "./messages/discardCard.message";
 import type { PlayCardDto } from "./messages/playCard.message";
 import type { SetCardRulesDto } from "./messages/setCardRules.message";
 import type { SetSpeedDto } from "./messages/setSpeed.message";
+import type { SetWaypointDto } from "./messages/setWaypoint.message";
 import type { SetWeatherOverrideDto } from "./messages/setWeatherOverride.message";
 import type { StartMatchDto } from "./messages/startMatch.message";
 import type { TakeSeatDto } from "./messages/takeSeat.message";
@@ -21,6 +22,7 @@ export interface ClientMessages {
   playCard: PlayCardDto;
   createCard: CreateCardDto;
   discardCard: DiscardCardDto;
+  setWaypoint: SetWaypointDto;
   // Réglages : un serveur de développement seulement
   clearMap: ClearMapDto;
   setSpeed: SetSpeedDto;

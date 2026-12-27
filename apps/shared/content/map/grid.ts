@@ -74,6 +74,24 @@ export interface GridShape<Rotation extends number = number> {
   offsetLength(offset: Readonly<CellOffset>): number;
 
   /**
+   * Longueur d'un décalage, en pas d'une case à une case « à côté »
+   * (`adjacentOffsets`) : c'est ainsi qu'un chemin se compte. Sur une grille
+   * carrée, une diagonale vaut deux pas.
+   */
+  stepLength(offset: Readonly<CellOffset>): number;
+
+  /**
+   * Ligne droite de l'origine jusqu'à `offset`, extrémités comprises : une
+   * suite de décalages dont chacun est « à côté » du précédent, longue de
+   * `stepLength(offset) + 1`.
+   *
+   * La ligne se répète : celle de deux fois `offset` est celle d'`offset`,
+   * suivie de la même repartie de son bout. Une ligne se prolonge donc sans
+   * jamais changer ce qui est déjà tracé.
+   */
+  straightLine(offset: Readonly<CellOffset>): CellOffset[];
+
+  /**
    * Décalage tourné de `degrees` dans le sens horaire. Un angle qui n'est pas
    * une orientation de la grille ne tourne rien.
    */
@@ -108,6 +126,36 @@ export interface MapGrid<Rotation extends number = number>
 
   /** Nombre de pas, de voisine en voisine, entre deux positions. */
   distance(a: Readonly<CellOffset>, b: Readonly<CellOffset>): number;
+
+  /** Décalage qui mène de `from` à `to` : l'inverse de `translate`. */
+  offsetBetween(
+    from: Readonly<CellOffset>,
+    to: Readonly<CellOffset>,
+  ): CellOffset;
+
+  /**
+   * Ligne droite de `from` à `to`, extrémités comprises, de case « à côté »
+   * en case « à côté » (`straightLine`). Elle ignore ce qui occupe la carte,
+   * et peut frôler l'extérieur au bord d'une grille dont les lignes sont
+   * décalées : à l'appelant de le vérifier (`contains`).
+   */
+  findStraightPath(
+    from: Readonly<CellOffset>,
+    to: Readonly<CellOffset>,
+  ): CellOffset[];
+
+  /**
+   * Plus court chemin de `from` à `to` qui contourne les cases que
+   * `isBlocked` refuse, extrémités comprises, de case « à côté » en case « à
+   * côté » ; vide s'il n'y en a aucun. La case de départ n'est jamais un
+   * obstacle : on en part. La grille ne sait rien de ce qui occupe la carte,
+   * c'est l'appelant qui le lui dit.
+   */
+  findContourningPath(
+    from: Readonly<CellOffset>,
+    to: Readonly<CellOffset>,
+    isBlocked: (index: CellIndex) => boolean,
+  ): CellOffset[];
 
   /**
    * Cases de la carte à `range` au plus de (x, y), elle comprise

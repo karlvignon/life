@@ -97,6 +97,12 @@ Un Tree ne suit aucune forme : chaque arbre fait ses rejetons seul
 (`evolution.sapling`, voir `LIFECYCLE.md`). Un rejeton est une proposition
 comme une autre, avec l'arbre pour seul parent.
 
+Une floraison (`evolution.bloom`) se joue en deux tours. Sa case du milieu
+passe par la compétition décrite ici. Ses rejetons, eux, ne sont posés
+qu'ensuite (`resolveOffshoots`, `evolution/offshoots.ts`) : une floraison
+perdue n'en donne aucun, et un rejeton ne prend jamais une case déjà gagnée.
+Entre deux floraisons, l'ordre est tiré à chaque cycle.
+
 La première proposition dont tous les parents peuvent payer le coût de
 reproduction de l'essence (`reproductionCost`) est retenue. Une proposition
 prioritaire non payable n'empêche donc pas une proposition suivante de

@@ -4,7 +4,7 @@ import {
   TURNING_MUSHROOM_SEQUENCE,
   TURNING_MUSHROOM_SEQUENCE_TEXT,
 } from "../EssenceBehaviors";
-import { seedRangeBehavior } from "../SeedRange";
+import { MUSHROOM_SEED_RANGE_VALUE, seedRangeBehavior } from "../SeedRange";
 
 export const TURNING_MUSHROOM_CARD = Object.freeze({
   id: "mushroom:turning-mushroom",
@@ -17,5 +17,8 @@ export const TURNING_MUSHROOM_CARD = Object.freeze({
     square: `Croissance — chaque naissance part de la précédente : ${TURNING_MUSHROOM_SEQUENCE_TEXT.square}, puis recommence.`,
     hex: `Croissance — chaque naissance part de la précédente : ${TURNING_MUSHROOM_SEQUENCE_TEXT.hex}, puis recommence.`,
   }),
-  behaviors: Object.freeze([seedRangeBehavior(3), TURNING_MUSHROOM_SEQUENCE]),
+  behaviors: Object.freeze([
+    seedRangeBehavior(MUSHROOM_SEED_RANGE_VALUE),
+    TURNING_MUSHROOM_SEQUENCE,
+  ]),
 }) satisfies CardDefinition;

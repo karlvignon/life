@@ -1,7 +1,7 @@
 import type { CardDefinition } from "../Card.type";
 import { cardPattern } from "../CardPattern";
 import { cardPowerRulesTexts, VITALITY_POWER } from "../CardPower";
-import { seedRangeBehavior } from "../SeedRange";
+import { MUSHROOM_SEED_RANGE_VALUE, seedRangeBehavior } from "../SeedRange";
 
 export const VITALITY_MUSHROOM_CARD = Object.freeze({
   id: "mushroom:vitality-mushroom",
@@ -9,5 +9,8 @@ export const VITALITY_MUSHROOM_CARD = Object.freeze({
   patterns: Object.freeze({ square: cardPattern("x=1;y=1;cells=1") }),
   label: "VitalityMushroom",
   rulesText: cardPowerRulesTexts(VITALITY_POWER.id),
-  behaviors: Object.freeze([seedRangeBehavior(3), VITALITY_POWER.behavior]),
+  behaviors: Object.freeze([
+    seedRangeBehavior(MUSHROOM_SEED_RANGE_VALUE),
+    VITALITY_POWER.behavior,
+  ]),
 }) satisfies CardDefinition;

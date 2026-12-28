@@ -3,7 +3,7 @@ import {
   type BirthShapeId,
 } from "@/shared/content/birthShapes";
 import type { EssenceId } from "@/shared/content/essences";
-import type { CellIndex, MapGrid } from "@/shared/content/map/grid";
+import type { CellIndex, CellOffset, MapGrid } from "@/shared/content/map/grid";
 import type { PlayerId } from "@/shared/content/players";
 import type { TeamId } from "@/shared/content/teams";
 import type {
@@ -46,6 +46,11 @@ export interface EvolutionBirth {
    * perdent cet état : il passe au nouveau-né.
    */
   readonly behaviorState?: Readonly<BirthBehaviorState>;
+  /**
+   * Cases, relatives à chaque parent, où il fait un rejeton si cette naissance
+   * est acceptée (`resolveOffshoots`). Absent : la naissance reste seule.
+   */
+  readonly offshoots?: ReadonlyArray<Readonly<CellOffset>>;
 }
 
 /** Le waypoint d'un joueur, tel qu'une règle d'évolution le lit. */

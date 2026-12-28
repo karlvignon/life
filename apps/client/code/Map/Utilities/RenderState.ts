@@ -31,6 +31,7 @@ export function livingCellVisualState(
     teamColor: null,
   },
   behaviorDisplays: ReadonlyArray<BehaviorDisplay> = NO_BEHAVIOR_DISPLAYS,
+  nextGrowthRatio = growthRatio,
 ): CellVisualState {
   return {
     x,
@@ -40,6 +41,7 @@ export function livingCellVisualState(
     coreColor,
     lifeRatio,
     growthRatio,
+    nextGrowthRatio,
     kind: identity.kind,
     essenceColor: identity.essenceColor,
     teamColor: identity.teamColor,
@@ -56,6 +58,7 @@ export function deadCellVisualState(x: number, y: number): CellVisualState {
     coreColor: null,
     lifeRatio: 0,
     growthRatio: 1,
+    nextGrowthRatio: 1,
     kind: "plant",
     essenceColor: DEAD_CELL_COLOR,
     teamColor: null,

@@ -120,6 +120,12 @@ export class LifeBars {
     this.touch();
   }
 
+  /** Met la barre de cet emplacement à cette hauteur. */
+  setAltitude(slot: number, altitude: number): void {
+    this.anchors.setY(slot, altitude);
+    this.anchors.needsUpdate = true;
+  }
+
   /** Recopie la barre d'un emplacement dans un autre. */
   copy(from: number, to: number): void {
     this.anchors.setXYZ(

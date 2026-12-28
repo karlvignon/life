@@ -34,6 +34,7 @@ interface PlantSeed {
   readonly teamColor?: number | null;
   readonly lifeRatio?: number;
   readonly growthRatio?: number;
+  readonly nextGrowthRatio?: number;
   readonly behaviorDisplays?: ReadonlyArray<BehaviorDisplay>;
 }
 
@@ -48,6 +49,7 @@ function plant(x: number, y: number, seed: PlantSeed = {}): CellVisualState {
     null,
     { kind: "plant", essenceColor, teamColor: seed.teamColor ?? null },
     seed.behaviorDisplays,
+    seed.nextGrowthRatio,
   );
 }
 
@@ -201,6 +203,11 @@ describe("CellsRenderer", () => {
 
     // Elles montent avec la plante qui pousse, sans se multiplier.
     cells.applyUpdate(delta(2, plant(1, 1, { ...armed, growthRatio: 1 })));
+    cells.advance(0.5);
+    for (const { y } of badgeAnchors()) {
+      expect(y).toBeCloseTo(lifeBarAltitude(CELL_SIZE, 0.75));
+    }
+    cells.advance(0.5);
     expect(cells.badges.count).toBe(2);
     expect(badgeAnchors()[0]!.y).toBeCloseTo(lifeBarAltitude(CELL_SIZE, 1));
 
@@ -379,6 +386,7 @@ describe("CellsRenderer", () => {
     const born = plant(5, 0);
 
     const written = game.cells.applyUpdate(delta(2, grown, born));
+    game.cells.advance(1);
 
     expect(written).toEqual([grown, born].map(indexOf));
     const after = game.drawnPlants();
@@ -513,6 +521,87 @@ describe("CellsRenderer", () => {
     ]);
     expect(game.cells.applyUpdate(delta(4, plant(3, 3)))).toEqual([]);
     expect(game.plants.count).toBe(2);
+  });
+
+  describe("growth", () => {
+    const sideOf = (game: ReturnType<typeof setup>, cell: CellVisualState) =>
+      game.drawnPlants().get(indexOf(cell))!.scale.x;
+    const young = (x: number, y: number, seed: PlantSeed = {}) =>
+      plant(x, y, { growthRatio: 0.25, nextGrowthRatio: 0.5, ...seed });
+
+    it("grows a plant between two updates, its life bar with it", () => {
+      const game = setup();
+      const cell = young(1, 1);
+      const adult = plant(4, 2);
+      game.cells.applyUpdate(full(1, cell, adult));
+
+      for (const [cycles, ratio] of [
+        [0.4, 0.35],
+        [0.4, 0.45],
+        [0.4, 0.5],
+        [5, 0.5],
+      ] as const) {
+        game.cells.advance(cycles);
+        expect(sideOf(game, cell)).toBeCloseTo(plantSide(CELL_SIZE, ratio), 5);
+        expect(sideOf(game, adult)).toBeCloseTo(plantSide(CELL_SIZE, 1), 5);
+        expect(
+          game.drawnBars().map(({ anchor }) => anchor.y.toFixed(4)),
+        ).toEqual(
+          [ratio, 1].map((r) => lifeBarAltitude(CELL_SIZE, r).toFixed(4)),
+        );
+        expectVector(
+          game.drawnPlants().get(indexOf(cell))!.position,
+          game.groundOf(cell),
+        );
+      }
+    });
+
+    it("brings a new plant out of its smallest size", () => {
+      const game = setup();
+      game.cells.applyUpdate(full(1));
+      const cell = young(3, 2);
+
+      game.cells.applyUpdate(delta(2, cell));
+      expect(sideOf(game, cell)).toBeCloseTo(plantSide(CELL_SIZE, 0), 5);
+
+      // Morte puis remplacée : la suivante naît à son tour.
+      game.cells.advance(1);
+      game.cells.applyUpdate(delta(3, deadCellVisualState(3, 2)));
+      game.cells.advance(0.5);
+      game.cells.applyUpdate(delta(4, cell));
+      expect(sideOf(game, cell)).toBeCloseTo(plantSide(CELL_SIZE, 0), 5);
+    });
+
+    it("keeps growing the right plants when another one dies", () => {
+      const game = setup();
+      const dying = young(1, 1);
+      const last = young(2, 3);
+      game.cells.applyUpdate(full(1, dying, plant(4, 2), last));
+      game.cells.advance(0.5);
+
+      game.cells.applyUpdate(delta(2, deadCellVisualState(1, 1)));
+      game.cells.advance(0.5);
+
+      expect(game.plants.count).toBe(2);
+      expect(sideOf(game, last)).toBeCloseTo(plantSide(CELL_SIZE, 0.5), 5);
+    });
+
+    it("does not interrupt the growth on another full update", () => {
+      const game = setup();
+      const cell = young(1, 1);
+      const gone = young(2, 1);
+      game.cells.applyUpdate(full(1, cell, gone));
+      game.cells.advance(0.5);
+
+      game.cells.applyUpdate(full(2, cell));
+      expect(sideOf(game, cell)).toBeCloseTo(plantSide(CELL_SIZE, 0.375), 5);
+      game.cells.advance(0.5);
+      expect(sideOf(game, cell)).toBeCloseTo(plantSide(CELL_SIZE, 0.5), 5);
+
+      // Celle que l'image complète ne nomme plus a été oubliée.
+      game.cells.applyUpdate(delta(3, gone));
+      expect(sideOf(game, gone)).toBeCloseTo(plantSide(CELL_SIZE, 0), 5);
+    });
   });
 
   it("knows no cell for a mesh that is not its own", () => {

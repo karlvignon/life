@@ -1,5 +1,6 @@
 import {
   Color,
+  Matrix4,
   PerspectiveCamera,
   Scene,
   Vector3,
@@ -52,7 +53,11 @@ import { CARD_DEFINITIONS } from "@/shared/content/cards/Card.catalog";
 import { cardPowersOf, POISON_POWER } from "@/shared/content/cards/CardPower";
 import { FLORA_CELL_CARD } from "@/shared/content/cards/Flora/cell.card";
 import { LOOT_CARDS } from "@/shared/content/cards/Loot/loot.cards";
-import { NO_GROWTH_CYCLES } from "@/shared/content/growth";
+import {
+  NO_GROWTH_CYCLES,
+  type GrowthCyclesByFamily,
+} from "@/shared/content/growth";
+import { SimulationSpeedResource } from "@/client/code/Core/Runtime/RuntimeResources";
 import { gridKindChoiceOf } from "@/shared/content/lobbyConfig";
 import type { PickupLayout } from "@/shared/content/loots";
 import type { GridKind } from "@/shared/content/map/grid";
@@ -111,6 +116,7 @@ function createGame(
   gridKind: GridKind,
   config: GameConfig = {},
   pickups?: PickupLayout,
+  growthCycles: GrowthCyclesByFamily = NO_GROWTH_CYCLES,
 ) {
   const platform = new FakePlatform(SCREEN.width, SCREEN.height);
   const world = new World();
@@ -127,7 +133,7 @@ function createGame(
       },
       gameData: {
         staminaRecoveryPerCycle: 0,
-        growthCycles: NO_GROWTH_CYCLES,
+        growthCycles,
       },
     },
     layout: {
@@ -320,6 +326,44 @@ describe.each(["square", "hex"] as const)(
       expect(game.hasCellAt(NEAR_SPAWN)).toBe(true);
       expect(game.plantCubes()).toBeGreaterThan(cubesBefore);
       expect(game.ui.cards.notice.get()).toBeNull();
+    });
+
+    it("grows a plant between two cycles, at the pace of the game", () => {
+      const game = createGame(
+        gridKind,
+        {},
+        undefined,
+        Object.fromEntries(
+          Object.keys(NO_GROWTH_CYCLES).map((familyId) => [familyId, 3]),
+        ),
+      );
+      const speed = game.world.resources.get(SimulationSpeedResource);
+      const cubes = game.world.resources.get(MapViewResource).cells
+        .pickables[0] as InstancedMesh;
+      const matrix = new Matrix4();
+      const side = () => {
+        cubes.getMatrixAt(0, matrix);
+        return matrix.elements[0]!;
+      };
+      const sideAt = (ratio: number) => plantSide(game.display.cellSize, ratio);
+      game.selectCard(STARTING_HAND[0]!);
+      game.clickCell(NEAR_SPAWN);
+      expect(game.plantCubes()).toBeGreaterThan(0);
+      expect(side()).toBeCloseTo(sideAt(0));
+
+      // En pause : le temps passe, la plante ne bouge pas.
+      game.frame(1000);
+      expect(side()).toBeCloseTo(sideAt(0));
+
+      // Deux cycles par seconde : une demi-seconde mène au cycle suivant,
+      // où elle sera à la moitié de sa taille adulte.
+      speed.stepsPerSecond = 2;
+      game.client.runtime.tick(250);
+      expect(side()).toBeCloseTo(sideAt(0.25));
+      game.client.runtime.tick(250);
+      expect(side()).toBeCloseTo(sideAt(0.5));
+      game.client.runtime.tick(250);
+      expect(side()).toBeCloseTo(sideAt(0.5));
     });
 
     it("aims at a plant through its cube, above its cell", () => {

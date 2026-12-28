@@ -9,6 +9,7 @@ import type { BehaviorCatalog } from "@/shared/content/catalogs/BehaviorCatalog"
 import type { EssenceCatalog } from "@/shared/content/catalogs/EssenceCatalog";
 import type {
   BehaviorDefinition,
+  BloomEvolutionDefinition,
   LifeLikeBehaviorDefinition,
   PatternBirthBehaviorDefinition,
   SaplingEvolutionDefinition,
@@ -23,7 +24,7 @@ import {
   type EvolutionSnapshot,
   type EvolutionWaypoint,
 } from "./types";
-import { variationTarget } from "../../weather/weather";
+import { drawFreeTile } from "./adjacentTile";
 import { nextSequenceOffset } from "./relativeSequence";
 import { proposeRunnerBirth } from "./waypointRun";
 
@@ -151,6 +152,8 @@ export function evaluateEvolutionBehavior(
       return evaluateRelativeSequence(input);
     case "evolution.sapling":
       return evaluateSapling(definition, input);
+    case "evolution.bloom":
+      return evaluateBloom(definition, input);
     case "evolution.waypoint-run":
       return evaluateWaypointRun(input);
     default:
@@ -265,19 +268,46 @@ function evaluateSapling(
   for (const { index: parent, adultAtCycle } of sources) {
     const age = cycle - adultAtCycle;
     if (age <= 0 || age % every !== 0) continue;
-    const position = grid.positionOf(parent);
-    const free = offsets
-      .map((offset) => grid.translate(position, offset))
-      .filter(({ x, y }) => grid.contains(x, y))
-      .map(({ x, y }) => grid.indexOf(x, y))
-      .filter((index) => !occupied.has(index));
-    if (free.length === 0) continue;
-    // `+ 1` : le rang 0 de `variationTarget` n'est pas un tirage.
-    const draw = variationTarget(parent + 1, Math.imul(cycle, 0x9e3779b1));
-    // Il peut valoir exactement 1.
-    const rank = Math.min(free.length - 1, Math.floor(draw * free.length));
-    births.push({ index: free[rank]!, parentIndices: [parent] });
+    const index = drawFreeTile(
+      grid,
+      parent,
+      offsets,
+      (tile) => !occupied.has(tile),
+      cycle,
+    );
+    if (index !== undefined) births.push({ index, parentIndices: [parent] });
   }
+  return { births, deaths: [] };
+}
+
+/**
+ * Floraison : chaque case libre qui touche assez de cellules fertiles de
+ * l'essence. Ses rejetons ne sont pas proposés ici : ils n'ont lieu que si la
+ * case est gagnée (`resolveOffshoots`).
+ */
+function evaluateBloom(
+  { minimumParents, offsets }: BloomEvolutionDefinition,
+  { grid, occupied, sources }: EvaluationInput,
+): EvolutionProposal {
+  const parentsByTile = new Map<CellIndex, CellIndex[]>();
+  for (const { index: parent, reproductionPoints } of sources) {
+    // Épuisée, ou encore une pousse : elle ne compte pas comme parent.
+    if (reproductionPoints <= 0) continue;
+    grid.forEachNeighborIndex(parent, (tile) => {
+      if (occupied.has(tile)) return;
+      const parents = parentsByTile.get(tile);
+      if (parents) parents.push(parent);
+      else parentsByTile.set(tile, [parent]);
+    });
+  }
+  const births = [...parentsByTile]
+    .filter(([, parents]) => parents.length >= minimumParents)
+    .sort(([left], [right]) => left - right)
+    .map(([index, parentIndices]): EvolutionBirth => ({
+      index,
+      parentIndices,
+      offshoots: offsets,
+    }));
   return { births, deaths: [] };
 }
 

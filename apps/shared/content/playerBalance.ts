@@ -4,7 +4,7 @@
  */
 export const DEFAULT_MAXIMUM_STAMINA = 100;
 /** Défaut du réglage de lobby `staminaRecoveryPerCycle`. */
-export const DEFAULT_STAMINA_RECOVERY_PER_CYCLE = 10;
+export const DEFAULT_STAMINA_RECOVERY_PER_CYCLE = 1;
 
 export interface PlayerBalanceConfig {
   staminaRecoveryPerCycle?: number;

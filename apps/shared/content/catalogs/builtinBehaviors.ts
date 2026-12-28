@@ -4,7 +4,10 @@ import {
   birthShapeForm,
 } from "../birthShapes";
 import { BLIND_SEEDING_BEHAVIOR, type BehaviorDefinition } from "../behaviors";
-import { TREE_SAPLING_CYCLES } from "../essences";
+import {
+  MUSHROOM_BLOOM_MINIMUM_PARENTS,
+  TREE_SAPLING_CYCLES,
+} from "../essences";
 import { FIXTURE_BEHAVIORS } from "../fixtures";
 import type { GridKind, GridShape } from "../map/grid";
 import { byGridKind, DEFAULT_GRID_KIND } from "../map/mapGrid";
@@ -14,6 +17,9 @@ export const FAMILY_BIRTH_BEHAVIOR_ID = "family-birth";
 
 /** Naissance d'un Sprout 2 : la tête de sa course, vers le waypoint. */
 export const MUSHROOM_SPROUT_2_BIRTH_BEHAVIOR_ID = "mushroom-sprout-2-birth";
+
+/** Naissance des Blooms : une floraison, et un rejeton par parent. */
+export const MUSHROOM_BLOOM_BIRTH_BEHAVIOR_ID = "mushroom-bloom-birth";
 
 /** Naissance d'un arbre : le rejeton d'un autre, à côté de lui. */
 export const TREE_SAPLING_BEHAVIOR_ID = "tree-sapling-birth";
@@ -133,6 +139,13 @@ function builtinBehaviors(shape: GridShape): ReadonlyArray<BehaviorDefinition> {
       id: MUSHROOM_SPROUT_2_BIRTH_BEHAVIOR_ID,
       kind: "evolution.waypoint-run",
       inheritableScore: 0,
+    },
+    {
+      id: MUSHROOM_BLOOM_BIRTH_BEHAVIOR_ID,
+      kind: "evolution.bloom",
+      inheritableScore: 0,
+      minimumParents: MUSHROOM_BLOOM_MINIMUM_PARENTS,
+      offsets: shape.adjacentOffsets,
     },
   ];
 }

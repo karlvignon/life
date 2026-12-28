@@ -19,6 +19,7 @@ function cell(overrides: Partial<CellVisualState> = {}): CellVisualState {
     coreColor: null,
     lifeRatio: 1,
     growthRatio: 1,
+    nextGrowthRatio: 1,
     kind: "plant",
     essenceColor: 0x00ff88,
     teamColor: null,

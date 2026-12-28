@@ -1,13 +1,18 @@
 import {
+  MUSHROOM_BLOOM_ESSENCE_ID,
+  MUSHROOM_BLOOM_REPRODUCTION_POINTS,
+  MUSHROOM_REPRODUCTION_POINTS,
   MUSHROOM_SPROUT_2_ESSENCE_ID,
   MUSHROOM_SPROUT_2_REPRODUCTION_POINTS,
   TREE_REPRODUCTION_POINTS,
+  TURNING_MUSHROOM_REPRODUCTION_POINTS,
 } from "../essences";
 import { defineEssence } from "../essenceDefinitions";
 import { SACRED_TREE_ESSENCE_ID } from "../fixtures";
 import {
   FAMILY_BIRTH_BEHAVIOR_ID,
   FIXTURE_DAMAGE_IMMUNITY_BEHAVIOR_ID,
+  MUSHROOM_BLOOM_BIRTH_BEHAVIOR_ID,
   MUSHROOM_SPROUT_2_BIRTH_BEHAVIOR_ID,
   TREE_SAPLING_BEHAVIOR_ID,
 } from "./builtinBehaviors";
@@ -50,6 +55,7 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     familyId: "mushroom",
     name: "Mushroom",
     color: 0x8b4513,
+    initialState: { reproductionPoints: MUSHROOM_REPRODUCTION_POINTS },
     evolutionBehaviorIds: [FAMILY_BIRTH_BEHAVIOR_ID],
     weatherBehaviorIds: ["mushroom-cold-damage"],
   }),
@@ -60,6 +66,7 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     name: "Turning mushroom",
     color: 0x8b4513,
     assignable: true,
+    initialState: { reproductionPoints: TURNING_MUSHROOM_REPRODUCTION_POINTS },
     evolutionBehaviorIds: [
       FAMILY_BIRTH_BEHAVIOR_ID,
       "turning-mushroom-sequence-birth",
@@ -94,6 +101,17 @@ export const BUILTIN_ESSENCE_DEFINITIONS = Object.freeze([
     // Pas de naissance de famille : seule sa course la fait naître, et une
     // course n'a qu'une tête.
     evolutionBehaviorIds: [MUSHROOM_SPROUT_2_BIRTH_BEHAVIOR_ID],
+    weatherBehaviorIds: ["mushroom-cold-damage"],
+  }),
+  defineEssence({
+    id: MUSHROOM_BLOOM_ESSENCE_ID,
+    familyId: "mushroom",
+    priority: 1,
+    name: "Mushroom bloom",
+    color: 0xb45309,
+    assignable: true,
+    initialState: { reproductionPoints: MUSHROOM_BLOOM_REPRODUCTION_POINTS },
+    evolutionBehaviorIds: [MUSHROOM_BLOOM_BIRTH_BEHAVIOR_ID],
     weatherBehaviorIds: ["mushroom-cold-damage"],
   }),
 ]);

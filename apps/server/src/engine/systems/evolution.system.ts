@@ -15,6 +15,7 @@ import { matchContent } from "../content";
 import { resolveBirthCompetition } from "../plants/evolution/competition";
 import { computeEvolutionGenerations } from "../plants/evolution/generations";
 import { inheritBehaviorSet } from "../plants/evolution/inheritance";
+import { resolveOffshoots } from "../plants/evolution/offshoots";
 import { mergeGenerations } from "../plants/evolution/merge";
 import {
   afterRunnerBirth,
@@ -33,7 +34,7 @@ import type { MatchState } from "../types";
  *
  * 1. chaque essence propose ses naissances et ses morts ;
  * 2. les naissances qui visent la même case sont arbitrées, et leurs parents
- *    paient ;
+ *    paient ; une floraison gagnée donne en plus un rejeton par parent ;
  * 3. chaque nouveau-né hérite des comportements d'un parent, sauf l'état
  *    que la règle de sa naissance lui donne elle-même : celui-là quitte ses
  *    parents pour lui (la tête d'une course, par exemple) ;
@@ -81,11 +82,11 @@ export function evolutionSystem(state: MatchState): void {
     behaviors,
     { birthShapeOf: (familyId) => balance.getBirthShape(familyId) },
   );
-  const competition = resolveBirthCompetition(
-    generations,
+  const competition = resolveOffshoots(
+    resolveBirthCompetition(generations, cells, cycle, essences),
+    snapshot.grid,
     cells,
     cycle,
-    essences,
   );
   const snapshotByIndex = new Map(cells.map((cell) => [cell.index, cell]));
   const next = mergeGenerations(cells, generations, competition.acceptedBirths);

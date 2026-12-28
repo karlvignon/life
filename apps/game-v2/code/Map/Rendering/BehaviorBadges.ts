@@ -158,6 +158,17 @@ export class BehaviorBadges {
     if (shown.length > 0) this.touch();
   }
 
+  /** Met les pastilles de cette plante à la hauteur de sa barre de vie. */
+  setAltitude(cellIndex: number, altitude: number): void {
+    const anchors = this.attributes[0]!;
+    for (let rank = 0; rank < MAXIMUM_BEHAVIOR_BADGES; rank += 1) {
+      const slot = this.slots.slotOf(keyOf(cellIndex, rank));
+      if (slot === undefined) return;
+      anchors.setY(slot, altitude);
+      anchors.needsUpdate = true;
+    }
+  }
+
   /** Retire les pastilles de cette plante. */
   release(cellIndex: number): void {
     this.releaseFrom(cellIndex, 0);

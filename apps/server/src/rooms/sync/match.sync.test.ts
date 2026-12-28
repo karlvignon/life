@@ -144,6 +144,8 @@ function setup() {
   const engine = new GameEngine({
     simulation: { initialSpeed: 20, minSpeed: 0, maxSpeed: 20 },
     map: { gridWidth: WIDTH, gridHeight: HEIGHT },
+    // De quoi payer toutes les cartes du script.
+    gameData: { staminaRecoveryPerCycle: 10 },
   });
   engine.addPlayer(ADA, { teamId: BLUE_TEAM_ID, label: "Ada" });
   engine.addPlayer(BOB, { teamId: RED_TEAM_ID, label: "Bob" });

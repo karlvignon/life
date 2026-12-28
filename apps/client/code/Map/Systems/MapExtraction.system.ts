@@ -15,6 +15,7 @@ import {
   CellRevisionResource,
   CellSpatialResource,
 } from "../../Core/Contracts/Cell.contract";
+import { growthRatio } from "@/shared/content/growth";
 import type { TeamId } from "@/shared/content/teams";
 import type { AttributeId } from "@/shared/content/attributes";
 import {
@@ -290,6 +291,7 @@ function cellVisualState(
   const { essenceId } = world.requireComponent(entity, EssenceRefComponentType);
   const { teamId } = world.requireComponent(entity, OwnershipComponentType);
   const { fillColor, coreColor, ...identity } = colorsOf(essenceId, teamId);
+  const { age, growthCycles, ratio } = growthOf(entity);
   return livingCellVisualState(
     x,
     y,
@@ -299,10 +301,11 @@ function cellVisualState(
       attributes.current(entity, "life"),
       attributes.current(entity, "maximumLife"),
     ),
-    growthOf(entity).ratio,
+    ratio,
     coreColor,
     identity,
     displaysOf(entity),
+    growthRatio(age + 1, growthCycles),
   );
 }
 

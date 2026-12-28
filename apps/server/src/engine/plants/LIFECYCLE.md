@@ -180,6 +180,26 @@ de lui (`evaluateSapling`, `./evolution/generations.ts` ; règle
 
 Le silence ne l'arrête pas : il coupe les pouvoirs, pas la reproduction.
 
+#### Floraison
+
+Un Bloom ne suit aucune forme : il fleurit quand il n'est pas seul
+(`evaluateBloom`, `./evolution/generations.ts` ; règle `evolution.bloom` de
+l'essence `mushroom-bloom`).
+
+1. Une case libre qui touche au moins `minimumParents` Blooms d'une équipe,
+   adultes et encore fertiles, propose une naissance. Tous sont ses parents.
+2. La naissance passe par la compétition, comme une autre : ses parents
+   paient s'ils la gagnent.
+3. Gagnée, elle appelle un second tour (`./evolution/offshoots.ts`), au même
+   cycle : chaque parent fait un rejeton sur une case libre à côté de lui. Le
+   prix déjà payé vaut pour les deux naissances ; un parent sans place est
+   remboursé.
+
+Une cellule peut être parent de plusieurs floraisons au même cycle, et paie
+pour chacune. Ses petits partent avec ce qui lui reste : c'est la
+reproductibilité qui arrête une colonie. Rien n'est noté sur les parents entre
+les deux tours, et le silence n'y change rien.
+
 #### Course vers un waypoint
 
 Le Sprout 2 ne naît d'aucun motif : il court vers le waypoint de son joueur

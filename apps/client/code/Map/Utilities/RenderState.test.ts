@@ -55,6 +55,7 @@ describe("deadCellVisualState", () => {
       coreColor: null,
       lifeRatio: 0,
       growthRatio: 1,
+      nextGrowthRatio: 1,
       kind: "plant",
       essenceColor: DEAD_CELL_COLOR,
       teamColor: null,

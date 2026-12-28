@@ -80,6 +80,7 @@ import {
 import type { CustomCardDraft } from "@/shared/content/cards/CustomCard";
 import { COLD_DAMAGE } from "@/shared/content/catalogs/builtinBehaviors";
 import {
+  MUSHROOM_REPRODUCTION_POINTS,
   FAMILY_LIFE,
   MUSHROOM_SPROUT_2_ESSENCE_ID,
 } from "@/shared/content/essences";
@@ -1816,7 +1817,7 @@ describe("a whole game without a renderer", () => {
 
     game.advanceCycles(1);
     expect(overlays.reproductibility?.livingCells).toEqual([
-      { x: 5, y: 5, score: 10 },
+      { x: 5, y: 5, score: MUSHROOM_REPRODUCTION_POINTS },
     ]);
   });
 
@@ -1827,15 +1828,25 @@ describe("a whole game without a renderer", () => {
     game.clickCell(5, 5);
     expect(extraction.pendingUpdate).toMatchObject({
       kind: "full",
-      snapshot: { livingCells: [{ x: 5, y: 5, growthRatio: 0.25 }] },
+      snapshot: {
+        livingCells: [{ x: 5, y: 5, growthRatio: 0.25, nextGrowthRatio: 0.5 }],
+      },
     });
 
-    for (const growthRatio of [0.5, 0.75, 1]) {
+    for (const [growthRatio, nextGrowthRatio] of [
+      [0.5, 0.75],
+      [0.75, 1],
+      [1, 1],
+    ]) {
       extraction.pendingUpdate = null;
       game.advanceCycles(1);
       expect(extraction.pendingUpdate).toMatchObject({
         kind: "delta",
-        delta: { changedCells: [{ x: 5, y: 5, alive: true, growthRatio }] },
+        delta: {
+          changedCells: [
+            { x: 5, y: 5, alive: true, growthRatio, nextGrowthRatio },
+          ],
+        },
       });
     }
 

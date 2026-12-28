@@ -36,6 +36,13 @@ tient : petit pour un point de départ, grand pour un arbre sacré. Les tailles
 sont des parts de la taille d'une case (`Rendering/CellShape.ts`), les
 couleurs du décor sont dans `Rendering/MapPalette.ts`.
 
+La pousse est continue à l'écran, alors que le jeu ne la compte qu'en cycles
+entiers. À chaque frame, `map.render` fait avancer chaque plante vers sa
+taille du cycle suivant (`nextGrowthRatio`), au rythme de la partie : elle est
+adulte à l'écran quand elle le devient, et une partie en pause ne bouge plus.
+Sa barre et ses pastilles montent avec elle. `Rendering/GrowthAnimation.ts`
+tient ces tailles ; seules les plantes qui poussent sont réécrites.
+
 ## Pastilles des comportements
 
 Au-dessus de la barre de vie, une pastille par comportement que la plante
@@ -117,6 +124,6 @@ et fait avancer les éclats.
 À côté de chaque fichier de `Rendering/`, sans carte graphique : les
 géométries, les maillages instanciés et le lancer de rayon tournent sous
 Node. `SlabGeometry`, `Ground.renderer` et `MapPicker` ont une suite commune
-aux cases carrées et hexagonales. `TileFlashes`, `GlyphAtlas` et
-`ScoreLabels` ont la leur. La vue entière, menée par les entrées du
+aux cases carrées et hexagonales. `TileFlashes`, `GrowthAnimation`,
+`GlyphAtlas` et `ScoreLabels` ont la leur. La vue entière, menée par les entrées du
 joueur, est dans `apps/tests/App/GameV2.integration.test.ts`.

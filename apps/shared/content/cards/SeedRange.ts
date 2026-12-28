@@ -62,3 +62,6 @@ export function declaredSeedRange(
 
 /** Portée de semis ouverte par une carte de départ (Spawn, START). */
 export const STARTING_SEED_RANGE_VALUE = 4;
+
+/** Portée de semis des cellules que pose une carte de champignon. */
+export const MUSHROOM_SEED_RANGE_VALUE = 1;

@@ -28,6 +28,8 @@ export interface CellVisualState {
   readonly lifeRatio: number;
   /** Part de la taille adulte atteinte, dans ]0, 1] ; 1 pour une adulte. */
   readonly growthRatio: number;
+  /** Celle qu'elle aura au cycle suivant : de quoi animer sa pousse. */
+  readonly nextGrowthRatio: number;
   readonly kind: CellVisualKind;
   /** Couleur de son essence : sa famille de plantes. */
   readonly essenceColor: number;

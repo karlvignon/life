@@ -120,13 +120,29 @@ export interface SaplingEvolutionDefinition extends BehaviorDefinitionBase {
   readonly offsets: ReadonlyArray<Readonly<CellOffset>>;
 }
 
+/**
+ * Floraison : une case libre entourée d'au moins `minimumParents` cellules de
+ * l'essence, adultes et encore fertiles, voit naître leur pareille. Le même
+ * cycle, chacun de ces parents fait en plus un rejeton sur l'une des cases
+ * `offsets` qui est libre à côté de lui.
+ *
+ * Chaque parent paie une fois, pour les deux ; sans place pour son rejeton,
+ * il ne paie rien.
+ */
+export interface BloomEvolutionDefinition extends BehaviorDefinitionBase {
+  readonly kind: "evolution.bloom";
+  readonly minimumParents: number;
+  readonly offsets: ReadonlyArray<Readonly<CellOffset>>;
+}
+
 export type EvolutionBehaviorDefinition =
   | LifeLikeBehaviorDefinition
   | PatternBirthBehaviorDefinition
   | FamilyBirthBehaviorDefinition
   | RelativeSequenceEvolutionDefinition
   | WaypointRunEvolutionDefinition
-  | SaplingEvolutionDefinition;
+  | SaplingEvolutionDefinition
+  | BloomEvolutionDefinition;
 
 // ------------------------------------------------------------------ weather
 
@@ -429,6 +445,14 @@ export function validateBehaviorDefinition(
       return;
     case "evolution.sapling":
       validateInterval(definition.every);
+      validateOffsets(definition.offsets);
+      return;
+    case "evolution.bloom":
+      // Une naissance sans parent n'aurait ni camp ni prix.
+      if (definition.minimumParents < 1) {
+        throw new RangeError("a bloom needs at least one parent");
+      }
+      validateNeighborCounts([definition.minimumParents], shape);
       validateOffsets(definition.offsets);
       return;
     case "evolution.family-birth":

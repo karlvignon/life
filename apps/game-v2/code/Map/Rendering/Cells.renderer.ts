@@ -17,6 +17,7 @@ import type {
 } from "@/client/code/Map/Types/Render.type";
 import { BehaviorBadges } from "./BehaviorBadges";
 import { fixtureShape, lifeBarAltitude, plantSide } from "./CellShape";
+import { GrowthAnimation } from "./GrowthAnimation";
 import { InstanceSlots } from "./InstanceSlots";
 import { LifeBars } from "./LifeBars";
 import { LIFE_BAR_NEUTRAL_COLOR, NEUTRAL_FIXTURE_COLOR } from "./MapPalette";
@@ -34,7 +35,8 @@ interface Instances {
  * sacré, clair tant que personne ne le tient).
  *
  * Quatre maillages instanciés pour toute la carte. Une mise à jour ne réécrit
- * que les cases qu'elle nomme ; rien n'est lu du monde ECS.
+ * que les cases qu'elle nomme ; entre deux, `advance` ne touche que les
+ * plantes qui poussent. Rien n'est lu du monde ECS.
  */
 export class CellsRenderer {
   readonly object: Object3D;
@@ -44,6 +46,7 @@ export class CellsRenderer {
   /** Les pastilles des comportements ; la vue leur donne leurs icônes. */
   readonly badges: BehaviorBadges;
   private readonly barSlots = new InstanceSlots();
+  private readonly growth = new GrowthAnimation();
   private readonly matrix = new Matrix4();
   private readonly color = new Color();
   private lastRevision = -1;
@@ -96,13 +99,39 @@ export class CellsRenderer {
   /** Applique une mise à jour ; rend les index des cases réécrites. */
   applyUpdate(update: MapRenderUpdate): ReadonlyArray<number> {
     if (update.kind === "full") {
+      const { revision, livingCells } = update.snapshot;
+      // Au premier affichage, les plantes sont déjà là. Ensuite, une image
+      // complète (couleurs, équipe regardée) n'interrompt aucune pousse.
+      const first = this.lastRevision < 0;
       this.clear();
-      this.lastRevision = update.snapshot.revision;
-      return update.snapshot.livingCells.map((cell) => this.write(cell));
+      this.growth.retain(
+        new Set(livingCells.map((cell) => this.indexOf(cell))),
+      );
+      this.lastRevision = revision;
+      return livingCells.map((cell) => this.write(cell, first));
     }
     if (update.delta.revision <= this.lastRevision) return [];
     this.lastRevision = update.delta.revision;
     return update.delta.changedCells.map((cell) => this.write(cell));
+  }
+
+  /**
+   * Fait pousser les plantes pendant ce nombre de cycles : leur cube, et au-
+   * dessus leur barre et leurs pastilles.
+   */
+  advance(cycles: number): void {
+    if (this.growth.movingCount === 0) return;
+    const { mesh, slots } = this.plants;
+    const { cellSize } = this.display;
+    this.growth.advance(cycles, (index, growthRatio) => {
+      const x = index % this.grid.width;
+      this.placePlant(x, (index - x) / this.grid.width, growthRatio);
+      mesh.setMatrixAt(slots.slotOf(index)!, this.matrix);
+      const altitude = lifeBarAltitude(cellSize, growthRatio);
+      this.bars.setAltitude(this.barSlots.slotOf(index)!, altitude);
+      this.badges.setAltitude(index, altitude);
+    });
+    this.touchPlaces(mesh);
   }
 
   destroy(): void {
@@ -126,8 +155,8 @@ export class CellsRenderer {
   }
 
   /** Réécrit une case : ce qui y était s'en va, ce qui y vit s'y pose. */
-  private write(cell: CellVisualState): number {
-    const index = cell.y * this.grid.width + cell.x;
+  private write(cell: CellVisualState, alreadyThere = false): number {
+    const index = this.indexOf(cell);
     const target = cell.kind === "plant" ? this.plants : this.fixtures;
     // Une case qui change de nature ou se vide rend son ancien emplacement.
     for (const instances of [this.plants, this.fixtures]) {
@@ -136,16 +165,15 @@ export class CellsRenderer {
     if (!cell.alive || cell.kind !== "plant") {
       this.releaseBar(index);
       this.badges.release(index);
+      this.growth.remove(index);
     }
     if (!cell.alive) return index;
 
     const center = this.display.cellCenter(cell.x, cell.y);
     const { cellSize } = this.display;
     if (cell.kind === "plant") {
-      const side = plantSide(cellSize, cell.growthRatio);
-      this.matrix
-        .makeScale(side, side, side)
-        .setPosition(center.x, 0, center.y);
+      const growthRatio = this.growth.update(index, cell, alreadyThere);
+      this.placePlant(cell.x, cell.y, growthRatio);
       this.color.setHex(
         this.teamColors
           ? (cell.teamColor ?? cell.essenceColor)
@@ -153,7 +181,7 @@ export class CellsRenderer {
       );
       const barAnchor = {
         x: center.x,
-        y: lifeBarAltitude(cellSize, cell.growthRatio),
+        y: lifeBarAltitude(cellSize, growthRatio),
         z: center.y,
       };
       this.bars.write(
@@ -176,6 +204,17 @@ export class CellsRenderer {
     target.mesh.setColorAt(slot, this.color);
     this.touch(target);
     return index;
+  }
+
+  private indexOf({ x, y }: Readonly<{ x: number; y: number }>): number {
+    return y * this.grid.width + x;
+  }
+
+  /** Met dans `matrix` le cube d'une plante de cette case, à cette pousse. */
+  private placePlant(x: number, y: number, growthRatio: number): void {
+    const center = this.display.cellCenter(x, y);
+    const side = plantSide(this.display.cellSize, growthRatio);
+    this.matrix.makeScale(side, side, side).setPosition(center.x, 0, center.y);
   }
 
   private release(instances: Instances, index: number): void {
@@ -201,8 +240,13 @@ export class CellsRenderer {
   /** Le maillage a changé : à renvoyer à la carte graphique. */
   private touch({ mesh, slots }: Instances): void {
     mesh.count = slots.count;
-    mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    this.touchPlaces(mesh);
+  }
+
+  /** Des instances ont bougé ou changé de taille, sans changer de couleur. */
+  private touchPlaces(mesh: InstancedMesh): void {
+    mesh.instanceMatrix.needsUpdate = true;
     // La sphère englobante sert à la visée : elle n'est plus à jour.
     mesh.boundingSphere = null;
     mesh.boundingBox = null;

@@ -6,7 +6,7 @@ import {
 import type { CardDefinition } from "../Card.type";
 import { cardPattern } from "../CardPattern";
 import { SPROUT_2_RUNNER } from "../EssenceBehaviors";
-import { seedRangeBehavior } from "../SeedRange";
+import { MUSHROOM_SEED_RANGE_VALUE, seedRangeBehavior } from "../SeedRange";
 
 /**
  * Une seule pousse, qui court vers le waypoint de son joueur : elle fait
@@ -24,5 +24,8 @@ export const MUSHROOM_SPROUT_2_CARD = Object.freeze({
   }),
   label: "Sprout 2",
   rulesText: `Pose 1 pousse. Tous les ${MUSHROOM_SPROUT_2_BUFFER_CYCLES} cycles, elle avance d’une case vers ton waypoint (clic droit), puis tout droit. ${MUSHROOM_SPROUT_2_REPRODUCTION_POINTS} de reproductibilité.`,
-  behaviors: Object.freeze([seedRangeBehavior(3), SPROUT_2_RUNNER]),
+  behaviors: Object.freeze([
+    seedRangeBehavior(MUSHROOM_SEED_RANGE_VALUE),
+    SPROUT_2_RUNNER,
+  ]),
 }) satisfies CardDefinition;

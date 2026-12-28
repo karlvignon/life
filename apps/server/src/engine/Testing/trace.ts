@@ -93,11 +93,15 @@ const RECORDED_BIRTH_SHAPES: BirthShapeAssignments = {
   flora: "ring",
 };
 
+/** Recharge de stamina des parties enregistrées, quel que soit le défaut. */
+const RECORDED_STAMINA_RECOVERY = 10;
+
 /** Rejoue une partie enregistrée et rend l'empreinte de chaque pas. */
 export function replay(trace: ReferenceTrace): string[] {
   const engine = new GameEngine({
     ...trace.config,
     gameData: {
+      staminaRecoveryPerCycle: RECORDED_STAMINA_RECOVERY,
       ...trace.config.gameData,
       birthShapes: RECORDED_BIRTH_SHAPES,
     },

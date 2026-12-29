@@ -109,6 +109,12 @@ interface CardDefinitionBase {
    * zone (`Card.graftRange`) et multiplie son prix.
    */
   readonly capacity?: number;
+  /**
+   * Générations auxquelles se transmettent les pouvoirs que donne la carte,
+   * à la place de ce que chacun déclare : 0 pour jamais, -1 pour toujours.
+   * Ne touche qu'aux pouvoirs, pas à la portée de semis.
+   */
+  readonly powerGenerations?: number;
 }
 
 /** Carte dont le motif est dessiné case par case. */

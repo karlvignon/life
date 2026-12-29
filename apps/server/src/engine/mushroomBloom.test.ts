@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { toBehaviorInstance } from "@/shared/content/behaviorInstances";
+import { VITALITY_POWER } from "@/shared/content/cards/CardPower";
 import { MUSHROOM_BLOOM_BIRTH_BEHAVIOR_ID } from "@/shared/content/catalogs/builtinBehaviors";
 import { MUSHROOM_BLOOM_ESSENCE_ID } from "@/shared/content/essences";
 import type { CellOffset } from "@/shared/content/map/grid";
@@ -300,6 +302,49 @@ describe.each(GRID_KINDS)("a mushroom bloom on %s cells", (gridKind) => {
     expect(
       born(engine).filter(({ playerId }) => playerId === ally),
     ).toHaveLength(1);
+  });
+
+  it("stops spreading when its Blooms carry Vitality and die of the cold", () => {
+    const CYCLES = 1500;
+    const engine = createTestEngine({
+      size: 40,
+      map: { gridKind },
+      gameData: { growthCycles: { mushroom: GROWTH } },
+    });
+    spawnCells(
+      engine,
+      around(engine, { x: 20, y: 20 })
+        .slice(0, minimumParents)
+        .map((spot) => ({
+          ...BLOOM,
+          ...spot,
+          reproductionPoints: 1,
+          life: 25,
+          maximumLife: 25,
+          behaviors: [toBehaviorInstance(VITALITY_POWER.behavior)],
+        })),
+    );
+    const started = engine.state.board.cells.size;
+    let lastBirth = 0;
+    let deaths = 0;
+    let largest = started;
+    for (let cycle = 1; cycle <= CYCLES; cycle++) {
+      const before = new Set(
+        [...engine.state.board.cells.values()].map(({ lifeId }) => lifeId),
+      );
+      stepOnce(engine);
+      const after = [...engine.state.board.cells.values()];
+      const births = after.filter(({ lifeId }) => !before.has(lifeId)).length;
+      if (births > 0) lastBirth = cycle;
+      deaths += before.size + births - after.length;
+      largest = Math.max(largest, after.length);
+    }
+
+    expect(largest).toBeGreaterThan(started);
+    expect(deaths).toBeGreaterThan(0);
+    // La place que laissent les morts ne relance pas la colonie sans fin.
+    expect(lastBirth).toBeLessThan((CYCLES * 2) / 3);
+    expect(largest).toBeLessThan((40 * 40) / 2);
   });
 
   it("spreads past where it started, then stops by itself, the same way twice", () => {

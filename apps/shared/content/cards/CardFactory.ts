@@ -1,10 +1,13 @@
 import { birthCardRulesText, withBirthRules } from "./BirthCard";
-import type { CardDefinition } from "./Card.type";
+import type { CardBehaviorDefinition, CardDefinition } from "./Card.type";
 import { countCardPowers } from "./CardCost";
-import { getCardPower } from "./CardPower";
+import { cardPowersOf, getCardPower } from "./CardPower";
 import { cardPatternOf, rulesTextOf } from "./CardPatterns";
 import { declaredSeedRange } from "./SeedRange";
-import { BLIND_SEEDING_BEHAVIOR_ID } from "../behaviors";
+import {
+  BLIND_SEEDING_BEHAVIOR_ID,
+  validateCellBehaviorDefinition,
+} from "../behaviors";
 import { defaultBirthShapeOf, type BirthShapeId } from "../birthShapes";
 import { toBehaviorInstance } from "../behaviorInstances";
 import { FAMILY_BIRTH_BEHAVIOR_ID } from "../catalogs/builtinBehaviors";
@@ -47,7 +50,8 @@ export class CardFactory {
     this.familyEssenceIds = new Set(families.map(({ essence }) => essence.id));
   }
 
-  create(definition: CardDefinition): Card {
+  create(declared: CardDefinition): Card {
+    const definition = withPowerGenerations(declared, this.gridKind);
     const family = this.familiesById.get(definition.familyId);
     if (!family) {
       throw new Error(`Unknown essence family: ${definition.familyId}`);
@@ -97,7 +101,11 @@ export class CardFactory {
     });
   }
 
-  private graftOf({ id, graft }: CardDefinition): CardGraft | undefined {
+  private graftOf({
+    id,
+    graft,
+    powerGenerations,
+  }: CardDefinition): CardGraft | undefined {
     if (!graft) return undefined;
     const power = getCardPower(graft.powerId, this.gridKind);
     if (!power) {
@@ -105,7 +113,9 @@ export class CardFactory {
     }
     return Object.freeze({
       power,
-      behavior: toBehaviorInstance(power.behavior),
+      behavior: toBehaviorInstance(
+        withGenerations(power.behavior, powerGenerations),
+      ),
     });
   }
 
@@ -134,6 +144,58 @@ export class CardFactory {
     if (!shapeId) throw new Error(`Family ${familyId} has no birth shape`);
     return shapeId;
   }
+}
+
+/** La carte, ses pouvoirs réglés sur les générations qu'elle déclare. */
+function withPowerGenerations(
+  definition: CardDefinition,
+  gridKind: GridKind,
+): CardDefinition {
+  const { powerGenerations } = definition;
+  if (powerGenerations === undefined) return definition;
+  const powerIds = new Set(
+    cardPowersOf(gridKind).map(({ behavior }) => behavior.id),
+  );
+  let powers = definition.graft ? 1 : 0;
+  const settle = (behavior: CardBehaviorDefinition): CardBehaviorDefinition => {
+    if (!powerIds.has(behavior.id)) return behavior;
+    powers += 1;
+    return withGenerations(behavior, powerGenerations);
+  };
+  const behaviors = definition.behaviors?.map(settle);
+  const pattern = cardPatternOf(definition, gridKind);
+  const settled = {
+    ...definition,
+    behaviors,
+    ...(pattern && {
+      patterns: {
+        [gridKind]: {
+          ...pattern,
+          cells: pattern.cells.map((cell) => ({
+            ...cell,
+            behaviors: cell.behaviors?.map(settle),
+          })),
+        },
+      },
+    }),
+  } as CardDefinition;
+  if (powers === 0) {
+    throw new RangeError(
+      `Card ${definition.id} sets the generations of a power it does not give`,
+    );
+  }
+  return settled;
+}
+
+/** Ce comportement, transmis sur tant de générations ; revalidé avec elles. */
+function withGenerations(
+  behavior: CardBehaviorDefinition,
+  generations: number | undefined,
+): CardBehaviorDefinition {
+  if (generations === undefined) return behavior;
+  const settled = { ...behavior, inheritableScore: generations };
+  validateCellBehaviorDefinition(settled);
+  return settled;
 }
 
 function createDefaultRulesText(definition: CardDefinition): string {

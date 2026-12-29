@@ -30,6 +30,11 @@ vi.mock("@/shared/content/cards/SeedRange", async (original) => ({
   ...(await original<object>()),
   MUSHROOM_SEED_RANGE_VALUE: 3,
 }));
+// Vitality se transmettait alors sans limite.
+vi.mock("@/shared/content/cards/PowerInheritance", async (original) => ({
+  ...(await original<object>()),
+  VITALITY_GENERATIONS: -1,
+}));
 
 /**
  * Le moteur rejoue des parties enregistrées et doit passer par les mêmes

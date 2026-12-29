@@ -154,6 +154,15 @@ ensuite uniquement les comportements héritables de ce parent. La portée de
 semis (`seed-range:<n>`) est héritable sans limite ; `blind-seeding`, réservé
 à la pose initiale, ne l'est pas.
 
+Une carte peut fixer elle-même ce budget pour les pouvoirs qu'elle donne
+(`CardDefinition.powerGenerations`) ; elle ne touche ni à la portée de semis
+ni à la définition du pouvoir, que les autres cartes gardent.
+
+Vitality donne de quoi payer des naissances : il ne se transmet pas
+(`VITALITY_GENERATIONS`, `apps/shared/content/cards/PowerInheritance.ts`).
+Hérité sans limite, chaque naissance paierait la suivante, et la mort des plus
+vieilles libérerait toujours de la place.
+
 Cette règle est dans `evolution/inheritance.ts`.
 `inheritBehaviorSet` reçoit les contributions parentes sous la forme
 `{ index, paidPoints }` et l'instantané des cellules ; le moteur de

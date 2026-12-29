@@ -1,4 +1,5 @@
 import type { BehaviorDisplay } from "../behaviorDisplay";
+import { INFINITE_INHERITANCE, NO_INHERITANCE } from "../behaviors";
 import type { CellOrigin } from "../cellOrigins";
 import {
   rangeOffsets,
@@ -13,6 +14,10 @@ import {
   SPORE_POWER_INHERITANCE,
   sporeDropOffsetsOf,
 } from "../spores";
+import {
+  DUPLICATION_GENERATIONS,
+  VITALITY_GENERATIONS,
+} from "./PowerInheritance";
 import {
   BehaviorInheritanceScore,
   type CardBehaviorDefinition,
@@ -45,6 +50,11 @@ export interface CardPowerDefinition {
   /** Repère d'une lettre affiché sur les cases qui portent ce pouvoir. */
   readonly glyph: string;
   readonly rulesText: string;
+  /**
+   * Le même texte, sans ce qu'il dit de la transmission du pouvoir ; absent
+   * quand il n'en dit rien (`cardPowerRulesTexts`).
+   */
+  readonly effectText?: string;
   /** Familles dont les cellules peuvent recevoir ce pouvoir à la création. */
   readonly familyIds: ReadonlyArray<EssenceFamilyId>;
   readonly behavior: CardPowerBehavior;
@@ -55,7 +65,6 @@ export interface CardPowerDefinition {
 export const POISON_DAMAGE = 1;
 export const EXPLOSIVE_DAMAGE = 33;
 export const THORNBURST_DAMAGE = 33;
-const DUPLICATION_GENERATIONS = 2;
 const HEAL_PERIOD_IN_CYCLES = 10;
 const HEAL_AMOUNT = 5;
 /** Distance jusqu'où un soigneur atteint, en pas d'une case à sa voisine. */
@@ -82,6 +91,26 @@ const POWER_DISPLAYS = Object.freeze({
   silencer: Object.freeze({ icon: "mute", color: 0xa78bfa }),
   spore: Object.freeze({ icon: "spore", color: 0xd6a35c }),
 } as const satisfies Record<keyof CardPowerSet, BehaviorDisplay>);
+
+/** Comment un texte de règle dit sur combien de générations un pouvoir passe. */
+export function inheritanceRulesText(generations: number): string {
+  if (generations === INFINITE_INHERITANCE) {
+    return "Effet transmissible sans limite.";
+  }
+  if (generations === NO_INHERITANCE) return "Effet non transmissible.";
+  return `Transmissible sur ${generations} génération${generations > 1 ? "s" : ""}.`;
+}
+
+/** Texte d'un pouvoir qui dit aussi comment il se transmet. */
+function withInheritance(
+  effectText: string,
+  generations: number,
+): Pick<CardPowerDefinition, "rulesText" | "effectText"> {
+  return {
+    effectText,
+    rulesText: `${effectText} ${inheritanceRulesText(generations)}`,
+  };
+}
 
 /** Comment le texte d'une règle nomme les cases à côté d'une cellule. */
 const ADJACENT_WORDS: Readonly<Record<GridKind, string>> = {
@@ -213,7 +242,10 @@ function buildCardPowers(shape: GridShape): CardPowerSet {
       id: "thornburst",
       label: "Thornburst",
       glyph: "T",
-      rulesText: `Éclosion — inflige ${THORNBURST_DAMAGE} dégâts aux ${neighbors.length} cellules voisines, puis perd ce pouvoir. Touche alliées comme ennemies. Effet transmissible sans limite.`,
+      ...withInheritance(
+        `Éclosion — inflige ${THORNBURST_DAMAGE} dégâts aux ${neighbors.length} cellules voisines, puis perd ce pouvoir. Touche alliées comme ennemies.`,
+        INFINITE_INHERITANCE,
+      ),
       familyIds: Object.freeze(["flora"]),
       behavior: Object.freeze({
         kind: "lifecycle.effects" as const,
@@ -237,7 +269,10 @@ function buildCardPowers(shape: GridShape): CardPowerSet {
       id: "duplication",
       label: "Duplication",
       glyph: "D",
-      rulesText: `Râle d’agonie — fait naître jusqu’à ${adjacent.length} DuplicationFlora ${adjacentWords}. Transmissible sur ${DUPLICATION_GENERATIONS} générations.`,
+      ...withInheritance(
+        `Râle d’agonie — fait naître jusqu’à ${adjacent.length} DuplicationFlora ${adjacentWords}.`,
+        DUPLICATION_GENERATIONS,
+      ),
       familyIds: Object.freeze(["flora"]),
       behavior: Object.freeze({
         kind: "lifecycle.effects" as const,
@@ -288,12 +323,15 @@ function buildCardPowers(shape: GridShape): CardPowerSet {
       id: "vitality",
       label: "Vitality",
       glyph: "V",
-      rulesText: `Cri de guerre — donne +${VITALITY_REPRODUCTION_BONUS} reproductibilité aux ${neighbors.length} cellules voisines. Effet transmissible sans limite.`,
+      ...withInheritance(
+        `Cri de guerre — donne +${VITALITY_REPRODUCTION_BONUS} reproductibilité aux ${neighbors.length} cellules voisines.`,
+        VITALITY_GENERATIONS,
+      ),
       familyIds: Object.freeze(["mushroom"]),
       behavior: Object.freeze({
         kind: "lifecycle.effects" as const,
         id: "vitality-mushroom-birth",
-        inheritableScore: BehaviorInheritanceScore.INFINITE,
+        inheritableScore: VITALITY_GENERATIONS,
         display: POWER_DISPLAYS.vitality,
         onBirth: Object.freeze(
           neighbors.map((target) =>
@@ -430,14 +468,27 @@ export function cardPowersOfFamily(
 
 /**
  * Texte de règle d'un pouvoir sur chaque type de grille : ce qu'une carte
- * intégrée affiche quand son texte est celui de son pouvoir.
+ * intégrée affiche quand son texte est celui de son pouvoir. `generations` :
+ * ce que la carte déclare en `powerGenerations`, si elle en déclare.
  */
 export function cardPowerRulesTexts(
   powerId: CardPowerId,
+  generations?: number,
 ): Readonly<Record<GridKind, string>> {
   return Object.freeze(
     Object.fromEntries(
-      GRID_KINDS.map((kind) => [kind, getCardPower(powerId, kind)!.rulesText]),
+      GRID_KINDS.map((kind) => {
+        const { rulesText, effectText = rulesText } = getCardPower(
+          powerId,
+          kind,
+        )!;
+        return [
+          kind,
+          generations === undefined
+            ? rulesText
+            : withInheritance(effectText, generations).rulesText,
+        ];
+      }),
     ) as Record<GridKind, string>,
   );
 }

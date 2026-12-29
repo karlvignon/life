@@ -3,6 +3,7 @@ import { CARD_DEFINITIONS } from "./Card.catalog";
 import { rulesTextOf } from "./CardPatterns";
 import {
   CARD_POWERS,
+  cardPowerRulesTexts,
   cardPowersOf,
   CELL_ORIGIN_RULES_TEXT,
   DUPLICATION_POWER,
@@ -10,6 +11,7 @@ import {
   GUARDIAN_POWER,
   HEAL_POWER,
   HEAL_RANGE,
+  inheritanceRulesText,
   POISON_POWER,
   SILENCER_POWER,
   SPORE_POWER,
@@ -130,6 +132,36 @@ describe("card rules text", () => {
     expect(VITALITY_POWER.rulesText).toContain(
       `aux ${effects.length} cellules voisines`,
     );
+  });
+
+  it("states over how many generations a power is passed on, when it says so", () => {
+    const telling = CARD_POWERS.filter(({ effectText }) => effectText);
+    expect(telling).toContain(VITALITY_POWER);
+    for (const { behavior, effectText, rulesText } of telling) {
+      expect(rulesText).toBe(
+        `${effectText} ${inheritanceRulesText(behavior.inheritableScore)}`,
+      );
+    }
+    expect(inheritanceRulesText(-1)).toContain("sans limite");
+    expect(inheritanceRulesText(0)).toContain("non transmissible");
+    expect(inheritanceRulesText(1)).toContain("sur 1 génération.");
+    expect(inheritanceRulesText(2)).toContain("sur 2 générations.");
+  });
+
+  it("states the generations a card sets for its powers", () => {
+    expect(cardPowerRulesTexts(VITALITY_POWER.id, 3).hex).toMatch(
+      /^Cri de guerre.*Transmissible sur 3 générations\.$/,
+    );
+    // Un pouvoir qui n'en disait rien le dit, une fois.
+    expect(cardPowerRulesTexts(POISON_POWER.id, 0).square).toBe(
+      `${POISON_POWER.rulesText} ${inheritanceRulesText(0)}`,
+    );
+    for (const { id, powerGenerations, rulesText } of CARD_DEFINITIONS) {
+      if (powerGenerations === undefined) continue;
+      expect(rulesTextOf(rulesText, "square"), id).toContain(
+        inheritanceRulesText(powerGenerations),
+      );
+    }
   });
 
   it("states the share and reach of the guard", () => {

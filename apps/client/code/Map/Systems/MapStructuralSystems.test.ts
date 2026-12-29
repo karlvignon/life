@@ -194,6 +194,7 @@ describe("the cells of the map and their extraction", () => {
             nextGrowthRatio: 1,
             kind: "plant",
             essenceColor: floraColor,
+            familyId: "flora",
             teamColor: null,
             behaviorDisplays: [],
           },
@@ -225,6 +226,7 @@ describe("the cells of the map and their extraction", () => {
       nextGrowthRatio: 1,
       kind: "plant",
       essenceColor: floraColor,
+      familyId: "flora",
       teamColor: null,
       behaviorDisplays: [],
     });

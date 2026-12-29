@@ -22,6 +22,7 @@ function cell(overrides: Partial<CellVisualState> = {}): CellVisualState {
     nextGrowthRatio: 1,
     kind: "plant",
     essenceColor: 0x00ff88,
+    familyId: null,
     teamColor: null,
     behaviorDisplays: [],
     ...overrides,

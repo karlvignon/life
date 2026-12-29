@@ -1,8 +1,12 @@
 import {
   Color,
+  DoubleSide,
+  FrontSide,
   InstancedBufferGeometry,
   Matrix4,
   Mesh,
+  type MeshStandardMaterial,
+  Quaternion,
   Vector3,
   type InstancedMesh,
 } from "three";
@@ -18,9 +22,47 @@ import {
   deadCellVisualState,
   livingCellVisualState,
 } from "@/client/code/Map/Utilities/RenderState";
-import { fixtureShape, lifeBarAltitude, plantSide } from "./CellShape";
+import {
+  fixtureShape,
+  flowerHeight,
+  lifeBarAltitude,
+  mushroomHeight,
+  plantSide,
+  treeHeight,
+} from "./CellShape";
 import { CellsRenderer } from "./Cells.renderer";
-import { LIFE_BAR_NEUTRAL_COLOR, NEUTRAL_FIXTURE_COLOR } from "./MapPalette";
+import {
+  FLOWER_BUD_COLOR,
+  FLOWER_YOUNG_PETAL_PALENESS,
+  LIFE_BAR_NEUTRAL_COLOR,
+  MUSHROOM_YOUNG_CAP_PALENESS,
+  NEUTRAL_FIXTURE_COLOR,
+  TREE_SPROUT_COLOR,
+  TREE_TRUNK_COLOR,
+} from "./MapPalette";
+import {
+  FLOWER_STAGE_COUNT,
+  FLOWER_VARIANT_COUNT,
+  flowerPetalAge,
+  flowerStageOf,
+  flowerVariantOf,
+} from "./FlowerGenerator";
+import {
+  MUSHROOM_STAGE_COUNT,
+  MUSHROOM_VARIANT_COUNT,
+  mushroomCapAge,
+  mushroomStageOf,
+  mushroomVariantOf,
+} from "./MushroomGenerator";
+import { plantTwistOf } from "./PlantGeometry";
+import {
+  TREE_STAGE_COUNT,
+  TREE_VARIANT_COUNT,
+  treeBarkAge,
+  treeStageOf,
+  treeTwistOf,
+  treeVariantOf,
+} from "./TreeGenerator";
 
 const GRID = { width: 6, height: 5 };
 const CELL_SIZE = 2;
@@ -155,6 +197,11 @@ function expectColor(actual: Color, hex: number): void {
   expect(actual.r).toBeCloseTo(expected.r, 5);
   expect(actual.g).toBeCloseTo(expected.g, 5);
   expect(actual.b).toBeCloseTo(expected.b, 5);
+}
+
+/** Les trois canaux d'une couleur, comme les axes d'un point. */
+function channelsOf({ r, g, b }: Color): { x: number; y: number; z: number } {
+  return { x: r, y: g, z: b };
 }
 
 function expectVector(
@@ -613,5 +660,857 @@ describe("CellsRenderer", () => {
     expect(game.cells.cellIndexOf(game.plants, 0)).toBe(
       indexOf({ x: 1, y: 1 }),
     );
+  });
+});
+
+describe("CellsRenderer trees", () => {
+  function tree(x: number, y: number, seed: PlantSeed = {}): CellVisualState {
+    return { ...plant(x, y, seed), familyId: "tree" };
+  }
+
+  function setupTrees() {
+    const game = setup();
+    const { cells } = game;
+    const treeMeshes = cells.pickables.slice(
+      2,
+      2 + 2 * TREE_VARIANT_COUNT * TREE_STAGE_COUNT,
+    );
+    /** Le feuillage et le tronc des arbres de cette case, à ce stade. */
+    const meshesAt = (cell: { x: number; y: number }, stage: number) => {
+      const at = 2 * (treeVariantOf(indexOf(cell)) * TREE_STAGE_COUNT + stage);
+      return { foliage: treeMeshes[at]!, trunk: treeMeshes[at + 1]! };
+    };
+    return {
+      ...game,
+      treeMeshes,
+      meshesAt,
+      /** Nombre d'arbres dessinés, toutes variantes et tous stades confondus. */
+      treeCount: () =>
+        treeMeshes.reduce((total, mesh) => total + mesh.count, 0) / 2,
+      /** L'arbre dessiné sur cette case : son stade, son feuillage, son tronc. */
+      drawnTree(cell: { x: number; y: number }) {
+        for (let stage = 0; stage < TREE_STAGE_COUNT; stage++) {
+          const { foliage, trunk } = meshesAt(cell, stage);
+          for (let slot = 0; slot < foliage.count; slot++) {
+            if (cells.cellIndexOf(foliage, slot) !== indexOf(cell)) continue;
+            const foliageMatrix = new Matrix4();
+            const trunkMatrix = new Matrix4();
+            foliage.getMatrixAt(slot, foliageMatrix);
+            trunk.getMatrixAt(slot, trunkMatrix);
+            const color = new Color();
+            const trunkColor = new Color();
+            foliage.getColorAt(slot, color);
+            trunk.getColorAt(slot, trunkColor);
+            const position = new Vector3();
+            const turn = new Quaternion();
+            const scale = new Vector3();
+            foliageMatrix.decompose(position, turn, scale);
+            return {
+              stage,
+              foliageMatrix,
+              trunkMatrix,
+              position,
+              turn,
+              scale,
+              color,
+              trunkColor,
+            };
+          }
+        }
+        return undefined;
+      },
+    };
+  }
+
+  /** Deux cases de la grille dont les arbres sont de la même variante. */
+  function twoTilesOfOneVariant(): [
+    { x: number; y: number },
+    { x: number; y: number },
+  ] {
+    const tiles = Array.from({ length: GRID.width * GRID.height }, (_, at) => ({
+      x: at % GRID.width,
+      y: Math.floor(at / GRID.width),
+    }));
+    for (const first of tiles) {
+      const second = tiles.find(
+        (tile) =>
+          tile !== first &&
+          treeVariantOf(indexOf(tile)) === treeVariantOf(indexOf(first)),
+      );
+      if (second) return [first, second];
+    }
+    throw new Error("no two tiles share a tree variant");
+  }
+
+  it("has two meshes per tree variant and stage, after the cubes and the cones", () => {
+    const { cells, treeMeshes } = setupTrees();
+
+    expect(treeMeshes).toHaveLength(2 * TREE_VARIANT_COUNT * TREE_STAGE_COUNT);
+    for (const mesh of cells.pickables) {
+      expect(cells.object.children).toContain(mesh);
+    }
+  });
+
+  it("draws only the meshes that have something to show", () => {
+    const game = setupTrees();
+    const oak = tree(1, 1);
+    expect(game.cells.pickables.every((mesh) => !mesh.visible)).toBe(true);
+
+    game.cells.applyUpdate(full(1, oak, plant(2, 1)));
+
+    const { foliage, trunk } = game.meshesAt(oak, TREE_STAGE_COUNT - 1);
+    expect(game.cells.pickables.filter((mesh) => mesh.visible).sort()).toEqual(
+      [game.plants, foliage, trunk].sort(),
+    );
+
+    game.cells.applyUpdate(delta(2, deadCellVisualState(1, 1)));
+    expect(game.treeMeshes.every((mesh) => !mesh.visible)).toBe(true);
+  });
+
+  it("draws a plant of the tree family as a tree, not as a cube", () => {
+    const game = setupTrees();
+    const oak = tree(1, 1);
+
+    game.cells.applyUpdate(full(1, oak, plant(2, 1)));
+
+    expect(game.plants.count).toBe(1);
+    expect(game.drawnPlants().has(indexOf(oak))).toBe(false);
+    expect(game.treeCount()).toBe(1);
+    expect(game.drawnTree(oak)).toBeDefined();
+  });
+
+  it("draws a tree at the stage of its growth", () => {
+    const game = setupTrees();
+    const trees = [0.1, 0.4, 0.7, 1].map((growthRatio, x) =>
+      tree(x, 2, { growthRatio }),
+    );
+
+    game.cells.applyUpdate(full(1, ...trees));
+
+    for (const cell of trees) {
+      expect(game.drawnTree(cell)!.stage).toBe(treeStageOf(cell.growthRatio));
+    }
+    expect(game.drawnTree(trees[3]!)!.stage).toBe(TREE_STAGE_COUNT - 1);
+    expect(game.treeCount()).toBe(trees.length);
+  });
+
+  it("stands a tree on the centre of its cell, turned and sized as its tile says", () => {
+    const game = setupTrees();
+    const sapling = tree(1, 1, { growthRatio: 0.25 });
+    const adult = tree(4, 3, { essenceColor: BARK });
+
+    game.cells.applyUpdate(full(1, sapling, adult));
+
+    for (const cell of [sapling, adult]) {
+      const drawn = game.drawnTree(cell)!;
+      const { angle, stature } = treeTwistOf(indexOf(cell));
+      const height = treeHeight(CELL_SIZE, cell.growthRatio, stature);
+      expectVector(drawn.position, game.groundOf(cell));
+      // Sa géométrie est haute de 1 : sa taille est sa hauteur, sans déformer.
+      expectVector(drawn.scale, { x: height, y: height, z: height });
+      const expected = new Quaternion().setFromAxisAngle(
+        new Vector3(0, 1, 0),
+        angle,
+      );
+      expect(Math.abs(drawn.turn.dot(expected))).toBeCloseTo(1, 5);
+      // Le tronc est sous son feuillage : même place, même taille.
+      expect(drawn.trunkMatrix.equals(drawn.foliageMatrix)).toBe(true);
+    }
+  });
+
+  it("paints the foliage in the color of its family, shaded by its tufts", () => {
+    const game = setupTrees();
+    const oak = tree(1, 1, { essenceColor: MOSS, teamColor: BLUE });
+
+    game.cells.applyUpdate(full(1, oak));
+
+    expectColor(game.drawnTree(oak)!.color, MOSS);
+    const { foliage, trunk } = game.meshesAt(oak, TREE_STAGE_COUNT - 1);
+    expect((foliage.material as MeshStandardMaterial).vertexColors).toBe(true);
+    expect((trunk.material as MeshStandardMaterial).vertexColors).toBe(false);
+  });
+
+  it("paints the trunk green for a sprout, and in its bark once grown", () => {
+    const game = setupTrees();
+    const sprout = tree(1, 1, { growthRatio: 0.05, essenceColor: MOSS });
+    const young = tree(2, 1, { growthRatio: 0.3 });
+    const adult = tree(3, 1, { teamColor: RED });
+    game.cells.teamColors = true;
+
+    game.cells.applyUpdate(full(1, sprout, young, adult));
+
+    expectColor(game.drawnTree(sprout)!.trunkColor, TREE_SPROUT_COLOR);
+    // Le bois ne prend jamais la couleur de l'équipe.
+    expectColor(game.drawnTree(adult)!.trunkColor, TREE_TRUNK_COLOR);
+    const between = new Color(TREE_SPROUT_COLOR).lerp(
+      new Color(TREE_TRUNK_COLOR),
+      treeBarkAge(0.3),
+    );
+    expectVector(
+      channelsOf(game.drawnTree(young)!.trunkColor),
+      channelsOf(between),
+    );
+    expect(treeBarkAge(0.3)).toBeGreaterThan(0);
+    expect(treeBarkAge(0.3)).toBeLessThan(1);
+  });
+
+  it("paints the foliage in the color of its team when asked to", () => {
+    const game = setupTrees();
+    const oak = tree(1, 1, { essenceColor: MOSS, teamColor: BLUE });
+    game.cells.teamColors = true;
+
+    game.cells.applyUpdate(full(1, oak));
+
+    expectColor(game.drawnTree(oak)!.color, BLUE);
+  });
+
+  it("puts the life bar of a tree above its top", () => {
+    const game = setupTrees();
+    const oak = tree(1, 1, { teamColor: BLUE, lifeRatio: 0.4 });
+
+    game.cells.applyUpdate(full(1, oak));
+
+    const [bar] = game.drawnBars();
+    const { stature } = treeTwistOf(indexOf(oak));
+    const height = treeHeight(CELL_SIZE, 1, stature);
+    expect(bar!.anchor.y).toBeCloseTo(lifeBarAltitude(CELL_SIZE, 1, height), 5);
+    expect(bar!.anchor.y).toBeGreaterThan(height);
+    expectColor(bar!.tint, BLUE);
+  });
+
+  it("grows a tree between two cycles, from stage to stage, its bar rising with it", () => {
+    const game = setupTrees();
+    const at = { x: 1, y: 1 };
+    const { stature } = treeTwistOf(indexOf(at));
+    game.cells.applyUpdate(full(1));
+
+    game.cells.applyUpdate(
+      delta(
+        2,
+        tree(1, 1, {
+          essenceColor: BARK,
+          growthRatio: 0.5,
+          nextGrowthRatio: 1,
+        }),
+      ),
+    );
+    const before = game.drawnTree(at)!;
+    expect(before.stage).toBeLessThan(treeStageOf(0.5) + 1);
+
+    // À mi-chemin : il a changé de stade, sans se dédoubler ni changer de teinte.
+    game.cells.advance(0.5);
+    const midway = game.drawnTree(at)!;
+    expect(game.treeCount()).toBe(1);
+    expect(midway.stage).toBeGreaterThan(before.stage);
+    expect(midway.stage).toBeLessThan(TREE_STAGE_COUNT - 1);
+    expect(midway.scale.y).toBeGreaterThan(before.scale.y);
+    expectColor(midway.color, BARK);
+    expect(midway.trunkMatrix.equals(midway.foliageMatrix)).toBe(true);
+
+    game.cells.advance(0.5);
+    const height = treeHeight(CELL_SIZE, 1, stature);
+    const drawn = game.drawnTree(at)!;
+    expect(game.treeCount()).toBe(1);
+    expect(drawn.stage).toBe(TREE_STAGE_COUNT - 1);
+    expectVector(drawn.scale, { x: height, y: height, z: height });
+    expect(drawn.trunkMatrix.equals(drawn.foliageMatrix)).toBe(true);
+    expectColor(drawn.color, BARK);
+    expectColor(drawn.trunkColor, TREE_TRUNK_COLOR);
+    expect(game.drawnBars()).toHaveLength(1);
+    expect(game.drawnBars()[0]!.anchor.y).toBeCloseTo(
+      lifeBarAltitude(CELL_SIZE, 1, height),
+      5,
+    );
+  });
+
+  it("keeps the other trees of a stage as they were when one grows out of it", () => {
+    const game = setupTrees();
+    const [first, second] = twoTilesOfOneVariant();
+    const growing = tree(first.x, first.y, {
+      essenceColor: MOSS,
+      growthRatio: 0.5,
+      nextGrowthRatio: 1,
+    });
+    const waiting = tree(second.x, second.y, {
+      essenceColor: BARK,
+      growthRatio: 0.5,
+    });
+    // Déjà là au premier affichage : aucun des deux ne sort de terre.
+    game.cells.applyUpdate(full(1, growing, waiting));
+    const before = game.drawnTree(waiting)!;
+    expect(game.drawnTree(growing)!.stage).toBe(before.stage);
+
+    game.cells.advance(1);
+
+    expect(game.treeCount()).toBe(2);
+    expect(game.drawnTree(growing)!.stage).toBe(TREE_STAGE_COUNT - 1);
+    expectColor(game.drawnTree(growing)!.color, MOSS);
+    const after = game.drawnTree(waiting)!;
+    expect(after.stage).toBe(before.stage);
+    expect(after.foliageMatrix.equals(before.foliageMatrix)).toBe(true);
+    expect(after.trunkMatrix.equals(before.trunkMatrix)).toBe(true);
+    expectColor(after.color, BARK);
+    expect(channelsOf(after.trunkColor)).toEqual(channelsOf(before.trunkColor));
+  });
+
+  it("keeps the other tree of a variant as it was when one dies", () => {
+    const game = setupTrees();
+    const [first, second] = twoTilesOfOneVariant();
+    const dying = tree(first.x, first.y, { essenceColor: MOSS });
+    const staying = tree(second.x, second.y, { essenceColor: BARK });
+    game.cells.applyUpdate(full(1, dying, staying));
+    const before = game.drawnTree(staying)!;
+
+    game.cells.applyUpdate(delta(2, deadCellVisualState(first.x, first.y)));
+
+    expect(game.treeCount()).toBe(1);
+    expect(game.drawnTree(dying)).toBeUndefined();
+    const after = game.drawnTree(staying)!;
+    expect(after.foliageMatrix.equals(before.foliageMatrix)).toBe(true);
+    expect(after.trunkMatrix.equals(before.trunkMatrix)).toBe(true);
+    expectColor(after.color, BARK);
+    expectColor(after.trunkColor, TREE_TRUNK_COLOR);
+    expect(game.drawnBars()).toHaveLength(1);
+  });
+
+  it("changes the shape of a tile with what lives on it", () => {
+    const game = setupTrees();
+    game.cells.applyUpdate(full(1, tree(1, 1)));
+
+    game.cells.applyUpdate(delta(2, plant(1, 1)));
+    expect(game.treeCount()).toBe(0);
+    expect(game.plants.count).toBe(1);
+
+    game.cells.applyUpdate(delta(3, tree(1, 1)));
+    expect(game.treeCount()).toBe(1);
+    expect(game.plants.count).toBe(0);
+
+    game.cells.applyUpdate(delta(4, fixture(1, 1, "spawn")));
+    expect(game.treeCount()).toBe(0);
+    expect(game.fixtures.count).toBe(1);
+    expect(game.drawnBars()).toEqual([]);
+
+    game.cells.applyUpdate(delta(5, tree(1, 1)));
+    game.cells.applyUpdate(delta(6, deadCellVisualState(1, 1)));
+    expect(game.treeCount()).toBe(0);
+    expect(game.fixtures.count).toBe(0);
+  });
+
+  it("forgets every tree on a full update", () => {
+    const game = setupTrees();
+    game.cells.applyUpdate(full(1, tree(1, 1), tree(2, 2), tree(3, 3)));
+
+    game.cells.applyUpdate(full(2, tree(4, 4)));
+
+    expect(game.treeCount()).toBe(1);
+    expect(game.drawnTree({ x: 4, y: 4 })).toBeDefined();
+  });
+
+  it("names the tile of a tree touched by its foliage or by its trunk", () => {
+    const game = setupTrees();
+    const oak = tree(4, 2);
+    game.cells.applyUpdate(full(1, oak));
+    const { foliage, trunk } = game.meshesAt(oak, TREE_STAGE_COUNT - 1);
+
+    expect(game.cells.cellIndexOf(foliage, 0)).toBe(indexOf(oak));
+    expect(game.cells.cellIndexOf(trunk, 0)).toBe(indexOf(oak));
+  });
+
+  it("has room for a whole map of trees, at any one stage", () => {
+    const game = setupTrees();
+    const forestAt = (growthRatio: number) =>
+      Array.from({ length: GRID.width * GRID.height }, (_, at) =>
+        tree(at % GRID.width, Math.floor(at / GRID.width), { growthRatio }),
+      );
+
+    for (const [revision, growthRatio] of [0.3, 1].entries()) {
+      const forest = forestAt(growthRatio);
+      game.cells.applyUpdate(full(revision + 1, ...forest));
+
+      expect(game.treeCount()).toBe(forest.length);
+      for (const cell of forest) {
+        expectVector(game.drawnTree(cell)!.position, game.groundOf(cell));
+      }
+    }
+  });
+});
+
+describe("CellsRenderer mushrooms", () => {
+  function mushroom(
+    x: number,
+    y: number,
+    seed: PlantSeed = {},
+  ): CellVisualState {
+    return { ...plant(x, y, seed), familyId: "mushroom" };
+  }
+
+  function setupMushrooms() {
+    const game = setup();
+    const { cells } = game;
+    const first = 2 + 2 * TREE_VARIANT_COUNT * TREE_STAGE_COUNT;
+    const mushroomMeshes = cells.pickables.slice(
+      first,
+      first + 2 * MUSHROOM_VARIANT_COUNT * MUSHROOM_STAGE_COUNT,
+    );
+    /** Le chapeau et le corps des champignons de cette case, à ce stade. */
+    const meshesAt = (cell: { x: number; y: number }, stage: number) => {
+      const at =
+        2 * (mushroomVariantOf(indexOf(cell)) * MUSHROOM_STAGE_COUNT + stage);
+      return { cap: mushroomMeshes[at]!, body: mushroomMeshes[at + 1]! };
+    };
+    return {
+      ...game,
+      mushroomMeshes,
+      meshesAt,
+      mushroomCount: () =>
+        mushroomMeshes.reduce((total, mesh) => total + mesh.count, 0) / 2,
+      /** Le champignon dessiné sur cette case : son stade, ses couleurs. */
+      drawnMushroom(cell: { x: number; y: number }) {
+        for (let stage = 0; stage < MUSHROOM_STAGE_COUNT; stage++) {
+          const { cap, body } = meshesAt(cell, stage);
+          for (let slot = 0; slot < cap.count; slot++) {
+            if (cells.cellIndexOf(cap, slot) !== indexOf(cell)) continue;
+            const capMatrix = new Matrix4();
+            const bodyMatrix = new Matrix4();
+            cap.getMatrixAt(slot, capMatrix);
+            body.getMatrixAt(slot, bodyMatrix);
+            const color = new Color();
+            const bodyColor = new Color();
+            cap.getColorAt(slot, color);
+            body.getColorAt(slot, bodyColor);
+            const position = new Vector3();
+            const scale = new Vector3();
+            capMatrix.decompose(position, new Quaternion(), scale);
+            return {
+              stage,
+              capMatrix,
+              bodyMatrix,
+              position,
+              scale,
+              color,
+              bodyColor,
+            };
+          }
+        }
+        return undefined;
+      },
+    };
+  }
+
+  /** La couleur d'un chapeau de cette teinte, à cette pousse. */
+  function capColor(tint: number, growthRatio: number): Color {
+    return new Color(tint).lerp(
+      new Color(0xffffff),
+      MUSHROOM_YOUNG_CAP_PALENESS * (1 - mushroomCapAge(growthRatio)),
+    );
+  }
+
+  it("has two meshes per mushroom variant and stage, after the trees", () => {
+    const { cells, mushroomMeshes } = setupMushrooms();
+
+    expect(mushroomMeshes).toHaveLength(
+      2 * MUSHROOM_VARIANT_COUNT * MUSHROOM_STAGE_COUNT,
+    );
+    for (const mesh of mushroomMeshes) {
+      expect(cells.object.children).toContain(mesh);
+      expect(mesh.visible).toBe(false);
+    }
+  });
+
+  it("draws a plant of the mushroom family as a mushroom, at the stage of its growth", () => {
+    const game = setupMushrooms();
+    const mushrooms = [0.25, 0.5, 0.75, 1].map((growthRatio, x) =>
+      mushroom(x, 2, { growthRatio }),
+    );
+
+    game.cells.applyUpdate(full(1, ...mushrooms, plant(5, 2)));
+
+    expect(game.plants.count).toBe(1);
+    expect(game.mushroomCount()).toBe(mushrooms.length);
+    for (const cell of mushrooms) {
+      expect(game.drawnPlants().has(indexOf(cell))).toBe(false);
+      expect(game.drawnMushroom(cell)!.stage).toBe(
+        mushroomStageOf(cell.growthRatio),
+      );
+    }
+  });
+
+  it("stands a mushroom on the centre of its cell, sized as its tile says", () => {
+    const game = setupMushrooms();
+    const button = mushroom(1, 1, { growthRatio: 0.25 });
+    const open = mushroom(4, 3);
+
+    game.cells.applyUpdate(full(1, button, open));
+
+    for (const cell of [button, open]) {
+      const drawn = game.drawnMushroom(cell)!;
+      const { stature } = plantTwistOf(indexOf(cell));
+      const height = mushroomHeight(CELL_SIZE, cell.growthRatio, stature);
+      expectVector(drawn.position, game.groundOf(cell));
+      expectVector(drawn.scale, { x: height, y: height, z: height });
+      expect(drawn.bodyMatrix.equals(drawn.capMatrix)).toBe(true);
+    }
+  });
+
+  it("paints the cap in the color of its family, pale until it opens, and leaves the rest its own colors", () => {
+    const game = setupMushrooms();
+    const button = mushroom(1, 1, { growthRatio: 0.25, essenceColor: RED });
+    const open = mushroom(2, 1, { essenceColor: RED, teamColor: BLUE });
+
+    game.cells.applyUpdate(full(1, button, open));
+
+    expectColor(game.drawnMushroom(open)!.color, RED);
+    expectVector(
+      channelsOf(game.drawnMushroom(button)!.color),
+      channelsOf(capColor(RED, 0.25)),
+    );
+    expect(mushroomCapAge(0.25)).toBeLessThan(1);
+    for (const cell of [button, open]) {
+      expectColor(game.drawnMushroom(cell)!.bodyColor, 0xffffff);
+    }
+    const { cap, body } = game.meshesAt(open, MUSHROOM_STAGE_COUNT - 1);
+    expect((cap.material as MeshStandardMaterial).vertexColors).toBe(false);
+    expect((body.material as MeshStandardMaterial).vertexColors).toBe(true);
+  });
+
+  it("paints the cap in the color of its team when asked to", () => {
+    const game = setupMushrooms();
+    const open = mushroom(1, 1, { essenceColor: RED, teamColor: BLUE });
+    game.cells.teamColors = true;
+
+    game.cells.applyUpdate(full(1, open));
+
+    expectColor(game.drawnMushroom(open)!.color, BLUE);
+    expectColor(game.drawnMushroom(open)!.bodyColor, 0xffffff);
+  });
+
+  it("puts the life bar of a mushroom above its top", () => {
+    const game = setupMushrooms();
+    const open = mushroom(1, 1, { teamColor: BLUE });
+
+    game.cells.applyUpdate(full(1, open));
+
+    const { stature } = plantTwistOf(indexOf(open));
+    const height = mushroomHeight(CELL_SIZE, 1, stature);
+    expect(game.drawnBars()[0]!.anchor.y).toBeCloseTo(
+      lifeBarAltitude(CELL_SIZE, 1, height),
+      5,
+    );
+  });
+
+  it("grows a mushroom from stage to stage, its cap taking its color", () => {
+    const game = setupMushrooms();
+    const at = { x: 1, y: 1 };
+    const { stature } = plantTwistOf(indexOf(at));
+    game.cells.applyUpdate(
+      full(
+        1,
+        mushroom(1, 1, {
+          essenceColor: RED,
+          growthRatio: 0.25,
+          nextGrowthRatio: 1,
+        }),
+      ),
+    );
+    const before = game.drawnMushroom(at)!;
+
+    game.cells.advance(0.5);
+    const midway = game.drawnMushroom(at)!;
+    expect(game.mushroomCount()).toBe(1);
+    expect(midway.stage).toBeGreaterThan(before.stage);
+    expect(midway.stage).toBeLessThan(MUSHROOM_STAGE_COUNT - 1);
+    expect(midway.scale.y).toBeGreaterThan(before.scale.y);
+    expectVector(channelsOf(midway.color), channelsOf(capColor(RED, 0.625)));
+
+    game.cells.advance(0.5);
+    const height = mushroomHeight(CELL_SIZE, 1, stature);
+    const drawn = game.drawnMushroom(at)!;
+    expect(game.mushroomCount()).toBe(1);
+    expect(drawn.stage).toBe(MUSHROOM_STAGE_COUNT - 1);
+    expectVector(drawn.scale, { x: height, y: height, z: height });
+    expect(drawn.bodyMatrix.equals(drawn.capMatrix)).toBe(true);
+    expectColor(drawn.color, RED);
+    expectColor(drawn.bodyColor, 0xffffff);
+    expect(game.drawnBars()[0]!.anchor.y).toBeCloseTo(
+      lifeBarAltitude(CELL_SIZE, 1, height),
+      5,
+    );
+  });
+
+  it("changes the shape of a tile between mushroom, tree, cube and nothing", () => {
+    const game = setupMushrooms();
+    const treeMeshes = game.cells.pickables.slice(
+      2,
+      2 + 2 * TREE_VARIANT_COUNT * TREE_STAGE_COUNT,
+    );
+    const treeCount = () =>
+      treeMeshes.reduce((total, mesh) => total + mesh.count, 0) / 2;
+    game.cells.applyUpdate(full(1, mushroom(1, 1)));
+    expect(game.mushroomCount()).toBe(1);
+
+    game.cells.applyUpdate(
+      delta(2, { ...plant(1, 1), familyId: "tree" } as CellVisualState),
+    );
+    expect(game.mushroomCount()).toBe(0);
+    expect(treeCount()).toBe(1);
+
+    game.cells.applyUpdate(delta(3, mushroom(1, 1)));
+    expect(game.mushroomCount()).toBe(1);
+    expect(treeCount()).toBe(0);
+
+    game.cells.applyUpdate(delta(4, plant(1, 1)));
+    expect(game.mushroomCount()).toBe(0);
+    expect(game.plants.count).toBe(1);
+
+    game.cells.applyUpdate(delta(5, mushroom(1, 1)));
+    game.cells.applyUpdate(delta(6, deadCellVisualState(1, 1)));
+    expect(game.mushroomCount()).toBe(0);
+    expect(game.plants.count).toBe(0);
+    expect(game.drawnBars()).toEqual([]);
+  });
+
+  it("has room for a whole map of mushrooms", () => {
+    const game = setupMushrooms();
+    const field = Array.from({ length: GRID.width * GRID.height }, (_, at) =>
+      mushroom(at % GRID.width, Math.floor(at / GRID.width)),
+    );
+
+    game.cells.applyUpdate(full(1, ...field));
+
+    expect(game.mushroomCount()).toBe(field.length);
+    for (const cell of field) {
+      expectVector(game.drawnMushroom(cell)!.position, game.groundOf(cell));
+    }
+  });
+});
+
+describe("CellsRenderer flowers", () => {
+  function flower(x: number, y: number, seed: PlantSeed = {}): CellVisualState {
+    return { ...plant(x, y, seed), familyId: "flora" };
+  }
+
+  function setupFlowers() {
+    const game = setup();
+    const { cells } = game;
+    const first =
+      2 +
+      2 * TREE_VARIANT_COUNT * TREE_STAGE_COUNT +
+      2 * MUSHROOM_VARIANT_COUNT * MUSHROOM_STAGE_COUNT;
+    const flowerMeshes = cells.pickables.slice(first);
+    /** Les pétales et le corps des fleurs de cette case, à ce stade. */
+    const meshesAt = (cell: { x: number; y: number }, stage: number) => {
+      const at =
+        2 * (flowerVariantOf(indexOf(cell)) * FLOWER_STAGE_COUNT + stage);
+      return { petals: flowerMeshes[at]!, body: flowerMeshes[at + 1]! };
+    };
+    return {
+      ...game,
+      flowerMeshes,
+      meshesAt,
+      flowerCount: () =>
+        flowerMeshes.reduce((total, mesh) => total + mesh.count, 0) / 2,
+      /** La fleur dessinée sur cette case : son stade, ses couleurs. */
+      drawnFlower(cell: { x: number; y: number }) {
+        for (let stage = 0; stage < FLOWER_STAGE_COUNT; stage++) {
+          const { petals, body } = meshesAt(cell, stage);
+          for (let slot = 0; slot < petals.count; slot++) {
+            if (cells.cellIndexOf(petals, slot) !== indexOf(cell)) continue;
+            const petalsMatrix = new Matrix4();
+            const bodyMatrix = new Matrix4();
+            petals.getMatrixAt(slot, petalsMatrix);
+            body.getMatrixAt(slot, bodyMatrix);
+            const color = new Color();
+            const bodyColor = new Color();
+            petals.getColorAt(slot, color);
+            body.getColorAt(slot, bodyColor);
+            const position = new Vector3();
+            const scale = new Vector3();
+            petalsMatrix.decompose(position, new Quaternion(), scale);
+            return {
+              stage,
+              petalsMatrix,
+              bodyMatrix,
+              position,
+              scale,
+              color,
+              bodyColor,
+            };
+          }
+        }
+        return undefined;
+      },
+    };
+  }
+
+  /** La couleur des pétales d'une fleur de cette teinte, à cette pousse. */
+  function petalColor(tint: number, growthRatio: number): Color {
+    return new Color(tint).lerp(
+      new Color(FLOWER_BUD_COLOR),
+      FLOWER_YOUNG_PETAL_PALENESS * (1 - flowerPetalAge(growthRatio)),
+    );
+  }
+
+  it("has two meshes per flower variant and stage, after the mushrooms, seen from both sides", () => {
+    const { cells, flowerMeshes } = setupFlowers();
+
+    expect(flowerMeshes).toHaveLength(
+      2 * FLOWER_VARIANT_COUNT * FLOWER_STAGE_COUNT,
+    );
+    for (const mesh of flowerMeshes) {
+      expect(cells.object.children).toContain(mesh);
+      expect(mesh.visible).toBe(false);
+      const material = mesh.material as MeshStandardMaterial;
+      expect(material.side).toBe(DoubleSide);
+      expect(material.vertexColors).toBe(true);
+    }
+    // Les autres formes sont pleines : un seul côté suffit.
+    for (const mesh of cells.pickables.slice(0, -flowerMeshes.length)) {
+      expect((mesh.material as MeshStandardMaterial).side).toBe(FrontSide);
+    }
+  });
+
+  it("draws a plant of the flora family as a flower, at the stage of its growth", () => {
+    const game = setupFlowers();
+    const flowers = [0.25, 0.5, 0.75, 1].map((growthRatio, x) =>
+      flower(x, 2, { growthRatio }),
+    );
+
+    game.cells.applyUpdate(full(1, ...flowers, plant(5, 2)));
+
+    expect(game.plants.count).toBe(1);
+    expect(game.flowerCount()).toBe(flowers.length);
+    for (const cell of flowers) {
+      expect(game.drawnPlants().has(indexOf(cell))).toBe(false);
+      expect(game.drawnFlower(cell)!.stage).toBe(
+        flowerStageOf(cell.growthRatio),
+      );
+    }
+  });
+
+  it("stands a flower on the centre of its cell, sized as its tile says", () => {
+    const game = setupFlowers();
+    const bud = flower(1, 1, { growthRatio: 0.25 });
+    const open = flower(4, 3);
+
+    game.cells.applyUpdate(full(1, bud, open));
+
+    for (const cell of [bud, open]) {
+      const drawn = game.drawnFlower(cell)!;
+      const { stature } = plantTwistOf(indexOf(cell));
+      const height = flowerHeight(CELL_SIZE, cell.growthRatio, stature);
+      expectVector(drawn.position, game.groundOf(cell));
+      expectVector(drawn.scale, { x: height, y: height, z: height });
+      expect(drawn.bodyMatrix.equals(drawn.petalsMatrix)).toBe(true);
+    }
+  });
+
+  it("paints the petals in the color of its family, pale while it is a bud, and leaves the rest its own colors", () => {
+    const game = setupFlowers();
+    const bud = flower(1, 1, { growthRatio: 0.25, essenceColor: RED });
+    const open = flower(2, 1, { essenceColor: RED, teamColor: BLUE });
+
+    game.cells.applyUpdate(full(1, bud, open));
+
+    expectColor(game.drawnFlower(open)!.color, RED);
+    expectVector(
+      channelsOf(game.drawnFlower(bud)!.color),
+      channelsOf(petalColor(RED, 0.25)),
+    );
+    expect(flowerPetalAge(0.25)).toBeLessThan(1);
+    for (const cell of [bud, open]) {
+      expectColor(game.drawnFlower(cell)!.bodyColor, 0xffffff);
+    }
+  });
+
+  it("paints the petals in the color of its team when asked to", () => {
+    const game = setupFlowers();
+    const open = flower(1, 1, { essenceColor: RED, teamColor: BLUE });
+    game.cells.teamColors = true;
+
+    game.cells.applyUpdate(full(1, open));
+
+    expectColor(game.drawnFlower(open)!.color, BLUE);
+    expectColor(game.drawnFlower(open)!.bodyColor, 0xffffff);
+  });
+
+  it("puts the life bar of a flower above its top", () => {
+    const game = setupFlowers();
+    const open = flower(1, 1, { teamColor: BLUE });
+
+    game.cells.applyUpdate(full(1, open));
+
+    const { stature } = plantTwistOf(indexOf(open));
+    const height = flowerHeight(CELL_SIZE, 1, stature);
+    expect(game.drawnBars()[0]!.anchor.y).toBeCloseTo(
+      lifeBarAltitude(CELL_SIZE, 1, height),
+      5,
+    );
+  });
+
+  it("grows a flower from stage to stage, its petals taking their color", () => {
+    const game = setupFlowers();
+    const at = { x: 1, y: 1 };
+    const { stature } = plantTwistOf(indexOf(at));
+    game.cells.applyUpdate(
+      full(
+        1,
+        flower(1, 1, {
+          essenceColor: RED,
+          growthRatio: 0.25,
+          nextGrowthRatio: 1,
+        }),
+      ),
+    );
+    const before = game.drawnFlower(at)!;
+
+    game.cells.advance(0.5);
+    const midway = game.drawnFlower(at)!;
+    expect(game.flowerCount()).toBe(1);
+    expect(midway.stage).toBeGreaterThan(before.stage);
+    expect(midway.stage).toBeLessThan(FLOWER_STAGE_COUNT - 1);
+    expect(midway.scale.y).toBeGreaterThan(before.scale.y);
+    expectVector(channelsOf(midway.color), channelsOf(petalColor(RED, 0.625)));
+
+    game.cells.advance(0.5);
+    const height = flowerHeight(CELL_SIZE, 1, stature);
+    const drawn = game.drawnFlower(at)!;
+    expect(game.flowerCount()).toBe(1);
+    expect(drawn.stage).toBe(FLOWER_STAGE_COUNT - 1);
+    expectVector(drawn.scale, { x: height, y: height, z: height });
+    expect(drawn.bodyMatrix.equals(drawn.petalsMatrix)).toBe(true);
+    expectColor(drawn.color, RED);
+    expectColor(drawn.bodyColor, 0xffffff);
+  });
+
+  it("changes the shape of a tile between flower, cube and nothing", () => {
+    const game = setupFlowers();
+    game.cells.applyUpdate(full(1, flower(1, 1)));
+    expect(game.flowerCount()).toBe(1);
+
+    game.cells.applyUpdate(delta(2, plant(1, 1)));
+    expect(game.flowerCount()).toBe(0);
+    expect(game.plants.count).toBe(1);
+
+    game.cells.applyUpdate(delta(3, flower(1, 1)));
+    expect(game.flowerCount()).toBe(1);
+    expect(game.plants.count).toBe(0);
+
+    game.cells.applyUpdate(delta(4, deadCellVisualState(1, 1)));
+    expect(game.flowerCount()).toBe(0);
+    expect(game.drawnBars()).toEqual([]);
+  });
+
+  it("has room for a whole map of flowers", () => {
+    const game = setupFlowers();
+    const field = Array.from({ length: GRID.width * GRID.height }, (_, at) =>
+      flower(at % GRID.width, Math.floor(at / GRID.width)),
+    );
+
+    game.cells.applyUpdate(full(1, ...field));
+
+    expect(game.flowerCount()).toBe(field.length);
+    for (const cell of field) {
+      expectVector(game.drawnFlower(cell)!.position, game.groundOf(cell));
+    }
   });
 });

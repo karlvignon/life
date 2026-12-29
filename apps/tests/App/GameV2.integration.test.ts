@@ -162,6 +162,16 @@ function createGame(
   client.frame(0);
 
   const { display } = world.resources.get(MapViewportResource);
+  /**
+   * Le maillage qui porte la couleur des plantes de chaque forme : les
+   * cubes, puis le premier des deux maillages de chaque forme dessinée par
+   * le code. Le deuxième maillage de la carte est celui des fixtures.
+   */
+  const plantMeshes = (): InstancedMesh[] => {
+    const [cubes, , ...shaped] =
+      world.resources.get(MapViewResource).cells.pickables;
+    return [cubes!, ...shaped.filter((_, at) => at % 2 === 0)];
+  };
   const game = {
     platform,
     client,
@@ -221,24 +231,32 @@ function createGame(
           ) !== undefined
       );
     },
-    /** Nombre de cubes de plantes dans la scène. */
-    plantCubes(): number {
-      return world.resources.get(MapViewResource).cells.pickables[0]!.count;
+    /** Nombre de plantes dessinées dans la scène, quelle que soit leur forme. */
+    plantCount(): number {
+      return plantMeshes().reduce((total, mesh) => total + mesh.count, 0);
     },
     /** Nombre de pastilles de comportements dans la scène. */
     behaviorBadges(): number {
       return world.resources.get(MapViewResource).cells.badges.count;
     },
-    /** Les couleurs que portent les cubes de plantes, sans doublon. */
-    plantCubeColors(): string[] {
-      const cubes = world.resources.get(MapViewResource).cells.pickables[0]!;
+    /** Les couleurs que portent les plantes, sans doublon. */
+    plantColors(): string[] {
       const colors = new Set<string>();
       const color = new Color();
-      for (let slot = 0; slot < cubes.count; slot += 1) {
-        cubes.getColorAt(slot, color);
-        colors.add(color.getHexString());
+      for (const mesh of plantMeshes()) {
+        for (let slot = 0; slot < mesh.count; slot += 1) {
+          mesh.getColorAt(slot, color);
+          colors.add(color.getHexString());
+        }
       }
       return [...colors];
+    },
+    /** La taille de la seule plante de la scène. */
+    plantSize(): number {
+      const mesh = plantMeshes().find(({ count }) => count > 0)!;
+      const matrix = new Matrix4();
+      mesh.getMatrixAt(0, matrix);
+      return new Vector3().setFromMatrixColumn(matrix, 1).length();
     },
     /** La couleur de la dalle d'une case. */
     slabColor(cell: { x: number; y: number }): string {
@@ -318,13 +336,13 @@ describe.each(["square", "hex"] as const)(
 
     it("plays the selected card on the cell the player clicks", () => {
       const game = createGame(gridKind);
-      const cubesBefore = game.plantCubes();
+      const cubesBefore = game.plantCount();
       game.selectCard(STARTING_HAND[0]!);
 
       game.clickCell(NEAR_SPAWN);
 
       expect(game.hasCellAt(NEAR_SPAWN)).toBe(true);
-      expect(game.plantCubes()).toBeGreaterThan(cubesBefore);
+      expect(game.plantCount()).toBeGreaterThan(cubesBefore);
       expect(game.ui.cards.notice.get()).toBeNull();
     });
 
@@ -338,32 +356,26 @@ describe.each(["square", "hex"] as const)(
         ),
       );
       const speed = game.world.resources.get(SimulationSpeedResource);
-      const cubes = game.world.resources.get(MapViewResource).cells
-        .pickables[0] as InstancedMesh;
-      const matrix = new Matrix4();
-      const side = () => {
-        cubes.getMatrixAt(0, matrix);
-        return matrix.elements[0]!;
-      };
-      const sideAt = (ratio: number) => plantSide(game.display.cellSize, ratio);
       game.selectCard(STARTING_HAND[0]!);
       game.clickCell(NEAR_SPAWN);
-      expect(game.plantCubes()).toBeGreaterThan(0);
-      expect(side()).toBeCloseTo(sideAt(0));
+      expect(game.plantCount()).toBe(1);
+      const born = game.plantSize();
 
       // En pause : le temps passe, la plante ne bouge pas.
       game.frame(1000);
-      expect(side()).toBeCloseTo(sideAt(0));
+      expect(game.plantSize()).toBeCloseTo(born);
 
       // Deux cycles par seconde : une demi-seconde mène au cycle suivant,
-      // où elle sera à la moitié de sa taille adulte.
+      // où elle a grandi ; à mi-chemin, elle est entre les deux tailles.
       speed.stepsPerSecond = 2;
       game.client.runtime.tick(250);
-      expect(side()).toBeCloseTo(sideAt(0.25));
+      const midway = game.plantSize();
       game.client.runtime.tick(250);
-      expect(side()).toBeCloseTo(sideAt(0.5));
+      const grown = game.plantSize();
+      expect(grown).toBeGreaterThan(born);
+      expect(midway).toBeCloseTo((born + grown) / 2);
       game.client.runtime.tick(250);
-      expect(side()).toBeCloseTo(sideAt(0.5));
+      expect(game.plantSize()).toBeCloseTo(grown);
     });
 
     it("aims at a plant through its cube, above its cell", () => {
@@ -589,12 +601,12 @@ describe.each(["square", "hex"] as const)(
 
       game.selectCard(STARTING_HAND[0]!);
       game.clickCell(NEAR_SPAWN);
-      expect(game.plantCubes()).toBe(1);
+      expect(game.plantCount()).toBe(1);
       expect(game.behaviorBadges()).toBe(0);
 
       game.selectCard(drawn.id);
       game.clickCell({ x: NEAR_SPAWN.x + 1, y: NEAR_SPAWN.y });
-      expect(game.plantCubes()).toBe(2);
+      expect(game.plantCount()).toBe(2);
       expect(game.behaviorBadges()).toBe(1);
     });
 
@@ -665,16 +677,16 @@ describe.each(["square", "hex"] as const)(
       game.clickCell(NEAR_SPAWN);
       expect(notice.get()?.success).toBe(false);
       expect(isInHand()).toBe(true);
-      expect(game.plantCubes()).toBe(0);
+      expect(game.plantCount()).toBe(0);
 
       game.selectCard(FLORA_CELL_CARD.id);
       game.clickCell(NEAR_SPAWN);
-      expect(game.plantCubes()).toBe(1);
+      expect(game.plantCount()).toBe(1);
       expect(game.behaviorBadges()).toBe(0);
 
       game.selectCard(card.id);
       game.clickCell(NEAR_SPAWN);
-      expect(game.plantCubes()).toBe(1);
+      expect(game.plantCount()).toBe(1);
       expect(game.behaviorBadges()).toBe(1);
       expect(isInHand()).toBe(false);
     });
@@ -852,16 +864,16 @@ describe.each(["square", "hex"] as const)(
         .get(TeamCatalogResource)
         .get(selectedPlayer(game.world).teamId)!;
       const teamColor = new Color(team.color).getHexString();
-      const familyColors = game.plantCubeColors();
+      const familyColors = game.plantColors();
       expect(familyColors).not.toContain(teamColor);
 
       events.emit("team-colors:toggle", { enabled: true });
       game.frame();
-      expect(game.plantCubeColors()).toEqual([teamColor]);
+      expect(game.plantColors()).toEqual([teamColor]);
 
       events.emit("team-colors:toggle", { enabled: false });
       game.frame();
-      expect(game.plantCubeColors()).toEqual(familyColors);
+      expect(game.plantColors()).toEqual(familyColors);
     });
 
     it("flashes the tiles it has just rewritten, when launched to show them", () => {

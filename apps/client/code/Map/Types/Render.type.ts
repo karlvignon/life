@@ -33,6 +33,11 @@ export interface CellVisualState {
   readonly kind: CellVisualKind;
   /** Couleur de son essence : sa famille de plantes. */
   readonly essenceColor: number;
+  /**
+   * Famille de son essence : de quoi lui donner une forme. `null` pour une
+   * cellule dont on ne sait pas la famille, ou morte.
+   */
+  readonly familyId: string | null;
   /** Couleur de son équipe ; `null` pour une cellule à personne. */
   readonly teamColor: number | null;
   /** Ce que montrent les comportements qu'elle porte, dans leur ordre. */

@@ -5,9 +5,12 @@ import {
   behaviorBadgePlaces,
   behaviorBadgeScale,
   fixtureShape,
+  flowerHeight,
   LIFE_BAR_HEIGHT,
   MAXIMUM_BEHAVIOR_BADGES,
   lifeBarAltitude,
+  mushroomHeight,
+  treeHeight,
   plantSide,
   SCORE_GLYPH_HEIGHT,
   SCORE_GLYPH_WIDTH,
@@ -106,6 +109,102 @@ describe("lifeBarAltitude", () => {
         9,
       );
     }
+  });
+});
+
+describe("treeHeight", () => {
+  it("grows with the tree, up to more than a tile", () => {
+    const heights = [0, 0.25, 0.5, 0.75, 1].map((ratio) =>
+      treeHeight(CELL_SIZE, ratio),
+    );
+
+    expect(heights[0]).toBeGreaterThan(0);
+    expect([...heights].sort((a, b) => a - b)).toEqual(heights);
+    expect(new Set(heights).size).toBe(heights.length);
+    expect(heights[heights.length - 1]).toBeGreaterThan(CELL_SIZE);
+  });
+
+  it("never goes past its birth or adult height", () => {
+    expect(treeHeight(CELL_SIZE, -1)).toBe(treeHeight(CELL_SIZE, 0));
+    expect(treeHeight(CELL_SIZE, 2)).toBe(treeHeight(CELL_SIZE, 1));
+  });
+
+  it("follows the size of a tile and the stature of the tree", () => {
+    expect(treeHeight(CELL_SIZE, 0.5)).toBeCloseTo(
+      CELL_SIZE * treeHeight(1, 0.5),
+    );
+    expect(treeHeight(CELL_SIZE, 0.5, 1.1)).toBeCloseTo(
+      1.1 * treeHeight(CELL_SIZE, 0.5),
+    );
+  });
+
+  it("carries the life bar above the tree", () => {
+    const height = treeHeight(CELL_SIZE, 1);
+
+    expect(
+      lifeBarAltitude(CELL_SIZE, 1, height) - (LIFE_BAR_HEIGHT * CELL_SIZE) / 2,
+    ).toBeGreaterThan(height);
+    expect(lifeBarAltitude(CELL_SIZE, 1, height)).toBeGreaterThan(
+      lifeBarAltitude(CELL_SIZE, 1),
+    );
+  });
+});
+
+describe("mushroomHeight", () => {
+  it("grows with the mushroom, and stays lower than a tree", () => {
+    const heights = [0, 0.25, 0.5, 0.75, 1].map((ratio) =>
+      mushroomHeight(CELL_SIZE, ratio),
+    );
+
+    expect(heights[0]).toBeGreaterThan(0);
+    expect([...heights].sort((a, b) => a - b)).toEqual(heights);
+    expect(new Set(heights).size).toBe(heights.length);
+    expect(heights[heights.length - 1]).toBeLessThan(treeHeight(CELL_SIZE, 1));
+    expect(heights[heights.length - 1]).toBeLessThan(CELL_SIZE);
+  });
+
+  it("never goes past its birth or adult height", () => {
+    expect(mushroomHeight(CELL_SIZE, -1)).toBe(mushroomHeight(CELL_SIZE, 0));
+    expect(mushroomHeight(CELL_SIZE, 2)).toBe(mushroomHeight(CELL_SIZE, 1));
+  });
+
+  it("follows the size of a tile and the stature of the mushroom", () => {
+    expect(mushroomHeight(CELL_SIZE, 0.5)).toBeCloseTo(
+      CELL_SIZE * mushroomHeight(1, 0.5),
+    );
+    expect(mushroomHeight(CELL_SIZE, 0.5, 1.1)).toBeCloseTo(
+      1.1 * mushroomHeight(CELL_SIZE, 0.5),
+    );
+  });
+});
+
+describe("flowerHeight", () => {
+  it("grows with the flower, between a mushroom and a tree", () => {
+    const heights = [0, 0.25, 0.5, 0.75, 1].map((ratio) =>
+      flowerHeight(CELL_SIZE, ratio),
+    );
+
+    expect(heights[0]).toBeGreaterThan(0);
+    expect([...heights].sort((a, b) => a - b)).toEqual(heights);
+    expect(new Set(heights).size).toBe(heights.length);
+    expect(heights[heights.length - 1]).toBeLessThan(treeHeight(CELL_SIZE, 1));
+    expect(heights[heights.length - 1]).toBeGreaterThan(
+      mushroomHeight(CELL_SIZE, 1),
+    );
+  });
+
+  it("never goes past its birth or adult height", () => {
+    expect(flowerHeight(CELL_SIZE, -1)).toBe(flowerHeight(CELL_SIZE, 0));
+    expect(flowerHeight(CELL_SIZE, 2)).toBe(flowerHeight(CELL_SIZE, 1));
+  });
+
+  it("follows the size of a tile and the stature of the flower", () => {
+    expect(flowerHeight(CELL_SIZE, 0.5)).toBeCloseTo(
+      CELL_SIZE * flowerHeight(1, 0.5),
+    );
+    expect(flowerHeight(CELL_SIZE, 0.5, 1.1)).toBeCloseTo(
+      1.1 * flowerHeight(CELL_SIZE, 0.5),
+    );
   });
 });
 

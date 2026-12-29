@@ -19,8 +19,20 @@ describe("livingCellVisualState", () => {
       fillColor: ESSENCE_COLOR,
       kind: "plant",
       essenceColor: ESSENCE_COLOR,
+      familyId: null,
       teamColor: null,
     });
+  });
+
+  it("says the family of the cell when it is told", () => {
+    const cell = livingCellVisualState(2, 3, ESSENCE_COLOR, 1, 1, null, {
+      kind: "plant",
+      essenceColor: ESSENCE_COLOR,
+      teamColor: null,
+      familyId: "tree",
+    });
+
+    expect(cell.familyId).toBe("tree");
   });
 
   it("says what the cell is, and keeps its essence colour apart from its fill", () => {
@@ -58,6 +70,7 @@ describe("deadCellVisualState", () => {
       nextGrowthRatio: 1,
       kind: "plant",
       essenceColor: DEAD_CELL_COLOR,
+      familyId: null,
       teamColor: null,
       behaviorDisplays: [],
     });

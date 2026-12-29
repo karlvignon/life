@@ -12,6 +12,8 @@ export interface CellVisualIdentity {
   readonly kind: CellVisualKind;
   readonly essenceColor: number;
   readonly teamColor: number | null;
+  /** Famille de son essence ; absente, la cellule n'en dit aucune. */
+  readonly familyId?: string | null;
 }
 
 /**
@@ -44,6 +46,7 @@ export function livingCellVisualState(
     nextGrowthRatio,
     kind: identity.kind,
     essenceColor: identity.essenceColor,
+    familyId: identity.familyId ?? null,
     teamColor: identity.teamColor,
     behaviorDisplays,
   };
@@ -61,6 +64,7 @@ export function deadCellVisualState(x: number, y: number): CellVisualState {
     nextGrowthRatio: 1,
     kind: "plant",
     essenceColor: DEAD_CELL_COLOR,
+    familyId: null,
     teamColor: null,
     behaviorDisplays: NO_BEHAVIOR_DISPLAYS,
   };

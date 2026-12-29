@@ -14,6 +14,18 @@ export const SLAB_GAP = 0.04;
 const PLANT_SIDE = 0.62;
 /** Côté du cube d'une plante qui vient de naître. */
 const PLANT_SEED_SIDE = 0.2;
+/** Hauteur d'un arbre adulte de taille moyenne : il dépasse sa case. */
+const TREE_HEIGHT = 1.1;
+/** Hauteur d'un arbre qui vient de naître. */
+const TREE_SEED_HEIGHT = 0.3;
+/** Hauteur d'un champignon ouvert de taille moyenne. */
+const MUSHROOM_HEIGHT = 0.62;
+/** Hauteur d'un champignon qui sort de terre. */
+const MUSHROOM_SEED_HEIGHT = 0.18;
+/** Hauteur d'une fleur ouverte de taille moyenne. */
+const FLOWER_HEIGHT = 0.85;
+/** Hauteur d'un bouton qui sort de terre. */
+const FLOWER_SEED_HEIGHT = 0.2;
 /** Écart entre le haut d'une plante et sa barre de vie. */
 const LIFE_BAR_GAP = 0.22;
 export const LIFE_BAR_WIDTH = 0.7;
@@ -70,9 +82,67 @@ export function fixtureShape(
   return { radius: radius * cellSize, height: height * cellSize };
 }
 
-/** Hauteur, au-dessus de la dalle, du centre de la barre de vie d'une plante. */
-export function lifeBarAltitude(cellSize: number, growthRatio: number): number {
-  return plantSide(cellSize, growthRatio) + LIFE_BAR_GAP * cellSize;
+/**
+ * Hauteur d'un arbre : il grandit avec lui pendant sa pousse. `stature` : sa
+ * taille rapportée à celle d'un arbre moyen, propre à sa case.
+ */
+export function treeHeight(
+  cellSize: number,
+  growthRatio: number,
+  stature = 1,
+): number {
+  return (
+    cellSize *
+    stature *
+    grownBetween(TREE_SEED_HEIGHT, TREE_HEIGHT, growthRatio)
+  );
+}
+
+/** Hauteur d'un champignon, comme celle d'un arbre : celle du plus grand. */
+export function mushroomHeight(
+  cellSize: number,
+  growthRatio: number,
+  stature = 1,
+): number {
+  return (
+    cellSize *
+    stature *
+    grownBetween(MUSHROOM_SEED_HEIGHT, MUSHROOM_HEIGHT, growthRatio)
+  );
+}
+
+/** Hauteur d'une fleur, comme celle d'un arbre. */
+export function flowerHeight(
+  cellSize: number,
+  growthRatio: number,
+  stature = 1,
+): number {
+  return (
+    cellSize *
+    stature *
+    grownBetween(FLOWER_SEED_HEIGHT, FLOWER_HEIGHT, growthRatio)
+  );
+}
+
+/** De la taille de naissance à la taille adulte, selon la pousse. */
+function grownBetween(
+  seed: number,
+  adult: number,
+  growthRatio: number,
+): number {
+  return seed + (adult - seed) * Math.min(1, Math.max(0, growthRatio));
+}
+
+/**
+ * Hauteur, au-dessus de la dalle, du centre de la barre de vie d'une plante
+ * de cette hauteur ; sans elle, celle d'un cube à cette pousse.
+ */
+export function lifeBarAltitude(
+  cellSize: number,
+  growthRatio: number,
+  plantHeight = plantSide(cellSize, growthRatio),
+): number {
+  return plantHeight + LIFE_BAR_GAP * cellSize;
 }
 
 /** Échelle d'une ligne de tant de pastilles : moins de 1 si elle déborde. */

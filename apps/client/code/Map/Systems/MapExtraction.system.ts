@@ -326,11 +326,12 @@ function createColorResolver(
   const essences = world.resources.get(EssenceCatalogResource);
   const teams = world.resources.tryGet(TeamCatalogResource);
   return (essenceId, teamId) => {
-    const essenceColor = essences.get(essenceId).color;
+    const { color: essenceColor, familyId } = essences.get(essenceId);
     const teamColor = teams?.get(teamId)?.color;
     const identity = {
       kind: cellKindOf(essenceId),
       essenceColor,
+      familyId,
       teamColor: teamColor ?? null,
     };
     if (teamColor === undefined) {
